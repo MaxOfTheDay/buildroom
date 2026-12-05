@@ -7,7 +7,7 @@ export default async function (page: Page) {
   await br(`(async () => { const b = window.__buildroom; await b.run('machine.select', { machineId: 'eos-p396' }); await b.run('machine.setBuildVolume', { x: 340, y: 340, z: 600 });
     const pid = Object.keys(b.scene.getState().build.parts)[0]; await b.run('parts.setQuantity', { partId: pid, quantity: 3 }); b.select([]); await b.run('instances.arrange');
     b.setStage('place'); b.select(Object.keys(b.scene.getState().build.instances)); })()`);
-  await page.locator('.vp-parttools').getByRole('button', { name: 'Label', exact: true }).click();
+  await page.locator('.vp-tools').getByRole('button', { name: 'Label', exact: true }).click();
   await page.getByRole('button', { name: 'Preview labels' }).click();
   await page.waitForFunction(() => /Labelling/.test(document.querySelector('.preview-bar')?.textContent ?? ''), null, { timeout: 30000 });
   await page.waitForTimeout(1500);

@@ -3,7 +3,7 @@ import type { Page } from 'playwright-core';
 export default async function (page: Page) {
   const br = (f: string) => page.evaluate(f);
   await br(`(() => { const b = window.__buildroom; b.setStage('inspect'); b.select(Object.keys(b.scene.getState().build.instances)); })()`);
-  await page.locator('.vp-parttools').getByRole('button', { name: 'Cut', exact: true }).click();
+  await page.locator('.vp-tools').getByRole('button', { name: 'Cut', exact: true }).click();
   await page.getByRole('button', { name: 'Preview cut' }).click();
   await page.waitForFunction(() => /Cutting/.test(document.querySelector('.preview-bar')?.textContent ?? ''), null, { timeout: 30000 });
   const bar = await page.locator('.preview-bar').textContent();
