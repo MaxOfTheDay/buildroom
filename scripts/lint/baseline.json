@@ -57,9 +57,6 @@
   "src/app/PreviewBar.tsx": {
     "jsx-a11y(prefer-tag-over-role)": 1
   },
-  "src/app/RenameField.tsx": {
-    "br(no-raw-control)": 1
-  },
   "src/app/ResultToast.tsx": {
     "jsx-a11y(prefer-tag-over-role)": 1,
     "react(set-state-in-effect)": 1
