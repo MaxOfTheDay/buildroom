@@ -5,7 +5,7 @@ export default async function (page: Page) {
   const size = `(() => { const b = window.__buildroom; const s = b.scene.getState(); const p = Object.values(s.build.parts)[0]; return p.meshId; })()`;
   await br(`(() => { const b = window.__buildroom; b.setStage('inspect'); b.select([Object.keys(b.scene.getState().build.instances)[0]]); })()`);
   const before = await br(size);
-  await page.locator('.vp-tools').getByRole('button', { name: 'Scale part', exact: true }).click();
+  await page.locator('.vp-tools').getByRole('radio', { name: 'Scale part', exact: true }).click();
   await page.getByRole('button', { name: 'From centimetres' }).click();
   await page.waitForFunction(() => /Previewing/.test(document.querySelector('.preview-bar')?.textContent ?? ''), null, { timeout: 20000 });
   const bar = await page.locator('.preview-bar').textContent();
