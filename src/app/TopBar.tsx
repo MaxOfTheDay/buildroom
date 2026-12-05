@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Check, History, Redo2, Search, Settings, Undo2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
+import { Hint } from '../ui/components/hint';
+import { setCadQuality, useCadQuality } from '../io/import-settings';
+import type { CadQuality } from '../io/formats';
 import { Icon } from '../ui/icons';
 import { useScene, undo, redo, setStage, goToHistory, run } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
@@ -121,9 +124,12 @@ function BuildName() {
   );
 }
 
-/** Settings that are not part of the build: theme for now (also in the palette). */
+const CAD_QUALITIES: { id: CadQuality; label: string }[] = [{ id: 'coarse', label: 'Coarse' }, { id: 'normal', label: 'Normal' }, { id: 'fine', label: 'Fine' }];
+
+/** Settings that are not part of the build: theme (also in the palette) and CAD import quality. */
 function SettingsMenu() {
   const [theme, setTheme] = useTheme();
+  const cadQuality = useCadQuality();
   return (
     <Popover>
       <Tooltip>
@@ -132,14 +138,22 @@ function SettingsMenu() {
             <Button variant="ghost" size="icon" aria-label="Settings"><Settings /></Button>
           </PopoverTrigger>
         </TooltipTrigger>
-        <TooltipContent>Theme and other settings</TooltipContent>
+        <TooltipContent>Settings</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" className="w-48 p-1.5">
+      <PopoverContent align="end" className="w-52 p-1.5">
         <div className="menu" role="group" aria-label="Theme">
           <div className="menu-label">Theme</div>
           {(['dark', 'light'] as const).map((t) => (
             <button key={t} role="menuitemradio" aria-checked={theme === t} onClick={() => setTheme(t)}>
               <Check className={theme === t ? '' : 'invisible'} />{t === 'dark' ? 'Dark' : 'Light'}
+            </button>
+          ))}
+        </div>
+        <div className="menu" role="group" aria-label="CAD import quality">
+          <div className="menu-label flex items-center gap-1">CAD import quality<Hint>How finely STEP, IGES and BREP surfaces are turned into triangles when added. Fine follows curves closely but makes bigger meshes. Applies to files added after the change.</Hint></div>
+          {CAD_QUALITIES.map((q) => (
+            <button key={q.id} role="menuitemradio" aria-checked={cadQuality === q.id} onClick={() => setCadQuality(q.id)}>
+              <Check className={cadQuality === q.id ? '' : 'invisible'} />{q.label}
             </button>
           ))}
         </div>

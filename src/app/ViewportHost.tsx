@@ -25,6 +25,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/toolti
 import { Move, Rotate3d, Scan, type LucideIcon } from 'lucide-react';
 import { isEditStage } from '../core/stages/stages';
 import { loadSamples } from './samples';
+import { Hint } from '../ui/components/hint';
+import { FORMAT_LIST } from '../io/formats';
 
 export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
@@ -150,7 +152,7 @@ export function ViewportHost() {
       {!error && empty && (
         <div className="vp-empty">
           <div>
-            <b>Drop STL or 3MF files here</b>or start with a sample
+            <b>Drop 3D or CAD files here<Hint label="Supported files">{FORMAT_LIST}</Hint></b>or start with a sample
             <div className="vp-empty-actions">
               <Button size="sm" onClick={() => void loadSamples('starter')}>Load sample build</Button>
               <Button size="sm" variant="outline" onClick={() => void loadSamples('issues', 'inspect')}>Samples with problems</Button>
