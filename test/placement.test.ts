@@ -47,3 +47,16 @@ describe('placement check', () => {
     expect(checkPlacement(items, 3, get).pairs.map((p) => p.kind)).toEqual(['spacing']);
   });
 });
+
+describe('placement check on a real part', () => {
+  it('measures stacked copies correctly (regression: BVH-vs-BVH distance was 0)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { importBuffer } = await import('../src/io/import');
+    const b = readFileSync('test/fixtures/Lever_arm.stl');
+    meshes.lever = importBuffer(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, 'Lever_arm.stl').parts[0].mesh;
+    const r = checkPlacement([{ id: 'a', meshId: 'lever', matrix: T(0) }, { id: 'b', meshId: 'lever', matrix: T(0, 0, 10) }], 3, get);
+    expect(r.pairs.map((p) => p.kind)).toEqual(['spacing']);
+    expect(r.pairs[0].distance).toBeCloseTo(2, 3);
+    expect(checkPlacement([{ id: 'a', meshId: 'lever', matrix: T(0) }, { id: 'b', meshId: 'lever', matrix: T(0, 0, 11) }], 3, get).pairs).toEqual([]);
+  });
+});

@@ -10,7 +10,7 @@ export const polymerPbf: TechnologyModule = {
   id: 'polymer-pbf',
   label: 'Polymer powder bed fusion',
   stages: ['machine', 'import', 'inspect', 'place', 'validate', 'export'],
-  placement: { mode: 'volume-3d', autoPlaceCommandId: 'instances.arrange', checkSpacing: true },
+  placement: { mode: 'volume-3d', autoPlaceCommandId: 'build.autoNest', checkSpacing: true },
   validators: [
     // every instance inside the build volume (needs a known volume)
     (build, machine, ctx) => {
@@ -23,7 +23,7 @@ export const polymerPbf: TechnologyModule = {
         if (!b || !outside(b, v)) continue;
         out.push({ id: `${i.id}:volume`, severity: 'error', kind: 'out-of-volume', instanceId: i.id, partId: i.partId,
           location: { point: [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2] },
-          message: 'Sticks out of the build volume. Move it inside or use Arrange on plate.', fixCommandId: 'instances.arrange' });
+          message: 'Sticks out of the build volume. Move it inside or run auto-nest.', fixCommandId: 'build.autoNest' });
       }
       return out;
     },

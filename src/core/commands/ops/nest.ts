@@ -1,0 +1,104 @@
+/**
+ * build.autoNest: packs every unlocked copy into the build volume (3D heightmap nest in a
+ * worker). Locked copies stay where they are and are packed around. The preview shows the
+ * best packing so far and keeps improving; Apply commits the one on screen.
+ */
+import type { Command, CommandContext, Id, PreviewHandle } from '../../model/types';
+import { edit } from '../../model/build';
+import { registerCommand } from '../registry';
+import { effectiveVolume } from '../../../machines';
+import { effectiveSpacing, placeSettings } from '../../place/settings';
+import { previewHost, setPreviewMessage } from '../preview';
+import type { AutoNestRequest } from '../../../geometry/worker';
+import type { AutoNestResult } from '../../../nesting/auto-nest';
+
+export interface NestParams { selectionOnly?: boolean }
+
+export type NestRunner = (req: AutoNestRequest, onImprove: (r: AutoNestResult) => void, signal?: AbortSignal) => Promise<AutoNestResult | undefined>;
+let runner: NestRunner = async (req, onImprove, signal) => {
+  const { geometryWorker, ensureInWorker } = await import('../../../geometry/client');
+  const { proxy } = await import('comlink');
+  await ensureInWorker(new Set([...req.groups.map((g) => g.meshId), ...req.fixed.map((f) => f.meshId)]));
+  const w = geometryWorker();
+  const stop = () => void w.cancelNest();
+  signal?.addEventListener('abort', stop);
+  try { return await w.autoNest(req, proxy(onImprove)); } finally { signal?.removeEventListener('abort', stop); }
+};
+/** Tests: run the nest without a worker. */
+export const setNestRunner = (r: NestRunner) => { runner = r; };
+
+const PREVIEW_BUDGET_MS = 30_000;
+const APPLY_BUDGET_MS = 8_000;
+
+function request(ctx: CommandContext, params: NestParams, budget: number): AutoNestRequest {
+  const b = ctx.build;
+  const v = effectiveVolume(ctx.machine, b.machineOverrides.buildVolume);
+  const spacing = effectiveSpacing(ctx.machine).value;
+  const { rotations, voxel } = placeSettings.getState();
+  const chosen = new Set(params.selectionOnly ? ctx.selection : Object.keys(b.instances));
+  const groups = new Map<string, AutoNestRequest['groups'][number]>();
+  const fixed: AutoNestRequest['fixed'] = [];
+  for (const inst of Object.values(b.instances)) {
+    const part = b.parts[inst.partId];
+    if (!part) continue;
+    if (inst.locked || !chosen.has(inst.id)) { fixed.push({ meshId: part.meshId, matrix: Array.from(inst.transform) }); continue; }
+    const linear = Array.from(inst.transform, (x, k) => (k >= 12 && k < 15 ? 0 : +x.toFixed(5)));
+    const key = `${part.meshId}|${linear.join(',')}`;
+    const det = linear[0] * (linear[5] * linear[10] - linear[9] * linear[6]) - linear[4] * (linear[1] * linear[10] - linear[9] * linear[2]) + linear[8] * (linear[1] * linear[6] - linear[5] * linear[2]);
+    const g = groups.get(key) ?? { meshId: part.meshId, linear, instanceIds: [], volume: Math.abs(det) * (part.analysis?.volume ?? 0) };
+    g.instanceIds.push(inst.id);
+    groups.set(key, g);
+  }
+  return {
+    groups: [...groups.values()],
+    fixed,
+    options: { volume: { x: v.size.x, y: v.size.y, z: v.size.z }, origin: [v.min[0], v.min[1]], spacing, wallMargin: spacing, rotations, voxel, timeBudgetMs: budget },
+  };
+}
+
+const describe = (r: AutoNestResult) =>
+  `${r.unplaced.length ? `${r.unplaced.length} ${r.unplaced.length === 1 ? 'copy does' : 'copies do'} not fit. ` : 'Everything fits. '}` +
+  `Build height ${r.buildHeight.toFixed(0)} mm, packing density ${(r.density * 100).toFixed(1)}%` +
+  `${r.pass < r.passes ? ` (pass ${r.pass} of ${r.passes}, still improving…)` : '.'}`;
+
+/** Best result per build, from the preview: Apply commits exactly what is on screen. */
+let shown: { build: unknown; key: string; result: AutoNestResult } | undefined;
+const settingsKey = (ctx: CommandContext, p: NestParams) => JSON.stringify([placeSettings.getState(), effectiveSpacing(ctx.machine), p.selectionOnly ? ctx.selection : null]);
+
+export const autoNest: Command<NestParams> = registerCommand<NestParams>({
+  id: 'build.autoNest',
+  label: 'Auto-nest',
+  stages: ['place'],
+  isAvailable: (ctx) => effectiveVolume(ctx.machine, ctx.build.machineOverrides.buildVolume).known && Object.values(ctx.build.instances).some((i) => !i.locked),
+  defaultParams: () => ({}),
+  async preview(ctx, params): Promise<PreviewHandle> {
+    const abort = new AbortController();
+    let undraw = () => {};
+    let first: (() => void) | undefined;
+    const firstResult = new Promise<void>((res) => { first = res; });
+    const key = settingsKey(ctx, params);
+    const done = runner(request(ctx, params, PREVIEW_BUDGET_MS), (r) => {
+      if (abort.signal.aborted) return;
+      shown = { build: ctx.build, key, result: r };
+      undraw();
+      undraw = previewHost().moveInstances(new Map(Object.entries(r.transforms)));
+      first?.();
+      setPreviewMessage(describe(r));
+    }, abort.signal).then((r) => { if (r && !abort.signal.aborted) setPreviewMessage(describe({ ...r, pass: r.passes })); first?.(); });
+    await Promise.race([firstResult, done]);
+    if (!shown || shown.build !== ctx.build) throw new Error('Nothing could be placed. Check the build volume and the spacing.');
+    return { dispose() { abort.abort(); undraw(); } };
+  },
+  async apply(ctx, params) {
+    let r = shown && shown.build === ctx.build && shown.key === settingsKey(ctx, params) ? shown.result : undefined;
+    if (!r) {
+      ctx.progress(0, 'Packing the build…');
+      r = await runner(request(ctx, params, APPLY_BUDGET_MS), (x) => ctx.progress(x.pass / x.passes, describe(x)), ctx.signal);
+    }
+    if (!r || ctx.signal.aborted) return [];
+    const t = r.transforms;
+    return edit(ctx.build, (d) => {
+      for (const [id, m] of Object.entries(t) as [Id, number[]][]) if (d.instances[id] && !d.instances[id].locked) d.instances[id].transform = new Float32Array(m);
+    });
+  },
+});

@@ -1,5 +1,5 @@
 import type { StageId } from '../core/model/types';
-import { useScene, run, select } from '../core/model/store';
+import { useScene, run, select, context } from '../core/model/store';
 import { MachinePanel } from './MachinePicker';
 import { ImportSection } from './ImportSection';
 import { InspectSection } from './InspectSection';
@@ -7,7 +7,10 @@ import { TransformSection } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
 import { Button } from '../ui/components/button';
 import { NumberField } from '../ui/components/number-field';
-import { usePlaceSettings, placeSettings, effectiveSpacing, DEFAULT_SPACING } from '../core/place/settings';
+import { usePlaceSettings, placeSettings, effectiveSpacing, DEFAULT_SPACING, type Rotations } from '../core/place/settings';
+import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
+import { startPreview } from '../core/commands/preview';
+import { getCommand } from '../core/commands/registry';
 import { useIssues } from '../core/issues/store';
 
 const EMPTY: Record<StageId, string> = {
@@ -43,6 +46,9 @@ function ArrangeSection() {
   usePlaceSettings((s) => s.spacing);
   const spacing = effectiveSpacing(machine);
   const checking = useIssues((s) => s.checkingPlacement);
+  const rotations = usePlaceSettings((s) => s.rotations);
+  const canNest = useScene((s) => !!getCommand('build.autoNest')?.isAvailable(context()));
+  const busy = useScene((s) => !!s.preview);
   const found = useIssues((s) => s.issues.filter((i) => i.kind === 'collision' || i.kind === 'spacing').length);
   if (!any) return null;
   return (
@@ -56,7 +62,18 @@ function ArrangeSection() {
       </div>
       {spacing.source === 'user' && <p className="muted">The machine profile has no spacing yet. {DEFAULT_SPACING} mm is a starting point; use your material's guidance.</p>}
       <p className="muted">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'problem' : 'problems'}, listed under Issues.` : 'No overlaps; every part keeps the minimum spacing.'}</p>
-      <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('instances.arrange')}>{n ? `Arrange ${n} selected on plate` : 'Arrange all on plate'}</Button></div>
+      <p className="muted">Auto-nest may turn parts:</p>
+      <ToggleGroup type="single" variant="outline" size="sm" aria-label="What auto-nest may do to orientation" value={rotations}
+        onValueChange={(v) => { if (v) placeSettings.setState({ rotations: v as Rotations }); }}>
+        <ToggleGroupItem value="all" title="Try all 12 axis-aligned orientations">Any</ToggleGroupItem>
+        <ToggleGroupItem value="z-only" title="Turn around Z only (0° and 90°)">Turn on Z</ToggleGroupItem>
+        <ToggleGroupItem value="none" title="Keep each part as it is">Keep</ToggleGroupItem>
+      </ToggleGroup>
+      <p className="muted">{canNest ? 'Auto-nest packs every unlocked copy into the build volume and keeps improving while you look at the preview.' : 'Set a build volume in the Machine stage to pack the build automatically.'}</p>
+      <div className="toolrow">
+        <Button size="sm" disabled={!canNest || busy} onClick={() => void startPreview('build.autoNest', n ? { selectionOnly: true } : {})}>{n ? `Auto-nest ${n} selected` : 'Auto-nest build'}</Button>
+        <Button variant="outline" size="sm" onClick={() => run('instances.arrange')}>{n ? `Arrange ${n} on plate` : 'Arrange on plate'}</Button>
+      </div>
     </section>
   );
 }

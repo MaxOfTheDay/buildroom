@@ -25,6 +25,8 @@ export function showIssue(issue: Issue) {
 /** Run an issue's fix: repair takes the part, placement fixes act on the selected instance. */
 export function fix(i: Issue) {
   if (i.fixCommandId === 'parts.repair') return run('parts.repair', { partIds: [i.partId!] });
+  // commands with a preview open it (preview before commit); the rest run directly
+  if (getCommand(i.fixCommandId!)?.preview) return startPreview(i.fixCommandId!, {});
   if (i.instanceId) select([i.instanceId]);
   return run(i.fixCommandId!);
 }

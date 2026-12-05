@@ -7,11 +7,21 @@ import { scene, context, run } from '../model/store';
 import { getCommand } from './registry';
 
 export interface MeshSwap { meshId: Id; highlight?: Uint32Array }
-export interface PreviewHost { swapMeshes(byPart: Map<Id, MeshSwap>): () => void }
+export interface PreviewHost {
+  swapMeshes(byPart: Map<Id, MeshSwap>): () => void;
+  /** Draw instances at other transforms (column-major) until the returned function is called. */
+  moveInstances(transforms: Map<Id, ArrayLike<number>>): () => void;
+}
 
 let host: PreviewHost | undefined;
 export const setPreviewHost = (h: PreviewHost | undefined) => { host = h; };
-export const previewHost = (): PreviewHost => host ?? { swapMeshes: () => () => {} };
+export const previewHost = (): PreviewHost => host ?? { swapMeshes: () => () => {}, moveInstances: () => () => {} };
+
+/** A running preview reports what it shows (e.g. the nest's current best). */
+export function setPreviewMessage(message: string) {
+  const p = scene.getState().preview;
+  if (p) scene.setState({ preview: { ...p, message } });
+}
 
 let active: { commandId: string; params: unknown; handle?: PreviewHandle } | undefined;
 
@@ -26,7 +36,7 @@ export async function startPreview(commandId: string, params: unknown) {
     const h = await cmd.preview(context(), params);
     if (active !== me) { h.dispose(); return; }
     me.handle = h;
-    scene.setState({ preview: { commandId, label: cmd.label, loading: false } });
+    scene.setState({ preview: { commandId, label: cmd.label, loading: false, message: scene.getState().preview?.message } });
   } catch (e) {
     if (active === me) { active = undefined; scene.setState({ preview: undefined, error: `${cmd.label} preview failed: ${e instanceof Error ? e.message : String(e)}` }); }
   }

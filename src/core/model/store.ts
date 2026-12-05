@@ -19,7 +19,7 @@ export interface SceneState {
   jobs: Job[];
   error?: string;
   /** A command preview on screen, waiting for Apply or Cancel. */
-  preview?: { commandId: string; label: string; loading: boolean };
+  preview?: { commandId: string; label: string; loading: boolean; message?: string };
 }
 
 const history = new History();
