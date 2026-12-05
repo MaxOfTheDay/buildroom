@@ -1,0 +1,42 @@
+import { createStore } from 'zustand/vanilla';
+import { useStore } from 'zustand';
+import type { SectionAxis, SectionSpec } from '../viewport/section';
+
+/** Section view state: view only, never part of the build or its history. */
+export interface SectionState extends SectionSpec { open: boolean }
+
+const plane = (on: boolean) => ({ on, pos: 0, flip: false });
+export const sectionStore = createStore<SectionState>()(() => ({ open: false, mode: 'cut', thickness: 2, axes: { x: plane(false), y: plane(false), z: plane(true) } }));
+export const useSection = <T,>(pick: (s: SectionState) => T) => useStore(sectionStore, pick);
+
+/**
+ * Turn the section on or off. On opens with the planes through the middle of the parts (`centre`), so the
+ * first view cuts the build in half horizontally: the cut people want most often.
+ */
+export function toggleSection(centre?: [number, number, number]) {
+  const s = sectionStore.getState();
+  if (s.open) { sectionStore.setState({ open: false }); return; }
+  const axes = { ...s.axes };
+  if (centre) (['x', 'y', 'z'] as const).forEach((a, k) => { axes[a] = { ...axes[a], pos: Math.round(centre[k] * 10) / 10 }; });
+  if (!(['x', 'y', 'z'] as const).some((a) => axes[a].on)) axes.z = { ...axes.z, on: true };
+  sectionStore.setState({ open: true, axes });
+}
+/** Change one plane. A slice is one band, so in slice mode turning an axis on turns the others off. */
+export const setPlane = (a: SectionAxis, p: Partial<SectionSpec['axes'][SectionAxis]>) =>
+  sectionStore.setState((s) => {
+    const axes = { ...s.axes, [a]: { ...s.axes[a], ...p } };
+    if (s.mode === 'slice' && p.on) for (const o of AXES) if (o !== a) axes[o] = { ...axes[o], on: false };
+    return { axes };
+  });
+
+/** Cut away (any planes, a corner when several) or slice (one band: keeps the first active axis, Z first). */
+export function setSectionMode(mode: SectionSpec['mode']) {
+  sectionStore.setState((s) => {
+    if (mode === 'cut') return { mode };
+    const keep = (['z', 'y', 'x'] as const).find((a) => s.axes[a].on) ?? 'z';
+    const axes = { ...s.axes };
+    for (const o of AXES) axes[o] = { ...axes[o], on: o === keep };
+    return { mode, axes };
+  });
+}
+const AXES: SectionAxis[] = ['x', 'y', 'z'];

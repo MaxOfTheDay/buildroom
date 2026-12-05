@@ -181,7 +181,7 @@ export class Interaction {
     // what is drawn is what is picked: instances are tested against their current LOD level
     const hits = this.raycaster.intersectObjects(this.vp.parts.root.children, false);
     for (const h of hits) {
-      if (h.instanceId === undefined) continue;
+      if (h.instanceId === undefined || this.vp.parts.isClipped(h.point)) continue;
       const id = this.vp.parts.idFor(h.object, h.instanceId);
       if (id) return id;
     }
