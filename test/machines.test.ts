@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import '../src/core/commands';
-import { MACHINES, effectiveVolume, getMachine } from '../src/machines';
+import { DEFAULT_MACHINE_ID, MACHINES, effectiveVolume, getMachine, machinesByVendor, outsideVolume } from '../src/machines';
 import { parseMachineProfile } from '../src/machines/schema';
 import { scene, run, undo, resetScene } from '../src/core/model/store';
 
@@ -16,17 +16,53 @@ describe('machine profiles', () => {
       if (m.verified) expect(m.source).toBeTruthy();
     }
   });
-  it('ships exactly the M1 profiles, unverified', () => {
-    expect(MACHINES.map((m) => m.id).sort()).toEqual(['eos-p396', 'generic-sls']);
+  it('ships generic SLS plus one profile per row of the research table, all unverified', () => {
+    const rows = readFileSync('docs/research/sls-build-volumes.csv', 'utf8').trim().split('\n').length - 1;
+    expect(MACHINES.length).toBe(rows + 1);
+    expect(MACHINES[0].id).toBe('generic-sls');
     for (const m of MACHINES) expect(m.verified).toBe(false);
   });
+  it('every known build volume names its source URL and status; generic stays unknown', () => {
+    for (const m of MACHINES) {
+      if (m.id === 'generic-sls') { expect(m.buildVolume).toEqual({ x: 0, y: 0, z: 0 }); continue; }
+      expect(m.source).toMatch(/^https:\/\//);
+      expect(['manufacturer', 'unconfirmed']).toContain(m.sourceStatus);
+      // nothing beyond the researched build volume is filled in
+      expect(m.defaults).toEqual({ minSpacing: 0, layerThickness: 0 });
+      expect(m.materials).toEqual([]);
+    }
+    const unconfirmed = MACHINES.filter((m) => m.sourceStatus === 'unconfirmed').map((m) => m.id).sort();
+    expect(unconfirmed).toEqual(['hp-jet-fusion-4200', 'prodways-promaker-p1000', 'prodways-promaker-p1000-x', 'prodways-promaker-p2000-ht', 'sintratec-s3-mcu-220', 'sintratec-s3-s2-mcu-160']);
+  });
+  it('the default machine has a manufacturer build volume', () => {
+    const m = getMachine(DEFAULT_MACHINE_ID);
+    expect(m.buildVolume).toEqual({ x: 340, y: 340, z: 600 });
+    expect(m.sourceStatus).toBe('manufacturer');
+    expect(effectiveVolume(m).known).toBe(true);
+  });
+  it('groups machines by vendor for the picker', () => {
+    const g = machinesByVendor();
+    expect(g[0].vendor).toBe('Generic');
+    expect(new Set(g.map((x) => x.vendor)).size).toBe(g.length);
+    expect(g.reduce((n, x) => n + x.machines.length, 0)).toBe(MACHINES.length);
+  });
+  it('checks a cylindrical chamber by radius and arranges inside it', () => {
+    const v = effectiveVolume(getMachine('sintratec-s3-mcu-220'));
+    expect(v.shape).toBe('cylinder');
+    expect(v).toMatchObject({ min: [-110, -110, 0], max: [110, 110, 400] });
+    const box = (h: number) => ({ min: [-h, -h, 0] as [number, number, number], max: [h, h, 10] as [number, number, number] });
+    expect(outsideVolume(box(70), v)).toBe(false); // corner at 99 mm from the axis
+    expect(outsideVolume(box(100), v)).toBe(true); // corner at 141 mm: inside the bounding box, outside the cylinder
+    expect(v.plate.max[0]).toBeCloseTo(110 / Math.SQRT2);
+    expect(outsideVolume(box(100), effectiveVolume(getMachine('eos-p396')))).toBe(false);
+  });
   it('rejects verified without a source and unknown keys', () => {
-    const base = JSON.parse(readFileSync('src/machines/profiles/eos-p396.json', 'utf8'));
+    const base = JSON.parse(readFileSync('src/machines/profiles/generic-sls.json', 'utf8'));
     expect(() => parseMachineProfile({ ...base, verified: true })).toThrow();
     expect(() => parseMachineProfile({ ...base, speed: 3 })).toThrow();
   });
   it('treats 0 as unknown and uses a user-entered volume only then', () => {
-    const m = getMachine('eos-p396');
+    const m = getMachine('generic-sls');
     expect(effectiveVolume(m).known).toBe(false);
     const v = effectiveVolume(m, { x: 100, y: 200, z: 300 });
     expect(v).toMatchObject({ known: true, userEntered: true, min: [-50, -100, 0], max: [50, 100, 300] });
@@ -37,6 +73,7 @@ describe('machine profiles', () => {
 
 describe('machine commands', () => {
   it('changes machine with undo, and the override goes with it', async () => {
+    await run('machine.select', { machineId: 'generic-sls' });
     await run('machine.setBuildVolume', { x: 300, y: 300, z: 400 });
     expect(scene.getState().build.machineOverrides.buildVolume).toEqual({ x: 300, y: 300, z: 400 });
     await run('machine.select', { machineId: 'eos-p396' });
@@ -47,6 +84,7 @@ describe('machine commands', () => {
     expect(scene.getState().build.machineOverrides.buildVolume).toEqual({ x: 300, y: 300, z: 400 });
   });
   it('refuses a zero dimension', async () => {
+    await run('machine.select', { machineId: 'generic-sls' });
     expect(await run('machine.setBuildVolume', { x: 0, y: 300, z: 400 })).toBe(false);
     expect(scene.getState().error).toMatch(/above 0/);
   });

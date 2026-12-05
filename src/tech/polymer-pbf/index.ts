@@ -3,8 +3,8 @@
  * Machine numbers come from the profile; nothing here invents them.
  */
 import type { Issue, TechnologyModule } from '../../core/model/types';
-import { instanceBounds, outside, unionBox } from '../../core/model/bounds';
-import { effectiveVolume } from '../../machines';
+import { instanceBounds, unionBox } from '../../core/model/bounds';
+import { effectiveVolume, outsideVolume } from '../../machines';
 
 export const polymerPbf: TechnologyModule = {
   id: 'polymer-pbf',
@@ -20,7 +20,7 @@ export const polymerPbf: TechnologyModule = {
       for (const i of Object.values(build.instances)) {
         const part = build.parts[i.partId];
         const b = part && instanceBounds(ctx.info(part.meshId), i.transform);
-        if (!b || !outside(b, v)) continue;
+        if (!b || !outsideVolume(b, v)) continue;
         out.push({ id: `${i.id}:volume`, severity: 'error', kind: 'out-of-volume', instanceId: i.id, partId: i.partId,
           location: { point: [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2] },
           message: 'Sticks out of the build volume. Move it inside or use Arrange on plate.', fixCommandId: 'instances.arrange' });
@@ -38,7 +38,8 @@ export const polymerPbf: TechnologyModule = {
       { id: 'instances', label: 'Parts', value: boxes.length, unit: '' },
       { id: 'height', label: 'Build height', value: height, unit: 'mm', digits: 0 },
     ];
-    if (v.known && height > 0) metrics.push({ id: 'density', label: 'Packing density', value: (100 * partVolume) / (v.size.x * v.size.y * height), unit: '%', digits: 1 });
+    const plateArea = v.shape === 'cylinder' ? Math.PI * (v.size.x / 2) ** 2 : v.size.x * v.size.y;
+    if (v.known && height > 0) metrics.push({ id: 'density', label: 'Packing density', value: (100 * partVolume) / (plateArea * height), unit: '%', digits: 1 });
     return metrics;
   },
 };

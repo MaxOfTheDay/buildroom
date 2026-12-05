@@ -61,7 +61,7 @@ const boxesOf = (ctx: Parameters<Command['isAvailable']>[0], ids: Id[]) => ids.m
 
 function plateArea(ctx: Parameters<Command['isAvailable']>[0]): Box {
   const v = effectiveVolume(ctx.machine, ctx.build.machineOverrides.buildVolume);
-  return v.known ? { min: v.min, max: v.max } : { min: [-200, -200, 0], max: [200, 200, 0] };
+  return v.known ? v.plate : { min: [-200, -200, 0], max: [200, 200, 0] };
 }
 
 export const duplicateInstances: Command<void> = registerCommand<void>({

@@ -1,0 +1,29 @@
+{
+  "id": "sintratec-s3-s2-mcu-160",
+  "vendor": "Sintratec",
+  "model": "S3 / S2 (MCU 160)",
+  "technology": "polymer-pbf",
+  "process": "SLS (fiber laser)",
+  "buildVolume": {
+    "x": 160,
+    "y": 160,
+    "z": 400
+  },
+  "buildVolumeShape": "cylinder",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.3dees.cz/images/printers/sintratec/sintratec-S2/SINTRATEC_AMP_Datasheet.pdf",
+  "sourceLabel": "Sintratec datasheet, reseller-hosted",
+  "sourceStatus": "unconfirmed",
+  "note": "Cylinder Ø160 × 400"
+}

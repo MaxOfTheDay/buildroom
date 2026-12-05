@@ -46,10 +46,12 @@
 .xyz { display: grid; grid-template-columns: 56px repeat(3, minmax(0, 1fr)); gap: 6px; align-items: center; font-size: 13px; }
 .xyz span { font-size: 12px; color: var(--muted); }
 .toolrow { display: flex; flex-wrap: wrap; gap: 6px; }
-.machine-list { display: flex; flex-direction: column; gap: 8px; }
-.machine-card { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
+.machine-group + .machine-group { margin-top: 12px; }
+.machine-group h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.machine-list { display: flex; flex-direction: column; gap: 6px; }
+.machine-card { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
 .machine-card[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
-.machine-card span { font-size: 12px; color: var(--muted); }
+.machine-card > span { font-size: 12px; color: var(--muted); }
 .partlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 13px; }
 .partlist li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line-soft); }
 .partlist li:first-child { border-top: 0; }

@@ -1,0 +1,28 @@
+{
+  "id": "eos-helior",
+  "vendor": "EOS",
+  "model": "HELIOR",
+  "technology": "polymer-pbf",
+  "process": "SLS (3 × CO₂ laser)",
+  "buildVolume": {
+    "x": 700,
+    "y": 380,
+    "z": 580
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.eos.info/polymer-solutions/polymer-printers/eos-helior",
+  "sourceLabel": "eos.info product page",
+  "sourceStatus": "manufacturer"
+}

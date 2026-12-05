@@ -10,7 +10,9 @@ export const machineProfileSchema = z.object({
   vendor: z.string().min(1),
   model: z.string().min(1),
   technology: z.enum(['polymer-pbf', 'metal-pbf', 'vpp', 'mex']),
+  process: z.string().optional(),
   buildVolume: z.object({ x: nonNeg, y: nonNeg, z: nonNeg }),
+  buildVolumeShape: z.enum(['box', 'cylinder']).optional(),
   origin: z.enum(['center-bottom', 'corner-bottom']),
   keepOut: z.array(z.object({ min: vec3, max: vec3 })),
   defaults: z.object({ minSpacing: nonNeg, layerThickness: nonNeg }),
@@ -18,7 +20,13 @@ export const machineProfileSchema = z.object({
   outputs: z.array(z.string()),
   verified: z.boolean(),
   source: z.string().optional(),
-}).strict().refine((m) => !m.verified || !!m.source, { message: 'A verified profile must name its datasheet source' });
+  sourceLabel: z.string().optional(),
+  sourceStatus: z.enum(['manufacturer', 'unconfirmed']).optional(),
+  note: z.string().optional(),
+}).strict()
+  .refine((m) => m.buildVolumeShape !== 'cylinder' || m.buildVolume.x === m.buildVolume.y, { message: 'A cylindrical build volume has x = y = diameter' })
+  .refine((m) => !(m.buildVolume.x > 0 && m.buildVolume.y > 0 && m.buildVolume.z > 0) || (!!m.source && !!m.sourceStatus), { message: 'A known build volume must name its source and whether the manufacturer confirms it' })
+  .refine((m) => !m.verified || !!m.source, { message: 'A verified profile must name its datasheet source' });
 
 export function parseMachineProfile(json: unknown): MachineProfile {
   return machineProfileSchema.parse(json) as MachineProfile;

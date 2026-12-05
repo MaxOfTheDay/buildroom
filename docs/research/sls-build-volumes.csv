@@ -1,0 +1,37 @@
+manufacturer,model,technology,x_mm,y_mm,z_mm,shape,status,source_label,note,source_url
+EOS,FORMIGA P 110 Velocis,SLS (CO₂ laser),200,250,330,box,manufacturer,eos.info datasheet,,https://www.eos.info/polymer-solutions/polymer-printers/data-sheets/sds-formiga-p-110-velocis
+EOS,FORMIGA P 110 FDR,"FDR (CO laser, fine detail)",200,250,330,box,manufacturer,eos.info datasheet,,https://www.eos.info/polymer-solutions/polymer-printers/data-sheets/sds-formiga-p-110-fdr
+EOS,EOS P 396,SLS (CO₂ laser),340,340,600,box,manufacturer,eos.info datasheet,Legacy; current M1 profile,https://www.eos.info/polymer-solutions/polymer-printers/data-sheets/sds-eos-p-396
+EOS,EOS P3 NEXT,SLS (CO₂ laser),340,340,600,box,manufacturer,eos.info product page,,https://www.eos.info/polymer-solutions/polymer-printers/eos-p3-next
+EOS,EOS P 500,SLS (2 × CO₂ laser),500,330,400,box,manufacturer,eos.info datasheet,,https://www.eos.info/polymer-solutions/polymer-printers/data-sheets/sds-eos-p-500
+EOS,EOS P 770,SLS (2 × CO₂ laser),700,380,580,box,manufacturer,eos.info datasheet,For PA 2200; depends on material,https://www.eos.info/polymer-solutions/polymer-printers/data-sheets/sds-eos-p-770
+EOS,EOS HELIOR,SLS (3 × CO₂ laser),700,380,580,box,manufacturer,eos.info product page,,https://www.eos.info/polymer-solutions/polymer-printers/eos-helior
+Formlabs,Fuse 1,SLS (10 W fiber laser),165,165,300,box,manufacturer,formlabs.com tech specs,,https://formlabs.com/3d-printers/fuse-1/tech-specs/
+Formlabs,Fuse 1+ 30W,SLS (30 W fiber laser),165,165,300,box,manufacturer,formlabs.com tech specs,,https://formlabs.com/3d-printers/fuse-1/tech-specs/
+Formlabs,Fuse X1,SLS (120 W fiber laser),330,330,565,box,manufacturer,formlabs.com tech specs,,https://formlabs.com/3d-printers/fuse-1/tech-specs/
+HP,Jet Fusion 5600,Multi Jet Fusion,380,284,380,box,manufacturer,hp.com compare page,,https://www.hp.com/us-en/printers/3d-printers/products.html
+HP,Jet Fusion 5420W,Multi Jet Fusion,380,284,380,box,manufacturer,hp.com compare page,Listed as 5400,https://www.hp.com/us-en/printers/3d-printers/products.html
+HP,Jet Fusion 5200,Multi Jet Fusion,380,284,380,box,manufacturer,hp.com compare page,,https://www.hp.com/us-en/printers/3d-printers/products.html
+HP,Jet Fusion 5000,Multi Jet Fusion,380,284,250,box,manufacturer,hp.com compare page,,https://www.hp.com/us-en/printers/3d-printers/products.html
+HP,MJF 1200,Multi Jet Fusion,320,165,230,box,manufacturer,hp.com compare page,,https://www.hp.com/us-en/printers/3d-printers/products.html
+HP,Jet Fusion 4200,Multi Jet Fusion,380,284,380,box,unconfirmed,used-machine listing,Not on HP's current page,https://www.machineseeker.ie/hp-jet+fusion+3d+4200/i-22461527
+Farsoon,Flight HT1002P-CAMS,SLS (fiber lasers),1000,500,650,box,manufacturer,farsoon-gl.com launch news,Nov 2026 launch,https://www.farsoon-gl.com/news/farsoon-unveils-flight-ht1002p-for-industrial-polymer-production/
+Farsoon,Flight HT1001P-CAMS,SLS (4 × fiber laser),1000,500,450,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/flight-ht1001p/
+Farsoon,HT1001P-2-CAMS,SLS (2 × CO₂ laser),1000,500,450,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/ht1001p/
+Farsoon,Flight HT601P-4-CAMS,SLS (4 × fiber laser),600,600,600,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/flight-ht601p-4/
+Farsoon,Flight 403P series,SLS (fiber laser),400,400,540,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/flight-403p-series/
+Farsoon,Flight 403P-2 series,SLS (2 × fiber laser),400,400,540,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/flight-403p-2-dual-laser-series/
+Farsoon,403P series,SLS (CO₂ laser),400,400,540,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/403p-series/
+Farsoon,Flight 252P series,SLS (fiber laser),250,250,320,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/flight-252p-series/
+Farsoon,252P series,SLS (CO₂ laser),250,250,320,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/252p-series/
+3D Systems,SLS 380,SLS (CO₂ laser),381,330,460,box,manufacturer,3dsystems.com product page,Max envelope,https://www.3dsystems.com/3d-printers/sls-380
+3D Systems,ProX SLS 6100,SLS (CO₂ laser),381,330,460,box,manufacturer,3D Systems spec sheet (2018),Legacy,https://it.3dsystems.com/sites/default/files/2018-04/3d-systems-SLS-printers-tech-specs-usen-2018-04-24-web.pdf
+3D Systems,sPro 60 HD-HS,SLS (CO₂ laser),381,330,460,box,manufacturer,3D Systems spec sheet (2018),Legacy,https://it.3dsystems.com/sites/default/files/2018-04/3d-systems-SLS-printers-tech-specs-usen-2018-04-24-web.pdf
+3D Systems,sPro 140,SLS (CO₂ laser),550,550,460,box,manufacturer,3D Systems spec sheet (2018),Legacy,https://it.3dsystems.com/sites/default/files/2018-04/3d-systems-SLS-printers-tech-specs-usen-2018-04-24-web.pdf
+3D Systems,sPro 230,SLS (CO₂ laser),550,550,750,box,manufacturer,3D Systems spec sheet (2018),Legacy,https://it.3dsystems.com/sites/default/files/2018-04/3d-systems-SLS-printers-tech-specs-usen-2018-04-24-web.pdf
+Sinterit,Lisa X,SLS (compact),130,180,330,box,manufacturer,sinterit.com printer overview,See notes,https://sinterit.com/3dprinters/
+Prodways,ProMaker P1000 X,SLS (CO₂ laser),300,300,360,box,unconfirmed,Aniwaa listing,,https://www.aniwaa.com/product/3d-printers/prodways-promaker-p1000-x/
+Prodways,ProMaker P1000,SLS (CO₂ laser),300,300,300,box,unconfirmed,3D Printing Industry,,https://3dprintingindustry.com/news/prodways-unveils-new-promaker-p1000-x-sls-3d-printer-and-materials-156008/
+Prodways,ProMaker P2000 HT,SLS (CO₂ laser),250,250,320,box,unconfirmed,DirectIndustry listing,Single source,https://www.directindustry.com/prod/prodways-tech/product-123917-1957333.html
+Sintratec,S3 (MCU 220),SLS (fiber laser),220,220,400,cylinder,unconfirmed,reseller (Dynagraph),Cylinder Ø220 × 400,https://www.dynagraph.net/sintratec-3d
+Sintratec,S3 / S2 (MCU 160),SLS (fiber laser),160,160,400,cylinder,unconfirmed,"Sintratec datasheet, reseller-hosted",Cylinder Ø160 × 400,https://www.3dees.cz/images/printers/sintratec/sintratec-S2/SINTRATEC_AMP_Datasheet.pdf
