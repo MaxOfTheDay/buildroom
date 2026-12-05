@@ -12,5 +12,10 @@ export default async function (page: Page) {
   await dl.saveAs(path);
   const buf = await readFile(path);
   const m = read3mf(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
-  return { file: dl.suggestedFilename(), bytes: buf.length, objects: m.objects.length, items: m.items.length, instances: await br(`Object.keys(window.__buildroom.scene.getState().build.instances).length`) };
+  const names: string[] = [];
+  page.on('download', (d) => names.push(d.suggestedFilename()));
+  await page.getByRole('button', { name: 'Download all' }).click();
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: '/tmp/m4-export-all.png' });
+  return { all: names, file: dl.suggestedFilename(), bytes: buf.length, objects: m.objects.length, items: m.items.length, instances: await br(`Object.keys(window.__buildroom.scene.getState().build.instances).length`) };
 }

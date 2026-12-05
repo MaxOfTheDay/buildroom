@@ -9,6 +9,8 @@ import { Checkbox } from '../ui/components/checkbox';
 import { Label } from '../ui/components/label';
 import { IssueNote } from '../ui/components/severity';
 import { useRelease } from './ValidateSection';
+import { useBuildMetrics } from './BuildMetrics';
+import { useIssues } from '../core/issues/store';
 
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -23,6 +25,8 @@ export function ExportSection() {
   const build = useScene((s) => s.build);
   const machine = useScene((s) => s.machine);
   const release = useRelease();
+  const metrics = useBuildMetrics();
+  const issues = useIssues((s) => s.issues);
   const [override, setOverride] = useState(false);
   const [busy, setBusy] = useState<string | undefined>();
   const [done, setDone] = useState<string[]>([]);
@@ -35,7 +39,7 @@ export function ExportSection() {
     for (const a of list) {
       setBusy(a.id);
       try {
-        const files = await a.export(build, { machine, signal: new AbortController().signal, progress: () => {}, info: (id) => meshes.info(id) });
+        const files = await a.export(build, { machine, signal: new AbortController().signal, progress: () => {}, info: (id) => meshes.info(id), issues, metrics });
         for (const f of files) download(f.blob, f.fileName);
         setDone((d) => [...d, ...files.map((f) => f.fileName)]);
       } catch (e) {

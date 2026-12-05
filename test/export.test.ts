@@ -10,7 +10,7 @@ const meshOf = (id: string) => { const b = meshes.buffers(id); return b && { pos
 setThreeMfWriter(async (req) => build3mf(req, meshOf));
 beforeEach(resetScene);
 const st = () => scene.getState();
-const ctx = () => ({ machine: st().machine, signal: new AbortController().signal, progress: () => {}, info: (id: string) => meshes.info(id) });
+const ctx = () => ({ machine: st().machine, signal: new AbortController().signal, progress: () => {}, info: (id: string) => meshes.info(id), issues: [], metrics: [] });
 
 describe('3MF build export', () => {
   it('escapes names', async () => {
@@ -36,3 +36,25 @@ describe('3MF build export', () => {
     expect(got).toEqual(want);
   });
 });
+
+describe('job summary', () => {
+  it('lists parts with quantities, escapes names and quotes CSV cells', async () => {
+    const { jobSummary, jobCsv, partRows } = await import('../src/io/adapters/job-summary');
+    await run('machine.select', { machineId: 'eos-p396' });
+    await run('machine.setBuildVolume', { x: 300, y: 300, z: 300 });
+    await run('debug.addTestBox', { at: [0, 0, 0] });
+    const pid = Object.keys(st().build.parts)[0];
+    await run('parts.setQuantity', { partId: pid, quantity: 4 });
+    scene.setState({ build: { ...st().build, parts: { ...st().build.parts, [pid]: { ...st().build.parts[pid], name: 'Box <a>, "v2"' } } } });
+    const issues = [{ id: 'x', severity: 'warning' as const, kind: 'spacing', partId: pid, message: 'Too close & tight' }];
+    const files = await jobSummary.export(st().build, { ...ctx(), issues, metrics: [{ id: 'height', label: 'Build height', value: 20, unit: 'mm' }] });
+    expect(files.map((f) => f.fileName)).toEqual(['build-job.html', 'build-parts.csv']);
+    const html = await files[0].blob.text();
+    expect(html).toContain('Box &lt;a&gt;, &quot;v2&quot;');
+    expect(html).toContain('Too close &amp; tight');
+    expect(html).toContain('Build height');
+    const csv = jobCsv(partRows(st().build, { ...ctx(), issues }));
+    expect(csv.split('\r\n')[1]).toMatch(/^"Box <a>, ""v2""",.*,4,/);
+  });
+});
+

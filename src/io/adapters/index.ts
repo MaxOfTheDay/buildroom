@@ -1,6 +1,10 @@
 /** Output adapters, by id. The machine profile lists which ones apply (`outputs`). */
 import type { Build, ExportContext, OutputAdapter } from '../../core/model/types';
 import type { Build3mfRequest } from './threemf';
+import { safeFileName } from './names';
+import { jobSummary } from './job-summary';
+
+export { safeFileName };
 
 type ThreeMfWriter = (req: Build3mfRequest) => Promise<Uint8Array>;
 let writer: ThreeMfWriter = async (req) => {
@@ -11,7 +15,6 @@ let writer: ThreeMfWriter = async (req) => {
 /** Tests: write without a worker. */
 export const setThreeMfWriter = (w: ThreeMfWriter) => { writer = w; };
 
-export const safeFileName = (s: string) => s.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'build';
 
 export function threeMfRequest(build: Readonly<Build>, ctx: Pick<ExportContext, 'machine'>, title: string): Build3mfRequest {
   const used = Object.values(build.parts).filter((p) => Object.values(build.instances).some((i) => i.partId === p.id));
@@ -36,7 +39,7 @@ export const threeMfBuild: OutputAdapter = {
   },
 };
 
-const ADAPTERS: OutputAdapter[] = [threeMfBuild];
+const ADAPTERS: OutputAdapter[] = [threeMfBuild, jobSummary];
 export const registerAdapter = (a: OutputAdapter) => { if (!ADAPTERS.some((x) => x.id === a.id)) ADAPTERS.push(a); };
 export const getAdapter = (id: string) => ADAPTERS.find((a) => a.id === id);
 /** Adapters the machine offers for this build's technology, in the profile's order. */

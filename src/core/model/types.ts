@@ -194,6 +194,10 @@ export interface ExportContext {
   signal: AbortSignal;
   progress(fraction: number, message?: string): void;
   info(meshId: Id): MeshInfo | undefined;
+  /** open issues at export time (the job summary lists them) */
+  issues: Issue[];
+  /** technology metrics at export time */
+  metrics: BuildMetric[];
 }
 export interface OutputAdapter {
   id: string;                        // '3mf-build', 'job-summary', later 'eos-native', ...
