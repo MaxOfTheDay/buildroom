@@ -6,6 +6,7 @@
  * thread receives its own copies for the GPU, transferred, never structured-cloned.
  */
 import { expose, transfer, proxy, wrap, type Remote } from 'comlink';
+import { positionTexels, indexTexels, HEAT_MAX_TRIANGLES } from './heat-textures';
 import { forgetMesh, newWorkerMeshId } from './mesh-resources';
 import type { ThicknessWorkerApi } from './thickness-worker';
 
@@ -150,13 +151,12 @@ const api = {
     await Promise.all(jobs);
     return true;
   },
-  /** Triangle soup copy of a stored mesh (9 floats per triangle) for per-triangle colouring. */
-  expand(meshId: string): Float32Array | undefined {
+  /** Heatmap textures of a stored mesh (vertex positions and corner indices, padded to whole rows); see heat-textures.ts. */
+  heatTextures(meshId: string): { positions: Float32Array; indices: Uint32Array } | undefined {
     const m = store.get(meshId);
-    if (!m) return undefined;
-    const out = new Float32Array(m.indices.length * 3);
-    for (let i = 0; i < m.indices.length; i++) { const v = m.indices[i] * 3; out[i * 3] = m.positions[v]; out[i * 3 + 1] = m.positions[v + 1]; out[i * 3 + 2] = m.positions[v + 2]; }
-    return transfer(out, [out.buffer]);
+    if (!m || m.indices.length / 3 > HEAT_MAX_TRIANGLES) return undefined;
+    const r = { positions: positionTexels(m.positions), indices: indexTexels(m.indices) };
+    return transfer(r, [r.positions.buffer as ArrayBuffer, r.indices.buffer as ArrayBuffer]);
   },
   /** Take a copy of a mesh made on the main thread (test boxes), so worker queries can use it. */
   adopt(meshId: string, positions: Float32Array, indices: Uint32Array) { if (!store.has(meshId)) store.set(meshId, { positions, indices }); },
