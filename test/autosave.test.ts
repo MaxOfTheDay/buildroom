@@ -75,7 +75,7 @@ describe('autosave and restore', () => {
     expect(Object.keys(st().build.instances).sort()).toEqual(Object.keys(saved.instances).sort());
     for (const [id, i] of Object.entries(saved.instances)) expect(Array.from(st().build.instances[id].transform)).toEqual(Array.from(i.transform));
     expect(st().canUndo).toBe(false);
-    expect(st().result?.text).toMatch(/^Restored Night shift \(3 copies\)/);
+    expect(st().result?.text).toMatch(/^Restored Night shift, saved /);
     expect(st().result?.action?.label).toBe('Start new');
 
     // Start new: an empty build, undoable, and autosaved too

@@ -56,8 +56,7 @@ export async function restore(backend: AutosaveBackend): Promise<boolean> {
   for (const m of r.meshes) meshes.add(m.meshId, m.positions, m.lods, m.bounds);
   const { build, lost } = restoredBuild(r.saved, new Set(r.meshes.map((m) => m.meshId)));
   loadBuild(build);
-  const copies = Object.keys(build.instances).length;
-  announce(`Restored ${build.name} (${copies} ${copies === 1 ? 'copy' : 'copies'}), saved ${timeOf(r.saved.savedAt)}${lost ? `. ${lost} part${lost === 1 ? '' : 's'} could not be restored` : ''}`,
+  announce(`Restored ${build.name}, saved ${timeOf(r.saved.savedAt)}${lost ? `. ${lost} part${lost === 1 ? '' : 's'} could not be restored` : ''}`,
     { action: { label: 'Start new', run: () => void run('build.new') } });
   return true;
 }

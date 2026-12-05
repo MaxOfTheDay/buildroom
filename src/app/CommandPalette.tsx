@@ -131,6 +131,7 @@ export function CommandPalette() {
         )}
         <CommandGroup heading="Build file">
           <CommandItem value="Save build" keywords={['save', 'download', 'project', 'file', 'keep']} onSelect={choose(saveBuild)}>Save build<CommandShortcut>{formatShortcut('Mod+S')}</CommandShortcut></CommandItem>
+          <CommandItem value="Save build as" keywords={['save', 'copy', 'project', 'file']} onSelect={choose(() => saveBuild({ as: true }))}>Save build as…</CommandItem>
           <CommandItem value="Open build" keywords={['open', 'load', 'project', 'file', 'saved']} onSelect={choose(pickProject)}>Open build…</CommandItem>
         </CommandGroup>
         <CommandGroup heading="Add">
