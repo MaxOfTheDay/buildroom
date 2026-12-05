@@ -13,6 +13,7 @@ import { startPreview } from '../core/commands/preview';
 import { getCommand } from '../core/commands/registry';
 import { useIssues } from '../core/issues/store';
 import { BuildSection } from './CrossSectionChart';
+import { ValidateSection } from './ValidateSection';
 
 const EMPTY: Record<StageId, string> = {
   machine: 'Pick the machine you are preparing this build for.',
@@ -20,7 +21,7 @@ const EMPTY: Record<StageId, string> = {
   inspect: 'Select a part to see its size and mesh checks.',
   support: 'Supports are not needed for this technology.',
   place: 'Import parts first, then set how many copies of each you need.',
-  validate: 'Validation checks arrive in a later milestone.',
+  validate: 'Import parts and the pre-flight checks run on their own.',
   export: '3MF export arrives in a later milestone.',
 };
 
@@ -34,6 +35,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
         <TransformSection />
         {stage === 'place' && <ArrangeSection />}
         {stage === 'place' && <BuildSection />}
+        {stage === 'validate' && <ValidateSection />}
         <PartsSection empty={EMPTY[stage]} stage={stage} />
       </>}
       <HistorySection />

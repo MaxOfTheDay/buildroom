@@ -4,10 +4,13 @@ import { Icon } from '../ui/icons';
 import { useIssues } from '../core/issues/store';
 import { useScene } from '../core/model/store';
 import { getTechnology } from '../tech';
+import { useRelease } from './ValidateSection';
 
 export function StageRail({ stage, onStage }: { stage: StageId; onStage(s: StageId): void }) {
   const errors = useIssues((s) => s.counts.error);
   const technology = useScene((s) => s.build.technology);
+  const release = useRelease();
+  const hasParts = useScene((s) => Object.keys(s.build.instances).length > 0);
   const shown = getTechnology(technology)?.stages ?? STAGES.map((st) => st.id);
   return (
     <nav className="rail" aria-label="Workflow stages">
@@ -16,6 +19,7 @@ export function StageRail({ stage, onStage }: { stage: StageId; onStage(s: Stage
           <Icon name={s.id} size={22} />
           {s.label}
           {s.id === 'inspect' && errors > 0 && <span className="badge" aria-label={`${errors} errors`}>{errors}</span>}
+          {s.id === 'validate' && hasParts && release.ready && <span className="badge ok" aria-label="Ready to export">✓</span>}
         </button>
       ))}
     </nav>
