@@ -40,6 +40,6 @@ export function PartActions() {
 export function ActionButton({ action, c, surface = 'panel', tooltipSide }: { action: Action; c: ActionContext; surface?: 'panel' | 'viewport'; tooltipSide?: 'top' | 'right' | 'bottom' | 'left' }) {
   const st = actionState(action.id, c);
   if (!st.visible) return null;
-  return <IconButton surface={surface} tooltipSide={tooltipSide} label={st.label} keys={action.keys} pressed={st.pressed} disabledReason={st.reason}
+  return <IconButton surface={surface} tooltipSide={tooltipSide} label={st.label} detail={st.detail} keys={action.keys} pressed={st.pressed} disabledReason={st.reason}
     icon={actionIcon(action, c)} onClick={() => runAction(action.id, c)} />;
 }

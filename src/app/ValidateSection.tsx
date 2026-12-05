@@ -34,7 +34,7 @@ export function ValidateSection() {
   const hasParts = useScene((s) => Object.keys(s.build.instances).length > 0);
   return (
     <section>
-      <h2>Pre-flight</h2>
+      <h2>Checks</h2>
       <p className="muted">{r.ready ? (r.warnings ? 'Ready, with warnings.' : 'Ready to export.') : r.running ? 'Checking…' : !hasParts ? 'Add parts to start the checks.' : 'Fix the errors below to export.'}</p>
       <ul className="preflight">
         {r.checks.map((c) => (

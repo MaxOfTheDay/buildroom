@@ -67,7 +67,7 @@ src/
     profiles/     one JSON file per machine
 public/samples/   built-in sample parts + manifest.json (generated: npm run samples)
 scripts/          make-samples.ts (+ samples/shapes.ts), smoke.ts (+ smoke/ steps)
-docs/             design-system.md (tokens, components, usage rules)
+docs/             design-system.md (tokens, components, usage rules), glossary.md (one name per thing; test/glossary.test.ts)
 spikes/           de-risking spikes (geometry, nesting, viewport); results in SPIKES.md
 test/
   fixtures/       test meshes, including broken ones (generated: npm run fixtures)
@@ -276,7 +276,7 @@ interface OutputAdapter {
 8. New component or state = a gallery case in both themes; run `npm run test:visual` and include before/after screenshots in the PR.
 9. If a rule blocks you, change the system (token, component, registry) in its own commit and say so in the PR; never work around it locally.
 
-`npm run lint` checks rules 1 and part of 7 (raw colours, controls, `title=`, Tailwind arbitrary values, inline styles other than positions and CSS variables, font size/radius/shadow/z-index from tokens). The baseline only covers code that existed before; never raise it to let a new problem in. Pieces not built yet (ToolPanel, ViewportOverlay, glossary, `test:visual`) arrive with the consistency foundation; until then follow the nearest existing pattern.
+`npm run lint` checks rules 1 and part of 7 (raw colours, controls, `title=`, Tailwind arbitrary values, inline styles other than positions and CSS variables, font size/radius/shadow/z-index from tokens). The baseline only covers code that existed before; never raise it to let a new problem in. Pieces not built yet (ToolPanel, ViewportOverlay, `test:visual`) arrive with the consistency foundation; until then follow the nearest existing pattern.
 
 ## 9. Performance budgets
 
@@ -381,3 +381,4 @@ interface OutputAdapter {
 | 2026-12-05 | Tokens for type (11/12/13/15 px), corners (4/6/10), control sizes (28 viewport, 32 panel), one overlay elevation, z-index and motion; errors are red in panels and viewport (`--bad` #fa4d56 dark / #da1e28 light, `--vp-error`, `--vp-affected`) with filled status shapes | UI review P4 and section 4 (Max's OK): 10 font sizes, 12 radii and 7 shadows had drifted, errors were orange while the highlighted area was red. Token names avoid Tailwind's (`--corner-*`, `--elevation-overlay`, `--type-*`); theme.css maps Tailwind's `text-*`, `rounded-*` onto them, so shadcn components follow (body text 14 → 13 px) |
 | 2026-12-05 | One `IconButton` (label, icon, keys, pressed/checked, disabledReason; surface viewport / panel / ghost) and one `Toolbar` (arrow keys between buttons) in `src/ui/components/icon-button.tsx`; every menu is a Radix dropdown menu (`dropdown-menu.tsx`, current choice = check on the right): right-click / parts-list menu (anchored at the pointer), build menu, history, Display, Colour by, Add. Settings stays a popover (it holds fields, not commands) | UI review section 4 and N5 (Max's OK): three toolbar button styles (`TB`, the strip's `Btn`, `.vp-icon-btn`) and five hand-rolled `.menu` popovers with their own arrow-key code. Radix gives typeahead, roles, focus return and one look |
 | 2026-12-05 | Action registry `src/app/actions.ts`: one entry per user action (id, label, icon, keys, `visible`, `disabled` with a reason, `pressed`, `run`, wrapped `commandId`); the part strip, part card, right-click menu, camera toolbar, palette and global keys render from it; a command an action wraps is listed in the palette as the action while it applies. Label is offered in Inspect and Place | UI review P1 (Max's OK): part actions were defined in four places that had drifted (Lock in place vs Lock, the palette's Move tool skipped the edit mode, keys hard-coded in shortcuts.ts). The review's layout v2 difference: a tool that appears and disappears by stage undoes "always in the same place" |
+| 2026-12-05 | Glossary `docs/glossary.md` with a test that fails on banned synonyms in UI strings of `src/app` (palette keywords and class names exempt): issue (not problem), Checks (not pre-flight / build health), Frame (tooltip says selection or all parts), Solid, Lock, Auto-nest, Rotation Free · Z only · Fixed, Import files… | UI review N1 (Max's OK): the same thing had two or three names across panels, menus and the palette |

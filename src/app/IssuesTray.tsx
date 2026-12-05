@@ -111,7 +111,7 @@ export function IssuesTray() {
             <div className="tray-list">
               <table>
                 <thead className="sr-only">
-                  <tr><th scope="col">Severity</th><th scope="col">Part</th><th scope="col">Problem</th><th scope="col">Show</th><th scope="col">Fix</th></tr>
+                  <tr><th scope="col">Severity</th><th scope="col">Part</th><th scope="col">Issue</th><th scope="col">Show</th><th scope="col">Fix</th></tr>
                 </thead>
                 <tbody>
                   {shown.slice(0, MAX_ROWS).map((i) => (

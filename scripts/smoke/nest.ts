@@ -10,7 +10,7 @@ export default async function (page: Page) {
   const beforeIssues = (await kinds() as string[]).length;
   const total = await br(`Object.keys(window.__buildroom.scene.getState().build.instances).length`);
   const t0 = Date.now();
-  await page.getByRole('button', { name: /^Auto-nest build/ }).click();
+  await page.locator('.toolrow').getByRole('button', { name: /^Auto-nest$/ }).click();
   await page.waitForFunction(() => { const t = document.querySelector('.preview-bar')?.textContent ?? ''; return /fits|not fit/.test(t); }, null, { timeout: 60000 });
   const firstMs = Date.now() - t0;
   const first = await page.locator('.preview-bar').textContent();

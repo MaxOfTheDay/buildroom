@@ -197,14 +197,14 @@ function ArrangeSection() {
       {/* The whole build is always the primary action; a selection only adds a narrower, secondary option. */}
       <div className="toolrow">
         <Action size="sm" disabled={!canNest || busy} tip={`Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply.${vol}`}
-          onClick={() => void startPreview('build.autoNest', {})}><Boxes />Auto-nest build</Action>
+          onClick={() => void startPreview('build.autoNest', {})}><Boxes />Auto-nest</Action>
         {n > 0 && <Action variant="outline" size="sm" disabled={!canNest || busy} tip="Pack only the selected copies around the rest"
           onClick={() => void startPreview('build.autoNest', { selectionOnly: true })}>Only {n} selected</Action>}
         <Action variant="outline" size="sm" tip={n ? 'Lay the selected copies out side by side on the plate, one layer' : 'Lay every unlocked copy out side by side on the plate, one layer'}
           onClick={() => void startPreview('instances.arrange', undefined)}><LayoutGrid />{n ? `Arrange ${n}` : 'Arrange on plate'}</Action>
       </div>
       {!canNest && <p className="muted">Needs a build volume: set one under Machine.</p>}
-      <p className="muted" role="status">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'problem' : 'problems'}` : 'No overlaps, spacing kept.'}</p>
+      <p className="muted" role="status">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'issue' : 'issues'}` : 'No overlaps, spacing kept.'}</p>
       <div className="field-row">
         <label htmlFor="min-spacing" className="inline-flex items-center gap-1">Minimum spacing{spacing.source === 'user' && <Hint>A starting point: the machine profile has no spacing yet ({fmtLength(DEFAULT_SPACING)} default). Use your material's guidance.</Hint>}</label>
         {spacing.source === 'machine'
@@ -212,12 +212,12 @@ function ArrangeSection() {
           : <LengthField id="min-spacing" label="Minimum spacing" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => void setPlaceSettings({ spacing: v })} />}
       </div>
       <div className="field-row auto">
-        <span id="nest-turns" className="text-muted-foreground">Turn parts</span>
+        <span id="nest-turns" className="text-muted-foreground">Rotation</span>
         <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="nest-turns" value={rotations}
           onValueChange={(v) => { if (v) void setPlaceSettings({ rotations: v as Rotations }); }}>
-          <ToggleGroupItem value="all" title="Auto-nest may try all 12 axis-aligned orientations">Any</ToggleGroupItem>
-          <ToggleGroupItem value="z-only" title="Turn around Z only (0° and 90°)">On Z</ToggleGroupItem>
-          <ToggleGroupItem value="none" title="Keep each part as it is">Keep</ToggleGroupItem>
+          <ToggleGroupItem value="all" title="Auto-nest may try all 12 axis-aligned orientations">Free</ToggleGroupItem>
+          <ToggleGroupItem value="z-only" title="Turn around Z only (0° and 90°)">Z only</ToggleGroupItem>
+          <ToggleGroupItem value="none" title="Keep each part as it is">Fixed</ToggleGroupItem>
         </ToggleGroup>
       </div>
     </section>
