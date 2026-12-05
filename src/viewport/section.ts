@@ -35,14 +35,30 @@ export function sectionFrame(volume: THREE.Box3, parts: THREE.Box3): THREE.Box3 
 }
 
 /**
- * Where a plane's handle sits: on the frame's edges, so it stays on something the eye knows (the volume outline)
- * instead of floating past the parts. Z: the front-left upright; X: the front bottom edge; Y: the right bottom edge.
+ * Where a plane's handle may sit, best first: on the frame's edges, so it stays on something the eye knows (the
+ * volume outline) instead of floating past the parts. Z: the front-left upright first; X: the front bottom edge;
+ * Y: the right bottom edge. Then the plane's other corners, points along its edges and its centre, so `reachableSpot` (handles.ts) can
+ * move the handle to a corner that is on screen when the camera is close.
  */
-export function sectionHandleAnchor(a: SectionAxis, frame: THREE.Box3, pos: number): THREE.Vector3 {
+const EDGE_STEPS = 24;
+export function sectionHandleCandidates(a: SectionAxis, frame: THREE.Box3, pos: number): THREE.Vector3[] {
   const { min, max } = frame;
-  if (a === 'z') return new THREE.Vector3(min.x, min.y, pos);
-  if (a === 'x') return new THREE.Vector3(pos, min.y, min.z);
-  return new THREE.Vector3(max.x, pos, min.z);
+  const c = frame.getCenter(new THREE.Vector3());
+  // the plane's 4 corners as (u, v) on the two other axes, preferred corner first
+  const [u, v] = a === 'z' ? [0, 1] : a === 'x' ? [1, 2] : [0, 2];
+  const lo = [min.getComponent(u), min.getComponent(v)], hi = [max.getComponent(u), max.getComponent(v)];
+  const corners: [number, number][] = a === 'z' ? [[lo[0], lo[1]], [hi[0], lo[1]], [lo[0], hi[1]], [hi[0], hi[1]]]
+    : a === 'x' ? [[lo[0], lo[1]], [hi[0], lo[1]], [lo[0], hi[1]], [hi[0], hi[1]]]
+    : [[hi[0], lo[1]], [lo[0], lo[1]], [hi[0], hi[1]], [lo[0], hi[1]]];
+  const at = (cu: number, cv: number) => { const p = c.clone(); p.setComponent(K[a], pos); p.setComponent(u, cu); p.setComponent(v, cv); return p; };
+  const pts = corners.map(([cu, cv]) => at(cu, cv));
+  // then along the outline's edges (preferred corner's edges first), so a close camera still finds the line
+  const [c0, c1, c2, c3] = corners;
+  for (const [p, q] of [[c0, c1], [c0, c2], [c1, c3], [c2, c3]]) {
+    for (let k = 1; k < EDGE_STEPS; k++) { const t = k / EDGE_STEPS; pts.push(at(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)); }
+  }
+  pts.push(at(c.getComponent(u), c.getComponent(v))); // last resort: the plane's centre
+  return pts;
 }
 
 /**
