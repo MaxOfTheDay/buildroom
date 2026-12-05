@@ -29,10 +29,26 @@ function Tooltip({
   return <TooltipPrimitive.Root data-slot="tooltip" {...props} />
 }
 
+/**
+ * Focus opens a tooltip only when it is keyboard focus (`:focus-visible`). Focus that code moves (a menu handing
+ * focus back to its trigger on close, a panel focusing a field after a selection) never does, so a tooltip appears
+ * only because the user pointed at or tabbed to something. Preventing default skips Radix's own focus handler.
+ */
+function keyboardFocusOnly(e: React.FocusEvent<HTMLElement>) {
+  if (!e.currentTarget.matches(":focus-visible")) e.preventDefault()
+}
+
 function TooltipTrigger({
+  onFocus,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
+  return (
+    <TooltipPrimitive.Trigger
+      data-slot="tooltip-trigger"
+      onFocus={(e) => { onFocus?.(e); keyboardFocusOnly(e) }}
+      {...props}
+    />
+  )
 }
 
 function TooltipContent({
@@ -82,7 +98,7 @@ function TruncatedTooltip({
   const ref = React.useRef<HTMLButtonElement>(null)
   return (
     <TooltipPrimitive.Root open={open} onOpenChange={(o) => setOpen(o && isTruncated(ref.current))}>
-      <TooltipPrimitive.Trigger asChild ref={ref}>{children}</TooltipPrimitive.Trigger>
+      <TooltipPrimitive.Trigger asChild ref={ref} onFocus={keyboardFocusOnly}>{children}</TooltipPrimitive.Trigger>
       <TooltipContent side={side}>{content}</TooltipContent>
     </TooltipPrimitive.Root>
   )

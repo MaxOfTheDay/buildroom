@@ -82,7 +82,7 @@
 /* three jobs, three places: edit tools on the left edge, view modes top right, camera next to the triad */
 .vp-tools { top: 16px; left: 16px; flex-direction: column; }
 .vp-views { top: 16px; right: 16px; }
-.vp-camera { right: 104px; bottom: 44px; }
+.vp-camera { right: 104px; bottom: 64px; }
 .vp-sep { width: 1px; align-self: stretch; margin: 3px 2px; background: var(--vp-line); }
 .vp-sep-h { height: 1px; align-self: stretch; margin: 3px 4px; background: var(--vp-line); }
 .vp-stats { pointer-events: auto; position: absolute; top: 64px; right: 16px; padding: 8px 12px; border-radius: var(--corner-md); background: color-mix(in srgb, var(--vp-panel) 90%, transparent); color: var(--vp-ink); font-size: var(--type-sm); display: grid; grid-template-columns: auto auto; gap: 2px 12px; }
@@ -160,9 +160,7 @@
 @media (prefers-reduced-motion: reduce) { .vp-toast { animation: none; } }
 .vp-lock { position: absolute; transform: translate(-50%, -130%); display: grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; background: var(--vp-panel); border: 1px solid var(--vp-line); color: var(--vp-ink); pointer-events: none; }
 .vp-lock svg { width: 11px; height: 11px; }
-.vp-triad { position: absolute; right: 14px; bottom: 34px; overflow: visible; }
-.vp-triad-end { cursor: pointer; outline: none; }
-.vp-triad-end:focus-visible circle { stroke: var(--vp-strong); stroke-width: 2; }
+.vp-cube { position: absolute; right: 26px; bottom: 54px; }
 .vp-dims { position: absolute; right: 16px; bottom: 14px; font-size: var(--type-sm); color: var(--vp-muted); pointer-events: none; }
 .vp-metrics { pointer-events: auto; display: flex; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; }
 .vp-metrics:hover { color: var(--vp-ink); }
@@ -246,9 +244,6 @@
 .part-card-head h2 { margin: 0; font-size: var(--type-lg); font-weight: 600; }
 .inspector .part-attention { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-1) 0; padding: 0; border: 0; }
 .part-actions { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); }
-/* an issue message that is also its link (shows the problem on the part) */
-.note-link { height: auto; padding: 0; justify-content: flex-start; text-align: left; white-space: normal; font-weight: 500; color: inherit; }
-.note-link:hover { background: none; text-decoration: underline; }
 :is(.panel-head, .inspector-head) h2 .crumb { color: var(--muted); font-weight: 500; }
 .vp-swatch { display: inline-block; width: 12px; height: 12px; border-radius: var(--corner-sm); flex: none; }
 
