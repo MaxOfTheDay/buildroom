@@ -10,6 +10,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/compo
 import { Action } from './Action';
 import { partLabel } from '../core/model/diff';
 import { Checkbox } from '../ui/components/checkbox';
+import { Hint } from '../ui/components/hint';
 import { Label } from '../ui/components/label';
 
 const AX = ['X', 'Y', 'Z'] as const;
@@ -72,7 +73,7 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
                   if (uniform) { const f = v / 100 / t.scale[k]; t.scale = t.scale.map((s) => s * f) as Vec3; } else t.scale[k] = v / 100;
                 })} />
                 <div className="flex items-center gap-2"><Checkbox id="uniform-scale" checked={uniform} onCheckedChange={(c) => setUniform(c === true)} /><Label htmlFor="uniform-scale" className="text-xs font-normal text-muted-foreground">Uniform scale</Label></div>
-                <p className="muted">{copyScaled ? 'This copy is scaled differently from the other copies of its part.' : 'To change the size of every copy (shrinkage, units), use Scale part.'}</p>
+                {copyScaled ? <p className="muted">This copy is scaled differently from the other copies.</p> : <Hint label="About per-copy scale">To change the size of every copy (shrinkage, units), use Scale part (R).</Hint>}
               </CollapsibleContent>
             </Collapsible>
           </>
@@ -101,31 +102,25 @@ function Row({ label, unit, values, onSet, step = 1, min }: { label: string; uni
 }
 
 /** What is selected: one part's name, file and key numbers, or the size of a multi-selection. */
-export function SelectionInfo() {
+/** Name, size and mesh facts of the selection, for tool headers, tooltips and the status line. */
+export function useSelectionSummary(): { title: string; size: string; facts: string[]; units?: string } | undefined {
   const selection = useScene((s) => s.selection);
   const build = useScene((s) => s.build);
   const ids = selection.filter((id) => build.instances[id]);
-  if (!ids.length) return null;
+  if (!ids.length) return undefined;
   const boxes = ids.map((id) => { const i = build.instances[id]; return instanceBounds(meshes.info(build.parts[i.partId]?.meshId), i.transform); }).filter((b) => !!b);
   const box = unionBox(boxes);
   const size = box ? box.max.map((v, k) => v - box.min[k]) : [0, 0, 0];
   const partIds = new Set(ids.map((id) => build.instances[id].partId));
   const part = partIds.size === 1 ? build.parts[[...partIds][0]] : undefined;
   const a = part?.analysis;
+  const title = part ? `${partLabel(part.name)}${ids.length > 1 ? ` × ${ids.length}` : ''}` : `${ids.length} copies`;
   const facts = [
-    `${size.map((v) => fmt(v)).join(' × ')} mm`,
+    part?.source.fileName,
     a && `${fmt(a.volume / 1000)} cm³`,
     a && `${a.triangles.toLocaleString()} triangles`,
     a && (a.watertight ? 'closed' : `${a.openEdges} open edges`),
-  ].filter(Boolean);
-  return (
-    <div className="selinfo">
-      <div className="flex items-baseline gap-2">
-        <h2 className="truncate" title={part?.name}>{part ? partLabel(part.name) : `${ids.length} copies of ${partIds.size} parts`}</h2>
-        <span className="muted shrink-0">{part ? (ids.length > 1 ? `${ids.length} copies` : part.source.fileName) : ''}</span>
-      </div>
-      <p className="muted">{facts.join(' · ')}</p>
-      {part && part.unitsDetected === 'unknown' && <p className="muted">STL has no units; read as millimetres.</p>}
-    </div>
-  );
+  ].filter((f): f is string => !!f);
+  return { title, size: `${size.map((v) => fmt(v)).join(' × ')} mm`, facts, units: part && part.unitsDetected === 'unknown' ? 'No units in the file: read as millimetres' : undefined };
 }
+

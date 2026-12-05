@@ -54,7 +54,7 @@ function CrossSectionChart() {
       </svg>
       <figcaption className="muted">{k !== undefined
         ? `At ${(k * geom.step).toFixed(0)}–${((k + 1) * geom.step).toFixed(0)} mm: ${(geom.areas[k] / 100).toFixed(1)} cm² of parts`
-        : 'Height (mm, up) against part area per layer. Hover to read a layer.'}</figcaption>
+        : 'Part area per layer, by height'}</figcaption>
     </figure>
   );
 }

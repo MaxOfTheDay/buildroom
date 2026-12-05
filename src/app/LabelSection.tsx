@@ -6,6 +6,7 @@ import { labelText } from '../core/commands/ops/label';
 import { Button } from '../ui/components/button';
 import { Input } from '../ui/components/input';
 import { NumberField } from '../ui/components/number-field';
+import { Hint } from '../ui/components/hint';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 
 const FACES: [LabelFace, string][] = [['+z', 'Top'], ['-z', 'Bottom'], ['-y', 'Front'], ['+y', 'Back'], ['-x', 'Left'], ['+x', 'Right']];
@@ -29,7 +30,7 @@ export function LabelSection() {
   return (
     <section>
       <h2>Label</h2>
-      <p className="muted">Engraves text into each selected copy, for serial numbers or job ids. {'{n}'} counts up ({'{nn}'} → 01, 02 …). Letters, digits and - _ / + = only.</p>
+      <Hint corner>Engraves text into each selected copy, for serial numbers or job ids. {'{n}'} counts up ({'{nn}'} → 01, 02 …). Letters, digits and - _ / + = only.</Hint>
       <div className="field-row"><label htmlFor="label-text">Text</label>
         <Input id="label-text" className="h-7" value={p.text} onChange={(e) => update({ text: e.target.value })} /></div>
       <p className="muted mt-1">{ids.length > 1 ? `${labelText(p.text, p.start ?? 1)} … ${labelText(p.text, (p.start ?? 1) + ids.length - 1)}` : labelText(p.text, p.start ?? 1)}</p>

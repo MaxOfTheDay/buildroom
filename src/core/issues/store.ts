@@ -8,7 +8,8 @@ import { queueThickness, remeasureAll, dropThickness, setThicknessFilter } from 
 import { getTechnology } from '../../tech';
 import { startPlacementChecks } from './placement';
 
-export type ViewMode = 'shaded' | 'issues' | 'thickness';
+/** How parts are drawn: shaded, see-through (wireframe, X-ray) or coloured by a check (issues, wall thickness). */
+export type ViewMode = 'shaded' | 'wireframe' | 'xray' | 'issues' | 'thickness';
 
 export interface IssuesState {
   issues: Issue[];
@@ -103,7 +104,7 @@ export function startIssues() {
 }
 
 export const setViewMode = (viewMode: ViewMode) => issuesStore.setState({ viewMode });
-export const focusIssue = (id: Id | undefined) => issuesStore.setState({ focused: id, viewMode: id && issuesStore.getState().viewMode === 'shaded' ? 'issues' : issuesStore.getState().viewMode });
+export const focusIssue = (id: Id | undefined) => issuesStore.setState({ focused: id, viewMode: id && !['issues', 'thickness'].includes(issuesStore.getState().viewMode) ? 'issues' : issuesStore.getState().viewMode });
 export function setMinWall(minWall: number) {
   if (!(minWall > 0) || minWall === issuesStore.getState().minWall) return;
   issuesStore.setState({ minWall });
