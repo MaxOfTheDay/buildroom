@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Eye, Wrench } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/components/collapsible';
 import { Button } from '../ui/components/button';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
@@ -100,8 +100,8 @@ export function IssuesTray() {
           )}
           {pending > 0 && <span className="text-xs text-muted-foreground">Checking {pending} part{pending === 1 ? '' : 's'}…</span>}
           <div className="spacer" />
-          {canRepair && <Button size="sm" onClick={() => run('parts.repair', { partIds: fixable })}>Fix all fixable ({fixable.length})</Button>}
-          {canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}>Preview</Button>}
+          {canRepair && <Button size="sm" onClick={() => run('parts.repair', { partIds: fixable })}><Wrench />Repair {fixable.length} part{fixable.length === 1 ? '' : 's'}</Button>}
+          {canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Eye />Preview</Button>}
         </div>
         <CollapsibleContent>
           {shown.length === 0 ? (

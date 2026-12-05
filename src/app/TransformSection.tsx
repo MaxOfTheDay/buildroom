@@ -5,7 +5,8 @@ import { meshes } from '../geometry/client';
 import { instanceBounds, unionBox } from '../core/model/bounds';
 import { compose, decompose, translate } from '../core/model/mat4';
 import { NumberField } from '../ui/components/number-field';
-import { Button } from '../ui/components/button';
+import { ArrowDownToLine, Copy, Lock, LockOpen, Trash2 } from 'lucide-react';
+import { Action } from './Action';
 import { Checkbox } from '../ui/components/checkbox';
 import { Label } from '../ui/components/label';
 
@@ -65,10 +66,11 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
           <Row label="Centre" unit="mm" values={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, box.min[2]]} onSet={moveGroup} />
         )}
         <div className="toolrow">
-          <Button variant="outline" size="sm" onClick={() => run('instances.dropToFloor')} title="Lower onto the plate">Drop to plate</Button>
-          <Button variant="outline" size="sm" onClick={() => run('instances.duplicate')} title="Ctrl/Cmd+D">Duplicate</Button>
-          <Button variant="outline" size="sm" onClick={() => run('instances.delete')} title="Del">Delete</Button>
-          {lockable && <Button variant="outline" size="sm" title="L" onClick={() => run('instances.setLocked', { ids, locked: !allLocked })}>{allLocked ? 'Unlock' : 'Lock'}</Button>}
+          <Action variant="outline" size="sm" tip="Lower onto the plate" onClick={() => run('instances.dropToFloor')}><ArrowDownToLine />Drop to plate</Action>
+          <Action variant="outline" size="sm" tip="Add a copy next to it" keys="Mod+D" onClick={() => run('instances.duplicate')}><Copy />Duplicate</Action>
+          <Action variant="outline" size="sm" tip="Remove the selected copies from the build" keys="Delete" onClick={() => run('instances.delete')}><Trash2 />Remove</Action>
+          {lockable && <Action variant="outline" size="sm" tip={allLocked ? 'Let auto-nest and arrange move these copies again' : 'Keep these copies where they are when nesting or arranging'} keys="L"
+            onClick={() => run('instances.setLocked', { ids, locked: !allLocked })}>{allLocked ? <><LockOpen />Unlock</> : <><Lock />Lock</>}</Action>}
         </div>
       </section>
     </>

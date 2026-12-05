@@ -38,7 +38,7 @@ export const scaleInstances = setTransforms('instances.scale', 'Scale', 'R');
 
 export const deleteInstances: Command<void> = registerCommand<void>({
   id: 'instances.delete',
-  label: 'Delete',
+  label: 'Remove',
   shortcut: 'Delete',
   stages: ['import', 'inspect', 'place'],
   isAvailable: (ctx) => unlocked(ctx).length > 0,
