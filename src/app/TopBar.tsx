@@ -1,7 +1,8 @@
-import { ChevronDown, Moon, Redo2, Sun, Undo2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, ChevronDown, Ellipsis, Redo2, Undo2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Icon } from '../ui/icons';
-import { useScene, undo, redo, setStage, goToHistory } from '../core/model/store';
+import { useScene, undo, redo, setStage, goToHistory, run } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
 import { BuildMetrics } from './BuildMetrics';
 import { openPalette } from './CommandPalette';
@@ -35,15 +36,13 @@ export function TopBar() {
   const labels = useScene((s) => s.historyLabels);
   const lastDone = [...labels].reverse().find((l) => !l.undone)?.label;
   const nextRedo = labels.find((l) => l.undone)?.label;
-  const [theme, setTheme] = useTheme();
   const hasParts = useScene((s) => Object.keys(s.build.instances).length > 0);
   const release = useRelease();
-  const other = theme === 'dark' ? 'light' : 'dark';
   return (
     <header className="topbar">
       <div className="brand"><Icon name="logo" size={22} color="var(--accent-text)" />Buildroom</div>
       <div className="divider" />
-      <div className="buildname"><b>Untitled build</b><span>Not saved</span></div>
+      <BuildName />
       <MachineButton />
       <BuildMetrics />
       <div className="spacer" />
@@ -51,7 +50,7 @@ export function TopBar() {
       <IconAction label="Undo" tip={lastDone ? `Undo ${lastDone}` : 'Nothing to undo'} keys={canUndo ? `${MOD}Z` : undefined} disabled={!canUndo} onClick={undo}><Undo2 /></IconAction>
       <IconAction label="Redo" tip={nextRedo ? `Redo ${nextRedo}` : 'Nothing to redo'} keys={canRedo ? `${MOD}Shift+Z` : undefined} disabled={!canRedo} onClick={redo}><Redo2 /></IconAction>
       <HistoryMenu />
-      <IconAction label={`Switch to ${other} theme`} tip={`Switch to ${other} theme`} onClick={() => setTheme(other)}>{theme === 'dark' ? <Sun /> : <Moon />}</IconAction>
+      <MoreMenu />
       {/* the build's end goal: primary once pre-flight is green, otherwise it carries what blocks release */}
       <Button variant={hasParts && release.ready ? 'default' : 'outline'} disabled={!hasParts} onClick={() => setStage('export')}
         aria-label={hasParts && !release.ready && release.errors ? `Export, ${release.errors} ${release.errors === 1 ? 'error blocks' : 'errors block'} release` : 'Export'}>
@@ -93,6 +92,52 @@ function HistoryMenu() {
             <button className={done === 0 ? 'current' : ''} aria-current={done === 0 ? 'step' : undefined} onClick={() => goToHistory(0)}>Start of the build</button>
           </li>
         </ol>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** The build's name, edited in place: Enter or leaving the field renames (one undo step), Escape reverts. */
+function BuildName() {
+  const name = useScene((s) => s.build.name);
+  const [value, setValue] = useState(name);
+  useEffect(() => setValue(name), [name]);
+  const commit = () => { if (value.trim() && value.trim() !== name) void run('build.rename', { name: value }); else setValue(name); };
+  return (
+    <div className="buildname">
+      <input aria-label="Build name" value={value} maxLength={80} spellCheck={false} size={Math.max(8, value.length)}
+        onChange={(e) => setValue(e.target.value)} onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+          if (e.key === 'Escape') { setValue(name); requestAnimationFrame(() => (e.target as HTMLInputElement).blur()); }
+        }} />
+      <span title="Builds are not kept yet: a reload starts a new build">Not saved</span>
+    </div>
+  );
+}
+
+/** Settings that are not part of the build: theme for now. Also offered in the palette. */
+function MoreMenu() {
+  const [theme, setTheme] = useTheme();
+  return (
+    <Popover>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="More"><Ellipsis /></Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>Theme and other settings</TooltipContent>
+      </Tooltip>
+      <PopoverContent align="end" className="w-48 p-1.5">
+        <div className="menu" role="group" aria-label="Theme">
+          <div className="menu-label">Theme</div>
+          {(['dark', 'light'] as const).map((t) => (
+            <button key={t} role="menuitemradio" aria-checked={theme === t} onClick={() => setTheme(t)}>
+              <Check className={theme === t ? '' : 'invisible'} />{t === 'dark' ? 'Dark' : 'Light'}
+            </button>
+          ))}
+        </div>
       </PopoverContent>
     </Popover>
   );

@@ -33,9 +33,9 @@ export const threeMfBuild: OutputAdapter = {
   technologies: ['polymer-pbf', 'metal-pbf', 'vpp', 'mex'],
   async export(build, ctx) {
     ctx.progress(0.1, 'Writing 3MF…');
-    const bytes = await writer(threeMfRequest(build, ctx, 'Untitled build'));
+    const bytes = await writer(threeMfRequest(build, ctx, build.name));
     ctx.progress(1);
-    return [{ fileName: `${safeFileName('build')}.3mf`, blob: new Blob([bytes as BlobPart], { type: 'model/3mf' }) }];
+    return [{ fileName: `${safeFileName(build.name)}.3mf`, blob: new Blob([bytes as BlobPart], { type: 'model/3mf' }) }];
   },
 };
 

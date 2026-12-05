@@ -5,8 +5,15 @@
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
 .divider { width: 1px; height: 24px; background: var(--line); }
 .buildname { display: flex; flex-direction: column; }
-.buildname b { font-weight: 600; }
+.buildname input { font: inherit; font-weight: 600; color: var(--ink); background: none; border: 1px solid transparent; border-radius: var(--radius); padding: 0 4px; margin-left: -5px; max-width: 240px; }
+.buildname input:hover { border-color: var(--line); }
+.buildname input:focus-visible { outline: none; border-color: var(--accent); background: var(--bg); }
 .buildname span { font-size: 12px; color: var(--muted); }
+.menu { display: flex; flex-direction: column; }
+.menu-label { font-size: 12px; color: var(--muted); padding: 4px 8px; }
+.menu button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: var(--radius); background: none; color: var(--ink); text-align: left; }
+.menu button:hover, .menu button:focus-visible { background: var(--line-soft); outline: none; }
+.menu button svg { width: 16px; height: 16px; }
 .spacer { flex: 1; }
 .metrics { display: flex; gap: 16px; font-size: 12px; color: var(--muted); }
 .metrics b { color: var(--ink); }

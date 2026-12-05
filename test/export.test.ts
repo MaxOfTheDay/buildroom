@@ -47,12 +47,14 @@ describe('job summary', () => {
     await run('parts.setQuantity', { partId: pid, quantity: 4 });
     scene.setState({ build: { ...st().build, parts: { ...st().build.parts, [pid]: { ...st().build.parts[pid], name: 'Box <a>, "v2"' } } } });
     const issues = [{ id: 'x', severity: 'warning' as const, kind: 'spacing', partId: pid, message: 'Too close & tight' }];
+    await run('build.rename', { name: '  Week 49 / tray A  ' });
     const files = await jobSummary.export(st().build, { ...ctx(), issues, metrics: [{ id: 'height', label: 'Build height', value: 20, unit: 'mm' }] });
-    expect(files.map((f) => f.fileName)).toEqual(['build-job.html', 'build-parts.csv']);
+    expect(files.map((f) => f.fileName)).toEqual(['Week_49_tray_A-job.html', 'Week_49_tray_A-parts.csv']);
     const html = await files[0].blob.text();
     expect(html).toContain('Box &lt;a&gt;, &quot;v2&quot;');
     expect(html).toContain('Too close &amp; tight');
     expect(html).toContain('Build height');
+    expect(html).toContain('Week 49 / tray A');
     const csv = jobCsv(partRows(st().build, { ...ctx(), issues }));
     expect(csv.split('\r\n')[1]).toMatch(/^"Box <a>, ""v2""",.*,4,/);
   });

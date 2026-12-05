@@ -36,6 +36,17 @@ describe('command history', () => {
     expect(count()).toBe(4);
   });
 
+  it('renames the build as one undo step and ignores empty names', async () => {
+    expect(scene.getState().build.name).toBe('Untitled build');
+    await run('build.rename', { name: ' Tray A ' });
+    expect(scene.getState().build.name).toBe('Tray A');
+    await run('build.rename', { name: '   ' });
+    expect(scene.getState().build.name).toBe('Tray A');
+    expect(scene.getState().historyLabels.map((h) => h.label)).toEqual(['Rename build']);
+    undo();
+    expect(scene.getState().build.name).toBe('Untitled build');
+  });
+
   it('drops the redo branch on a new command', async () => {
     await run('debug.addTestBox');
     await run('debug.addTestBox');

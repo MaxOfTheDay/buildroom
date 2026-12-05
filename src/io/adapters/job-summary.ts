@@ -74,8 +74,8 @@ export const jobSummary: OutputAdapter = {
   description: 'A printable job sheet (HTML) and a part list (CSV) with quantities, volumes and open issues.',
   technologies: ['polymer-pbf', 'metal-pbf', 'vpp', 'mex'],
   async export(build, ctx) {
-    const title = 'Untitled build';
-    const base = safeFileName('build');
+    const title = build.name;
+    const base = safeFileName(build.name);
     return [
       { fileName: `${base}-job.html`, blob: new Blob([jobHtml(build, ctx, title, new Date())], { type: 'text/html' }) },
       { fileName: `${base}-parts.csv`, blob: new Blob(['﻿' + jobCsv(partRows(build, ctx))], { type: 'text/csv' }) },

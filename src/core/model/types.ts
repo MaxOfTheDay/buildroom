@@ -19,6 +19,7 @@ export type Units = 'mm' | 'cm' | 'in' | 'unknown';
 
 export interface Build {
   id: Id;
+  name: string;                      // shown in the top bar, used for export file names
   machineId: Id;
   materialId: Id;
   technology: TechnologyId;          // copied from the machine profile
