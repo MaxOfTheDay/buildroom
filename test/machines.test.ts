@@ -17,7 +17,7 @@ describe('machine profiles', () => {
     }
   });
   it('ships generic SLS plus one profile per row of the research table, all unverified', () => {
-    const rows = readFileSync('docs/research/sls-build-volumes.csv', 'utf8').trim().split('\n').length - 1;
+    const rows = readFileSync('docs/research/pbf-build-volumes.csv', 'utf8').trim().split('\n').length - 1;
     expect(MACHINES.length).toBe(rows + 1);
     expect(MACHINES[0].id).toBe('generic-sls');
     for (const m of MACHINES) expect(m.verified).toBe(false);

@@ -2,6 +2,7 @@ import type { Command } from '../../model/types';
 import { edit } from '../../model/build';
 import { registerCommand } from '../registry';
 import { getMachine } from '../../../machines';
+import { getTechnology } from '../../../tech';
 
 export const selectMachine: Command<{ machineId: string }> = registerCommand({
   id: 'machine.select',
@@ -13,6 +14,7 @@ export const selectMachine: Command<{ machineId: string }> = registerCommand({
   async apply(ctx, { machineId }) {
     if (machineId === ctx.build.machineId) return [];
     const m = getMachine(machineId);
+    if (!getTechnology(m.technology)) throw new Error(`${m.vendor} ${m.model} needs a workflow Buildroom doesn't have yet`);
     return edit(ctx.build, (d) => {
       d.machineId = m.id;
       d.technology = m.technology;
