@@ -4,6 +4,7 @@ import { scene, run, undo, redo, select, resetScene } from '../src/core/model/st
 import { compose, decompose } from '../src/core/model/mat4';
 import { instanceBounds } from '../src/core/model/bounds';
 import { meshes } from '../src/geometry/client';
+import { setPreviewHost, startPreview, applyPreview, cancelPreview } from '../src/core/commands/preview';
 
 beforeEach(resetScene);
 const st = () => scene.getState();
@@ -78,5 +79,27 @@ describe('transform commands', () => {
       expect(b.min[0]).toBeGreaterThanOrEqual(-150); expect(b.max[0]).toBeLessThanOrEqual(150);
       expect(b.min[2]).toBeCloseTo(0, 5);
     }
+  });
+
+  it('previews arrange without changing the build, and Apply commits what was shown', async () => {
+    await twoBoxes();
+    const [a] = ids();
+    await run('instances.move', { transforms: { [a]: Array.from(compose({ position: [400, 0, 0], rotationDeg: [0, 0, 0], scale: [1, 1, 1] })) } });
+    select([]);
+    let shown = new Map<string, ArrayLike<number>>();
+    let cleared = false;
+    setPreviewHost({ swapMeshes: () => () => {}, showLabels: () => () => {}, moveInstances: (t) => { shown = t; return () => { cleared = true; }; } });
+    const before = Array.from(st().build.instances[a].transform);
+    await startPreview('instances.arrange', undefined);
+    expect(Array.from(st().build.instances[a].transform)).toEqual(before);
+    expect(shown.has(a)).toBe(true);
+    expect(st().preview?.message).toMatch(/copies move/);
+    cancelPreview();
+    expect(cleared).toBe(true);
+    expect(Array.from(st().build.instances[a].transform)).toEqual(before);
+    await startPreview('instances.arrange', undefined);
+    await applyPreview();
+    expect(Array.from(st().build.instances[a].transform)).toEqual(Array.from(shown.get(a)!));
+    setPreviewHost(undefined);
   });
 });

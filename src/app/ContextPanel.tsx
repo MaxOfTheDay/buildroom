@@ -86,7 +86,7 @@ function ArrangeSection() {
       <p className="muted">{canNest ? 'Auto-nest packs every unlocked copy into the build volume and keeps improving while you look at the preview.' : 'Set a build volume in the Machine stage to pack the build automatically.'}</p>
       <div className="toolrow">
         <Button size="sm" disabled={!canNest || busy} onClick={() => void startPreview('build.autoNest', n ? { selectionOnly: true } : {})}>{n ? `Auto-nest ${n} selected` : 'Auto-nest build'}</Button>
-        <Button variant="outline" size="sm" onClick={() => run('instances.arrange')}>{n ? `Arrange ${n} on plate` : 'Arrange on plate'}</Button>
+        <Button variant="outline" size="sm" onClick={() => void startPreview('instances.arrange', undefined)}>{n ? `Arrange ${n} on plate` : 'Arrange on plate'}</Button>
       </div>
     </section>
   );
