@@ -4,7 +4,6 @@ import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
 import { StatusLine } from './StatusLine';
 import { LockBadges } from './LockBadges';
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { bindViewport } from '../viewport/bind';
 import { PreviewBar } from './PreviewBar';
 import { JobStrip } from './JobStrip';
@@ -15,21 +14,33 @@ import { installViewportShortcuts } from './shortcuts';
 import { useScene, run, scene } from '../core/model/store';
 import { useVolume } from './MachinePicker';
 import { volumeLabel } from '../machines';
-import { useIssues, setViewMode } from '../core/issues/store';
+import { useIssues, setViewMode, type ViewMode } from '../core/issues/store';
+import { Icon, type IconName } from '../ui/icons';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { Kbd } from '../ui/components/kbd';
 import { Button } from '../ui/components/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
-import { Box, Move, Rotate3d, Scan, type LucideIcon } from 'lucide-react';
+import { Move, Rotate3d, Scan, type LucideIcon } from 'lucide-react';
 import { isEditStage } from '../core/stages/stages';
 import { loadSamples } from './samples';
 
 export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
 
-/** Toolbar button look on the dark viewport. */
-const TB = 'rounded-md text-vp-ink hover:bg-vp-line hover:text-white data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[spacing=0]:rounded-md';
-const CAMERA: [CameraView, string, string][] = [['iso', 'Iso', '0'], ['top', 'Top', '7'], ['front', 'Front', '1'], ['right', 'Right', '3']];
+/** Toolbar button look on the dark viewport. The active item is styled by aria-checked: a tooltip trigger replaces data-state. */
+const TB = 'rounded-md text-vp-ink hover:bg-vp-line hover:text-white aria-checked:bg-primary aria-checked:text-primary-foreground data-[spacing=0]:rounded-md';
+const CAMERA: [CameraView, string, string, IconName][] = [['iso', 'Iso', '0', 'viewIso'], ['top', 'Top', '7', 'viewTop'], ['front', 'Front', '1', 'viewFront'], ['right', 'Right', '3', 'viewRight']];
+const VIEW_MODES: [ViewMode, string, IconName][] = [['shaded', 'Shaded', 'shaded'], ['wireframe', 'Wireframe', 'wireframe'], ['xray', 'X-ray: see through parts', 'xray'], ['issues', 'Issues', 'inspect'], ['thickness', 'Wall thickness', 'thickness']];
+
+/** Icon button tooltip with its key. */
+function Tip({ text, k, side, children }: { text: string; k?: string; side: 'top' | 'right' | 'bottom' | 'left'; children: React.ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side={side}>{text}{k && <Kbd>{k}</Kbd>}</TooltipContent>
+    </Tooltip>
+  );
+}
 const TOOLS: [GizmoMode, string, string, LucideIcon][] = [['translate', 'Move', 'W', Move], ['rotate', 'Rotate', 'E', Rotate3d]];
 
 const showStats = () => /[?&]stats\b/.test(location.search) || import.meta.env.DEV;
@@ -89,54 +100,41 @@ export function ViewportHost() {
     <div className="viewport" ref={ref} aria-label="3D viewport"
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
       {dragging && <div className="vp-drop">Drop to import</div>}
-      {!empty && (
-        <div className="vp-toolbar" role="toolbar" aria-label="Viewport">
-          <ToggleGroup type="single" size="sm" aria-label="View mode" value={viewMode} onValueChange={(m) => { if (m) setViewMode(m as typeof viewMode); }}>
-            {([['shaded', 'Shaded'], ['issues', 'Issues'], ['thickness', 'Wall thickness']] as const).map(([m, label]) => (
-              <ToggleGroupItem key={m} value={m} className={TB}>{label}</ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          {editing && <>
-            <span className="vp-sep" aria-hidden="true" />
-            <ToggleGroup type="single" size="sm" aria-label="Transform tool" value={mode} disabled={!hasSelection}
+      {!empty && <>
+        {editing && (
+          <div className="vp-cluster vp-tools" role="toolbar" aria-label="Edit tools" aria-orientation="vertical">
+            <ToggleGroup type="single" size="sm" orientation="vertical" className="flex-col" aria-label="Transform tool" value={mode} disabled={!hasSelection}
               onValueChange={(m) => { if (m) activeInteraction?.setMode(m as GizmoMode); }}>
               {TOOLS.map(([m, label, key, Icon]) => (
-                <Tooltip key={m}>
-                  <TooltipTrigger asChild>
-                    <ToggleGroupItem value={m} aria-label={label} aria-keyshortcuts={key} className={TB}><Icon /><span className="vp-tool-label">{label}</span></ToggleGroupItem>
-                  </TooltipTrigger>
-                  <TooltipContent>{hasSelection ? label : `${label}: select a part first`}<Kbd>{key}</Kbd></TooltipContent>
-                </Tooltip>
+                <Tip key={m} text={hasSelection ? label : `${label}: select a part first`} k={key} side="right">
+                  <ToggleGroupItem value={m} aria-label={label} aria-keyshortcuts={key} className={TB}><Icon /></ToggleGroupItem>
+                </Tip>
               ))}
             </ToggleGroup>
-          </>}
-          <span className="vp-sep" aria-hidden="true" />
-          <Popover>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <PopoverTrigger asChild>
-                  <Button size="sm" variant="ghost" aria-label="Camera views" className={TB}><Box /></Button>
-                </PopoverTrigger>
-              </TooltipTrigger>
-              <TooltipContent>Camera views</TooltipContent>
-            </Tooltip>
-            <PopoverContent align="start" className="w-44 p-1.5">
-              <div className="menu" role="group" aria-label="Camera views">
-                {CAMERA.map(([v, label, key]) => (
-                  <button key={v} onClick={() => goView(v)}>{label}<Kbd className="ml-auto">{key}</Kbd></button>
-                ))}
-              </div>
-            </PopoverContent>
-          </Popover>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button size="sm" variant="ghost" aria-label={hasSelection ? 'Frame selection' : 'Frame all'} aria-keyshortcuts="F" className={TB}
-                onClick={() => activeInteraction && activeViewport?.frameBox(activeInteraction.selectionBox())}><Scan /></Button>
-            </TooltipTrigger>
-            <TooltipContent>{hasSelection ? 'Frame selection' : 'Frame all'}<Kbd>F</Kbd></TooltipContent>
-          </Tooltip>
+          </div>
+        )}
+        <div className="vp-cluster vp-views" role="toolbar" aria-label="Views">
+          <ToggleGroup type="single" size="sm" aria-label="View mode" value={viewMode} onValueChange={(m) => { if (m) setViewMode(m as ViewMode); }}>
+            {VIEW_MODES.map(([m, label, icon]) => (
+              <Tip key={m} text={label} side="bottom">
+                <ToggleGroupItem value={m} aria-label={label} className={TB}><Icon name={icon} /></ToggleGroupItem>
+              </Tip>
+            ))}
+          </ToggleGroup>
         </div>
-      )}
+        <div className="vp-cluster vp-camera" role="toolbar" aria-label="Camera">
+          <Tip text={hasSelection ? 'Frame selection' : 'Frame all'} k="F" side="top">
+            <Button size="sm" variant="ghost" aria-label={hasSelection ? 'Frame selection' : 'Frame all'} aria-keyshortcuts="F" className={TB}
+              onClick={() => activeInteraction && activeViewport?.frameBox(activeInteraction.selectionBox())}><Scan /></Button>
+          </Tip>
+          <span className="vp-sep" aria-hidden="true" />
+          {CAMERA.map(([v, label, key, icon]) => (
+            <Tip key={v} text={`${label} view`} k={key} side="top">
+              <Button size="sm" variant="ghost" aria-label={`${label} view`} aria-keyshortcuts={key} className={TB} onClick={() => goView(v)}><Icon name={icon} /></Button>
+            </Tip>
+          ))}
+        </div>
+      </>}
       {vpReady && interReady && <PartMenu vp={vpReady} inter={interReady} />}
       {vpReady && <LockBadges vp={vpReady} />}
       {vpReady && !empty && <ViewTriad vp={vpReady} onView={goView} />}

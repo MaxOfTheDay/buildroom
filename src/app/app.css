@@ -43,12 +43,15 @@
 .vp-empty b { display: block; font-size: 16px; color: #fff; margin-bottom: 4px; }
 .vp-empty-actions { display: flex; gap: 8px; justify-content: center; margin-top: 14px; pointer-events: auto; }
 .vp-drop { position: absolute; inset: 12px; border: 2px dashed var(--accent); border-radius: 12px; background: rgba(47, 91, 234, 0.12); display: grid; place-items: center; color: #fff; font-weight: 600; pointer-events: none; }
-.vp-toolbar { position: absolute; top: 16px; left: 16px; display: flex; align-items: center; background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: var(--radius); padding: 3px; gap: 4px; }
+.vp-cluster { position: absolute; display: flex; align-items: center; background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: var(--radius); padding: 3px; gap: 2px; }
+/* three jobs, three places: edit tools on the left edge, view modes top right, camera next to the triad */
+.vp-tools { top: 16px; left: 16px; flex-direction: column; }
+.vp-views { top: 16px; right: 16px; }
+.vp-camera { right: 104px; bottom: 44px; }
 .vp-sep { width: 1px; align-self: stretch; margin: 3px 2px; background: var(--vp-line); }
-@media (max-width: 1399px) { .vp-tool-label { display: none; } }
-.vp-stats { pointer-events: auto; position: absolute; top: 16px; right: 16px; padding: 8px 12px; border-radius: var(--radius); background: rgba(31, 36, 44, 0.9); color: var(--vp-ink); font-size: 12px; display: grid; grid-template-columns: auto auto; gap: 2px 12px; }
+.vp-stats { pointer-events: auto; position: absolute; top: 64px; right: 16px; padding: 8px 12px; border-radius: var(--radius); background: rgba(31, 36, 44, 0.9); color: var(--vp-ink); font-size: 12px; display: grid; grid-template-columns: auto auto; gap: 2px 12px; }
 .vp-stats b { color: #fff; text-align: right; }
-.vp-warning { position: absolute; top: 64px; left: 16px; max-width: 420px; padding: 8px 12px; border-radius: var(--radius); background: rgba(224, 182, 90, 0.15); border: 1px solid var(--warn-soft); color: #f2d999; font-size: 12px; }
+.vp-warning { position: absolute; top: 16px; left: 64px; max-width: 420px; padding: 8px 12px; border-radius: var(--radius); background: rgba(224, 182, 90, 0.15); border: 1px solid var(--warn-soft); color: #f2d999; font-size: 12px; }
 
 .tray { background: var(--panel); border-top: 1px solid var(--line); padding: 10px 20px 12px; }
 .tray-head { display: flex; align-items: center; gap: 8px; }

@@ -25,7 +25,7 @@ export const openPalette = () => paletteStore.setState({ open: true });
 const setOpen = (open: boolean) => paletteStore.setState({ open });
 
 const MODE_HINT: Record<PaletteMode, string> = { run: '', preview: 'Preview', panel: 'Open panel' };
-const VIEWS: [ViewMode, string][] = [['shaded', 'Shaded'], ['issues', 'Issues'], ['thickness', 'Wall thickness']];
+const VIEWS: [ViewMode, string][] = [['shaded', 'Shaded'], ['wireframe', 'Wireframe'], ['xray', 'X-ray'], ['issues', 'Issues'], ['thickness', 'Wall thickness']];
 
 export function CommandPalette() {
   const open = useStore(paletteStore, (s) => s.open);
@@ -111,7 +111,7 @@ export function CommandPalette() {
         {hasParts && (
           <CommandGroup heading="View">
             {VIEWS.filter(([m]) => m !== viewMode).map(([m, label]) => (
-              <CommandItem key={m} value={`Show ${label} view`} keywords={['view', 'mode', m === 'thickness' ? 'heatmap' : '']} onSelect={choose(() => setViewMode(m))}>Show {label.toLowerCase()} view</CommandItem>
+              <CommandItem key={m} value={`Show ${label} view`} keywords={['view', 'mode', m === 'thickness' ? 'heatmap' : m === 'xray' ? 'transparent see-through' : '']} onSelect={choose(() => setViewMode(m))}>Show {label.toLowerCase()} view</CommandItem>
             ))}
           </CommandGroup>
         )}
