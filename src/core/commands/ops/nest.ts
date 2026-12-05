@@ -12,6 +12,17 @@ import { previewHost, setPreviewMessage } from '../preview';
 import type { AutoNestRequest } from '../../../geometry/worker';
 import type { AutoNestResult } from '../../../nesting/auto-nest';
 import { diffBuilds, whatCopies } from '../../model/diff';
+import { getTechnology } from '../../../tech';
+import { meshes, boxMesh } from '../../../geometry/client';
+
+/** Machine keep-out zones as fixed boxes the nest packs around (main-thread meshes, adopted by the worker). */
+function keepOutObstacles(machine: CommandContext['machine']): AutoNestRequest['fixed'] {
+  return machine.keepOut.map((k) => {
+    const id = `keepout_${[...k.min, ...k.max].map((v) => v.toFixed(3)).join('_')}`;
+    if (!meshes.info(id)) meshes.addMesh(id, boxMesh(k.max[0] - k.min[0], k.max[1] - k.min[1], k.max[2] - k.min[2]));
+    return { meshId: id, matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, (k.min[0] + k.max[0]) / 2, (k.min[1] + k.max[1]) / 2, k.min[2], 1] };
+  });
+}
 
 export interface NestParams { selectionOnly?: boolean }
 
@@ -51,6 +62,7 @@ function request(ctx: CommandContext, params: NestParams, budget: number): AutoN
     g.instanceIds.push(inst.id);
     groups.set(key, g);
   }
+  fixed.push(...keepOutObstacles(ctx.machine));
   return {
     groups: [...groups.values()],
     fixed,
@@ -74,7 +86,8 @@ export const autoNest: Command<NestParams> = registerCommand<NestParams>({
   announce: true,
   describe: (_p, before, after) => `Auto-nest ${whatCopies(before, diffBuilds(before, after).changed)}`,
   stages: ['place'],
-  isAvailable: (ctx) => effectiveVolume(ctx.machine, ctx.build.machineOverrides.buildVolume).known && Object.values(ctx.build.instances).some((i) => !i.locked),
+  // 3D nesting fills the volume: only for technologies that place that way (not plate-2d)
+  isAvailable: (ctx) => getTechnology(ctx.build.technology)?.placement.mode === 'volume-3d' && effectiveVolume(ctx.machine, ctx.build.machineOverrides.buildVolume).known && Object.values(ctx.build.instances).some((i) => !i.locked),
   defaultParams: () => ({}),
   async preview(ctx, params): Promise<PreviewHandle> {
     const abort = new AbortController();
