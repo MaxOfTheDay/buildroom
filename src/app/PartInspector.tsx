@@ -7,7 +7,8 @@ import type { StageId } from '../core/model/types';
 import { Badge } from '../ui/components/badge';
 import { Button } from '../ui/components/button';
 import { Hint } from '../ui/components/hint';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
+import { TruncatedTooltip } from '../ui/components/tooltip';
+import { PartCopies } from './PartCopies';
 import { useDrawerRequest, closeTool, startRename, useRename, type Tool } from './drawer';
 import { RenameField } from './RenameField';
 import { toolLabel, toolApplies, PartActions } from './PartStrip';
@@ -70,15 +71,12 @@ function PartCard({ stage }: { stage: StageId }) {
     <div className="part-card">
       <div className="part-card-head">
         {rename.partId && rename.partId === partIds && rename.where === 'card' ? <RenameField partId={partIds} className="flex-1" /> : <>
-          <Tooltip>
-            <TooltipTrigger asChild><h2 className="truncate">{sum.title}</h2></TooltipTrigger>
-            <TooltipContent side="right">{sum.title}</TooltipContent>
-          </Tooltip>
+          <TruncatedTooltip content={sum.title}><h2 className="truncate">{sum.title}</h2></TruncatedTooltip>
           {single && <Button variant="ghost" size="icon-xs" aria-label="Rename part" title="Rename (F2)" onClick={() => startRename(partIds, 'card')}><Pencil /></Button>}
         </>}
         {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
-      <p className="muted">{sum.size}</p>
+      <div className="part-card-meta"><p className="muted">{sum.size}</p><PartCopies stage={stage} /></div>
       {sum.units && <Badge variant="outline" className="part-card-units" title={sum.units.text}>{sum.units.chip}</Badge>}
       <PartActions />
     </div>

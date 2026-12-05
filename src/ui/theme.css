@@ -64,3 +64,8 @@
   --text-lg: var(--type-lg);
   --shadow-overlay: var(--elevation-overlay);
 }
+
+/* A tooltip that lets the pointer through (see tooltip.tsx) must not be caught by Radix's positioning wrapper either. */
+[data-radix-popper-content-wrapper]:has(> [data-slot="tooltip-content"].pointer-events-none) {
+  pointer-events: none;
+}
