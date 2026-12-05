@@ -5,6 +5,7 @@
  */
 import type { AnalysisSummary, Command, Id } from '../../model/types';
 import { edit, newId } from '../../model/build';
+import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
 import { previewHost, setPreviewMessage } from '../preview';
 import { meshes } from '../../../geometry/client';
@@ -58,7 +59,7 @@ export const cutPart: Command<CutParams> = registerCommand<CutParams>({
   async apply(ctx, { partId, axis, offset }) {
     const part = ctx.build.parts[partId];
     if (!part) throw new Error('Select a part to cut');
-    const r = await cutOf(part.meshId, axis, offset);
+    const r = await abortable(cutOf(part.meshId, axis, offset), ctx.signal);
     if (ctx.signal.aborted || !r) return [];
     if (r.pieces.length < 2) throw new Error('The plane does not cross the part');
     const copies = Object.values(ctx.build.instances).filter((i) => i.partId === partId);

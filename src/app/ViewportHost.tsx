@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Viewport, type ViewportStats } from '../viewport/viewport';
 import { bindViewport } from '../viewport/bind';
 import { PreviewBar } from './PreviewBar';
+import { JobStrip } from './JobStrip';
 import { HEAT_LEGEND } from '../viewport/heatmap';
 import { Interaction, type GizmoMode } from '../viewport/interaction';
 import { installViewportShortcuts } from './shortcuts';
@@ -112,6 +113,7 @@ export function ViewportHost() {
           </select>
         </div>
       )}
+      <JobStrip />
       <PreviewBar />
       <div className="vp-hint">Click to select · Shift+drag to box-select · drag to orbit · right-drag to pan · F to frame</div>
     </div>

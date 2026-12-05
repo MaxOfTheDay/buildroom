@@ -4,6 +4,7 @@
  */
 import type { AnalysisSummary, Command, Id } from '../../model/types';
 import { edit } from '../../model/build';
+import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
 import { previewHost, setPreviewMessage, type MeshSwap } from '../preview';
 import { meshes } from '../../../geometry/client';
@@ -64,7 +65,7 @@ export const scaleParts: Command<ScaleParams> = registerCommand<ScaleParams>({
     for (const pid of partIds) {
       const part = ctx.build.parts[pid];
       if (!part) continue;
-      const r = await scaled(part.meshId, factors);
+      const r = await abortable(scaled(part.meshId, factors), ctx.signal);
       if (ctx.signal.aborted) return [];
       if (r) out.push([pid, r]);
     }

@@ -1,5 +1,6 @@
 import type { Command, Id } from '../../model/types';
 import { edit } from '../../model/build';
+import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
 import { geometryWorker, meshes } from '../../../geometry/client';
 import { setInspection } from '../../issues/store';
@@ -57,7 +58,7 @@ export const repairParts: Command<RepairParams> = registerCommand<RepairParams>(
       const part = ctx.build.parts[pid];
       if (!part) continue;
       ctx.progress(done++ / partIds.length, `Repairing ${part.name}`);
-      const r = await repaired(part.meshId);
+      const r = await abortable(repaired(part.meshId), ctx.signal);
       if (ctx.signal.aborted) return [];
       if (!r) continue;
       const changed = r.report.addedTriangles + r.report.flipped + r.report.removedDegenerate + r.report.removedDuplicate > 0;

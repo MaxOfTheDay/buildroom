@@ -41,5 +41,6 @@ export function startMeshGc(delayMs = 1000) {
     prev = s.historyLabels; prevPreview = s.preview;
     schedule();
   });
-  return () => { unsub(); clearTimeout(timer); };
+  const unMesh = meshes.onChange(schedule); // late results of cancelled work
+  return () => { unsub(); unMesh(); clearTimeout(timer); };
 }
