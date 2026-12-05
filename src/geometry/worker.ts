@@ -23,6 +23,7 @@ import { checkPlacement, crossSections, type CrossSections, type PlacementItem, 
 import { bakeLinear, type AutoNestOptions, type AutoNestResult, type NestGroup } from '../nesting/auto-nest';
 import type { NestWorkerApi } from '../nesting/nest-worker';
 import { build3mf, type Build3mfRequest } from '../io/adapters/threemf';
+import { cutMesh, type Axis } from './cut';
 
 export interface AutoNestRequest {
   groups: { meshId: string; linear: number[]; instanceIds: string[]; volume: number }[];
@@ -191,6 +192,26 @@ const api = {
     for (let k = 0; k < positions.length; k += 3) { positions[k] *= f[0]; positions[k + 1] *= f[1]; positions[k + 2] *= f[2]; }
     return storeDerived({ positions, indices: mesh.indices.slice() });
   },
+  /**
+   * Cut a stored mesh with an axis plane (mesh coordinates). Returns each piece as a new stored
+   * mesh, plus a preview mesh holding both pieces with the `above` piece's triangles listed.
+   */
+  async cut(meshId: string, axis: Axis, offset: number): Promise<{ pieces: { side: 'above' | 'below'; part: WorkerPart; inspection: MeshInspection }[]; preview: { part: WorkerPart; highlight: Uint32Array } } | undefined> {
+    const mesh = store.get(meshId);
+    if (!mesh) return undefined;
+    const { above, below } = await cutMesh(mesh, axis, offset);
+    const pieces = [];
+    for (const [side, m] of [['below', below], ['above', above]] as const) if (m) pieces.push({ side, ...(await storeDerived(m)) });
+    // preview: both pieces in one mesh; the `above` piece highlighted
+    const lo = below ?? { positions: new Float32Array(0), indices: new Uint32Array(0) }, hi = above ?? lo;
+    const both: Mesh = { positions: new Float32Array(lo.positions.length + (above ? hi.positions.length : 0)), indices: new Uint32Array(lo.indices.length + (above ? hi.indices.length : 0)) };
+    both.positions.set(lo.positions); both.indices.set(lo.indices);
+    if (above && below) { both.positions.set(hi.positions, lo.positions.length); for (let k = 0; k < hi.indices.length; k++) both.indices[lo.indices.length + k] = hi.indices[k] + lo.positions.length / 3; }
+    const pv = await storeDerived(above && !below ? above : both);
+    const first = below && above ? lo.indices.length / 3 : 0, count = above ? hi.indices.length / 3 : 0;
+    const highlight = Uint32Array.from({ length: count }, (_, k) => first + k);
+    return transfer({ pieces, preview: { part: pv.part, highlight } }, [highlight.buffer, ...pieces.flatMap((x) => derivedBuffers(x)), ...derivedBuffers(pv)]);
+  },
   /** Zipped 3MF build package of stored meshes (transferred). */
   export3mf(req: Build3mfRequest): Uint8Array {
     const bytes = build3mf(req, (id) => store.get(id));
@@ -211,7 +232,12 @@ async function storeDerived(mesh: Mesh): Promise<{ part: WorkerPart; inspection:
   const positions = mesh.positions.slice();
   const inspection = inspectMesh(newId, mesh);
   const part: WorkerPart = { name: '', meshId: newId, positions, lods, bounds: { min: b.min, max: b.max }, analysis: summarize(mesh), placements: [] };
-  return transfer({ part, inspection }, [positions.buffer as ArrayBuffer, ...lods.map((l) => l.buffer as ArrayBuffer), inspection.edgeProblemTriangles.buffer as ArrayBuffer, inspection.flipped.buffer as ArrayBuffer]);
+  const r = { part, inspection };
+  return transfer(r, derivedBuffers(r));
+}
+/** Buffers of a derived result, for comlink's transfer list (nested results must list them again). */
+function derivedBuffers(r: { part: WorkerPart; inspection: MeshInspection }): ArrayBuffer[] {
+  return [r.part.positions.buffer as ArrayBuffer, ...r.part.lods.map((l) => l.buffer as ArrayBuffer), r.inspection.edgeProblemTriangles.buffer as ArrayBuffer, r.inspection.flipped.buffer as ArrayBuffer];
 }
 
 expose(api);
