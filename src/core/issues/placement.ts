@@ -8,6 +8,9 @@ import { geometryWorker, ensureInWorker } from '../../geometry/client';
 import { getTechnology } from '../../tech';
 import { effectiveSpacing, placeSettings } from '../place/settings';
 import type { PlacementPair } from '../../geometry/placement';
+import { statsStore } from '../place/stats';
+
+const SLICE_MM = 1;
 
 /** `issues` undefined: keep the previous result (a new check is on its way). */
 export type PlacementListener = (issues: Issue[] | undefined, checking: boolean) => void;
@@ -34,17 +37,20 @@ export function startPlacementChecks(onResult: PlacementListener) {
   const check = async (gen: number) => {
     const { build, machine } = scene.getState();
     const tech = getTechnology(build.technology);
-    if (!tech?.placement.checkSpacing || Object.keys(build.instances).length < 2) { onResult([], false); return; }
     const items = Object.values(build.instances).flatMap((i) => {
       const part = build.parts[i.partId];
       return part ? [{ id: i.id, meshId: part.meshId, matrix: Array.from(i.transform) }] : [];
     });
     const spacing = effectiveSpacing(machine).value;
     try {
+      if (!items.length) { statsStore.setState({ crossSection: undefined }); onResult([], false); return; }
       await ensureInWorker(new Set(items.map((i) => i.meshId)));
-      const r = await geometryWorker().checkPlacement(items, spacing);
+      const check = tech?.placement.checkSpacing && items.length > 1;
+      const r = check ? await geometryWorker().checkPlacement(items, spacing) : undefined;
       if (gen !== generation) return;
-      onResult(placementIssues(build, r.pairs, spacing), false);
+      onResult(r ? placementIssues(build, r.pairs, spacing) : [], false);
+      const cs = await geometryWorker().crossSections(items, SLICE_MM);
+      if (gen === generation) statsStore.setState({ crossSection: { ...cs, build } });
     } catch (e) {
       if (gen === generation) { console.warn('placement check failed', e); onResult([], false); }
     }

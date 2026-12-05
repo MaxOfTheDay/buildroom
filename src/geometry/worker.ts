@@ -19,7 +19,7 @@ import { inspectMesh } from './inspect';
 import { repairMesh, type RepairReport } from './repair';
 import { buildLods } from './lod';
 import { subdivide } from './subdivide';
-import { checkPlacement, type PlacementItem, type PlacementReport } from './placement';
+import { checkPlacement, crossSections, type CrossSections, type PlacementItem, type PlacementReport } from './placement';
 import { bakeLinear, type AutoNestOptions, type AutoNestResult, type NestGroup } from '../nesting/auto-nest';
 import type { NestWorkerApi } from '../nesting/nest-worker';
 
@@ -176,6 +176,11 @@ const api = {
     nesting.dispatchEvent(new Event('nest-cancel'));
     nesting.terminate();
     nesting = undefined;
+  },
+  /** Part cross-section area per height for the whole build (mm² per `step` mm slice). */
+  crossSections(items: PlacementItem[], step: number): CrossSections {
+    const r = crossSections(items, step, (id) => store.get(id));
+    return transfer(r, [r.areas.buffer as ArrayBuffer]);
   },
   /** Forget a mesh (history entry dropped). */
   release(meshId: string) { store.delete(meshId); },

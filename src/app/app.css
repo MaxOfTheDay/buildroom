@@ -81,3 +81,17 @@
 .vp-legend i { min-width: 10px; width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .health { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; }
 .preview-bar { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: var(--radius-lg); background: var(--panel); box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: 13px; white-space: nowrap; }
+
+/* Place: build metrics + cross-section chart */
+.metric-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 0 0 12px; font-size: 13px; }
+.metric-list dt { color: var(--muted); font-size: 12px; }
+.metric-list dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.xsection { margin: 0; }
+.xsection svg { width: 100%; height: auto; display: block; }
+.xsection .axis { stroke: var(--line-strong); stroke-width: 1; }
+.xsection .tick { fill: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.xsection .area { fill: var(--accent-soft); }
+.xsection .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.xsection .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.xsection .dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.xsection figcaption { font-size: 12px; margin-top: 4px; }

@@ -2,7 +2,7 @@
  * Polymer powder bed fusion (SLS, MJF): parts fill the 3D volume, no supports.
  * Machine numbers come from the profile; nothing here invents them.
  */
-import type { Issue, TechnologyModule } from '../../core/model/types';
+import type { BuildMetric, Issue, TechnologyModule } from '../../core/model/types';
 import { instanceBounds, outside, unionBox } from '../../core/model/bounds';
 import { effectiveVolume } from '../../machines';
 
@@ -34,11 +34,20 @@ export const polymerPbf: TechnologyModule = {
     const height = u ? Math.max(0, u.max[2]) : 0;
     const v = effectiveVolume(machine, build.machineOverrides.buildVolume);
     const partVolume = Object.values(build.instances).reduce((s, i) => s + (build.parts[i.partId]?.analysis?.volume ?? 0), 0);
-    const metrics = [
+    const metrics: BuildMetric[] = [
       { id: 'instances', label: 'Parts', value: boxes.length, unit: '' },
       { id: 'height', label: 'Build height', value: height, unit: 'mm', digits: 0 },
     ];
     if (v.known && height > 0) metrics.push({ id: 'density', label: 'Packing density', value: (100 * partVolume) / (v.size.x * v.size.y * height), unit: '%', digits: 1 });
+    metrics.push({ id: 'volume', label: 'Part volume', value: partVolume / 1000, unit: 'cm³', digits: 0, detail: true });
+    const cs = ctx.crossSection;
+    if (cs && cs.areas.length) {
+      const peak = cs.areas.reduce((m, a) => Math.max(m, a), 0);
+      // sintered area per layer drives exposure time: the peak shows the slowest layers
+      metrics.push(v.known
+        ? { id: 'peak', label: 'Peak cross-section', value: (100 * peak) / (v.size.x * v.size.y), unit: '% of plate', digits: 1, detail: true }
+        : { id: 'peak', label: 'Peak cross-section', value: peak / 100, unit: 'cm²', digits: 0, detail: true });
+    }
     return metrics;
   },
 };

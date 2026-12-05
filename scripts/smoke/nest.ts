@@ -20,6 +20,13 @@ export default async function (page: Page) {
   await page.locator('.preview-bar').getByRole('button', { name: 'Apply' }).click();
   await page.waitForTimeout(500); await settle();
   const issues = await kinds();
+  await page.waitForSelector('.xsection svg', { timeout: 20000 });
+  await page.locator('.xsection svg').scrollIntoViewIfNeeded();
+  const box = (await page.locator('.xsection svg').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.6);
+  await page.waitForTimeout(300);
   await page.screenshot({ path: '/tmp/m3-nest-applied.png' });
-  return { beforeIssues, total, firstMs, first, later, placementIssues: issues, history: await br(`window.__buildroom.scene.getState().historyLabels.map((h) => h.label).slice(-2)`) };
+  const metrics = await page.locator('.metric-list').textContent();
+  const caption = await page.locator('.xsection figcaption').textContent();
+  return { metrics, caption, beforeIssues, total, firstMs, first, later, placementIssues: issues, history: await br(`window.__buildroom.scene.getState().historyLabels.map((h) => h.label).slice(-2)`) };
 }

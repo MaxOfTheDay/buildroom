@@ -60,3 +60,15 @@ describe('placement check on a real part', () => {
     expect(checkPlacement([{ id: 'a', meshId: 'lever', matrix: T(0) }, { id: 'b', meshId: 'lever', matrix: T(0, 0, 11) }], 3, get).pairs).toEqual([]);
   });
 });
+
+describe('cross-sections', () => {
+  it('sums slice areas over copies, with cavities subtracted', async () => {
+    const { crossSections } = await import('../src/geometry/placement');
+    const r = crossSections([{ id: 'a', meshId: 'cube', matrix: T(0) }, { id: 'b', meshId: 'cube', matrix: T(30, 0, 5) }, { id: 'h', meshId: 'hollow', matrix: T(80) }], 1, get);
+    expect(r.areas.length).toBe(20);
+    expect(r.areas[0]).toBeCloseTo(100 + 400, 1);          // cube a + hollow's solid floor
+    expect(r.areas[7]).toBeCloseTo(100 + 100 + 400 - 256, 1); // both cubes + hollow wall ring
+    expect(r.areas[12]).toBeCloseTo(100 + 400 - 256, 1);
+    expect(r.areas[19]).toBeCloseTo(400, 1);              // hollow's lid
+  });
+});

@@ -167,5 +167,49 @@ function triangleDistance(t1: Triangle, t2: Triangle, a: Vector3, b: Vector3): n
   return best;
 }
 
+export interface CrossSections { step: number; areas: Float32Array } // mm per slice, mm² per slice (slice k at z = (k + 0.5) · step)
+
+/**
+ * Part cross-section area per height for the whole build: for each slice plane, every triangle
+ * that crosses it adds its segment's shoelace term (segments oriented by the outward normal),
+ * which sums to the enclosed area of closed meshes. Uses the baked copies from the last check.
+ */
+export function crossSections(items: PlacementItem[], step: number, getMesh: (meshId: string) => Mesh | undefined): CrossSections {
+  let top = 0;
+  const baked = items.flatMap((item) => { const m = getMesh(item.meshId); if (!m) return []; const b = bake(item, m); top = Math.max(top, b.max[2]); return [b]; });
+  const n = Math.max(1, Math.ceil(top / step));
+  const areas = new Float64Array(n);
+  const z = [0, 0, 0], x = [0, 0, 0], y = [0, 0, 0];
+  for (const b of baked) {
+    const p = b.other.attributes.position.array as Float32Array, ix = b.other.index!.array as Uint32Array;
+    for (let t = 0; t < ix.length; t += 3) {
+      for (let k = 0; k < 3; k++) { const v = ix[t + k] * 3; x[k] = p[v]; y[k] = p[v + 1]; z[k] = p[v + 2]; }
+      const lo = Math.min(z[0], z[1], z[2]), hi = Math.max(z[0], z[1], z[2]);
+      if (hi <= 0 || hi - lo < 1e-9) continue;
+      // outward normal (xy part) decides the segment direction
+      const ux = x[1] - x[0], uy = y[1] - y[0], uz = z[1] - z[0], vx = x[2] - x[0], vy = y[2] - y[0], vz = z[2] - z[0];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz;
+      const k0 = Math.max(0, Math.ceil(lo / step - 0.5)), k1 = Math.min(n - 1, Math.floor(hi / step - 0.5));
+      for (let k = k0; k <= k1; k++) {
+        const h = (k + 0.5) * step;
+        let m = 0; const sx = [0, 0], sy = [0, 0];
+        for (let e = 0; e < 3 && m < 2; e++) {
+          const a = e, c = (e + 1) % 3;
+          if ((z[a] - h) * (z[c] - h) < 0 || (z[a] === h && z[c] !== h)) {
+            const f = (h - z[a]) / (z[c] - z[a]);
+            sx[m] = x[a] + f * (x[c] - x[a]); sy[m] = y[a] + f * (y[c] - y[a]); m++;
+          }
+        }
+        if (m < 2) continue;
+        // tangent (-ny, nx) keeps the solid on the left: counter-clockwise outer boundary
+        const dx = sx[1] - sx[0], dy = sy[1] - sy[0];
+        const [px, py, qx, qy] = dx * -ny + dy * nx >= 0 ? [sx[0], sy[0], sx[1], sy[1]] : [sx[1], sy[1], sx[0], sy[0]];
+        areas[k] += (px * qy - qx * py) / 2;
+      }
+    }
+  }
+  return { step, areas: Float32Array.from(areas, (a) => Math.max(0, a)) };
+}
+
 /** Tests: forget cached BVHs. */
 export const clearPlacementCache = () => cache.clear();

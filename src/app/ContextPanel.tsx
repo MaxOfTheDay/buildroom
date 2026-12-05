@@ -12,6 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { startPreview } from '../core/commands/preview';
 import { getCommand } from '../core/commands/registry';
 import { useIssues } from '../core/issues/store';
+import { BuildSection } from './CrossSectionChart';
 
 const EMPTY: Record<StageId, string> = {
   machine: 'Pick the machine you are preparing this build for.',
@@ -32,6 +33,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
         {stage === 'inspect' && <InspectSection />}
         <TransformSection />
         {stage === 'place' && <ArrangeSection />}
+        {stage === 'place' && <BuildSection />}
         <PartsSection empty={EMPTY[stage]} stage={stage} />
       </>}
       <HistorySection />
