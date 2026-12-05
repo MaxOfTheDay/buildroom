@@ -28,7 +28,6 @@ const cases: Record<string, (() => unknown) | { covered: string }> = {
   'parts.setQuantity': () => ({ partId: partId(), quantity: 4 }),
   'instances.setLocked': () => undefined,
   'build.rename': () => ({ name: 'Tray 7' }),
-  'parts.rename': () => ({ partId: partId(), name: 'Bracket A' }),
   'machine.select': () => ({ machineId: 'eos-p396' }),
   'machine.setBuildVolume': () => ({ x: 250, y: 250, z: 250 }),
   'instances.delete': () => undefined,
@@ -47,6 +46,7 @@ const cases: Record<string, (() => unknown) | { covered: string }> = {
   'build.open': { covered: 'test/project.test.ts (reads a project file through its reader)' },
   'build.new': () => undefined,
   'build.setSettings': () => ({ minWall: 1.2, spacing: 5 }),
+  'parts.rename': () => ({ partId: partId(), name: 'Bracket B' }),
 };
 
 describe('every command undoes to the build it started from', () => {
