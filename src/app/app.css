@@ -162,6 +162,8 @@
 .vp-lock svg { width: 11px; height: 11px; }
 .vp-triad { position: absolute; right: 14px; bottom: 34px; overflow: visible; }
 .vp-triad-end { cursor: pointer; outline: none; }
+/* Lay flat waits for a click on a face (src/app/lay-flat.ts) */
+[data-face-pick] canvas { cursor: crosshair; }
 .vp-triad-end:focus-visible circle { stroke: var(--vp-strong); stroke-width: 2; }
 .vp-dims { position: absolute; right: 16px; bottom: 14px; font-size: var(--type-sm); color: var(--vp-muted); pointer-events: none; }
 .vp-metrics { pointer-events: auto; display: flex; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; }

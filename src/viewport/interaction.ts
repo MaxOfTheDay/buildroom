@@ -174,6 +174,7 @@ export class Interaction {
         if (dragged) return; // that was an orbit or a pan
         if (button === 2) { for (const fn of this.contextListeners) fn(x0, y0); return; } // a right-click reopens a menu elsewhere
         if (button !== 0 || dismissed) return;
+        if (!shift && !alt && this.clickOverride?.(x0, y0)) return;
         const hits = this.pickAll(x0, y0);
         const sel = scene.getState().selection;
         // Alt+click picks the next copy behind the selected one under the pointer (and wraps), to reach parts
@@ -195,6 +196,17 @@ export class Interaction {
     if (!this.gizmo.dragging) return;
     this.cancelled = true;
     (this.gizmo as unknown as { pointerUp(p: null): void }).pointerUp(null); // fires mouseUp → commit()
+  }
+
+  /** While set, a plain left click goes to this first (a pick mode such as Lay flat); true = handled, no selection. */
+  setClickOverride(fn: ((x: number, y: number) => boolean) | undefined) { this.clickOverride = fn; }
+  private clickOverride?: (x: number, y: number) => boolean;
+
+  /** The nearest face under a point: its copy and its normal in part space. */
+  pickFace(clientX: number, clientY: number) {
+    const r = this.vp.renderer.domElement.getBoundingClientRect();
+    this.raycaster.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.vp.camera);
+    return this.vp.parts.pickFace(this.raycaster);
   }
 
   /** The nearest copy under a point (client coordinates). */

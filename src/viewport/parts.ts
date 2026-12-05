@@ -388,6 +388,16 @@ export class PartLayer {
     return out;
   }
 
+  /** The nearest drawn face under a ray: its copy and its normal in part space (the mesh's own coordinates). */
+  pickFace(ray: THREE.Raycaster): { id: Id; normal: [number, number, number] } | undefined {
+    for (const h of ray.intersectObjects(this.root.children, false)) {
+      if (h.instanceId === undefined || !h.object.visible || !h.face || this.isClipped(h.point)) continue;
+      const id = this.idFor(h.object, h.instanceId);
+      if (id) return { id, normal: [h.face.normal.x, h.face.normal.y, h.face.normal.z] };
+    }
+    return undefined;
+  }
+
   update(camera: THREE.PerspectiveCamera, heightPx: number, interacting: boolean) {
     const pxPerUnit = this.detail * heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     let tris = 0;

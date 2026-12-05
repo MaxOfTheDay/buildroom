@@ -5,6 +5,7 @@ import { formatShortcut } from './palette-format';
 import { MENU_ACTIONS, actionContext, actionIcon, actionState, getAction, labelOf, runAction } from './actions';
 import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
+import { setMenuFace } from './lay-flat';
 
 type Item = { label: string; keys?: string; icon: React.ReactNode; run(): void };
 
@@ -22,8 +23,9 @@ export function PartMenu({ vp, inter }: { vp: Viewport; inter: Interaction }) {
     const onContext = (e: MouseEvent) => e.preventDefault();
     const off = inter.onContextClick((x, y) => {
       const hit = inter.pick(x, y);
-      if (!hit) { setAt(undefined); return; }
+      if (!hit) { setAt(undefined); setMenuFace(undefined); return; }
       if (!scene.getState().selection.includes(hit)) select([hit]);
+      setMenuFace(inter.pickFace(x, y));
       const r = vp.container.getBoundingClientRect();
       setAt({ x: x - r.left, y: y - r.top });
     });
@@ -31,7 +33,7 @@ export function PartMenu({ vp, inter }: { vp: Viewport; inter: Interaction }) {
     return () => { off(); box.removeEventListener('contextmenu', onContext, true); };
   }, [vp, inter]);
 
-  return <ActionMenu at={at} onClose={() => setAt(undefined)} />;
+  return <ActionMenu at={at} onClose={() => { setAt(undefined); setMenuFace(undefined); }} />;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { useLayFlat } from './lay-flat';
 import { useEffect, useState } from 'react';
 import { useSettings } from '../core/settings';
 import { NAV_STATUS } from '../viewport/navigation';
@@ -65,10 +66,12 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
   const what = ids.length === 1 ? `${nameOf(ids[0])} selected` : ids.length ? `${ids.length} copies selected` : 'Nothing selected';
   const navigation = useSettings((a) => a.navigation);
   const keys = ids.length ? (editing ? 'W move · E rotate · R scale part · F frame · Del remove · right-click for more' : 'F frame · right-click for more') : `${NAV_STATUS[navigation]} · right-click a part for actions`;
+  const picking = useLayFlat((s) => s.picking);
   const hovering = hover && build.instances[hover] && !ids.includes(hover) ? nameOf(hover) : undefined;
 
   // the canvas is announced with what it shows
   useEffect(() => { vp?.renderer.domElement.setAttribute('aria-label', `3D view. ${what}. Arrow keys turn the view, plus and minus zoom.`); }, [vp, what]);
 
+  if (picking) return <div className="vp-hint"><b>Lay flat</b> · click the face that goes down · Esc cancels</div>;
   return <div className="vp-hint">{hovering ? <><b>{hovering}</b> · click to select</> : <>{ids.length > 0 && <b>{what}</b>}{ids.length > 0 && ' · '}{keys}</>}</div>;
 }
