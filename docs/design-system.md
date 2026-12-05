@@ -36,7 +36,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 
 | Component | File | Use |
 |---|---|---|
-| Button | `button.tsx` | `default` = the one primary action in a panel. `outline` for other actions, `ghost` in toolbars, `destructive` only where nothing can be undone. `aria-pressed` for on/off buttons. |
+| Button | `button.tsx` | `outline` is the default; `primary` is opt-in for the one action in view (the stage's next step, Apply in a preview, an empty state's action). Other actions stay outline, `ghost` in toolbars, `destructive` only where nothing can be undone. `aria-pressed` for on/off buttons. |
 | NumberField | `number-field.tsx` | Every numeric parameter. Commits on Enter/blur (one command per edit), Esc reverts, ↑/↓ steps (Shift ×10, Alt ×0.1), accepts `12,5` and `120/3`. Unit inside the field. `NaN` + `placeholder="Mixed"` for multi-selections. |
 | Input, Label | `input.tsx`, `label.tsx` | Text entry. Always labelled (visible label or `aria-label`). |
 | Select | `select.tsx` | Choosing one of a short list (machine, material). |
@@ -64,7 +64,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 1. **Density (Carbon compact).** Controls are 32 px (`default`), 28 px (`sm`) in dense rows such as the transform grid, 24 px (`xs`) inline in lists. Panel padding 20 px, 8–10 px between controls, 18–22 px between sections. Don't add larger sizes for chrome.
 2. **Numbers.** Right-aligned, tabular, unit shown, sensible digits (mm 1–2, degrees 0–1, % 0–1). Invalid input is marked in place (red border, message on hover) and never committed; out-of-range values are rejected, not clamped silently. X/Y/Z fields share one column header row instead of repeating labels.
 3. **Issue states.** Three severities, each with its own shape *and* colour, never colour alone: error = octagon (blocks Validate), warning = triangle, info = circle. `IssueNote` is the inline notification (left bar, icon, one-sentence message, optional fix button); `SeverityCount` goes on the stage rail and tray header. Messages are plain language and name the part.
-4. **One primary per panel.** Everything else is outline or ghost. Destructive actions are undoable commands, so they use outline, not red.
+4. **One primary in view, opt-in.** `Button` defaults to outline, so a new button never becomes a primary by accident. Clickable rows replace "Show" links. Everything else is outline or ghost. Destructive actions are undoable commands, so they use outline, not red.
 5. **Selected vs primary.** Selection, pressed toggles and the active stage use `--accent-soft`; full `--accent` fill is reserved for the primary action (and the active tool on the dark viewport).
 6. **Viewport overlays** use the `--vp-*` tokens so they look the same in both themes. **Colour in the viewport means state** (selected, error, warning, problem area, added by a preview); parts are neutral greys. The values live in `src/viewport/colors.ts` and are mirrored by the `--vp-*` tokens the legends use (`test/ui/vp-colors.test.ts`).
 7. **Keyboard.** Every control is reachable by Tab with a visible focus ring. Global shortcuts (`src/app/shortcuts.ts`) are ignored while typing or while a popup is open.

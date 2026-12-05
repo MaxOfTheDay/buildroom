@@ -38,7 +38,7 @@
 .rail .rail-mark.sev.warning { background: var(--warn); }
 .rail .rail-mark.sev.info { background: var(--info); }
 .rail .rail-mark.ok, .rail .rail-mark.n { height: 16px; min-width: 16px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; font-size: var(--type-xs); font-weight: 600; }
-.rail .rail-mark.ok { background: var(--good-bg); color: var(--good); padding: 0; }
+.rail .rail-mark.ok { background: var(--line-soft); color: var(--muted); padding: 0; }
 .rail .rail-mark.n { background: var(--line-soft); color: var(--muted); }
 
 .center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -145,7 +145,12 @@
 .tray-list td { padding: 7px 8px; border-top: 1px solid var(--line-soft); vertical-align: top; }
 .tray-list tr:first-child td { border-top: 0; }
 .tray-list tr.focused { background: var(--accent-soft); }
-.tray-list .sev { width: 96px; font-weight: 600; white-space: nowrap; }
+.tray-list .sev { width: 96px; color: var(--muted); white-space: nowrap; }
+.tray-list tbody tr { cursor: pointer; }
+.tray-list tbody tr:hover { background: var(--hover); }
+.tray-list tbody tr.focused { background: var(--accent-soft); }
+.tray-list .row-link { height: auto; padding: 0; font-weight: 600; font-size: inherit; color: var(--ink); background: none; }
+.tray-list .row-link:hover { background: none; text-decoration: underline; }
 .tray-list .name { font-weight: 600; white-space: nowrap; }
 .tray-list .q { color: var(--muted); font-weight: 400; }
 .tray-list .act { text-align: right; width: 1%; white-space: nowrap; }
@@ -233,7 +238,7 @@
 .part-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
 .part-card-meta p { margin: 0; }
 .part-copies { display: flex; align-items: center; gap: 6px; }
-.part-card-units { justify-self: start; margin-top: 4px; color: var(--warn); border-color: var(--warn-border); }
+.part-card-units { justify-self: start; margin-top: 4px; color: var(--muted); }
 .part-actions { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
 .part-actions > :first-child:not([data-size]) { margin-right: auto; }
 .panel-head h2 .crumb { color: var(--muted); font-weight: 500; }
