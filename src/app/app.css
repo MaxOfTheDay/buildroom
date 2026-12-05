@@ -2,13 +2,13 @@
 
 /* top bar */
 .topbar { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
+.brand { display: flex; align-items: center; }
 .divider { width: 1px; height: 24px; background: var(--line); }
-.buildname { display: flex; flex-direction: column; min-width: 0; }
+.buildname { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .buildname input { font: inherit; font-weight: 600; color: var(--ink); background: none; border: 1px solid transparent; border-radius: var(--radius); padding: 0 4px; margin-left: -5px; max-width: 240px; }
 .buildname input:hover { border-color: var(--line); }
 .buildname input:focus-visible { outline: none; border-color: var(--accent); background: var(--bg); }
-.buildname span { font-size: 12px; color: var(--muted); }
+.buildname .unsaved { width: 7px; height: 7px; border-radius: 4px; background: var(--warn); flex: none; outline-offset: 3px; }
 .menu { display: flex; flex-direction: column; }
 .menu-sep { height: 1px; margin: 4px 2px; background: var(--line-soft); }
 .menu-label { font-size: 12px; color: var(--muted); padding: 4px 8px; }
@@ -17,11 +17,6 @@
 .menu button svg { width: 16px; height: 16px; }
 .spacer { flex: 1; }
 .topbar > * { flex-shrink: 0; }
-.topbar > .metrics { flex-shrink: 1; min-width: 0; overflow: hidden; }
-.metrics span { white-space: nowrap; flex-shrink: 0; }
-.metrics { display: flex; gap: 14px; font-size: 12px; color: var(--muted); background: none; border: 1px solid transparent; border-radius: var(--radius); padding: 4px 6px; }
-.metrics:hover { border-color: var(--line); }
-.metrics b { color: var(--ink); }
 
 /* body */
 .body { flex: 1; display: flex; min-height: 0; }
@@ -148,6 +143,9 @@
 .vp-triad-end { cursor: pointer; outline: none; }
 .vp-triad-end:focus-visible circle { stroke: #fff; stroke-width: 2; }
 .vp-dims { position: absolute; right: 16px; bottom: 14px; font-size: 12px; color: var(--vp-muted); pointer-events: none; }
+.vp-metrics { pointer-events: auto; display: flex; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; }
+.vp-metrics:hover { color: var(--vp-ink); }
+.vp-metrics b { color: var(--vp-ink); font-weight: 600; }
 .vp-legend { position: absolute; bottom: 40px; left: 16px; display: flex; gap: 16px; font-size: 12px; color: var(--vp-ink); pointer-events: none; }
 .vp-legend span { display: flex; align-items: center; gap: 6px; }
 .vp-legend i { min-width: 10px; width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
@@ -184,3 +182,10 @@
 .panel-reopen { flex: 0 0 28px; display: grid; place-items: start center; padding-top: 14px; background: var(--panel); border: 0; border-left: 1px solid var(--line); color: var(--muted); }
 .panel-reopen:hover { color: var(--ink); background: var(--hover); }
 .panel-reopen svg { width: 16px; height: 16px; }
+.viewport:has(.vp-metrics) .vp-hint { right: 430px; }
+/* Hint: the why behind a control, in a tooltip (src/ui/components/hint.tsx) */
+.panel-body section { position: relative; }
+.hint { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--muted); cursor: help; flex: none; }
+.hint svg { width: 14px; height: 14px; }
+.hint:hover, .hint:focus-visible { color: var(--ink); outline: none; background: var(--line-soft); }
+.hint-corner { position: absolute; top: 0; right: 0; }

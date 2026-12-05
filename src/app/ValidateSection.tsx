@@ -35,7 +35,7 @@ export function ValidateSection() {
   return (
     <section>
       <h2>Pre-flight</h2>
-      <p className="muted">{r.ready ? (r.warnings ? 'Ready to export. Warnings remain; check them if you are unsure.' : 'Ready to export. Every check passed.') : r.running ? 'Checks are still running.' : !hasParts ? 'Import parts and these checks run on their own.' : 'Fix the errors below before exporting.'}</p>
+      <p className="muted">{r.ready ? (r.warnings ? 'Ready, with warnings.' : 'Ready to export.') : r.running ? 'Checking…' : !hasParts ? 'Add parts to start the checks.' : 'Fix the errors below to export.'}</p>
       <ul className="preflight">
         {r.checks.map((c) => (
           <li key={c.id}>

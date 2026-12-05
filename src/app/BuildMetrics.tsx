@@ -14,12 +14,14 @@ export function useBuildMetrics(): BuildMetric[] {
   return tech.metrics(build, machine, { info: (id) => meshes.info(id), crossSection: cs && cs.build === build ? cs : undefined });
 }
 
-export function BuildMetrics() {
+/** The headline metrics as one quiet line in the viewport corner (Place and the review stages); opens the build detail. */
+export function BuildMetrics({ suffix }: { suffix?: string }) {
   const metrics = useBuildMetrics().filter((m) => !m.detail);
-  if (!metrics.length) return null;
+  if (!metrics.length) return suffix ? <span className="vp-dims">{suffix}</span> : null;
   return (
-    <button className="metrics" aria-label="Build metrics: open the build detail" title="Volume and cross-section per height" onClick={openBuildDetail}>
+    <button className="vp-dims vp-metrics" aria-label="Build metrics: open the build detail" title="Volume and cross-section per height" onClick={openBuildDetail}>
       {metrics.map((m) => <span key={m.id}>{m.label} <b>{m.value.toLocaleString(undefined, { maximumFractionDigits: m.digits ?? 0 })}{m.unit && ` ${m.unit}`}</b></span>)}
+      {suffix && <span>{suffix}</span>}
     </button>
   );
 }

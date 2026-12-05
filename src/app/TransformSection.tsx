@@ -10,6 +10,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/compo
 import { Action } from './Action';
 import { partLabel } from '../core/model/diff';
 import { Checkbox } from '../ui/components/checkbox';
+import { Hint } from '../ui/components/hint';
 import { Label } from '../ui/components/label';
 
 const AX = ['X', 'Y', 'Z'] as const;
@@ -72,7 +73,7 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
                   if (uniform) { const f = v / 100 / t.scale[k]; t.scale = t.scale.map((s) => s * f) as Vec3; } else t.scale[k] = v / 100;
                 })} />
                 <div className="flex items-center gap-2"><Checkbox id="uniform-scale" checked={uniform} onCheckedChange={(c) => setUniform(c === true)} /><Label htmlFor="uniform-scale" className="text-xs font-normal text-muted-foreground">Uniform scale</Label></div>
-                <p className="muted">{copyScaled ? 'This copy is scaled differently from the other copies of its part.' : 'To change the size of every copy (shrinkage, units), use Scale part.'}</p>
+                {copyScaled ? <p className="muted">This copy is scaled differently from the other copies.</p> : <Hint label="About per-copy scale">To change the size of every copy (shrinkage, units), use Scale part (R).</Hint>}
               </CollapsibleContent>
             </Collapsible>
           </>

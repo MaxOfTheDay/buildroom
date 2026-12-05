@@ -35,7 +35,7 @@ export const polymerPbf: TechnologyModule = {
     const v = effectiveVolume(machine, build.machineOverrides.buildVolume);
     const partVolume = Object.values(build.instances).reduce((s, i) => s + (build.parts[i.partId]?.analysis?.volume ?? 0), 0);
     const metrics: BuildMetric[] = [
-      { id: 'instances', label: 'Parts', value: boxes.length, unit: '' },
+      { id: 'instances', label: 'Copies', value: boxes.length, unit: '', detail: true }, // the parts column counts parts
       { id: 'height', label: 'Build height', value: height, unit: 'mm', digits: 0 },
     ];
     const plateArea = v.shape === 'cylinder' ? Math.PI * (v.size.x / 2) ** 2 : v.size.x * v.size.y;

@@ -25,6 +25,7 @@ import { ValidateSection, useRelease } from './ValidateSection';
 import { ExportSection } from './ExportSection';
 import { ScaleSection } from './ScaleSection';
 import { CutSection } from './CutSection';
+import { Hint } from '../ui/components/hint';
 import { LabelSection } from './LabelSection';
 
 /**
@@ -167,15 +168,14 @@ function ArrangeSection() {
         <Action variant="outline" size="sm" tip={n ? 'Lay the selected copies out side by side on the plate, one layer' : 'Lay every unlocked copy out side by side on the plate, one layer'}
           onClick={() => void startPreview('instances.arrange', undefined)}><LayoutGrid />{n ? `Arrange ${n}` : 'Arrange on plate'}</Action>
       </div>
-      {!canNest && <p className="muted">Auto-nest needs a build volume: pick a machine with a known volume or enter one under Machine.</p>}
-      <p className="muted" role="status">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'problem' : 'problems'}, listed under Issues.` : 'No overlaps; every part keeps the minimum spacing.'}</p>
+      {!canNest && <p className="muted">Needs a build volume: set one under Machine.</p>}
+      <p className="muted" role="status">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'problem' : 'problems'}` : 'No overlaps, spacing kept.'}</p>
       <div className="field-row">
-        <label htmlFor="min-spacing">Minimum spacing</label>
+        <label htmlFor="min-spacing" className="inline-flex items-center gap-1">Minimum spacing{spacing.source === 'user' && <Hint>A starting point: the machine profile has no spacing yet ({DEFAULT_SPACING} mm default). Use your material's guidance.</Hint>}</label>
         {spacing.source === 'machine'
           ? <span>{spacing.value} mm <span className="muted">(machine profile)</span></span>
           : <NumberField id="min-spacing" label="Minimum spacing" unit="mm" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => placeSettings.setState({ spacing: v })} />}
       </div>
-      {spacing.source === 'user' && <p className="muted">A starting point: the machine profile has no spacing yet ({DEFAULT_SPACING} mm default). Use your material's guidance.</p>}
       <div className="field-row auto">
         <span id="nest-turns" className="text-muted-foreground">Turn parts</span>
         <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="nest-turns" value={rotations}

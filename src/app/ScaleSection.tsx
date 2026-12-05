@@ -5,6 +5,7 @@ import { Button } from '../ui/components/button';
 import { NumberField } from '../ui/components/number-field';
 import { Checkbox } from '../ui/components/checkbox';
 import { Label } from '../ui/components/label';
+import { Hint } from '../ui/components/hint';
 import { useIssues } from '../core/issues/store';
 
 type F = [number, number, number];
@@ -39,7 +40,7 @@ export function ScaleSection() {
   return (
     <section>
       <h2>Scale part</h2>
-      <p className="muted">Changes the part itself, so all {copies} {copies === 1 ? 'copy' : 'copies'} follow. Use it for shrinkage compensation or a file in the wrong units.</p>
+      <Hint corner>Changes the part itself, so all {copies} {copies === 1 ? 'copy' : 'copies'} follow. Use it for shrinkage compensation or a file in the wrong units.</Hint>
       <div className="xyz">
         <span /><span>X</span><span>Y</span><span>Z</span>
         <span>Scale</span>
