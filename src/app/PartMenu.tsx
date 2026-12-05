@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
 import { scene, select } from '../core/model/store';
 import { formatShortcut } from './palette-format';
@@ -14,29 +14,21 @@ type Item = { label: string; keys?: string; icon: React.ReactNode; run(): void }
  */
 export function PartMenu({ vp, inter }: { vp: Viewport; inter: Interaction }) {
   const [at, setAt] = useState<{ x: number; y: number }>();
-  const down = useRef<{ x: number; y: number } | undefined>(undefined);
   useEffect(() => {
-    const el = vp.renderer.domElement;
     const box = vp.container;
-    const onDown = (e: PointerEvent) => { if (e.button === 2) down.current = { x: e.clientX, y: e.clientY }; };
-    // The browser menu never shows over the viewport. Ours opens on release, so a right-drag stays a pan.
-    // Listen on the whole viewport, not the canvas: on Windows the contextmenu event comes after pointerup,
-    // when our menu's anchor already sits under the pointer, so its target is not the canvas.
+    // The browser menu never shows over the viewport. Ours opens on a right-click without drag (Interaction
+    // follows the press), so a right-drag stays a pan. Listen on the whole viewport, not the canvas: on Windows
+    // the contextmenu event comes after pointerup, when our menu's anchor already sits under the pointer.
     const onContext = (e: MouseEvent) => e.preventDefault();
-    const onUp = (e: PointerEvent) => {
-      const d = down.current;
-      down.current = undefined;
-      if (e.button !== 2 || !d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
-      const hit = inter.pick(e.clientX, e.clientY);
+    const off = inter.onContextClick((x, y) => {
+      const hit = inter.pick(x, y);
       if (!hit) { setAt(undefined); return; }
       if (!scene.getState().selection.includes(hit)) select([hit]);
       const r = vp.container.getBoundingClientRect();
-      setAt({ x: e.clientX - r.left, y: e.clientY - r.top });
-    };
-    el.addEventListener('pointerdown', onDown);
+      setAt({ x: x - r.left, y: y - r.top });
+    });
     box.addEventListener('contextmenu', onContext, true);
-    el.addEventListener('pointerup', onUp);
-    return () => { el.removeEventListener('pointerdown', onDown); box.removeEventListener('contextmenu', onContext, true); el.removeEventListener('pointerup', onUp); };
+    return () => { off(); box.removeEventListener('contextmenu', onContext, true); };
   }, [vp, inter]);
 
   return <ActionMenu at={at} onClose={() => setAt(undefined)} />;
