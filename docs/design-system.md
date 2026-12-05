@@ -72,6 +72,17 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 9. **Layout stays cheap to change.** Layout lives in `src/app/app.css` and the mockups; components carry no page layout. Restyle through tokens, never per component.
 10. **Hover shows, it doesn't rearrange.** Hovering never adds, removes or resizes anything in a row or toolbar: a control that appears on hover shrinks its neighbour, which moves that neighbour's tooltip on top of the new control (the parts-list stepper bug). List rows show facts (name, status, ×count); secondary edits go on the part card or the right-click menu. A tooltip never repeats text that is fully visible, and never holds controls.
 
+## Calm: steady, layered, quick
+
+Review: https://claude.ai/artifact/SPKbLhEb9nGPpCkG9NhTMk. These hold for every screen and every new feature.
+
+1. **Regions are fixed.** Top bar, rail, parts pane, viewport, right panel, issues tray and status line exist in every stage, state and selection (the tray leaves out only Machine, which has no parts). Only their contents change, in place: a new section never appears above an existing one.
+2. **Three levels of detail.** *Always*: where you are and what's next (rail, stage header with its one next step, parts list, status line). *On selection*: the part (inspector, strip tools, gizmo on W/E). *On demand*: detail and explanation (ⓘ, menus, palette, history, heatmaps, full issue text). Nothing climbs a level by itself: background results update counts and badges, they never open a pane or a tray; hover never adds controls (rule 10 above).
+3. **One place says "working".** Background checks (inspecting parts, measuring walls, checking placement) report only in the status line (`useActivity` in `src/app/StatusLine.tsx`); commands over 200 ms use the job strip with progress and Cancel. Don't add "Checking…" lines to panels or the tray; a panel shows its last counts.
+4. **Latency budgets.** Direct manipulation (drag, hover highlight, gizmo) answers within one frame. Any click or key gets visible acknowledgement (pressed, selected, stage switched) within 100 ms; derived content may follow. Over 200 ms: job strip. Over 1 s: result toast. The thing you touched reacts first.
+5. **Motion only for things that pass over the layout.** Menus, tooltips and toasts may fade or slide in ≤ 160 ms. Pane sizes, the tray, panel sections and the camera never animate; the camera moves only on an explicit framing (F, a view, load). `prefers-reduced-motion` turns motion off (tokens.css).
+6. **Measured.** `scripts/smoke/steady.ts` replays everyday actions and reports layout shift and input-to-paint per action. Run it before and after a layout change.
+
 ## Lint
 
 `npm run lint` (also in CI) enforces the parts of these rules a machine can check: no raw colours outside `tokens.css` and `src/viewport/colors.ts`; font size, radius, shadow and z-index from tokens in CSS; no raw `<button>`, `<input>`, `<select>` or `title=` in `src/app`; no Tailwind arbitrary values (`text-[13px]`) in `src/app`; inline `style` only for positions, sizes and CSS variables. Our rules live in `scripts/lint/plugin.mjs` and `stylelint.config.mjs`. Problems that existed when the rules arrived are baselined (`scripts/lint/baseline.json`) and shown as a count; new code must pass.

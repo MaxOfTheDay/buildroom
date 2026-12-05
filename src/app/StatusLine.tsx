@@ -4,13 +4,37 @@ import { NAV_STATUS } from '../viewport/navigation';
 import { useScene } from '../core/model/store';
 import { isEditStage } from '../core/stages/stages';
 import { partLabel } from '../core/model/diff';
+import { LoaderCircle } from 'lucide-react';
+import { useIssues } from '../core/issues/store';
 import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
 
 /**
- * The line under the viewport says what applies now: what the pointer is over, what is selected and the keys
- * for it. The full how-to only shows while nothing is selected. Also makes the canvas keyboard-operable:
- * arrows turn the view, + and − zoom.
+ * What background checks are running, in one phrase ("Checking 2 parts · measuring walls"), or nothing.
+ * The status line is the one place that says the app is working (design-system "Calm" rule 3); commands
+ * over 200 ms have the job strip with Cancel instead.
+ */
+export function useActivity(): string | undefined {
+  const pending = useIssues((s) => s.pending);
+  const measuring = useIssues((s) => s.measuring);
+  const placement = useIssues((s) => s.checkingPlacement);
+  const parts = [pending > 0 && `checking ${pending} part${pending === 1 ? '' : 's'}`, measuring > 0 && 'measuring walls', placement && 'checking placement'].filter(Boolean) as string[];
+  const text = parts.length ? parts.join(' · ') : undefined;
+  // like the job strip, quick checks never flash: show only what has run for 250 ms
+  const [ready, setReady] = useState(false);
+  const running = !!text;
+  useEffect(() => {
+    if (!running) return;
+    const t = setTimeout(() => setReady(true), 250);
+    return () => { clearTimeout(t); setReady(false); };
+  }, [running]);
+  return text && ready ? text[0].toUpperCase() + text.slice(1) : undefined;
+}
+
+/**
+ * The line under the viewport says what applies now: what is running in the background, what the pointer is
+ * over, what is selected and the keys for it. The full how-to only shows while nothing is selected. Also makes
+ * the canvas keyboard-operable: arrows turn the view, + and − zoom.
  */
 export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }) {
   const build = useScene((s) => s.build);
@@ -70,5 +94,6 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
   // the canvas is announced with what it shows
   useEffect(() => { vp?.renderer.domElement.setAttribute('aria-label', `3D view. ${what}. Arrow keys turn the view, plus and minus zoom.`); }, [vp, what]);
 
-  return <div className="vp-hint">{hovering ? <><b>{hovering}</b> · click to select</> : <>{ids.length > 0 && <b>{what}</b>}{ids.length > 0 && ' · '}{keys}</>}</div>;
+  const activity = useActivity();
+  return <div className="vp-hint">{activity && <output className="vp-activity"><LoaderCircle className="size-3 animate-spin" aria-hidden="true" />{activity}</output>}{hovering ? <><b>{hovering}</b> · click to select</> : <>{ids.length > 0 && <b>{what}</b>}{ids.length > 0 && ' · '}{keys}</>}</div>;
 }

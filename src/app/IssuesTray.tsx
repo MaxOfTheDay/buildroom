@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronDown, Eye, Wrench } from 'lucide-react';
 import { partLabel } from '../core/model/diff';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/components/collapsible';
@@ -42,9 +42,8 @@ const OPEN_KEY = 'buildroom.trayOpen';
 const storedOpen = () => { try { return localStorage.getItem(OPEN_KEY) !== '0'; } catch { return true; } };
 
 /**
- * Issues tray. With nothing to report it is a one-line strip; it opens by itself when a new error appears
- * and otherwise remembers whether the user left it open. Machine and Validate leave it out: Machine has no
- * parts to check and Validate lists the same issues in its pre-flight.
+ * Issues tray: the build's issue list in every stage but Machine (which has no parts). With nothing to report
+ * it is a one-line strip; otherwise it stays open or closed as the user left it, also when new errors arrive.
  */
 export function IssuesTray() {
   const [open, setOpenState] = useState(storedOpen);
@@ -67,18 +66,16 @@ export function IssuesTray() {
   const copies = (pid?: string) => (pid ? copyCount.get(pid) ?? 0 : 0);
   const hasParts = Object.keys(build.parts).length > 0;
   const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
-  // a new error opens the tray, whatever the user chose before
-  const lastErrors = useRef(counts.error);
-  useEffect(() => { if (counts.error > lastErrors.current) setOpenState(true); lastErrors.current = counts.error; }, [counts.error]);
-
-  if (stage === 'machine' || stage === 'validate') return null;
+  // New errors never open the tray by themselves: the counts here and the rail badge carry them, and the
+  // user's open/closed choice stands (design-system "Calm" rule 2: nothing climbs a level by itself).
+  if (stage === 'machine') return null;
   if (issues.length === 0) {
     return (
       <section className="tray strip" aria-label="Issues">
         <div className="tray-head">
           <h2>Issues</h2>
           <span className="text-xs text-muted-foreground" role="status">
-            {pending > 0 ? `Checking ${pending} part${pending === 1 ? '' : 's'}…` : !hasParts ? 'None yet' : 'None'}
+            {pending > 0 || !hasParts ? 'None yet' : 'None'}
           </span>
         </div>
       </section>
@@ -100,7 +97,6 @@ export function IssuesTray() {
               <ToggleGroupItem value="warning" className="h-6 rounded-full px-2.5 text-xs data-[state=on]:bg-selected data-[state=on]:text-selected-foreground">Warnings {counts.warning}</ToggleGroupItem>
             </ToggleGroup>
           )}
-          {pending > 0 && <span className="text-xs text-muted-foreground">Checking {pending} part{pending === 1 ? '' : 's'}…</span>}
           <div className="spacer" />
           {canRepair && <Button size="sm" variant="outline" onClick={() => run('parts.repair', { partIds: fixable })}><Wrench />Repair {fixable.length} part{fixable.length === 1 ? '' : 's'}</Button>}
           {canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Eye />Preview</Button>}

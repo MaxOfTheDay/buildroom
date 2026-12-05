@@ -15,9 +15,7 @@ import { getCommand } from '../core/commands/registry';
 export function InspectSection() {
   const build = useScene((s) => s.build);
   const issues = useIssues((s) => s.issues);
-  const pending = useIssues((s) => s.pending);
   const minWall = useIssues((s) => s.minWall);
-  const measuring = useIssues((s) => s.measuring);
   const parts = Object.values(build.parts);
   if (!parts.length) return null;
   const byPart = new Map<string, Issue[]>();
@@ -39,7 +37,6 @@ export function InspectSection() {
           <span><b style={{ color: 'var(--ink)' }}>{ready}</b> ready</span>
           <span><b style={{ color: 'var(--ink)' }}>{fixable.length}</b> can be repaired</span>
           <span><b style={{ color: 'var(--ink)' }}>{attention}</b> need attention</span>
-          {pending > 0 && <span>checking {pending}…</span>}
         </div>
         {fixable.length > 0 && (
           <div style={{ display: 'flex', gap: 8 }}>
@@ -55,7 +52,6 @@ export function InspectSection() {
           <label htmlFor="minwall" className="muted inline-flex items-center gap-1">Minimum wall<Hint>Walls thinner than this are flagged. Check the value for your material and machine; 0.8 mm is only a starting point.</Hint></label>
           <LengthField id="minwall" label="Minimum wall" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} size="sm" />
         </div>
-        {measuring > 0 && <p className="muted" role="status">Measuring walls…</p>}
         <div className="toolrow"><Button variant="outline" size="sm" onClick={() => setColour('thickness')}><Layers />Show heatmap</Button></div>
       </section>
     </>

@@ -1,12 +1,9 @@
 import { useMemo } from 'react';
 import { Circle, CircleCheck, LoaderCircle } from 'lucide-react';
-import { useScene, setStage } from '../core/model/store';
+import { useScene } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
 import { releaseStatus, type ReleaseCheck, type ReleaseStatus } from '../core/stages/release';
-import { getCommand } from '../core/commands/registry';
-import { Button } from '../ui/components/button';
-import { IssueNote, SeverityIcon } from '../ui/components/severity';
-import { fix, showIssue } from './IssuesTray';
+import { SeverityIcon } from '../ui/components/severity';
 
 export function useRelease(): ReleaseStatus {
   const build = useScene((s) => s.build);
@@ -25,17 +22,14 @@ function StateIcon({ state }: { state: ReleaseCheck['state'] }) {
   return <SeverityIcon severity={state} />;
 }
 
-const MAX_NOTES = 4;
-
-/** Validate stage: the pre-flight checklist. Errors block release; each one can be shown and, where possible, fixed. */
+/** Validate stage: the pre-flight checklist, one row per check with its count. The issues themselves are listed once, in the Issues tray below. */
 export function ValidateSection() {
   const r = useRelease();
-  const names = useScene((s) => s.build.parts);
   const hasParts = useScene((s) => Object.keys(s.build.instances).length > 0);
   return (
     <section>
       <h2>Pre-flight</h2>
-      <p className="muted">{r.ready ? (r.warnings ? 'Ready, with warnings.' : 'Ready to export.') : r.running ? 'Checking…' : !hasParts ? 'Add parts to start the checks.' : 'Fix the errors below to export.'}</p>
+      <p className="muted">{r.ready ? (r.warnings ? 'Ready, with warnings.' : 'Ready to export.') : r.running ? 'Checking…' : !hasParts ? 'Add parts to start the checks.' : 'Fix the errors in Issues to export.'}</p>
       <ul className="preflight">
         {r.checks.map((c) => (
           <li key={c.id}>
@@ -43,18 +37,6 @@ export function ValidateSection() {
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{c.label}</div>
               <div className="muted">{c.detail}</div>
-              {c.issues.length > 0 && (
-                <div className="mt-2 flex flex-col gap-2">
-                  {c.issues.slice(0, MAX_NOTES).map((i) => (
-                    <IssueNote key={i.id} severity={i.severity} title={i.partId ? names[i.partId]?.name : undefined}
-                      action={<>
-                        <Button size="xs" variant="outline" onClick={() => showIssue(i)}>Show</Button>
-                        {i.fixCommandId && getCommand(i.fixCommandId) && <Button size="xs" variant="outline" onClick={() => void fix(i)}>{getCommand(i.fixCommandId)!.label}</Button>}
-                      </>}>{i.message}</IssueNote>
-                  ))}
-                  {c.issues.length > MAX_NOTES && <p className="muted">{c.issues.length - MAX_NOTES} more in the Issues tray.</p>}
-                </div>
-              )}
             </div>
           </li>
         ))}
