@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Eye, Wrench } from 'lucide-react';
+import { Eye, Wrench } from 'lucide-react';
 import { partLabel } from '../core/model/diff';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/components/collapsible';
+import { Collapsible, CollapsibleContent } from '../ui/components/collapsible';
 import { Button } from '../ui/components/button';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { SeverityIcon } from '../ui/components/severity';
@@ -12,7 +12,7 @@ import { getCommand } from '../core/commands/registry';
 import { startPreview } from '../core/commands/preview';
 import type { Issue } from '../core/model/types';
 import { activeInteraction, activeViewport } from './ViewportHost';
-import { PaneHandle, usePane, type PaneSpec } from './Pane';
+import { PaneHandle, PaneToggle, usePane, type PaneSpec } from './Pane';
 import { openTool } from './drawer';
 
 type Filter = 'all' | 'error' | 'warning';
@@ -91,10 +91,11 @@ export function IssuesTray() {
     <Collapsible asChild open={open} onOpenChange={setOpen}>
       <section className={cn('tray', open && 'open')} aria-label="Issues" style={open ? { height: pane.size } : undefined}>
         {open && <PaneHandle spec={PANE} edge="top" state={pane} set={setPane} />}
-        <div className="tray-head">
-          <CollapsibleTrigger className="flex items-center gap-2 rounded-sm">
-            <h2>Issues</h2><ChevronDown className={cn('size-3.5 text-muted-foreground transition-transform', !open && 'rotate-180')} />
-          </CollapsibleTrigger>
+        {/* folded, the head is the rail: hovering it highlights the toggle, a click on it (not on a control) opens */}
+        {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- mouse convenience; the toggle is the keyboard stop */}
+        <div className={cn('tray-head', !open && 'pane-rail')} data-side="bottom" onClick={(e) => { if (!open && !(e.target as Element).closest('button')) setOpen(true); }}>
+          <PaneToggle spec={PANE} side="bottom" state={pane} set={setPane} />
+          <h2>Issues</h2>
           {issues.length > 0 && (
             <ToggleGroup type="single" size="sm" variant="outline" spacing={1} aria-label="Filter issues" value={filter}
               onValueChange={(f) => { if (f) { setFilter(f as Filter); setOpen(true); } }}>

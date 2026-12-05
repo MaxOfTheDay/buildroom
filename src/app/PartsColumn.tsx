@@ -3,7 +3,7 @@ import { RenameField } from './RenameField';
 import { ActionMenu } from './PartMenu';
 import { startRename, useRename } from './drawer';
 import { useFileDragging } from './drop';
-import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
+import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
 import { useScene, run, select, scene } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
 import { partLabel } from '../core/model/diff';
@@ -13,10 +13,10 @@ import { addFiles } from './project';
 import { Button } from '../ui/components/button';
 import { SeverityIcon } from '../ui/components/severity';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger, TruncatedTooltip } from '../ui/components/tooltip';
+import { TruncatedTooltip } from '../ui/components/tooltip';
 import { formatShortcut } from './palette-format';
 import { ACCEPT } from '../io/formats';
-import { PaneHandle, usePane, type PaneSpec } from './Pane';
+import { PaneHandle, PaneRail, PaneToggle, usePane, type PaneSpec } from './Pane';
 
 const PANE: PaneSpec = { id: 'parts', min: 168, max: 420, initial: 216, label: 'parts list' };
 
@@ -45,8 +45,6 @@ export function openFiles() {
  */
 export function PartsColumn() {
   const [pane, setPane] = usePane(PANE);
-  const hidden = pane.hidden;
-  const setHidden = (h: boolean) => setPane({ ...pane, hidden: h });
   const dragging = useFileDragging();
   const rename = useRename();
   const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
@@ -57,15 +55,11 @@ export function PartsColumn() {
   const issues = useIssues((s) => s.issues);
   const list = Object.values(parts);
 
-  if (hidden) {
+  if (pane.hidden) {
     return (
-      <div className="parts-col collapsed">
-        <Tooltip>
-          <TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="Show parts" onClick={() => setHidden(false)}><PanelLeftOpen /></Button></TooltipTrigger>
-          <TooltipContent side="right">Show parts</TooltipContent>
-        </Tooltip>
+      <PaneRail spec={PANE} side="left" state={pane} set={setPane}>
         {list.length > 0 && <span className="parts-col-count" aria-hidden="true">{list.length}</span>}
-      </div>
+      </PaneRail>
     );
   }
 
@@ -76,10 +70,10 @@ export function PartsColumn() {
   return (
     <aside className={`parts-col${dragging ? ' dropping' : ''}`} aria-label="Parts" style={{ flexBasis: pane.size }}>
       <PaneHandle spec={PANE} edge="right" state={pane} set={setPane} />
+      <PaneToggle spec={PANE} side="left" state={pane} set={setPane} />
       <header>
         <h2>Parts{list.length > 0 && <span className="muted"> {list.length}</span>}</h2>
         <AddMenu />
-        <Button variant="ghost" size="icon-xs" aria-label="Hide parts" title="Hide parts" onClick={() => setHidden(true)}><PanelLeftClose /></Button>
       </header>
       {error && (
         <div className="parts-col-error" role="alert">

@@ -45,10 +45,6 @@
     "jsx-a11y(interactive-supports-focus)": 1,
     "jsx-a11y(prefer-tag-over-role)": 1
   },
-  "src/app/PanelResizer.tsx": {
-    "br(no-raw-control)": 1,
-    "br(no-title-attr)": 1
-  },
   "src/app/PartsColumn.tsx": {
     "br(no-raw-control)": 1,
     "br(no-title-attr)": 1,
@@ -147,7 +143,7 @@
     "react(set-state-in-effect)": 1
   },
   "src/viewport/heatmap.ts": {
-    "br(no-raw-colour)": 8
+    "br(no-raw-colour)": 4
   },
   "src/viewport/parts.ts": {
     "br(no-raw-colour)": 2,
