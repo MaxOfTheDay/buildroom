@@ -22,12 +22,9 @@ import { useScene, scene } from '../core/model/store';
 import { useVolume } from './MachinePicker';
 import { volumeLabel } from '../machines';
 import { ViewMenus, ColourLegend } from './ViewMenus';
-import { Button } from '../ui/components/button';
 import { isEditStage } from '../core/stages/stages';
-import { loadSamples } from './samples';
-import { Hint } from '../ui/components/hint';
 import { Toolbar } from '../ui/components/icon-button';
-import { FORMAT_LIST } from '../io/formats';
+import { Welcome } from './Welcome';
 
 export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
@@ -115,17 +112,7 @@ export function ViewportHost() {
         : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}
       <ColourLegend />
       {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
-      {!error && empty && (
-        <div className="vp-empty">
-          <div>
-            <b>Drop 3D or CAD files here<Hint label="Supported files">{FORMAT_LIST}</Hint></b>or start with a sample
-            <div className="vp-empty-actions">
-              <Button size="sm" onClick={() => void loadSamples('starter')}>Load sample build</Button>
-              <Button size="sm" variant="outline" onClick={() => void loadSamples('issues', 'inspect')}>Samples with issues</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {!error && empty && <div className="vp-empty"><Welcome /></div>}
       {!vol.known && <div className="vp-warning">Build volume unknown: set it under Machine.</div>}
       {stats && showStats() && (
         <div className="vp-stats" aria-live="off">

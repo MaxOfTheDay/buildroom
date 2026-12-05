@@ -71,7 +71,8 @@ export function IssuesTray() {
   const lastErrors = useRef(counts.error);
   useEffect(() => { if (counts.error > lastErrors.current) setOpenState(true); lastErrors.current = counts.error; }, [counts.error]);
 
-  if (stage === 'machine' || stage === 'validate') return null;
+  // nothing to report on an empty build: the welcome card is the only thing to read
+  if (stage === 'machine' || stage === 'validate' || (!hasParts && pending === 0)) return null;
   if (issues.length === 0) {
     return (
       <section className="tray strip" aria-label="Issues">

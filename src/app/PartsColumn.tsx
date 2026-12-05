@@ -90,7 +90,7 @@ export function PartsColumn() {
           <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={() => scene.setState({ error: undefined })}><X /></Button>
         </div>
       )}
-      {list.length === 0 ? <p className="empty">Drop STL or 3MF files on the plate.</p> : (
+      {list.length === 0 ? null : (
         <ul className="parts-col-list">{list.map((p) => {
           const own = Object.values(instances).filter((i) => i.partId === p.id);
           const locked = own.filter((i) => i.locked).length;
@@ -158,7 +158,7 @@ function AddMenu() {
   return (
     <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button size="xs" className="ml-auto"><Plus />Add</Button>
+        <Button size="xs" variant="outline" className="ml-auto"><Plus />Add</Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="bottom" className="w-60" aria-label="Add parts">
         <DropdownMenuItem onSelect={openFiles}><FileUp />Files…<DropdownMenuShortcut>{formatShortcut('Mod+O')}</DropdownMenuShortcut></DropdownMenuItem>
