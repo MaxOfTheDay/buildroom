@@ -47,7 +47,6 @@
   },
   "src/app/PartsColumn.tsx": {
     "br(no-raw-control)": 1,
-    "br(no-title-attr)": 1,
     "jsx-a11y(no-noninteractive-element-interactions)": 1
   },
   "src/app/PreviewBar.tsx": {
@@ -97,10 +96,6 @@
   },
   "src/app/ViewMenus.tsx": {
     "br(style-positions-only)": 7
-  },
-  "src/app/ViewTriad.tsx": {
-    "br(no-raw-colour)": 1,
-    "jsx-a11y(prefer-tag-over-role)": 2
   },
   "src/app/ViewportHost.tsx": {
     "br(no-raw-colour)": 1,

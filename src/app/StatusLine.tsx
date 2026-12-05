@@ -5,6 +5,7 @@ import { NAV_STATUS } from '../viewport/navigation';
 import { useScene } from '../core/model/store';
 import { isEditStage } from '../core/stages/stages';
 import { partLabel } from '../core/model/diff';
+import { useDrawerRequest } from './drawer';
 import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
 
@@ -65,7 +66,10 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
   const nameOf = (id: string) => partLabel(build.parts[build.instances[id]?.partId]?.name ?? '');
   const what = ids.length === 1 ? `${nameOf(ids[0])} selected` : ids.length ? `${ids.length} copies selected` : 'Nothing selected';
   const navigation = useSettings((a) => a.navigation);
-  const keys = ids.length ? (editing ? 'W move · E rotate · R scale part · F frame · Del remove · right-click for more' : 'F frame · right-click for more') : `${NAV_STATUS[navigation]} · right-click a part for actions`;
+  const { mode, tool } = useDrawerRequest();
+  // what a drag does right now comes first: the edit mode changes it, so say so
+  const drag = editing && !tool && ids.length ? (mode === 'translate' ? 'drag the part to slide it, Ctrl snaps 10 mm · ' : mode === 'rotate' ? 'drag a ring to turn · ' : '') : '';
+  const keys = drag + (ids.length ? (editing ? 'W move · E rotate · R scale part · F frame · Del remove · right-click for more' : 'F frame · right-click for more') : `${NAV_STATUS[navigation]} · right-click a part for actions`);
   const picking = useLayFlat((s) => s.picking);
   const hovering = hover && build.instances[hover] && !ids.includes(hover) ? nameOf(hover) : undefined;
 
