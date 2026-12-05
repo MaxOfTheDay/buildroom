@@ -224,11 +224,13 @@
 .vp-axis-chip button svg { width: 13px; height: 13px; }
 .vp-axis-chip button[aria-label^='Flip'][aria-pressed='true'] { background: color-mix(in srgb, var(--axis) 35%, transparent); }
 .vp-axis-chip.on { border-color: var(--axis); color: var(--vp-strong); background: color-mix(in srgb, var(--axis) 22%, transparent); }
-.vp-plane-handle { position: absolute; z-index: var(--z-overlay); display: flex; align-items: center; gap: 6px; transform: translate(-9px, -50%); }
-.vp-plane-handle .knob { width: 18px; height: 18px; border-radius: 999px; background: var(--axis); border: 2px solid var(--on-accent); box-shadow: var(--elevation-overlay); cursor: grab; touch-action: none; }
+/* section handle: sits on the volume outline; the axis colour marks only the knob and the axis letter */
+.vp-plane-handle { position: absolute; z-index: var(--z-overlay); display: flex; align-items: center; gap: 6px; transform: translate(-7px, -50%); }
+.vp-plane-handle .knob { width: 14px; height: 14px; border-radius: 999px; background: var(--axis); border: 2px solid var(--vp-bg); cursor: grab; touch-action: none; }
 .vp-plane-handle .knob:active { cursor: grabbing; }
 .vp-plane-handle .knob:focus-visible { outline: 2px solid var(--vp-strong); outline-offset: 2px; }
-.vp-plane-handle .tag { border: 0; border-radius: 999px; padding: 2px 8px; font-size: var(--type-xs); font-weight: 700; background: var(--axis); color: var(--on-status); cursor: text; font-variant-numeric: tabular-nums; }
+.vp-plane-handle .tag { border: 1px solid var(--vp-line); border-radius: var(--corner-sm); padding: 1px 6px; font-size: var(--type-xs); font-weight: 600; background: var(--vp-panel); color: var(--vp-ink); cursor: text; font-variant-numeric: tabular-nums; }
+.vp-plane-handle .tag b { color: var(--axis); font-weight: 700; }
 
 /* selected part card: first thing in the panel */
 .part-card { display: grid; gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }

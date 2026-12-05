@@ -190,6 +190,9 @@ export class Viewport {
     this.invalidate();
   }
 
+  /** The build volume as drawn (a stand-in while unknown). */
+  volumeBounds(): THREE.Box3 { return this.volumeBox.clone(); }
+
   setVolume(v: EffectiveVolume) {
     this.lastVolume = v;
     this.drawVolume(v);
