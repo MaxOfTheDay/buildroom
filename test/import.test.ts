@@ -20,7 +20,7 @@ describe('import pipeline', () => {
     }
   });
   it('rejects unknown formats with a plain message', () => {
-    expect(() => importBuffer(new ArrayBuffer(8), 'part.obj')).toThrow(/unsupported file type/);
+    expect(() => importBuffer(new ArrayBuffer(8), 'part.xyz')).toThrow(/unsupported file type/);
   });
   it('composes a placement with the re-centring offset', () => {
     // 90° about Z, then translate (10,0,0); offset (1,2,3) is rotated before being added

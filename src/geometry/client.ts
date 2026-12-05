@@ -3,6 +3,7 @@ import type { Mesh } from './mesh';
 import { bounds } from './mesh';
 import { wrap, transfer, type Remote } from 'comlink';
 import type { GeometryApi, WorkerImport } from './worker';
+import type { ImportOptions } from '../io/formats';
 
 /**
  * Main-thread side of the geometry store. Holds MeshInfo (bounds, triangle counts)
@@ -63,9 +64,9 @@ export function geometryWorker(): Remote<GeometryApi> {
 }
 
 /** Read a file and hand its bytes to the worker (transferred, not copied). Registers the returned meshes. */
-export async function importFile(file: File): Promise<WorkerImport> {
+export async function importFile(file: File, options?: ImportOptions): Promise<WorkerImport> {
   const buf = await file.arrayBuffer();
-  const r = await geometryWorker().importFile(transfer(buf, [buf]), file.name);
+  const r = await geometryWorker().importFile(transfer(buf, [buf]), file.name, options);
   for (const p of r.parts) meshes.add(p.meshId, p.positions, p.lods, p.bounds);
   return r;
 }

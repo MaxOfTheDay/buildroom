@@ -14,7 +14,8 @@ const pool = () => (workers ??= Array.from({ length: Math.max(1, Math.min(6, (na
 import { analyzeMesh } from './analysis';
 import { wallThickness } from './thickness';
 import { bounds, transformMesh, type Mesh } from './mesh';
-import { importBuffer, summarize } from '../io/import';
+import { importAny, summarize } from '../io/import';
+import type { ImportOptions } from '../io/formats';
 import { inspectMesh } from './inspect';
 import { repairMesh, type RepairReport } from './repair';
 import { buildLods } from './lod';
@@ -45,25 +46,28 @@ export interface WorkerPart {
   bounds: { min: Vec3; max: Vec3 };
   analysis: AnalysisSummary;
   placements: number[][];
+  /** The model file the part came from (inside an archive: "archive/entry"). */
+  source?: { fileName: string; format: SourceFormat; units: Units };
 }
 export interface WorkerImport { fileName: string; format: SourceFormat; units: Units; parts: WorkerPart[]; warnings: string[]; ms: number }
 
 const api = {
-  /** Parse a file (STL/3MF), keep the meshes, return GPU copies (transferred). */
-  async importFile(buf: ArrayBuffer, fileName: string): Promise<WorkerImport> {
+  /** Parse a file (any format in io/formats.ts, or a zip/gzip of them), keep the meshes, return GPU copies (transferred). */
+  async importFile(buf: ArrayBuffer, fileName: string, options?: ImportOptions): Promise<WorkerImport> {
     const t0 = performance.now();
-    const r = importBuffer(buf, fileName);
+    const results = await importAny(buf, fileName, options);
+    const r = results[0];
     const parts: WorkerPart[] = [];
     const buffers: ArrayBuffer[] = [];
-    for (const p of r.parts) {
+    for (const res of results) for (const p of res.parts) {
       const meshId = `mesh_w${(seq++).toString(36)}_${Date.now().toString(36)}`;
       store.set(meshId, p.mesh);
       const positions = p.mesh.positions.slice();
       const lods = (await buildLods(p.mesh)).map((l, i) => (i === 0 ? l.slice() : l)); // level 0 is the canonical index buffer: copy it
       buffers.push(positions.buffer, ...lods.map((l) => l.buffer as ArrayBuffer));
-      parts.push({ name: p.name, meshId, positions, lods, bounds: p.bounds, analysis: p.analysis, placements: p.placements });
+      parts.push({ name: p.name, meshId, positions, lods, bounds: p.bounds, analysis: p.analysis, placements: p.placements, source: { fileName: res.fileName, format: res.format, units: res.units } });
     }
-    return transfer({ fileName: r.fileName, format: r.format, units: r.units, parts, warnings: r.warnings, ms: performance.now() - t0 }, buffers);
+    return transfer({ fileName: results.length > 1 ? fileName : r.fileName, format: r.format, units: r.units, parts, warnings: results.flatMap((x) => x.warnings), ms: performance.now() - t0 }, buffers);
   },
   analyze(mesh: Mesh) {
     const r = analyzeMesh(mesh);
