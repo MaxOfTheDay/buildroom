@@ -1,13 +1,15 @@
 /**
  * Imperative Three.js viewport (CLAUDE.md §2, SPIKES.md §1).
  * - Renders on demand: a frame is drawn only after invalidate() (camera, selection, transform, scene change).
- * - Adaptive resolution: the pixel ratio drops while the user interacts and is restored at rest.
+ * - Adaptive quality: while the user interacts, resolution and detail drop only if frames are
+ *   measured slow (`quality.ts`), and are restored at rest.
  * - Z is up, millimetres, right-handed.
  */
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { EffectiveVolume } from '../machines';
 import { PartLayer } from './parts';
+import { QualityGovernor } from './quality';
 
 export interface ViewportStats {
   backend: string;
@@ -20,9 +22,7 @@ export interface ViewportStats {
   interacting: boolean;
 }
 
-const REST_DELAY_MS = 180;           // idle time after the last camera change before full quality
-const MIN_PIXEL_RATIO = 0.5;
-const FRAME_BUDGET_MS = 16.7;
+const REST_DELAY_MS = 120;           // idle time after the last camera change before full quality
 
 export class Viewport {
   readonly renderer: THREE.WebGPURenderer;
@@ -35,7 +35,7 @@ export class Viewport {
   private scheduled = 0;
   private restTimer = 0;
   readonly basePixelRatio = Math.min(devicePixelRatio || 1, 2);
-  private interactiveRatio = this.basePixelRatio * 0.75;
+  private quality = new QualityGovernor(this.basePixelRatio);
   private recent: number[] = [];
   private lastFrameAt = 0;
   private resizeObs: ResizeObserver;
@@ -114,7 +114,8 @@ export class Viewport {
     if (this.stats.interacting) return;
     this.stats.interacting = true;
     this.recent = [];
-    if (this.adaptive) this.setPixelRatio(this.interactiveRatio);
+    this.lastFrameAt = 0; // the first delta would otherwise include the idle time before the gesture
+    this.quality.start();
     this.invalidate();
   }
 
@@ -122,6 +123,7 @@ export class Viewport {
     clearTimeout(this.restTimer);
     this.restTimer = window.setTimeout(() => {
       this.stats.interacting = false;
+      this.quality.start();
       this.setPixelRatio(this.basePixelRatio);
       this.invalidate();
     }, REST_DELAY_MS);
@@ -211,7 +213,7 @@ export class Viewport {
     this.scheduled = 0;
     const t0 = performance.now();
     for (const fn of this.beforeRender) fn();
-    this.parts.update(this.camera, this.renderer.domElement.clientHeight, this.stats.interacting);
+    this.parts.update(this.camera, this.renderer.domElement.clientHeight, this.stats.interacting && this.adaptive && this.quality.lowDetail);
     this.renderer.render(this.scene, this.camera);
     const now = performance.now();
     const s = this.stats;
@@ -222,28 +224,16 @@ export class Viewport {
     s.pixelRatio = this.renderer.getPixelRatio();
     if (s.interacting || this.continuous) {
       // frame-to-frame time while interacting includes GPU time (rAF waits on it)
-      if (this.lastFrameAt) this.recent.push(now - this.lastFrameAt);
-      if (this.recent.length > 30) this.recent.shift();
-      if (this.recent.length >= 10) {
-        const avg = this.recent.reduce((a, b) => a + b, 0) / this.recent.length;
-        s.interactiveFps = 1000 / avg;
-        if (this.adaptive) this.adapt(avg);
+      if (this.lastFrameAt) {
+        const dt = now - this.lastFrameAt;
+        this.recent.push(dt);
+        if (this.recent.length > 30) this.recent.shift();
+        s.interactiveFps = QualityGovernor.fps(this.recent);
+        if (this.adaptive && this.quality.sample(dt)) this.setPixelRatio(this.quality.pixelRatio);
       }
     }
     this.lastFrameAt = now;
     for (const fn of this.statsListeners) fn(s);
     if (s.interacting || this.continuous) this.invalidate(); // keep measuring while the gesture lasts
   };
-
-  /** Adaptive resolution during interaction: step the pixel ratio to stay near the frame budget. */
-  private adapt(avgMs: number) {
-    let r = this.interactiveRatio;
-    if (avgMs > FRAME_BUDGET_MS * 1.15) r = Math.max(MIN_PIXEL_RATIO, r * 0.8);
-    else if (avgMs < FRAME_BUDGET_MS * 0.6) r = Math.min(this.basePixelRatio, r * 1.15);
-    if (Math.abs(r - this.interactiveRatio) > 0.02) {
-      this.interactiveRatio = r;
-      this.recent = [];
-      if (this.stats.interacting || this.continuous) this.setPixelRatio(r);
-    }
-  }
 }
