@@ -19,6 +19,7 @@ import { useTheme } from '../ui/theme';
 import { activeInteraction, activeViewport } from './ViewportHost';
 import { loadSamples } from './samples';
 import { openFiles } from './PartsColumn';
+import { FORMATS } from '../io/formats';
 import { pickProject, saveBuild } from './project';
 import { formatShortcut, paletteFilter } from './palette-format';
 
@@ -135,7 +136,7 @@ export function CommandPalette() {
           <CommandItem value="Open build" keywords={['open', 'load', 'project', 'file', 'saved']} onSelect={choose(pickProject)}>Open build…</CommandItem>
         </CommandGroup>
         <CommandGroup heading="Add">
-          <CommandItem value="Add parts" keywords={['import', 'open', 'file', 'stl', '3mf']} onSelect={choose(openFiles)}>Add parts…<CommandShortcut>{formatShortcut('Mod+O')}</CommandShortcut></CommandItem>
+          <CommandItem value="Add parts" keywords={['import', 'open', 'file', ...FORMATS.flatMap((f) => [f.label.toLowerCase(), ...f.extensions]), 'zip']} onSelect={choose(openFiles)}>Add parts…<CommandShortcut>{formatShortcut('Mod+O')}</CommandShortcut></CommandItem>
         </CommandGroup>
         <CommandGroup heading="Samples">
           <CommandItem value="Load sample parts" keywords={['example', 'demo']} onSelect={choose(() => loadSamples('starter'))}>Load sample parts</CommandItem>
