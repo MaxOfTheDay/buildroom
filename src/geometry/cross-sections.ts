@@ -1,0 +1,145 @@
+/**
+ * Part cross-section area per height for the whole build (build-height chart, peak cross-section).
+ *
+ * For each slice plane, every triangle that crosses it adds its segment's shoelace term (segments
+ * oriented by the outward normal), which sums to the enclosed area of closed meshes.
+ *
+ * The slice areas of a copy depend only on its linear part and its Z offset: moving a copy in X/Y
+ * changes nothing, and moving it in Z shifts its profile. So each mesh gets one area profile per
+ * orientation, sampled finer than the slice step and cached; a copy adds its profile shifted by its
+ * Z. Copies that only turn about Z (and scale in X/Y) share one profile scaled by their XY area
+ * factor. A 200-copy build of one part rescans no triangles after a move; the old full rescan took
+ * seconds and held the geometry worker (architecture review item 1).
+ */
+import type { Mesh } from './mesh';
+import type { PlacementItem } from './placement';
+
+export interface CrossSections { step: number; areas: Float32Array } // mm per slice, mm² per slice (slice k at z = (k + 0.5) · step)
+
+/** Profile samples per slice step. Areas between samples are interpolated linearly. */
+const FINE = 50;
+const CACHE_LIMIT = 256;
+
+/** Area per height of one mesh under one linear map (no translation): area at z = z0 + i · dz. */
+interface Profile { mesh: Mesh; z0: number; dz: number; areas: Float32Array }
+const profiles = new Map<string, Profile>();
+
+const flat = (m: ArrayLike<number>) => Math.abs(m[2]) < 1e-9 && Math.abs(m[6]) < 1e-9 && m[10] > 0;
+
+/** Signed slice areas of `mesh` under the 3×3 linear part of `m` at planes z = z0 + i·dz, i = 0..n−1. */
+function sliceAreas(mesh: Mesh, m: ArrayLike<number>, z0: number, dz: number, n: number): Float64Array {
+  const areas = new Float64Array(n);
+  const p = mesh.positions, ix = mesh.indices;
+  const x = [0, 0, 0], y = [0, 0, 0], z = [0, 0, 0], sx = [0, 0], sy = [0, 0];
+  for (let t = 0; t < ix.length; t += 3) {
+    for (let k = 0; k < 3; k++) {
+      const v = ix[t + k] * 3, px = p[v], py = p[v + 1], pz = p[v + 2];
+      x[k] = m[0] * px + m[4] * py + m[8] * pz;
+      y[k] = m[1] * px + m[5] * py + m[9] * pz;
+      z[k] = m[2] * px + m[6] * py + m[10] * pz;
+    }
+    const lo = Math.min(z[0], z[1], z[2]), hi = Math.max(z[0], z[1], z[2]);
+    if (hi - lo < 1e-9) continue;
+    // outward normal (xy part) decides the segment direction
+    const ux = x[1] - x[0], uy = y[1] - y[0], uz = z[1] - z[0], vx = x[2] - x[0], vy = y[2] - y[0], vz = z[2] - z[0];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz;
+    const i0 = Math.max(0, Math.ceil((lo - z0) / dz)), i1 = Math.min(n - 1, Math.floor((hi - z0) / dz));
+    for (let i = i0; i <= i1; i++) {
+      const h = z0 + i * dz;
+      let c = 0;
+      for (let e = 0; e < 3 && c < 2; e++) {
+        const a = e, b = (e + 1) % 3;
+        if ((z[a] - h) * (z[b] - h) < 0 || (z[a] === h && z[b] !== h)) {
+          const f = (h - z[a]) / (z[b] - z[a]);
+          sx[c] = x[a] + f * (x[b] - x[a]); sy[c] = y[a] + f * (y[b] - y[a]); c++;
+        }
+      }
+      if (c < 2) continue;
+      // tangent (-ny, nx) keeps the solid on the left: counter-clockwise outer boundary
+      const dx = sx[1] - sx[0], dy = sy[1] - sy[0];
+      const fw = dx * -ny + dy * nx >= 0;
+      const px = fw ? sx[0] : sx[1], py = fw ? sy[0] : sy[1], qx = fw ? sx[1] : sx[0], qy = fw ? sy[1] : sy[0];
+      areas[i] += (px * qy - qx * py) / 2;
+    }
+  }
+  return areas;
+}
+
+function zRange(mesh: Mesh, m: ArrayLike<number>): [number, number] {
+  const p = mesh.positions;
+  let lo = Infinity, hi = -Infinity;
+  for (let v = 0; v < p.length; v += 3) {
+    const z = m[2] * p[v] + m[6] * p[v + 1] + m[10] * p[v + 2];
+    if (z < lo) lo = z; if (z > hi) hi = z;
+  }
+  return [lo, hi];
+}
+
+/** The profile a copy uses, and the factor its areas are multiplied by. */
+function profileFor(meshId: string, mesh: Mesh, m: ArrayLike<number>, step: number): { prof: Profile; scale: number } {
+  const isFlat = flat(m);
+  // flat copies: only the Z scale changes the profile's shape; the XY part scales areas by |det|
+  const lin = isFlat ? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, m[10]] : [m[0], m[1], m[2], 0, m[4], m[5], m[6], 0, m[8], m[9], m[10]];
+  const scale = isFlat ? Math.abs(m[0] * m[5] - m[4] * m[1]) : 1;
+  const key = `${meshId}|${step}|${isFlat ? `f${m[10].toFixed(6)}` : lin.map((v) => v.toFixed(6)).join(',')}`;
+  const hit = profiles.get(key);
+  if (hit && hit.mesh === mesh) return { prof: hit, scale };
+  const dz = step / FINE;
+  const [lo, hi] = zRange(mesh, lin);
+  const z0 = Math.floor(lo / dz) * dz;
+  const n = Math.max(2, Math.ceil((hi - z0) / dz) + 1);
+  const prof: Profile = { mesh, z0, dz, areas: Float32Array.from(sliceAreas(mesh, lin, z0, dz, n)) };
+  profiles.delete(key);
+  profiles.set(key, prof);
+  if (profiles.size > CACHE_LIMIT) profiles.delete(profiles.keys().next().value as string);
+  return { prof, scale };
+}
+
+/** Area of a profile at local height z (linear between samples, 0 outside). */
+function at(p: Profile, z: number): number {
+  const f = (z - p.z0) / p.dz;
+  if (f < 0 || f > p.areas.length - 1) return 0;
+  const i = Math.min(p.areas.length - 2, Math.floor(f)), t = f - i;
+  return p.areas[i] * (1 - t) + p.areas[i + 1] * t;
+}
+
+export function crossSections(items: PlacementItem[], step: number, getMesh: (meshId: string) => Mesh | undefined): CrossSections {
+  pruneCrossSections(getMesh);
+  const copies: { prof: Profile; scale: number; tz: number }[] = [];
+  let top = 0;
+  for (const item of items) {
+    const mesh = getMesh(item.meshId);
+    if (!mesh) continue;
+    const c = { ...profileFor(item.meshId, mesh, item.matrix, step), tz: item.matrix[14] };
+    copies.push(c);
+    top = Math.max(top, c.prof.z0 + (c.prof.areas.length - 1) * c.prof.dz + c.tz);
+  }
+  const n = Math.max(1, Math.ceil(top / step));
+  const areas = new Float64Array(n);
+  for (const { prof, scale, tz } of copies) {
+    const lo = prof.z0 + tz, hi = lo + (prof.areas.length - 1) * prof.dz;
+    const k0 = Math.max(0, Math.ceil(lo / step - 0.5)), k1 = Math.min(n - 1, Math.floor(hi / step - 0.5));
+    for (let k = k0; k <= k1; k++) areas[k] += scale * at(prof, (k + 0.5) * step - tz);
+  }
+  return { step, areas: Float32Array.from(areas, (a) => Math.max(0, a)) };
+}
+
+/** Forget cached profiles of meshes the store no longer holds (or holds as a different mesh). */
+export function pruneCrossSections(getMesh: (meshId: string) => Mesh | undefined) {
+  for (const [k, p] of profiles) if (getMesh(k.slice(0, k.indexOf('|'))) !== p.mesh) profiles.delete(k);
+}
+export const crossSectionCacheSize = () => profiles.size;
+export const clearCrossSections = () => profiles.clear();
+
+/** Reference: slice every triangle of every copy in world space (the old, uncached computation). Tests only. */
+export function crossSectionsExact(items: PlacementItem[], step: number, getMesh: (meshId: string) => Mesh | undefined): CrossSections {
+  let top = 0;
+  const copies = items.flatMap((item) => { const mesh = getMesh(item.meshId); if (!mesh) return []; top = Math.max(top, zRange(mesh, item.matrix)[1] + item.matrix[14]); return [{ m: item.matrix, mesh }]; });
+  const n = Math.max(1, Math.ceil(top / step));
+  const areas = new Float64Array(n);
+  for (const { m, mesh } of copies) {
+    const a = sliceAreas(mesh, m, step / 2 - m[14], step, n); // plane k at world z = (k + 0.5)·step
+    for (let k = 0; k < n; k++) areas[k] += a[k];
+  }
+  return { step, areas: Float32Array.from(areas, (a) => Math.max(0, a)) };
+}
