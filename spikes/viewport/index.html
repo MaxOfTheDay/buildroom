@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buildroom viewport spike</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: lab instrument, calm. IDEA: a machine's build chamber with its readout panel.
+   PICTURE: the nested build itself. COLOUR: dark chamber, white panel, one blue accent.
+   TYPE: Inter, tabular numbers. LAYOUT: chamber left, readout right; stacks on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f9,#0f1216);--panel:light-dark(#fff,#171b21);--ink:light-dark(#14171c,#e6e9ee);--muted:light-dark(#5b6472,#9aa3b2);--line:light-dark(#e3e6eb,#2a3039);--accent:#2f5bea;--good:light-dark(#15803d,#4ade80);--bad:light-dark(#c2410c,#fb923c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{display:flex;flex-wrap:wrap;min-height:100vh}
+.stage{flex:999 1 560px;position:relative;min-height:420px;background:#0f1216}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;left:16px;top:16px;display:flex;gap:18px;padding:10px 14px;border-radius:10px;background:rgba(23,27,33,.85);color:#e6e9ee;font-size:13px}
+.hud b{display:block;font-size:20px}
+.side{flex:1 1 340px;max-width:460px;background:var(--panel);border-left:1px solid var(--line);padding:22px;display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font-size:22px;line-height:1.15}
+h2{margin:0 0 8px;font-size:15px}
+p{margin:0}.muted{color:var(--muted);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{font-size:13px;color:var(--muted)}
+select,button{font:inherit;font-size:15px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 12px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.55}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+.ok{color:var(--good);font-weight:600}.bad{color:var(--bad);font-weight:600}
+</style>
+<div class="wrap">
+  <div class="stage" id="stage">
+    <div class="hud" aria-live="polite"><div>FPS<b id="fps">–</b></div><div>Frame p95<b id="p95">–</b></div><div>Triangles<b id="tris">–</b></div><div>Instances<b id="inst">–</b></div></div>
+  </div>
+  <aside class="side">
+    <div>
+      <h1>Viewport and worker test</h1>
+      <p class="muted" id="env">Loading…</p>
+    </div>
+    <section>
+      <h2>Scene</h2>
+      <div class="row">
+        <label for="density">Mesh density</label>
+        <select id="density"><option value="0">CAD export (×1)</option><option value="1">Fine (×4)</option><option value="2">Very fine (×16)</option></select>
+        <label for="builds">Builds</label>
+        <select id="builds"><option>1</option><option>2</option></select>
+      </div>
+      <p class="muted" id="nestinfo" style="margin-top:8px"></p>
+    </section>
+    <section>
+      <h2>1 · Viewport benchmark</h2>
+      <p class="muted">Orbits the camera for 4 s per step: 2.5M, 10M and 40M triangles in one full build. Keep this tab visible while it runs.</p>
+      <div class="row" style="margin-top:10px"><button class="primary" id="bench">Run benchmark</button><button id="copy" disabled>Copy results</button></div>
+      <table style="margin-top:10px"><thead><tr><th>Step</th><th>Triangles</th><th>FPS</th><th>p95 ms</th></tr></thead><tbody id="benchrows"></tbody></table>
+    </section>
+    <section>
+      <h2>2 · Geometry off the main thread</h2>
+      <p class="muted">Runs mesh analysis and wall thickness on a dense part, first on the main thread, then in a worker. Watch the camera: it should only stutter in the first run.</p>
+      <div class="row" style="margin-top:10px"><button class="primary" id="worker">Run worker test</button></div>
+      <table style="margin-top:10px"><thead><tr><th>Where</th><th>Work</th><th>Longest UI freeze</th></tr></thead><tbody id="workerrows"></tbody></table>
+    </section>
+    <p class="muted">Test parts and layout come from the nesting spike: 744 instances of 10 polymer parts, auto-nested in a 340 × 340 × 600 mm volume. Generated test parts, not customer files.</p>
+  </aside>
+</div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

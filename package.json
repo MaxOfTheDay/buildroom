@@ -1,0 +1,31 @@
+{
+  "name": "buildroom",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "fixtures": "tsx spikes/geometry/make-fixtures.ts",
+    "spike:geometry": "tsx spikes/geometry/bench.ts",
+    "spike:nesting": "tsx spikes/nesting/bench.ts",
+    "spike:viewport": "vite build --config spikes/viewport/vite.config.ts"
+  },
+  "dependencies": {
+    "comlink": "^4.4.2",
+    "fflate": "^0.8.3",
+    "manifold-3d": "^3.5.5",
+    "three": "^0.187.0",
+    "three-mesh-bvh": "^0.10.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/three": "^0.187.0",
+    "playwright-core": "^1.65.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

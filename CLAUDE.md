@@ -1,0 +1,268 @@
+# Buildroom: architecture and working rules
+
+Buildroom is a browser-native build preparation app for industrial additive manufacturing (AM).
+Version 1 covers polymer powder bed fusion (SLS, MJF): import → inspect → place → validate → export a 3MF build.
+The architecture must accept metal PBF, supports and machine-native export later **without changes to the core**.
+
+The product wedge is **UX**: a workflow-first, non-blocking, preview-before-commit experience.
+Individual geometry operations are replaceable; the shell, scene model and command system are the product.
+
+---
+
+## 1. Non-negotiables
+
+1. **Never block the main thread.** Any geometry work that may exceed ~16 ms runs in a Web Worker. Anything over 200 ms shows progress and can be cancelled.
+2. **Every change is a command.** No component mutates the scene model directly. Commands give preview, apply and undo.
+3. **Preview before commit.** Operations with parameters (scale, cut, label, nest, repair) show a live preview. Apply or cancel.
+4. **Technology-agnostic core.** Nothing in `core/`, `viewport/` or `app/` may reference SLS, MJF, metal or a specific machine. Technology-specific logic lives in `tech/<module>/`. Machine data lives in `machines/`.
+5. **Units are millimetres internally.** Z is up (build direction). Right-handed coordinates. The machine profile defines the build volume origin.
+6. **Issues are located.** Every analysis issue carries a location (instance + triangle set or point), not only a count.
+7. **Licences:** permissive dependencies only (MIT, Apache-2.0, BSD, LGPL via dynamic/WASM linking). No GPL. Log each geometry dependency in §11.
+
+## 2. Tech stack
+
+| Concern | Choice | Notes |
+|---|---|---|
+| Build / language | Vite + TypeScript (strict) | No `any` in core types |
+| UI chrome | React + Radix UI primitives + CSS variables (design tokens) | React for panels only, not the viewport |
+| Command palette | `cmdk` | Every command is registered and searchable |
+| Viewport | Three.js, imperative (not React Three Fiber) | `WebGPURenderer` with WebGL2 fallback; `InstancedMesh` for instances |
+| Spatial queries | `three-mesh-bvh` | Picking, raycast wall thickness, collision, distances |
+| Worker RPC | `comlink` | Transfer `ArrayBuffer`s, never copy meshes |
+| Robust booleans / cut | `manifold-3d` (WASM) | Requires manifold input → repair first |
+| Mesh analysis / repair | Own typed-array implementation in `geometry/` | No `Map`/string keys in hot paths (10× slower, measured). Replaceable later by a commercial kernel |
+| 3MF | `fflate` (zip) + own XML read/write | Core 3MF spec + production extension where needed |
+| STL / OBJ | Own STL parser; Three.js `OBJLoader` in worker | Binary and ASCII STL |
+| STEP (later) | `occt-import-js` (LGPL, WASM) | Milestone after M4 |
+| State | Zustand (UI state) + scene store with Immer patches (history) | |
+| Tests | Vitest (unit, geometry), Playwright (flows) | `playwright-core` + system Chrome for headless checks |
+
+## 3. Repository layout
+
+```
+src/
+  app/            shell: layout, stage rail, context panel, issues tray, routing
+  ui/             design-system components and tokens
+  viewport/       Three.js scene, camera, gizmo, picking, overlays (heatmaps, issues)
+  core/
+    model/        scene model types + store
+    commands/     command registry, history (undo/redo), preview handling
+    issues/       issue model, aggregation, severity
+    stages/       stage definitions and gating
+  geometry/       worker entry + algorithms: analysis, repair, cut, label, scale, thickness
+  nesting/        3D nesting (worker)
+  io/
+    importers/    stl, 3mf, obj (step later)
+    adapters/     output adapters: 3mf-build, job-summary (machine-native later)
+  tech/
+    polymer-pbf/  v1 technology module
+    metal-pbf/    stub only: proves the interface, not wired into the UI
+  machines/
+    schema.ts     machine + material profile schema (zod)
+    profiles/     one JSON file per machine
+spikes/           de-risking spikes (geometry, nesting, viewport); results in SPIKES.md
+test/
+  fixtures/       test meshes, including broken ones (generated: npm run fixtures)
+```
+
+**Status (2026-12-05):** spikes done (see `SPIKES.md`). Implemented so far: `src/geometry/{mesh,analysis,thickness,worker}.ts`, `src/io/importers/stl.ts`, `src/nesting/heightmap-nest.ts`. Next: M1.
+
+## 4. Scene model
+
+```ts
+type Id = string;
+type Mat4 = Float32Array; // column-major, 16 values
+
+interface Build {
+  id: Id;
+  machineId: Id;
+  materialId: Id;
+  technology: TechnologyId;          // copied from the machine profile
+  parts: Record<Id, Part>;
+  instances: Record<Id, Instance>;
+  supports: Record<Id, Support>;     // reserved; always empty for polymer PBF
+}
+
+interface Part {                     // one source geometry
+  id: Id;
+  name: string;
+  source: { fileName: string; format: 'stl' | '3mf' | 'obj' | 'step' };
+  unitsDetected: 'mm' | 'cm' | 'in' | 'unknown';
+  meshId: Id;                        // geometry lives in the geometry store, not in React state
+  analysis?: AnalysisSummary;
+  quantity: number;                  // requested copies
+}
+
+interface Instance {                 // one placed copy of a part
+  id: Id;
+  partId: Id;
+  transform: Mat4;
+  locked: boolean;
+  label?: { text: string; placement: LabelPlacement };
+}
+
+interface Support {                  // reserved for metal PBF / VPP
+  id: Id;
+  instanceId: Id;
+  meshId: Id;
+  kind: string;                      // defined by the technology module
+}
+```
+
+**Geometry store:** meshes are `{ positions: Float32Array; indices: Uint32Array }`, keyed by `meshId`.
+Workers own the canonical copy; the viewport holds GPU buffers. Parts that differ only by transform share one mesh (instancing).
+
+## 5. Commands and history
+
+```ts
+interface CommandContext {
+  build: Readonly<Build>;
+  selection: Id[];                   // instance ids
+  machine: MachineProfile;
+  geometry: GeometryClient;          // comlink proxy to workers
+  signal: AbortSignal;
+  progress(fraction: number, message?: string): void;
+}
+
+interface Command<P = void> {
+  id: string;                        // 'part.scale', 'build.autoNest'
+  label: string;                     // shown in the palette and the history
+  stages: StageId[];                 // where it is offered
+  shortcut?: string;
+  isAvailable(ctx: CommandContext): boolean;
+  defaultParams?(ctx: CommandContext): P;
+  preview?(ctx: CommandContext, params: P): Promise<PreviewHandle>; // ghost geometry / overlay
+  apply(ctx: CommandContext, params: P): Promise<Patch[]>;          // Immer patches; inverse stored for undo
+}
+```
+
+- The history stores forward + inverse patches per command. Geometry changes create a new `meshId`; old meshes stay until the history entry is dropped.
+- Long commands report progress and honour `signal` (cancel).
+- Every command is reachable through the command palette.
+
+## 6. Issues and validation
+
+```ts
+interface Issue {
+  id: Id;
+  severity: 'error' | 'warning' | 'info';
+  kind: string;                      // 'open-edges', 'thin-wall', 'out-of-volume', 'spacing', ...
+  instanceId?: Id;
+  partId?: Id;
+  location?: { triangles?: Uint32Array; point?: [number, number, number] };
+  message: string;                   // plain language, one sentence
+  fixCommandId?: string;             // one-click fix when available
+}
+
+type Validator = (build: Build, machine: MachineProfile) => Issue[] | Promise<Issue[]>;
+```
+
+- Analysis validators (mesh quality) are generic and live in `core/` + `geometry/`.
+- Placement and release validators (spacing, volume, technology rules) come from the technology module.
+- The **Validate** stage is green only when no `error` issues remain.
+
+## 7. Plug-in interfaces
+
+### Technology module
+
+```ts
+type TechnologyId = 'polymer-pbf' | 'metal-pbf' | 'vpp' | 'mex';
+
+interface TechnologyModule {
+  id: TechnologyId;
+  label: string;
+  stages: StageId[];                 // polymer: no 'support' stage; metal adds it
+  placement: {
+    mode: 'volume-3d' | 'plate-2d';  // SLS/MJF fill the volume; metal sits on the plate
+    autoPlace: Command<AutoPlaceParams>;
+  };
+  validators: Validator[];
+  metrics(build: Build, machine: MachineProfile): BuildMetric[]; // density, height, cross-section per Z
+  supportGenerator?: Command<unknown>;                            // metal / VPP only
+}
+```
+
+### Machine profile (JSON, validated with zod)
+
+```json
+{
+  "id": "eos-p396",
+  "vendor": "EOS",
+  "model": "P 396",
+  "technology": "polymer-pbf",
+  "buildVolume": { "x": 340, "y": 340, "z": 600 },
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": { "minSpacing": 0, "layerThickness": 0 },
+  "materials": ["pa12"],
+  "outputs": ["3mf-build", "job-summary"],
+  "verified": false
+}
+```
+
+- Numeric values must be checked against vendor datasheets before `"verified": true`. Never invent machine data. Leave a field at `0` with `verified: false` rather than guess.
+- v1 profiles (polymer PBF): EOS P 396, EOS P 770, HP MJF 5200, HP MJF 5420, Formlabs Fuse 1+, Farsoon (one model), Prodways (one model), generic SLS.
+
+### Output adapter
+
+```ts
+interface OutputAdapter {
+  id: string;                        // '3mf-build', 'job-summary', later 'eos-native', ...
+  label: string;
+  technologies: TechnologyId[];
+  validate?(build: Build, machine: MachineProfile): Issue[];
+  export(build: Build, ctx: CommandContext): Promise<{ fileName: string; blob: Blob }[]>;
+}
+```
+
+## 8. UX rules
+
+- **Layout:** stage rail (left) · viewport (centre) · context panel (right, driven by selection + stage) · issues tray (bottom, collapsible) · top bar (machine, build metrics, undo/redo, export).
+- **Stages:** Machine → Import → Inspect → Place → Validate → Export. Users may jump between stages; the rail shows what still blocks release.
+- **Selection drives the panel.** No modal dialogs for operations; parameters live in the context panel with live preview.
+- **Numeric + direct:** every gizmo transform has numeric input next to it.
+- **Issues:** click an issue → camera frames it, triangles highlighted, fix button offered.
+- **Empty states teach:** every empty panel says what to do next in one sentence.
+- **Keyboard:** `Ctrl/Cmd+K` palette, `Ctrl/Cmd+Z` / `Shift+Ctrl/Cmd+Z`, `W/E/R` translate/rotate/scale, `F` frame selection, `Del` remove, `Ctrl/Cmd+D` duplicate.
+- **Copy:** plain language, sentence case, no jargon without explanation.
+
+## 9. Performance budgets
+
+| Metric | Budget |
+|---|---|
+| Frame rate with 300 instances / 10M triangles | 60 fps target, never below 30 |
+| Main-thread task | < 16 ms; anything longer goes to a worker |
+| First feedback after file drop | Bounding box placeholder < 1 s |
+| UI freeze during any operation | None > 100 ms |
+| Auto-nest (polymer, ~200 instances) | First result < 30 s, improves while running |
+
+## 10. Milestones
+
+| Milestone | Scope | Done when |
+|---|---|---|
+| Spikes | Viewport perf, geometry in workers, 3D nesting heuristic | Go / no-go on stack recorded in §11 |
+| M1 Foundation | Shell, viewport, STL/3MF import, machine picker, transforms + gizmo + numeric, undo | Batch import arranged on a real machine profile |
+| M2 Inspect | Issue detection + overlay, auto-repair, wall-thickness heatmap | Broken fixtures flagged and repaired in one click |
+| M3 Place | Instances, collision/spacing check, 3D auto-nest, live metrics | Full build packed automatically |
+| M4 Validate + export | Pre-flight, 3MF export, job summary; cut, label, scale | Files → 3MF end to end |
+| M5 Polish | Command palette, previews, empty states, performance | Concept demo |
+
+## 11. Decision log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-05 | Browser-native, Three.js imperative viewport | Zero install, cloud fit; React re-renders kept out of the render loop |
+| 2026-12-05 | Polymer PBF first, technology modules for the rest | Polymer has no supports and showcases 3D nesting; metal plugs in later |
+| 2026-12-05 | Stop at a placed build (3MF); output adapters for machine formats later | Open standard first; proprietary formats need partners |
+| 2026-12-05 | Own half-edge analysis/repair, manifold-3d for booleans | Permissive licences; kernel stays replaceable |
+| 2026-12-05 | Spike: geometry stack confirmed | Import + topology < 0.5 s per 1M triangles; manifold cut/boolean ~1 s per 1M (worker). Wall thickness ~3.6 s per 1M → worker pool + progressive results |
+| 2026-12-05 | Spike: heightmap nesting as v1 baseline, client-side | 186 instances in 1 s, 744 in 3.3 s, 15–16% density, 0 overlaps. Next: full voxel occupancy (under overhangs, cavities), multi-start |
+| 2026-12-05 | Spike: viewport pending real-GPU numbers | Works with WebGPU → WebGL 2 fallback. Rule: ≥ 55 fps at 10M triangles → plain instancing for M1, else add LOD/culling |
+
+## 12. Working agreements for Claude Code
+
+- Read this file first. Update §11 when a decision changes, and §3 when the layout changes.
+- Keep core types in `core/model/types.ts` as the single source of truth.
+- New operation = new command file + registration + test with a fixture. No direct store mutation.
+- Geometry algorithms get unit tests on fixtures in `test/fixtures/` (including non-manifold and broken files).
+- Do not add a dependency without checking its licence against §1.7 and logging it here.

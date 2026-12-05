@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-05T17:36:20.908Z",
+  "env": "Node v22.23.5, x64",
+  "buildVolume": {
+    "x": 340,
+    "y": 340,
+    "z": 600
+  },
+  "partVolumeCm3": 2167,
+  "runs": [
+    {
+      "label": "voxel 3 mm, 12 orientations, largest volume first",
+      "placed": 186,
+      "unplaced": [],
+      "buildHeight": 117,
+      "density": 16.02,
+      "ms": 990,
+      "overlaps": 0,
+      "outside": 0
+    },
+    {
+      "label": "voxel 3 mm, 12 orientations, tallest first",
+      "placed": 186,
+      "unplaced": [],
+      "buildHeight": 125.3,
+      "density": 14.97,
+      "ms": 1166,
+      "overlaps": 0,
+      "outside": 0
+    },
+    {
+      "label": "voxel 3 mm, 12 orientations, largest footprint first",
+      "placed": 186,
+      "unplaced": [],
+      "buildHeight": 126,
+      "density": 14.88,
+      "ms": 916,
+      "overlaps": 0,
+      "outside": 0
+    },
+    {
+      "label": "voxel 3 mm, Z rotation only",
+      "placed": 186,
+      "unplaced": [],
+      "buildHeight": 128.1,
+      "density": 14.63,
+      "ms": 474,
+      "overlaps": 0,
+      "outside": 0
+    },
+    {
+      "label": "voxel 4 mm, 12 orientations (faster)",
+      "placed": 186,
+      "unplaced": [],
+      "buildHeight": 134,
+      "density": 13.99,
+      "ms": 465,
+      "overlaps": 0,
+      "outside": 0
+    },
+    {
+      "label": "voxel 2 mm, 12 orientations, stride 3 (finer)",
+      "placed": 186,
+      "unplaced": [],
+      "buildHeight": 126,
+      "density": 14.87,
+      "ms": 2114,
+      "overlaps": 0,
+      "outside": 0
+    }
+  ],
+  "stress": {
+    "label": "stress: 4x quantities (744 instances), voxel 3 mm, 12 orientations",
+    "placed": 744,
+    "unplaced": 0,
+    "buildHeight": 495.3,
+    "density": 15.14,
+    "ms": 3288
+  }
+}

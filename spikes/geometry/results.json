@@ -1,0 +1,196 @@
+{
+  "date": "2026-12-05T17:31:58.272Z",
+  "env": "Node v22.23.5, x64",
+  "fixtures": [
+    {
+      "file": "Bracket_L_v3.stl",
+      "triangles": 416,
+      "watertight": true,
+      "holes": 0,
+      "openEdges": 0,
+      "flippedEdges": 0,
+      "shells": 1,
+      "volumeCm3": 17.81,
+      "minWallMm": 4,
+      "thinTriangles": 0
+    },
+    {
+      "file": "Bushing.stl",
+      "triangles": 384,
+      "watertight": true,
+      "holes": 0,
+      "openEdges": 0,
+      "flippedEdges": 0,
+      "shells": 1,
+      "volumeCm3": 3.01,
+      "minWallMm": 3.99,
+      "thinTriangles": 0
+    },
+    {
+      "file": "Clip_A.stl",
+      "triangles": 28,
+      "watertight": true,
+      "holes": 0,
+      "openEdges": 0,
+      "flippedEdges": 0,
+      "shells": 1,
+      "volumeCm3": 1.1,
+      "minWallMm": 2,
+      "thinTriangles": 0
+    },
+    {
+      "file": "Cover_plate.stl",
+      "triangles": 76,
+      "watertight": true,
+      "holes": 0,
+      "openEdges": 0,
+      "flippedEdges": 0,
+      "shells": 1,
+      "volumeCm3": 23.8,
+      "minWallMm": 2,
+      "thinTriangles": 0
+    },
+    {
+      "file": "Duct_elbow.stl",
+      "triangles": 1072,
+      "watertight": true,
+      "holes": 0,
+      "openEdges": 0,
+      "flippedEdges": 0,
+      "shells": 1,
+      "volumeCm3": 23.92,
+      "minWallMm": 2.49,
+      "thinTriangles": 0
+    },
+    {
+      "file": "Grip.stl",
+      "triangles": 4760,
+      "watertight": true,
+      "holes": 0,
+      "openEdges": 0,
+      "flippedEdges": 0,
+      "shells": 1,
+      "volumeCm3": 24.46,
+      "minWallMm": 0.03,
+      "thinTriangles": 208
+    },
+    {
+      "file": "Housing_top.stl",
+      "triangles": 224,
+      "watertight": true,
+      "holes": 0,
+      "openEdges": 0,
+      "flippedEdges": 0,
+      "shells": 1,
+      "volumeCm3": 60.06,
+      "minWallMm": 2.5,
+      "thinTriangles": 0
+    },
+    {
+      "file": "Knob.stl",
+      "triangles": 576,
+      "watertight": true,
+      "holes": 0,
+      "openEdges": 0,
+      "flippedEdges": 0,
+      "shells": 1,
+      "volumeCm3": 15.39,
+      "minWallMm": 6,
+      "thinTriangles": 0
+    },
+    {
+      "file": "Lever_arm.stl",
+      "triangles": 588,
+      "watertight": true,
+      "holes": 0,
+      "openEdges": 0,
+      "flippedEdges": 0,
+      "shells": 1,
+      "volumeCm3": 9.74,
+      "minWallMm": 3.99,
+      "thinTriangles": 0
+    },
+    {
+      "file": "Thin_cap.stl",
+      "triangles": 380,
+      "watertight": true,
+      "holes": 0,
+      "openEdges": 0,
+      "flippedEdges": 0,
+      "shells": 1,
+      "volumeCm3": 0.94,
+      "minWallMm": 0.6,
+      "thinTriangles": 276
+    },
+    {
+      "file": "broken_Bracket_holes.stl",
+      "triangles": 412,
+      "watertight": false,
+      "holes": 2,
+      "openEdges": 8,
+      "flippedEdges": 0,
+      "shells": 1,
+      "volumeCm3": 17.81,
+      "minWallMm": 4,
+      "thinTriangles": 0
+    },
+    {
+      "file": "broken_Housing_flipped.stl",
+      "triangles": 224,
+      "watertight": false,
+      "holes": 0,
+      "openEdges": 0,
+      "flippedEdges": 18,
+      "shells": 1,
+      "volumeCm3": 2.83,
+      "minWallMm": 2.5,
+      "thinTriangles": 0
+    }
+  ],
+  "scaling": [
+    {
+      "triangles": 99144,
+      "stlMB": 5,
+      "readStlMs": 6,
+      "weldMs": 25.8,
+      "analyzeMs": 31.7,
+      "wallThicknessMs": 399.1,
+      "manifoldImportMs": 135,
+      "cutMs": 123.8,
+      "booleanMs": 92.2
+    },
+    {
+      "triangles": 491496,
+      "stlMB": 24.6,
+      "readStlMs": 43.1,
+      "weldMs": 156.3,
+      "analyzeMs": 120.2,
+      "wallThicknessMs": 2088.3,
+      "manifoldImportMs": 774.1,
+      "cutMs": 572.2,
+      "booleanMs": 430.9
+    },
+    {
+      "triangles": 984392,
+      "stlMB": 49.2,
+      "readStlMs": 30.1,
+      "weldMs": 190.4,
+      "analyzeMs": 111.1,
+      "wallThicknessMs": 3565.2,
+      "manifoldImportMs": 1106.7,
+      "cutMs": 1100.9,
+      "booleanMs": 1027.9
+    },
+    {
+      "triangles": 1962472,
+      "stlMB": 98.1,
+      "readStlMs": 83.8,
+      "weldMs": 420.4,
+      "analyzeMs": 226.2,
+      "wallThicknessMs": 8768,
+      "manifoldImportMs": 2297.5,
+      "cutMs": 2242.5,
+      "booleanMs": 1676.2
+    }
+  ]
+}
