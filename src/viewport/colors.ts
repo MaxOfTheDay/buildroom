@@ -21,4 +21,6 @@ export const VP = {
   axisX: '#e5534b',
   axisY: '#57ab5a',
   axisZ: '#539bf5',
+  /** Faces cut open by the section view: pale sand, so a cut wall reads as solid material, not as a state. */
+  cap: '#e6d3ad',
 } as const;
