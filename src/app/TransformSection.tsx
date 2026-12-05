@@ -4,7 +4,10 @@ import { useScene, run, scene } from '../core/model/store';
 import { meshes } from '../geometry/client';
 import { instanceBounds, unionBox } from '../core/model/bounds';
 import { compose, decompose, translate } from '../core/model/mat4';
-import { NumberField } from '../ui/NumberField';
+import { NumberField } from '../ui/components/number-field';
+import { Button } from '../ui/components/button';
+import { Checkbox } from '../ui/components/checkbox';
+import { Label } from '../ui/components/label';
 
 const AX = ['X', 'Y', 'Z'] as const;
 const fmt = (v: number, d = 1) => v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -68,15 +71,15 @@ export function TransformSection() {
             <Row label="Scale" unit="%" values={trs.scale.map((s) => s * 100) as Vec3} step={1} min={0.1} onSet={(k, v) => setTrs('instances.scale', (t) => {
               if (uniform) { const f = v / 100 / t.scale[k]; t.scale = t.scale.map((s) => s * f) as Vec3; } else t.scale[k] = v / 100;
             })} />
-            <label className="muted" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={uniform} onChange={(e) => setUniform(e.target.checked)} />Uniform scale</label>
+            <div className="flex items-center gap-2"><Checkbox id="uniform-scale" checked={uniform} onCheckedChange={(c) => setUniform(c === true)} /><Label htmlFor="uniform-scale" className="text-xs font-normal text-muted-foreground">Uniform scale</Label></div>
           </>
         ) : box && (
           <Row label="Centre" unit="mm" values={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, box.min[2]]} onSet={moveGroup} />
         )}
         <div className="toolrow">
-          <button className="btn" onClick={() => run('instances.dropToFloor')} title="Lower onto the plate">Drop to plate</button>
-          <button className="btn" onClick={() => run('instances.duplicate')} title="Ctrl/Cmd+D">Duplicate</button>
-          <button className="btn" onClick={() => run('instances.delete')} title="Del">Delete</button>
+          <Button variant="outline" size="sm" onClick={() => run('instances.dropToFloor')} title="Lower onto the plate">Drop to plate</Button>
+          <Button variant="outline" size="sm" onClick={() => run('instances.duplicate')} title="Ctrl/Cmd+D">Duplicate</Button>
+          <Button variant="outline" size="sm" onClick={() => run('instances.delete')} title="Del">Delete</Button>
         </div>
       </section>
     </>
@@ -87,7 +90,7 @@ function Row({ label, unit, values, onSet, step = 1, min }: { label: string; uni
   return (
     <div className="xyz">
       <span>{label}</span>
-      {AX.map((a, k) => <NumberField key={a} label={`${label} ${a} (${unit})`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
+      {AX.map((a, k) => <NumberField key={a} label={`${label} ${a} (${unit})`} unit={unit} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
     </div>
   );
 }

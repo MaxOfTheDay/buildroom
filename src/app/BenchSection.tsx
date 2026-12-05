@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { activeViewport } from './ViewportHost';
 import { runBench, type BenchRow } from './bench';
+import { Button } from '../ui/components/button';
 
 export const benchMode = () => /[?&]bench\b/.test(location.search);
 
@@ -43,8 +44,8 @@ export function BenchSection() {
       <p className="muted">{env || 'Starting…'}</p>
       <p className="muted">Same scene as the spike: 744 parts in a full chamber, orbiting for 4 s per step. “Plain” draws full detail at a fixed resolution, like the spike. “M1” uses level of detail and adaptive resolution, as when you orbit. Keep this tab visible; it takes about a minute.</p>
       <div className="toolrow">
-        <button className="btn primary" disabled={running} onClick={start}>Run benchmark</button>
-        <button className="btn" disabled={!rows.length || running} onClick={() => void navigator.clipboard.writeText(text())}>Copy results</button>
+        <Button disabled={running} onClick={start}>Run benchmark</Button>
+        <Button variant="outline" disabled={!rows.length || running} onClick={() => void navigator.clipboard.writeText(text())}>Copy results</Button>
       </div>
       {status && <p className="muted" aria-live="polite">{status}</p>}
       {rows.length > 0 && (
