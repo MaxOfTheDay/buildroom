@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { zipSync, strToU8 } from 'fflate';
-import { read3mf, parseTransform, write3mfXml, CONTENT_TYPES, ROOT_RELS } from '../src/io/importers/3mf';
+import { read3mf, parseTransform } from '../src/io/importers/3mf';
+import { write3mfXml, CONTENT_TYPES, ROOT_RELS } from '../src/io/writers/3mf';
 import { importBuffer } from '../src/io/import';
 import { parseStl } from '../src/io/importers/stl';
 import { worldBounds } from '../src/core/model/bounds';
