@@ -4,6 +4,8 @@ import { useIssues } from '../core/issues/store';
 import { startPreview } from '../core/commands/preview';
 import type { StageId } from '../core/model/types';
 import { Button } from '../ui/components/button';
+import { Label } from '../ui/components/label';
+import { NumberField } from '../ui/components/number-field';
 import { IconButton, Toolbar } from '../ui/components/icon-button';
 import { openTool, closeTool, useDrawerRequest, setEditMode, type Tool } from './drawer';
 import type { GizmoMode } from '../viewport/interaction';
@@ -42,7 +44,10 @@ export function PartStrip({ stage }: { stage: StageId }) {
   );
 }
 
-/** Things done to the selection at once (with undo), on the part card: Repair when there is something to repair, Duplicate, Lock, Remove. */
+/**
+ * Things done to the selection at once (with undo), on the part card: Copies (one part selected), Repair when there is
+ * something to repair, Duplicate, Lock, Remove. Copies live here, not in the parts list: setting them is secondary.
+ */
 export function PartActions({ stage }: { stage: StageId }) {
   const build = useScene((s) => s.build);
   const selection = useScene((s) => s.selection);
@@ -52,8 +57,17 @@ export function PartActions({ stage }: { stage: StageId }) {
   const partIds = [...new Set(ids.map((id) => build.instances[id].partId))];
   const repairable = issues.some((i) => i.fixCommandId === 'parts.repair' && i.partId && partIds.includes(i.partId));
   const allLocked = ids.every((id) => build.instances[id].locked);
+  const partId = partIds.length === 1 ? partIds[0] : undefined;
+  const copies = partId ? Object.values(build.instances).filter((i) => i.partId === partId).length : 0;
   return (
     <div className="part-actions" role="toolbar" aria-label="Part actions">
+      {partId && (
+        <div className="flex items-center gap-2">
+          <Label htmlFor="part-copies" className="text-xs font-normal text-muted-foreground">Copies</Label>
+          <NumberField id="part-copies" label="Copies" size="sm" className="w-14" value={copies} digits={0} min={1} max={5000}
+            onCommit={(v) => void run('parts.setQuantity', { partId, quantity: Math.round(v) })} />
+        </div>
+      )}
       {repairable && <Button size="xs" onClick={() => void startPreview('parts.repair', { partIds })}><Wrench />Repair…</Button>}
       <IconButton label="Duplicate" keys="Mod+D" icon={<Copy />} onClick={() => void run('instances.duplicate')} />
       <IconButton label={allLocked ? 'Unlock' : 'Lock'} keys="L" pressed={allLocked} icon={allLocked ? <Lock /> : <LockOpen />} onClick={() => void run('instances.setLocked', { ids, locked: !allLocked })} />
