@@ -8,7 +8,7 @@ export const metalPbfStub: TechnologyModule = {
   id: 'metal-pbf',
   label: 'Metal powder bed fusion (not available yet)',
   stages: ['machine', 'import', 'inspect', 'support', 'place', 'validate', 'export'],
-  placement: { mode: 'plate-2d', autoPlaceCommandId: 'instances.arrange' },
+  placement: { mode: 'plate-2d', autoPlaceCommandId: 'instances.arrange', checkSpacing: true },
   validators: [],
   metrics: () => [],
   supportGeneratorCommandId: 'metal.generateSupports', // not implemented

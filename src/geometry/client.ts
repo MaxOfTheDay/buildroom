@@ -66,3 +66,16 @@ export async function exactWorldBounds(meshId: Id, m: ArrayLike<number>): Promis
   const { worldBounds } = await import('../core/model/bounds');
   return worldBounds(info.bounds, m);
 }
+
+const adopted = new Set<Id>();
+/** Make sure the worker holds every mesh in `meshIds` (main-thread meshes are sent once, as copies). */
+export async function ensureInWorker(meshIds: Iterable<Id>) {
+  for (const id of meshIds) {
+    if (id.startsWith('mesh_w') || adopted.has(id)) continue;
+    const b = meshes.buffers(id);
+    if (!b) continue;
+    adopted.add(id);
+    const pos = b.positions.slice(), idx = b.lods[0].slice();
+    await geometryWorker().adopt(id, transfer(pos, [pos.buffer]), transfer(idx, [idx.buffer]) as unknown as Uint32Array);
+  }
+}

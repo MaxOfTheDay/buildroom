@@ -19,6 +19,16 @@ import { inspectMesh } from './inspect';
 import { repairMesh, type RepairReport } from './repair';
 import { buildLods } from './lod';
 import { subdivide } from './subdivide';
+import { checkPlacement, crossSections, type CrossSections, type PlacementItem, type PlacementReport } from './placement';
+import { bakeLinear, type AutoNestOptions, type AutoNestResult, type NestGroup } from '../nesting/auto-nest';
+import type { NestWorkerApi } from '../nesting/nest-worker';
+
+export interface AutoNestRequest {
+  groups: { meshId: string; linear: number[]; instanceIds: string[]; volume: number }[];
+  fixed: { meshId: string; matrix: number[] }[];
+  options: AutoNestOptions;
+}
+let nesting: Worker | undefined;
 import type { AnalysisSummary, MeshInspection, SourceFormat, Units, Vec3 } from '../core/model/types';
 
 const store = new Map<string, Mesh>();
@@ -129,6 +139,48 @@ const api = {
     const out = new Float32Array(m.indices.length * 3);
     for (let i = 0; i < m.indices.length; i++) { const v = m.indices[i] * 3; out[i * 3] = m.positions[v]; out[i * 3 + 1] = m.positions[v + 1]; out[i * 3 + 2] = m.positions[v + 2]; }
     return transfer(out, [out.buffer]);
+  },
+  /** Take a copy of a mesh made on the main thread (test boxes), so worker queries can use it. */
+  adopt(meshId: string, positions: Float32Array, indices: Uint32Array) { if (!store.has(meshId)) store.set(meshId, { positions, indices }); },
+  /** Overlaps and too-close pairs between placed copies (see placement.ts). */
+  checkPlacement(items: PlacementItem[], spacing: number): PlacementReport {
+    return checkPlacement(items, spacing, (id) => store.get(id));
+  },
+  /**
+   * Auto-nest in its own worker (terminated to cancel). Meshes are baked with each group's
+   * rotation/scale and transferred; improved results stream to `onImprove`.
+   */
+  async autoNest(req: AutoNestRequest, onImprove: (r: AutoNestResult) => void): Promise<AutoNestResult | undefined> {
+    api.cancelNest();
+    const groups: NestGroup[] = [];
+    for (const g of req.groups) {
+      const mesh = store.get(g.meshId);
+      if (!mesh) throw new Error('A part mesh is missing in the geometry worker');
+      const baked = bakeLinear(mesh, g.linear);
+      groups.push({ key: g.meshId, mesh: { positions: baked.positions, indices: mesh.indices.slice() }, linear: g.linear, instanceIds: g.instanceIds, volume: g.volume });
+    }
+    const fixed = req.fixed.flatMap((f) => { const m = store.get(f.meshId); return m ? [{ positions: transformMesh(m, f.matrix).positions, indices: m.indices.slice() /* own copy: transferred */ }] : []; });
+    const w = new Worker(new URL('../nesting/nest-worker.ts', import.meta.url), { type: 'module' });
+    nesting = w;
+    const remote = wrap<NestWorkerApi>(w);
+    const buffers = [...groups, ...fixed.map((mesh) => ({ mesh }))].flatMap((g) => [g.mesh.positions.buffer as ArrayBuffer, g.mesh.indices.buffer as ArrayBuffer]);
+    const cancelled = new Promise<undefined>((res) => w.addEventListener('nest-cancel', () => res(undefined)));
+    try {
+      return await Promise.race([remote.run(transfer(groups, buffers), fixed, req.options, proxy(onImprove)), cancelled]);
+    } finally {
+      if (nesting === w) { w.terminate(); nesting = undefined; }
+    }
+  },
+  cancelNest() {
+    if (!nesting) return;
+    nesting.dispatchEvent(new Event('nest-cancel'));
+    nesting.terminate();
+    nesting = undefined;
+  },
+  /** Part cross-section area per height for the whole build (mm² per `step` mm slice). */
+  crossSections(items: PlacementItem[], step: number): CrossSections {
+    const r = crossSections(items, step, (id) => store.get(id));
+    return transfer(r, [r.areas.buffer as ArrayBuffer]);
   },
   /** Forget a mesh (history entry dropped). */
   release(meshId: string) { store.delete(meshId); },

@@ -6,6 +6,7 @@ import { meshes, geometryWorker } from '../../geometry/client';
 import { meshIssues, severityRank } from './mesh-issues';
 import { queueThickness, remeasureAll } from './thickness';
 import { getTechnology } from '../../tech';
+import { startPlacementChecks } from './placement';
 
 export type ViewMode = 'shaded' | 'issues' | 'thickness';
 
@@ -14,6 +15,7 @@ export interface IssuesState {
   counts: { error: number; warning: number; info: number };
   pending: number;                 // inspections running
   measuring: number;               // wall-thickness runs in progress
+  checkingPlacement: boolean;      // overlap/spacing check running
   focused?: Id;                    // issue id shown in the viewport
   viewMode: ViewMode;
   minWall: number;                 // mm; user setting (default from the spike tests, not machine data)
@@ -22,8 +24,9 @@ export interface IssuesState {
 
 const inspections = new Map<Id, MeshInspection>();
 const requested = new Set<Id>();
+let placementFound: Issue[] = [];
 
-export const issuesStore = createStore<IssuesState>()(() => ({ issues: [], counts: { error: 0, warning: 0, info: 0 }, pending: 0, measuring: 0, viewMode: 'shaded', minWall: 0.8, version: 0 }));
+export const issuesStore = createStore<IssuesState>()(() => ({ issues: [], counts: { error: 0, warning: 0, info: 0 }, pending: 0, measuring: 0, checkingPlacement: false, viewMode: 'shaded', minWall: 0.8, version: 0 }));
 export const useIssues = <T>(sel: (s: IssuesState) => T): T => useStore(issuesStore, sel);
 export const getInspection = (meshId: Id) => inspections.get(meshId);
 
@@ -47,6 +50,8 @@ function recompute() {
   const tech = getTechnology(s.build.technology);
   const ctx = { info: (id: Id) => meshes.info(id) };
   const placement = tech ? tech.validators.flatMap((v) => v(s.build, s.machine, ctx)) : [];
+  // overlap/spacing results may lag one edit behind: drop the ones whose copies are gone
+  placement.push(...placementFound.filter((i) => i.instanceId && s.build.instances[i.instanceId] && i.id.split(':').slice(0, 2).every((id) => s.build.instances[id])));
   const issues = [...meshIssues(s.build, (id) => inspections.get(id), (id) => meshes.info(id)), ...placement]
     .sort((a, b) => severityRank[a.severity] - severityRank[b.severity]);
   const counts = { error: 0, warning: 0, info: 0 };
@@ -79,6 +84,11 @@ export function startIssues() {
   scene.subscribe((s) => { if (s.build === prev && s.machine === prevMachine) return; prev = s.build; prevMachine = s.machine; ensureInspected(); recompute(); });
   ensureInspected();
   recompute();
+  startPlacementChecks((found, checking) => {
+    if (found) placementFound = found;
+    issuesStore.setState({ checkingPlacement: checking });
+    if (found) recompute();
+  });
 }
 
 export const setViewMode = (viewMode: ViewMode) => issuesStore.setState({ viewMode });
