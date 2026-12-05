@@ -34,7 +34,7 @@ export class Viewport {
   private volumeGroup = new THREE.Group();
   private scheduled = 0;
   private restTimer = 0;
-  private basePixelRatio = Math.min(devicePixelRatio || 1, 2);
+  readonly basePixelRatio = Math.min(devicePixelRatio || 1, 2);
   private interactiveRatio = this.basePixelRatio * 0.75;
   private recent: number[] = [];
   private lastFrameAt = 0;
@@ -44,6 +44,8 @@ export class Viewport {
   stats: ViewportStats = { backend: '', framesDrawn: 0, lastFrameMs: 0, interactiveFps: 0, pixelRatio: 1, triangles: 0, instances: 0, interacting: false };
   /** Benchmark hook: when set, renders continuously while true (camera driven by the caller). */
   continuous = false;
+  /** Benchmark hook: false keeps the pixel ratio fixed (no adaptive resolution). */
+  adaptive = true;
   private ready = false;
 
   constructor(readonly container: HTMLElement) {
@@ -112,7 +114,7 @@ export class Viewport {
     if (this.stats.interacting) return;
     this.stats.interacting = true;
     this.recent = [];
-    this.setPixelRatio(this.interactiveRatio);
+    if (this.adaptive) this.setPixelRatio(this.interactiveRatio);
     this.invalidate();
   }
 
@@ -181,7 +183,7 @@ export class Viewport {
     this.invalidate();
   }
 
-  private setPixelRatio(r: number) {
+  setPixelRatio(r: number) {
     if (Math.abs(this.renderer.getPixelRatio() - r) < 1e-3) return;
     this.renderer.setPixelRatio(r);
     this.stats.pixelRatio = r;
@@ -216,7 +218,7 @@ export class Viewport {
       if (this.recent.length >= 10) {
         const avg = this.recent.reduce((a, b) => a + b, 0) / this.recent.length;
         s.interactiveFps = 1000 / avg;
-        this.adapt(avg);
+        if (this.adaptive) this.adapt(avg);
       }
     }
     this.lastFrameAt = now;

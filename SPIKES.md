@@ -35,6 +35,15 @@ Test data: 10 generated polymer parts (`spikes/geometry/parts.ts`, built with ma
 3. **Adaptive resolution:** lower the pixel ratio during interaction and restore it at rest.
 4. **Re-measure** with the same benchmark after M1. Target: ≥ 55 fps while orbiting a 10M-triangle build on this laptop.
 
+**After M1 (re-measure):** the M1 app has the benchmark built in: `npm run dev`, open `http://localhost:5173/?bench`, press *Run benchmark*, then *Copy results*. Same scene (744 instances), densities and camera orbit as above. Each density runs twice: *plain* (full detail, fixed pixel ratio, like the spike) and *M1* (LOD + adaptive pixel ratio, what the user gets while orbiting).
+
+| Machine | Backend | 2.5M plain | 2.5M M1 | 10M plain | 10M M1 |
+|---|---|---|---|---|---|
+| Laptop, Intel Gen-9 integrated GPU | WebGPU | _to measure_ | _to measure_ | _to measure_ | _to measure_ |
+| Cloud headless Chrome, software GPU (smoke test only) | WebGL 2 | 2 fps | 7 fps | 1 fps | 9 fps |
+
+In M1 mode at 10M the viewport draws ~0.6M triangles while orbiting (LOD), against 10.1M in plain mode. The software-GPU row only shows that the benchmark runs; it is CPU-bound and says nothing about real GPUs.
+
 ## 2. Geometry off the main thread — confirmed
 
 **Question:** are mesh repair, analysis and booleans fast enough, and can they run without freezing the UI?

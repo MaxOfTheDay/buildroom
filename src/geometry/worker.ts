@@ -11,6 +11,7 @@ import { wallThickness } from './thickness';
 import { bounds, transformMesh, type Mesh } from './mesh';
 import { importBuffer } from '../io/import';
 import { buildLods } from './lod';
+import { subdivide } from './subdivide';
 import type { AnalysisSummary, SourceFormat, Units, Vec3 } from '../core/model/types';
 
 const store = new Map<string, Mesh>();
@@ -52,10 +53,20 @@ const api = {
     const r = wallThickness(mesh, minWall);
     return transfer(r, [r.perTriangle.buffer]);
   },
-  /** Build LOD levels for a mesh sent from the main thread (benchmark scenes). Returns the levels, transferred. */
-  async lods(positions: Float32Array, indices: Uint32Array) {
-    const levels = await buildLods({ positions, indices });
-    return transfer({ positions, levels }, [positions.buffer as ArrayBuffer, ...levels.map((l) => l.buffer as ArrayBuffer)]);
+  /**
+   * Benchmark scenes: subdivide a mesh `times` (×4 triangles each), keep it, build LODs.
+   * Same shape as importFile's parts.
+   */
+  async addBenchMesh(name: string, positions: Float32Array, indices: Uint32Array, times: number): Promise<WorkerPart> {
+    let mesh: Mesh = { positions, indices };
+    for (let i = 0; i < times; i++) mesh = subdivide(mesh);
+    const meshId = `mesh_w${(seq++).toString(36)}_${Date.now().toString(36)}`;
+    store.set(meshId, mesh);
+    const b = bounds(mesh);
+    const lods = (await buildLods(mesh)).map((l, i) => (i === 0 ? l.slice() : l));
+    const pos = mesh.positions.slice();
+    const part: WorkerPart = { name, meshId, positions: pos, lods, bounds: { min: b.min, max: b.max }, analysis: { triangles: mesh.indices.length / 3, volume: 0, watertight: true, shells: 1, openEdges: 0, flippedTriangles: 0 }, placements: [] };
+    return transfer(part, [pos.buffer as ArrayBuffer, ...lods.map((l) => l.buffer as ArrayBuffer)]);
   },
   /** Exact world-space bounds of a stored mesh under a column-major transform; undefined if unknown. */
   worldBounds(meshId: string, m: number[]): { min: Vec3; max: Vec3 } | undefined {

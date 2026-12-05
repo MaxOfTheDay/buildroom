@@ -3,6 +3,7 @@ import { useScene, run, select } from '../core/model/store';
 import { MachinePanel } from './MachinePicker';
 import { ImportSection } from './ImportSection';
 import { TransformSection } from './TransformSection';
+import { BenchSection, benchMode } from './BenchSection';
 
 const EMPTY: Record<StageId, string> = {
   machine: 'Pick the machine you are preparing this build for.',
@@ -16,6 +17,7 @@ const EMPTY: Record<StageId, string> = {
 export function ContextPanel({ stage }: { stage: StageId }) {
   return (
     <aside className="panel" aria-label="Context panel">
+      {benchMode() && <BenchSection />}
       {stage === 'machine' ? <MachinePanel /> : <>
         {stage === 'import' && <ImportSection />}
         <TransformSection />
