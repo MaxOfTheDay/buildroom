@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Boxes, ChevronLeft, LayoutGrid, Lock, PanelRightClose } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { ArrowRight, Boxes, ChevronLeft, LayoutGrid, PanelRightClose } from 'lucide-react';
 import { PanelHandle, PanelReopen, usePanelSize } from './PanelResizer';
 import { Action } from './Action';
 import type { Issue, StageId } from '../core/model/types';
-import { useScene, run, select, context, setStage } from '../core/model/store';
+import { useScene, context, setStage } from '../core/model/store';
 import { MachinePanel } from './MachinePicker';
-import { ImportSection } from './ImportSection';
-import { SamplesSection } from './SamplesSection';
 import { InspectSection, PartIssues } from './InspectSection';
 import { TransformSection, useSelectionSummary } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
@@ -21,7 +19,6 @@ import { useIssues } from '../core/issues/store';
 import { STAGES, EDIT_STAGES } from '../core/stages/stages';
 import { useDrawerRequest, closeTool, type Tool } from './drawer';
 import { STAGE_TOOLS, TOOL_INFO } from './PartToolbar';
-import { partLabel } from '../core/model/diff';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
 import { ValidateSection, useRelease } from './ValidateSection';
@@ -29,23 +26,6 @@ import { ExportSection } from './ExportSection';
 import { ScaleSection } from './ScaleSection';
 import { CutSection } from './CutSection';
 import { LabelSection } from './LabelSection';
-
-const EMPTY: Record<StageId, string> = {
-  machine: 'Pick the machine you are preparing this build for.',
-  import: 'Drop STL or 3MF files on the viewport to add parts.',
-  inspect: 'Import parts and each one is checked for holes, flipped faces and thin walls.',
-  support: 'Supports are not needed for this technology.',
-  place: 'Import parts first, then set how many copies of each you need.',
-  validate: '',
-  export: '',
-};
-
-/** Shown under the parts list while nothing is selected: what selecting unlocks in this stage. */
-const SELECT_HINT: Partial<Record<StageId, string>> = {
-  import: 'Click a part to select it, then move it with the arrows or type a position.',
-  inspect: 'Select a part to see its checks, repair, scale or cut it.',
-  place: 'Select copies to move, lock or label them. Shift+drag in the viewport selects several.',
-};
 
 /**
  * The context panel shows one thing at a time: the stage (header with status and Continue, its sections,
@@ -56,7 +36,6 @@ export function ContextPanel({ stage }: { stage: StageId }) {
   // each stage opens at its own top, not at the previous stage's scroll position
   useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [stage]);
   const label = STAGES.find((s) => s.id === stage)?.label ?? stage;
-  const hasParts = useScene((s) => Object.keys(s.build.parts).length > 0);
   const [size, setSize] = usePanelSize();
   const { tool } = useDrawerRequest();
   const hasSelection = useScene((s) => s.selection.some((id) => s.build.instances[id]));
@@ -70,14 +49,11 @@ export function ContextPanel({ stage }: { stage: StageId }) {
       <div className="panel-body" ref={body}>
         {benchMode() && <BenchSection />}
         {stage === 'machine' ? <MachinePanel /> : <>
-          {stage === 'import' && <ImportSection />}
           {stage === 'inspect' && <InspectSection />}
           {stage === 'place' && <ArrangeSection />}
           {stage === 'place' && <BuildSection />}
           {stage === 'validate' && <ValidateSection />}
           {stage === 'export' && <ExportSection />}
-          <PartsSection empty={EMPTY[stage]} stage={stage} />
-          {stage === 'import' && <SamplesSection compact={hasParts} />}
         </>}
       </div>
       </>}
@@ -209,56 +185,6 @@ function ArrangeSection() {
           <ToggleGroupItem value="none" title="Keep each part as it is">Keep</ToggleGroupItem>
         </ToggleGroup>
       </div>
-    </section>
-  );
-}
-
-function PartsSection({ empty, stage }: { empty: string; stage: StageId }) {
-  const parts = useScene((s) => s.build.parts);
-  const instances = useScene((s) => s.build.instances);
-  const selection = useScene((s) => s.selection);
-  const issues = useIssues((s) => s.issues);
-  const list = Object.values(parts);
-  const copies = (pid: string) => Object.values(instances).filter((i) => i.partId === pid);
-  const editable = EDIT_STAGES.includes(stage);
-  // Validate and Export say what to do themselves when the build is empty
-  if (list.length === 0 && !empty) return null;
-  const worst = (pid: string) => {
-    const own = issues.filter((i) => i.partId === pid);
-    return own.some((i) => i.severity === 'error') ? 'error' : own.some((i) => i.severity === 'warning') ? 'warning' : undefined;
-  };
-  const total = Object.keys(instances).length;
-  const hint = list.length > 0 && selection.length === 0 ? SELECT_HINT[stage] : undefined;
-  return (
-    <section aria-label="Parts">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2>Parts</h2>
-        {list.length > 0 && <span className="muted">{plural(list.length, 'part')} · {plural(total, 'copy', 'copies')}</span>}
-      </div>
-      {list.length === 0 ? <p className="empty">{empty}</p> : (
-        <ul className="partlist">{list.map((p) => {
-          const own = copies(p.id);
-          const locked = own.filter((i) => i.locked).length;
-          const picked = own.length > 0 && own.every((i) => selection.includes(i.id));
-          const sev = worst(p.id);
-          return (
-            <li key={p.id} className={picked ? 'picked' : ''}>
-              <span className="sev">{sev && <SeverityIcon severity={sev} className="size-3.5" />}</span>
-              <button className="name rounded-sm hover:text-accent-text" title={p.name} aria-pressed={picked} onClick={() => select(own.map((i) => i.id))}>{partLabel(p.name)}</button>
-              {locked > 0 && <span className="q inline-flex items-center gap-0.5" title={`${locked} locked`} aria-label={`${locked} locked`}><Lock className="size-3" />{locked}</span>}
-              {editable ? (
-                <span className="qty">
-                  <Button variant="outline" size="icon-xs" aria-label={`Fewer ${p.name}`} disabled={own.length <= 1} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length - 1 })}>−</Button>
-                  <NumberField label={`Quantity of ${p.name}`} size="sm" className="w-14" value={own.length} digits={0} min={1} max={5000} onCommit={(v) => run('parts.setQuantity', { partId: p.id, quantity: Math.round(v) })} />
-                  <Button variant="outline" size="icon-xs" aria-label={`More ${p.name}`} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length + 1 })}>+</Button>
-                </span>
-              ) : <span className="q">×{own.length}</span>}
-            </li>
-          );
-        })}</ul>
-      )}
-      {hint && <p className="muted">{hint}</p>}
-      {import.meta.env.DEV && <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('debug.addTestBox')}>Add test box</Button></div>}
     </section>
   );
 }
