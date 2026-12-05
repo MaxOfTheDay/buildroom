@@ -7,7 +7,7 @@ import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { zipSync, strToU8 } from 'fflate';
 import { shapes, toMesh } from './samples/shapes';
 import { writeStl } from '../src/io/importers/stl';
-import { write3mfXml, CONTENT_TYPES, ROOT_RELS } from '../src/io/importers/3mf';
+import { write3mfXml, CONTENT_TYPES, ROOT_RELS } from '../src/io/writers/3mf';
 import type { Mesh } from '../src/geometry/mesh';
 import type { SampleManifest, SampleEntry } from '../src/io/samples';
 

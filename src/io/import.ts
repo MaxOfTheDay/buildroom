@@ -5,7 +5,7 @@
  */
 import { parseStl } from './importers/stl';
 import { read3mf } from './importers/3mf';
-import { bounds, type Mesh } from '../geometry/mesh';
+import { bounds, dropCollapsed, type Mesh } from '../geometry/mesh';
 import { analyzeMesh } from '../geometry/analysis';
 import type { AnalysisSummary, SourceFormat, Units, Vec3 } from '../core/model/types';
 
@@ -52,26 +52,38 @@ export function withOffset(item: ArrayLike<number>, off: Vec3): number[] {
   return m;
 }
 
+/**
+ * Clean-up every reader applies before analysis: drop triangles whose corners welded together.
+ * Pushes one plain-language note per part that lost any.
+ */
+export function prepareMesh(raw: Mesh, partName: string, warnings: string[]): Mesh {
+  const { mesh, dropped } = dropCollapsed(raw);
+  if (dropped > 0) warnings.push(`${partName}: removed ${dropped.toLocaleString('en')} zero-size triangle${dropped === 1 ? '' : 's'}.`);
+  return mesh;
+}
+
 const baseName = (f: string) => f.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
 
 export type Reader = (buf: ArrayBuffer, fileName: string) => ImportResult;
 const readers: Partial<Record<SourceFormat, Reader>> = {
   stl(buf, fileName) {
-    const raw = parseStl(buf);
+    const name = baseName(fileName), warnings: string[] = [];
+    const raw = prepareMesh(parseStl(buf), name, warnings);
     if (raw.indices.length === 0) throw new Error('No triangles found');
     const { mesh, bounds: b } = recentre(raw);
-    return { fileName, format: 'stl', units: 'unknown', warnings: [], parts: [{ name: baseName(fileName), mesh, bounds: b, analysis: summarize(mesh), placements: [] }] };
+    return { fileName, format: 'stl', units: 'unknown', warnings, parts: [{ name, mesh, bounds: b, analysis: summarize(mesh), placements: [] }] };
   },
   '3mf'(buf, fileName) {
     const m = read3mf(buf);
     const base = baseName(fileName);
+    const warnings = [...m.warnings];
     const parts: ImportedPart[] = m.objects.map((o, i) => {
-      const { mesh, offset, bounds: b } = recentre(o.mesh);
-      const placements = m.items.filter((it) => it.objectId === o.id).map((it) => withOffset(it.transform, offset));
       const name = o.name?.trim() || (m.objects.length === 1 ? base : `${base} ${i + 1}`);
+      const { mesh, offset, bounds: b } = recentre(prepareMesh(o.mesh, name, warnings));
+      const placements = m.items.filter((it) => it.objectId === o.id).map((it) => withOffset(it.transform, offset));
       return { name, mesh, bounds: b, analysis: summarize(mesh), placements };
     });
-    return { fileName, format: '3mf', units: m.units, parts, warnings: m.warnings };
+    return { fileName, format: '3mf', units: m.units, parts, warnings };
   },
 };
 export const registerReader = (f: SourceFormat, r: Reader) => { readers[f] = r; };
