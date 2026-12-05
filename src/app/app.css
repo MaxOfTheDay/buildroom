@@ -233,6 +233,8 @@
 .vp-plane-handle .knob:focus-visible { outline: 2px solid var(--vp-strong); outline-offset: 2px; }
 .vp-plane-handle .tag { border: 1px solid var(--vp-line); border-radius: var(--corner-sm); padding: 1px 6px; font-size: var(--type-xs); font-weight: 600; background: var(--vp-panel); color: var(--vp-ink); cursor: text; font-variant-numeric: tabular-nums; }
 .vp-plane-handle .tag b { color: var(--axis); font-weight: 700; }
+/* pinned: the plane is off screen here, the handle waits at the edge (still drags the plane) */
+.vp-plane-handle.pinned .knob { background: var(--vp-panel); border: 2px dashed var(--axis); }
 
 /* parts column, lower part: the selected part (card, checks, transform) or its open tool; its top edge (Pane handle) shares the height */
 .parts-col-inspector { position: relative; flex: 0 1 var(--inspector-h); min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 0 -10px; padding: 12px 8px 0 10px; border-top: 1px solid var(--line); }
