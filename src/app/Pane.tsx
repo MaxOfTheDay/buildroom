@@ -13,6 +13,7 @@ export interface PaneSpec {
   id: string;
   min: number;
   max: number;
+  /** 0 = sized by content until the user drags (the part inspector split); double-click returns to it. */
   initial: number;
   /** Names the pane in the handle's accessible label ("Resize the parts list"). */
   label: string;
@@ -20,7 +21,7 @@ export interface PaneSpec {
 export interface PaneState { size: number; hidden: boolean }
 
 const key = (id: string) => `buildroom.pane.${id}`;
-const clamp = (spec: PaneSpec, n: number) => Math.min(spec.max, Math.max(spec.min, Math.round(n)));
+const clamp = (spec: PaneSpec, n: number) => (n === 0 && spec.initial === 0 ? 0 : Math.min(spec.max, Math.max(spec.min, Math.round(n))));
 
 export function loadPane(spec: PaneSpec): PaneState {
   try {
@@ -44,16 +45,21 @@ const GROW: Record<PaneEdge, 1 | -1> = { right: 1, bottom: 1, left: -1, top: -1 
 const GROW_KEY: Record<PaneEdge, string> = { right: 'ArrowRight', left: 'ArrowLeft', top: 'ArrowUp', bottom: 'ArrowDown' };
 const SHRINK_KEY: Record<PaneEdge, string> = { right: 'ArrowLeft', left: 'ArrowRight', top: 'ArrowDown', bottom: 'ArrowUp' };
 
-export function PaneHandle({ spec, edge, state, set }: { spec: PaneSpec; edge: PaneEdge; state: PaneState; set(s: PaneState): void }) {
+export function PaneHandle({ spec, edge, state, set, measure }: {
+  spec: PaneSpec; edge: PaneEdge; state: PaneState; set(s: PaneState): void;
+  /** The pane's size on screen, for a pane sized by content (size 0): a drag or arrow key starts from there. */
+  measure?: () => number;
+}) {
   const vertical = edge === 'left' || edge === 'right';
+  const current = () => state.size || Math.round(measure?.() ?? spec.min);
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
-    const s0 = state.size;
+    const s0 = current();
     // Esc (or a lost pointer) puts the size back
     startDrag(e, {
       cursor: vertical ? 'col-resize' : 'row-resize',
       move: ({ dx, dy }) => set({ size: clamp(spec, s0 + GROW[edge] * (vertical ? dx : dy)), hidden: false }),
-      end: ({ cancelled }) => { if (cancelled) set({ size: s0, hidden: false }); },
+      end: ({ cancelled }) => { if (cancelled) set({ size: state.size, hidden: false }); },
     });
   };
   return (
@@ -61,11 +67,11 @@ export function PaneHandle({ spec, edge, state, set }: { spec: PaneSpec; edge: P
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a focusable window splitter (WAI-ARIA); <hr> takes no focus or value
       role="separator"
       aria-orientation={vertical ? 'vertical' : 'horizontal'} aria-label={`Resize the ${spec.label} (double-click resets, Enter hides)`}
-      aria-valuenow={state.size} aria-valuemin={spec.min} aria-valuemax={spec.max}
+      aria-valuenow={state.size || undefined} aria-valuemin={spec.min} aria-valuemax={spec.max}
       onPointerDown={onDown} onDoubleClick={() => set({ size: spec.initial, hidden: false })}
       onKeyDown={(e) => {
-        if (e.key === GROW_KEY[edge]) set({ size: clamp(spec, state.size + 16), hidden: false });
-        else if (e.key === SHRINK_KEY[edge]) set({ size: clamp(spec, state.size - 16), hidden: false });
+        if (e.key === GROW_KEY[edge]) set({ size: clamp(spec, current() + 16), hidden: false });
+        else if (e.key === SHRINK_KEY[edge]) set({ size: clamp(spec, current() - 16), hidden: false });
         else if (e.key === 'Enter') set({ ...state, hidden: true });
         else return;
         e.preventDefault();

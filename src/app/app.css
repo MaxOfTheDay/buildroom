@@ -26,6 +26,11 @@
 .spacer { flex: 1; }
 .topbar > * { flex-shrink: 0; }
 
+/* Scroll regions (docs/design-system.md "Space and scrolling"): one per area, never one inside another. Each owns a
+   stable scrollbar lane taken from the pane's right inset, so nothing shifts when a scrollbar appears or goes; the
+   scrollbar's look is global (tokens.css). Menus and popovers scroll on their own, as overlays. */
+:is(.panel-body, .inspector-body, .parts-col-list, .tray-list) { overflow-y: auto; scrollbar-gutter: stable; }
+
 /* body */
 .body { flex: 1; display: flex; min-height: 0; }
 .rail { flex: 0 0 96px; background: var(--panel); border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 4px; font-size: var(--type-sm); font-weight: 500; }
@@ -51,8 +56,15 @@
 .parts-col-count { font-size: var(--type-xs); color: var(--muted); }
 .parts-col-error { display: flex; gap: 6px; align-items: flex-start; font-size: var(--type-sm); padding: 6px; border-radius: var(--corner-md); background: var(--bad-soft); }
 .parts-col-error span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.parts-col-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1 1 auto; min-height: 124px; display: flex; flex-direction: column; gap: 1px; font-size: var(--type-md); }
-.parts-col-list li { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 6px; border-radius: var(--corner-md); }
+.parts-col-list { list-style: none; margin: 0 -8px 0 0; padding: 0 0 var(--space-1); min-height: 0; display: flex; flex-direction: column; gap: 1px; font-size: var(--type-md); }
+/* Parts column split, list over the selected part (docs/design-system.md "Space and scrolling"): sized by content.
+   Each row takes what it needs and the rest of the column stays empty below; only when both need more than there is
+   is the free height shared evenly, and each scrolls on its own. The list keeps up to four rows (--list-rows); a
+   dragged split (--inspector-h) gives the inspector at least that height, never more than leaves the list its rows. */
+.parts-col-split { --list-min: calc(var(--list-rows) * 31px - 1px); flex: 1; min-height: 0; display: grid; align-content: start;
+  grid-template-rows: minmax(var(--list-min), max-content) minmax(min(var(--inspector-h, 120px), calc(100% - var(--list-min))), max-content); }
+.parts-col-split:not(:has(> .parts-col-inspector)) { grid-template-rows: minmax(0, max-content); }
+.parts-col-list li { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 6px; border-radius: var(--corner-md); }
 .parts-col-list li:hover { background: var(--line-soft); }
 .parts-col-list li.picked { background: var(--accent-soft); color: var(--accent-ink); }
 .parts-col-list .sev { flex: none; width: 14px; display: inline-flex; }
@@ -92,7 +104,19 @@
 .tray { position: relative; flex: none; background: var(--panel); border-top: 1px solid var(--line); padding: 10px 20px 12px; }
 .tray.open { display: flex; flex-direction: column; min-height: 0; }
 .tray.open > [data-state] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.tray-head { display: flex; align-items: center; gap: 8px; }
+.tray-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+/* a narrow tray stacks each issue: severity, part and fix on one line, the message under them at full width */
+.tray { container: tray / inline-size; }
+@container tray (width < 640px) {
+  .tray .tray-list table, .tray-list tbody { display: block; }
+  .tray .tray-list tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 4px; padding: 4px 0 6px; border-top: 1px solid var(--line-soft); }
+  .tray .tray-list tbody tr:first-child { border-top: 0; }
+  .tray .tray-list td { padding: 0 4px; border-top: 0; }
+  .tray .tray-list .sev { width: auto; }
+  .tray .tray-list .name { overflow: hidden; text-overflow: ellipsis; }
+  .tray .tray-list td.act { grid-column: 3; grid-row: 1; }
+  .tray .tray-list td.selectable { grid-column: 1 / -1; grid-row: 2; padding-top: 2px; }
+}
 .tray-head button.toggle { border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 8px; }
 .tray.strip { padding-block: 8px; }
 .tray p { margin: 8px 0 0; font-size: var(--type-md); color: var(--muted); }
@@ -101,8 +125,15 @@
 .panel { position: relative; flex: 0 1 360px; min-width: 300px; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .panel-head { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-2) var(--space-3) var(--inset-pane); border-bottom: 1px solid var(--line-soft); }
 .panel-head h2 { margin: 0; font-size: var(--type-lg); }
+/* name and next step share the first line; the status has the whole second line, so it never wraps into a column
+   beside the button */
+.panel-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; row-gap: 0; }
+.panel-head > :first-child { display: contents; }
+.panel-head h2 { grid-row: 1; grid-column: 1; }
+.panel-head > :not(:first-child) { grid-row: 1; }
+.panel-head .status { grid-row: 2; grid-column: 1 / -1; }
 .panel-head .status { margin: 2px 0 0; display: flex; align-items: center; gap: 6px; font-size: var(--type-sm); color: var(--muted); }
-.panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-3) var(--inset-pane) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.panel-body { flex: 1; min-height: 0; padding: var(--space-3) max(0px, var(--inset-pane) - var(--scrollbar-size)) var(--space-4) var(--inset-pane); display: flex; flex-direction: column; gap: var(--space-3); }
 /* tool sections keep their headings for screen readers; the tab already names them on screen */
 .tool-body > section > h2:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tool-body section + section { padding-top: 14px; border-top: 1px solid var(--line-soft); }
@@ -140,7 +171,7 @@
 .progress div { height: 100%; background: var(--accent); }
 
 /* issues tray */
-.tray-list { flex: 1; min-height: 0; overflow-y: auto; margin-top: 10px; }
+.tray-list { flex: 1; min-height: 0; margin: 10px -12px 0 0; }
 .tray-list table { width: 100%; border-collapse: collapse; font-size: var(--type-md); }
 .tray-list td { padding: 7px 8px; border-top: 1px solid var(--line-soft); vertical-align: top; }
 .tray-list tr:first-child td { border-top: 0; }
@@ -205,6 +236,16 @@
 .panel-reopen:hover { color: var(--ink); background: var(--hover); }
 .panel-reopen svg { width: 16px; height: 16px; }
 .viewport:has(.vp-metrics) .vp-hint { right: 430px; }
+/* Corner overlays in a narrow viewport (wide panes, small window): a metric never breaks inside itself and the line
+   wraps upward instead of under the view cube; below 600 px the status line gives way (what it says is in the parts
+   list and the tooltips) and the legend stacks in the bottom-left corner, clear of the camera controls. */
+.viewport { container: viewport / inline-size; }
+.vp-metrics { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; max-width: calc(100% - 32px); }
+.vp-dims > span { white-space: nowrap; }
+@container viewport (width < 600px) {
+  .vp-hint { display: none; }
+  .vp-legend { bottom: 56px; flex-direction: column; align-items: flex-start; gap: 2px; }
+}
 /* Hint: the why behind a control, in a tooltip (src/ui/components/hint.tsx) */
 :is(.panel-body, .inspector-body) section { position: relative; }
 .hint { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: help; flex: none; }
@@ -230,11 +271,11 @@
 .vp-plane-handle.pinned .knob { background: var(--vp-panel); border: 2px dashed var(--axis); }
 
 /* parts column, lower part: the selected part (card, checks, transform) or its open tool; its top edge (Pane handle) shares the height */
-.parts-col-inspector { position: relative; flex: 0 1 var(--inspector-h); min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 0 -10px; padding: 12px 8px 0 10px; border-top: 1px solid var(--line); }
+.parts-col-inspector { position: relative; min-height: 0; display: flex; flex-direction: column; margin: 0 -8px 0 -10px; padding: 12px 8px 0 10px; border-top: 1px solid var(--line); }
 .inspector { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .inspector-head { flex: none; display: flex; align-items: center; gap: var(--space-1); min-height: var(--size-row); padding: 0 0 var(--space-2); }
 .inspector-head h2 { margin: 0; flex: 1; min-width: 0; }
-.inspector-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: 2px 2px var(--space-3); }
+.inspector-body { flex: 1; min-height: 0; margin-right: -8px; display: flex; flex-direction: column; gap: var(--space-3); padding: 2px 2px var(--space-3); }
 .inspector-head .hint-slot { display: inline-flex; }
 
 /* selected part card: first thing in the part inspector (name row, then property rows, then its actions) */
