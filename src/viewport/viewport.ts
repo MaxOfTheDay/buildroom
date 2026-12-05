@@ -25,6 +25,12 @@ export interface ViewportStats {
 
 const REST_DELAY_MS = 120;           // idle time after the last camera change before full quality
 
+export type CameraView = 'iso' | 'top' | 'front' | 'right';
+// top is a hair off vertical: OrbitControls cannot look exactly along its up axis (Z)
+const VIEWS: Record<CameraView, THREE.Vector3> = {
+  iso: new THREE.Vector3(0.55, -0.75, 0.5), top: new THREE.Vector3(0, -0.001, 1), front: new THREE.Vector3(0, -1, 0.0001), right: new THREE.Vector3(1, 0, 0.0001),
+};
+
 export class Viewport {
   readonly renderer: THREE.WebGPURenderer;
   readonly scene = new THREE.Scene();
@@ -42,6 +48,9 @@ export class Viewport {
   private resizeObs: ResizeObserver;
   private beforeRender: (() => void)[] = [];
   private statsListeners = new Set<(s: ViewportStats) => void>();
+  private cameraListeners = new Set<() => void>();
+  /** The build volume as drawn (a 400 × 400 × 200 stand-in while unknown), for camera views. */
+  private volumeBox = new THREE.Box3(new THREE.Vector3(-200, -200, 0), new THREE.Vector3(200, 200, 200));
   stats: ViewportStats = { backend: '', framesDrawn: 0, lastFrameMs: 0, interactiveFps: 0, pixelRatio: 1, triangles: 0, instances: 0, interacting: false };
   /** Benchmark hook: when set, renders continuously while true (camera driven by the caller). */
   continuous = false;
@@ -99,6 +108,29 @@ export class Viewport {
   }
 
   onStats(fn: (s: ViewportStats) => void) { this.statsListeners.add(fn); return () => this.statsListeners.delete(fn); }
+  /** Called after every drawn frame (the axis triad follows the camera). */
+  onCamera(fn: () => void) { this.cameraListeners.add(fn); return () => this.cameraListeners.delete(fn); }
+
+  /**
+   * Standard views. Front is the −Y side of the volume (the side the default camera faces) until machine
+   * profiles say where the door is. Frames `box` when given, else the build volume.
+   */
+  view(name: CameraView, box?: THREE.Box3) {
+    const plate = new THREE.Box3(this.volumeBox.min.clone(), new THREE.Vector3(this.volumeBox.max.x, this.volumeBox.max.y, 0));
+    // from above, the plate is what matters; a tall volume would shrink it to a small square
+    const target = box && !box.isEmpty() ? box : name === 'top' ? plate : this.volumeBox;
+    const dir = VIEWS[name].clone().normalize();
+    const c = target.getCenter(new THREE.Vector3());
+    const r = Math.max(10, target.getSize(new THREE.Vector3()).length() / 2);
+    const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.15;
+    this.controls.target.copy(c);
+    this.camera.position.copy(c).addScaledVector(dir, dist);
+    this.camera.near = Math.max(0.5, dist / 1000);
+    this.camera.far = dist * 20;
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
+    this.invalidate();
+  }
   addBeforeRender(fn: () => void) { this.beforeRender.push(fn); }
 
   /** Request one frame. Cheap to call many times per event. */
@@ -165,6 +197,10 @@ export class Viewport {
       box.position.set(cx, cy, v.size.z / 2);
       this.volumeGroup.add(box);
     }
+    this.volumeBox.set(new THREE.Vector3(cx - sx / 2, cy - sy / 2, 0), new THREE.Vector3(cx + sx / 2, cy + sy / 2, known ? v.size.z : 200));
+    // the front edge (−Y): a brighter line with a small arrow pointing out, so the plate reads like the machine
+    const fy = cy - sy / 2, a = Math.min(sx, sy) * 0.04;
+    this.volumeGroup.add(lines([cx - sx / 2, fy, 0.1, cx + sx / 2, fy, 0.1, cx - a, fy - a * 0.4, 0.1, cx, fy - a * 1.4, 0.1, cx, fy - a * 1.4, 0.1, cx + a, fy - a * 0.4, 0.1], VP.front));
     this.frameVolume(known ? v.size : { x: 400, y: 400, z: 200 }, [cx, cy]);
   }
 
@@ -180,6 +216,30 @@ export class Viewport {
     this.camera.updateProjectionMatrix();
     this.controls.update();
     this.invalidate();
+  }
+
+  /** Keyboard camera: turn around the target (degrees) and zoom (factor < 1 = closer). */
+  orbitBy(azimuthDeg: number, polarDeg: number) {
+    const off = this.camera.position.clone().sub(this.controls.target);
+    const sph = new THREE.Spherical().setFromCartesianCoords(off.x, off.z, -off.y); // Z-up → Y-up spherical
+    sph.theta += THREE.MathUtils.degToRad(azimuthDeg);
+    sph.phi = THREE.MathUtils.clamp(sph.phi + THREE.MathUtils.degToRad(polarDeg), 0.01, Math.PI - 0.01);
+    const v = new THREE.Vector3().setFromSpherical(sph);
+    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(v.x, -v.z, v.y));
+    this.controls.update();
+    this.invalidate();
+  }
+  zoomBy(f: number) {
+    const off = this.camera.position.clone().sub(this.controls.target).multiplyScalar(f);
+    this.camera.position.copy(this.controls.target).add(off);
+    this.controls.update();
+    this.invalidate();
+  }
+
+  /** After the first import: the plate and the parts on it, instead of the whole (often tall) volume. */
+  framePlate(parts: THREE.Box3) {
+    const b = new THREE.Box3(this.volumeBox.min.clone(), new THREE.Vector3(this.volumeBox.max.x, this.volumeBox.max.y, 0)).union(parts);
+    this.view('iso', b);
   }
 
   /** Frame a world-space box (used for F = frame selection). */
@@ -235,6 +295,7 @@ export class Viewport {
     }
     this.lastFrameAt = now;
     for (const fn of this.statsListeners) fn(s);
+    for (const fn of this.cameraListeners) fn();
     if (s.interacting || this.continuous) this.invalidate(); // keep measuring while the gesture lasts
   };
 }

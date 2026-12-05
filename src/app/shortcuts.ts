@@ -3,6 +3,7 @@ import type { Viewport } from '../viewport/viewport';
 import { cancelPreview } from '../core/commands/preview';
 import type { Interaction } from '../viewport/interaction';
 import { isEditStage } from '../core/stages/stages';
+import { openTool } from './drawer';
 
 export type ShortcutHandler = (e: KeyboardEvent) => boolean;
 const handlers: ShortcutHandler[] = [];
@@ -24,7 +25,7 @@ export function installShortcuts() {
   return () => window.removeEventListener('keydown', onKey);
 }
 
-/** Viewport shortcuts (CLAUDE.md §8): W/E/R gizmo mode, F frame, Del delete, Mod+D duplicate, Esc clear, Mod+A all, L lock. */
+/** Viewport shortcuts (CLAUDE.md §8): W/E gizmo mode, R Scale part tab, 0/7/1/3 views, F frame, Del delete, Mod+D duplicate, Esc clear, Mod+A all, L lock. */
 export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
   return addShortcut((e) => {
     const mod = e.ctrlKey || e.metaKey;
@@ -35,9 +36,12 @@ export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
     if (mod || e.altKey) return false;
     if (k === 'w') { inter.setMode('translate'); return true; }
     if (k === 'e') { inter.setMode('rotate'); return true; }
-    if (k === 'r') { inter.setMode('scale'); return true; }
+    if (k === 'r' && editing && scene.getState().selection.length) { openTool('scale'); return true; } // Scale part
     if (k === 'l' && editing && scene.getState().selection.length) { void run('instances.setLocked'); return true; }
     if (k === 'f') { vp.frameBox(inter.selectionBox()); return true; }
+    // standard views, numpad style: 0 iso, 7 top, 1 front, 3 right (the selection, or the whole volume)
+    const view = ({ '0': 'iso', '7': 'top', '1': 'front', '3': 'right' } as const)[e.key as '0' | '7' | '1' | '3'];
+    if (view) { vp.view(view, scene.getState().selection.length ? inter.selectionBox() : undefined); return true; }
     if (e.key === 'Delete' || e.key === 'Backspace') { if (editing) void run('instances.delete'); return true; }
     if (e.key === 'Escape') { if (scene.getState().preview) cancelPreview(); else select([]); return true; }
     return false;

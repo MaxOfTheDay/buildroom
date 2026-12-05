@@ -5,7 +5,8 @@ import { meshes } from '../geometry/client';
 import { instanceBounds, unionBox } from '../core/model/bounds';
 import { compose, decompose, translate } from '../core/model/mat4';
 import { NumberField } from '../ui/components/number-field';
-import { ArrowDownToLine, Copy, Lock, LockOpen, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, ChevronRight, Copy, Lock, LockOpen, Trash2 } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/components/collapsible';
 import { Action } from './Action';
 import { partLabel } from '../core/model/diff';
 import { Checkbox } from '../ui/components/checkbox';
@@ -19,6 +20,7 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
   const selection = useScene((s) => s.selection);
   const build = useScene((s) => s.build);
   const [uniform, setUniform] = useState(true);
+  const [advanced, setAdvanced] = useState(false);
   const ids = selection.filter((id) => build.instances[id]);
   if (!ids.length) return null;
 
@@ -28,6 +30,7 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
   const single = ids.length === 1 ? build.instances[ids[0]] : undefined;
   const part = single ? build.parts[single.partId] : undefined;
   const trs = single ? decompose(single.transform) : undefined;
+  const copyScaled = !!trs && trs.scale.some((v) => Math.abs(v - 1) > 1e-4);
   const locked = ids.some((id) => build.instances[id].locked);
   const allLocked = ids.every((id) => build.instances[id].locked);
 
@@ -58,10 +61,20 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
           <>
             <Row label="Position" unit="mm" values={trs.position} onSet={(k, v) => setTrs('instances.move', (t) => { t.position[k] = v; })} />
             <Row label="Rotation" unit="°" values={trs.rotationDeg} step={15} onSet={(k, v) => setTrs('instances.rotate', (t) => { t.rotationDeg[k] = v; })} />
-            <Row label="Scale" unit="%" values={trs.scale.map((s) => s * 100) as Vec3} step={1} min={0.1} onSet={(k, v) => setTrs('instances.scale', (t) => {
-              if (uniform) { const f = v / 100 / t.scale[k]; t.scale = t.scale.map((s) => s * f) as Vec3; } else t.scale[k] = v / 100;
-            })} />
-            <div className="flex items-center gap-2"><Checkbox id="uniform-scale" checked={uniform} onCheckedChange={(c) => setUniform(c === true)} /><Label htmlFor="uniform-scale" className="text-xs font-normal text-muted-foreground">Uniform scale</Label></div>
+            {/* Scale normally means the part (Scale part, every copy). A copy scaled on its own is rare and usually a
+                mistake in powder bed work, so it sits closed under Advanced and says so when used. */}
+            <Collapsible open={advanced || copyScaled} onOpenChange={setAdvanced}>
+              <CollapsibleTrigger className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+                <ChevronRight className={`size-3.5 transition-transform ${advanced || copyScaled ? 'rotate-90' : ''}`} />Advanced: scale this copy only
+              </CollapsibleTrigger>
+              <CollapsibleContent className="flex flex-col gap-2 pt-2">
+                <Row label="Scale" unit="%" values={trs.scale.map((s) => s * 100) as Vec3} step={1} min={0.1} onSet={(k, v) => setTrs('instances.scale', (t) => {
+                  if (uniform) { const f = v / 100 / t.scale[k]; t.scale = t.scale.map((s) => s * f) as Vec3; } else t.scale[k] = v / 100;
+                })} />
+                <div className="flex items-center gap-2"><Checkbox id="uniform-scale" checked={uniform} onCheckedChange={(c) => setUniform(c === true)} /><Label htmlFor="uniform-scale" className="text-xs font-normal text-muted-foreground">Uniform scale</Label></div>
+                <p className="muted">{copyScaled ? 'This copy is scaled differently from the other copies of its part.' : 'To change the size of every copy (shrinkage, units), use Scale part.'}</p>
+              </CollapsibleContent>
+            </Collapsible>
           </>
         ) : box && (
           <Row label="Centre" unit="mm" values={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, box.min[2]]} onSet={moveGroup} />

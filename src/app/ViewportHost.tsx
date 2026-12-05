@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Viewport, type ViewportStats } from '../viewport/viewport';
+import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewport';
+import { ViewTriad } from './ViewTriad';
+import { PartMenu } from './PartMenu';
+import { StatusLine } from './StatusLine';
+import { LockBadges } from './LockBadges';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { bindViewport } from '../viewport/bind';
 import { PreviewBar } from './PreviewBar';
 import { JobStrip } from './JobStrip';
@@ -7,14 +12,15 @@ import { ResultToast } from './ResultToast';
 import { HEAT_LEGEND } from '../viewport/heatmap';
 import { Interaction, type GizmoMode } from '../viewport/interaction';
 import { installViewportShortcuts } from './shortcuts';
-import { useScene, run } from '../core/model/store';
+import { useScene, run, scene } from '../core/model/store';
 import { useVolume } from './MachinePicker';
+import { volumeLabel } from '../machines';
 import { useIssues, setViewMode } from '../core/issues/store';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { Kbd } from '../ui/components/kbd';
 import { Button } from '../ui/components/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
-import { Move, Rotate3d, Scale3d, Scan, type LucideIcon } from 'lucide-react';
+import { Box, Move, Rotate3d, Scan, type LucideIcon } from 'lucide-react';
 import { isEditStage } from '../core/stages/stages';
 import { loadSamples } from './samples';
 
@@ -23,7 +29,8 @@ export let activeInteraction: Interaction | undefined;
 
 /** Toolbar button look on the dark viewport. */
 const TB = 'rounded-md text-vp-ink hover:bg-vp-line hover:text-white data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[spacing=0]:rounded-md';
-const TOOLS: [GizmoMode, string, string, LucideIcon][] = [['translate', 'Move', 'W', Move], ['rotate', 'Rotate', 'E', Rotate3d], ['scale', 'Scale', 'R', Scale3d]];
+const CAMERA: [CameraView, string, string][] = [['iso', 'Iso', '0'], ['top', 'Top', '7'], ['front', 'Front', '1'], ['right', 'Right', '3']];
+const TOOLS: [GizmoMode, string, string, LucideIcon][] = [['translate', 'Move', 'W', Move], ['rotate', 'Rotate', 'E', Rotate3d]];
 
 const showStats = () => /[?&]stats\b/.test(location.search) || import.meta.env.DEV;
 
@@ -38,6 +45,16 @@ export function ViewportHost() {
   const hasSelection = useScene((s) => s.selection.length > 0);
   const viewMode = useIssues((s) => s.viewMode);
   const editing = useScene((s) => isEditStage(s.stage));
+  const [vpReady, setVpReady] = useState<Viewport>();
+  const [interReady, setInterReady] = useState<Interaction>();
+  /** A standard view of the selection, or of the whole volume when nothing is selected. */
+  // the first parts in an empty build: frame the plate and the parts, not the whole volume
+  useEffect(() => {
+    if (empty || !vpReady) return;
+    const t = setTimeout(() => { if (activeInteraction) vpReady.framePlate(activeInteraction.allBox()); }, 50);
+    return () => clearTimeout(t);
+  }, [empty, vpReady]);
+  const goView = (v: CameraView) => { const i = activeInteraction; activeViewport?.view(v, i && scene.getState().selection.length ? i.selectionBox() : undefined); };
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
@@ -53,9 +70,11 @@ export function ViewportHost() {
     vp.init().then(() => {
       if (!alive) return;
       activeViewport = vp;
+      setVpReady(vp);
       binding = bindViewport(vp);
       const inter = new Interaction(vp, binding);
       activeInteraction = inter;
+      setInterReady(inter);
       setMode(inter.mode);
       inter.onChange(() => setMode(inter.mode));
       cleanup.push(() => inter.dispose(), installViewportShortcuts(vp, inter));
@@ -92,6 +111,23 @@ export function ViewportHost() {
             </ToggleGroup>
           </>}
           <span className="vp-sep" aria-hidden="true" />
+          <Popover>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <PopoverTrigger asChild>
+                  <Button size="sm" variant="ghost" aria-label="Camera views" className={TB}><Box /></Button>
+                </PopoverTrigger>
+              </TooltipTrigger>
+              <TooltipContent>Camera views</TooltipContent>
+            </Tooltip>
+            <PopoverContent align="start" className="w-44 p-1.5">
+              <div className="menu" role="group" aria-label="Camera views">
+                {CAMERA.map(([v, label, key]) => (
+                  <button key={v} onClick={() => goView(v)}>{label}<Kbd className="ml-auto">{key}</Kbd></button>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button size="sm" variant="ghost" aria-label={hasSelection ? 'Frame selection' : 'Frame all'} aria-keyshortcuts="F" className={TB}
@@ -101,6 +137,10 @@ export function ViewportHost() {
           </Tooltip>
         </div>
       )}
+      {vpReady && interReady && <PartMenu vp={vpReady} inter={interReady} />}
+      {vpReady && <LockBadges vp={vpReady} />}
+      {vpReady && !empty && <ViewTriad vp={vpReady} onView={goView} />}
+      {!empty && vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>}
       {viewMode === 'issues' && <div className="vp-legend"><span><i style={{ background: 'var(--vp-error)' }} />Error</span><span><i style={{ background: 'var(--vp-warning)' }} />Warning</span><span><i style={{ background: 'var(--vp-problem)' }} />Problem area</span><span><i style={{ background: 'var(--vp-selected)' }} />Selected</span></div>}
       {viewMode === 'thickness' && <ThicknessLegend />}
       {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
@@ -134,7 +174,7 @@ export function ViewportHost() {
       <JobStrip />
       <ResultToast />
       <PreviewBar />
-      <div className="vp-hint">Click to select · Shift+drag to box-select · drag to orbit · right-drag to pan · F to frame</div>
+      {!empty && <StatusLine vp={vpReady} inter={interReady} />}
     </div>
   );
 }

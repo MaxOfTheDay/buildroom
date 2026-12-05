@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Boxes, LayoutGrid, Lock, X } from 'lucide-react';
+import { ArrowRight, Boxes, LayoutGrid, Lock, PanelRightClose, X } from 'lucide-react';
+import { PanelHandle, PanelReopen, usePanelSize } from './PanelResizer';
 import { Action } from './Action';
 import type { Issue, StageId } from '../core/model/types';
 import { useScene, run, select, context, setStage } from '../core/model/store';
@@ -19,6 +20,7 @@ import { startPreview } from '../core/commands/preview';
 import { getCommand } from '../core/commands/registry';
 import { useIssues } from '../core/issues/store';
 import { STAGES, EDIT_STAGES } from '../core/stages/stages';
+import { useDrawerRequest, type Tool } from './drawer';
 import { partLabel } from '../core/model/diff';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
@@ -48,9 +50,8 @@ const SELECT_HINT: Partial<Record<StageId, string>> = {
 /** Stages where the selection can be edited; Validate and Export review the build. */
 
 /** Tools offered for a selection, per stage; the first one opens. */
-type Tool = 'repair' | 'move' | 'scale' | 'cut' | 'label';
 const TOOLS: Partial<Record<StageId, Tool[]>> = {
-  import: ['move'],
+  import: ['move', 'scale'],
   inspect: ['repair', 'scale', 'cut', 'move'],
   place: ['move', 'label', 'scale', 'cut'],
 };
@@ -67,9 +68,12 @@ export function ContextPanel({ stage }: { stage: StageId }) {
   useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [stage]);
   const label = STAGES.find((s) => s.id === stage)?.label ?? stage;
   const hasParts = useScene((s) => Object.keys(s.build.parts).length > 0);
+  const [size, setSize] = usePanelSize();
+  if (size.collapsed) return <PanelReopen onOpen={() => setSize({ ...size, collapsed: false })} />;
   return (
-    <aside className="panel" aria-label={`${label} panel`}>
-      <StageHeader stage={stage} label={label} />
+    <aside className="panel" aria-label={`${label} panel`} style={{ flexBasis: size.width }}>
+      <PanelHandle state={size} set={setSize} />
+      <StageHeader stage={stage} label={label} onHide={() => setSize({ ...size, collapsed: true })} />
       <div className="panel-body" ref={body}>
         {benchMode() && <BenchSection />}
         {stage === 'machine' ? <MachinePanel /> : <>
@@ -89,7 +93,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
 }
 
 /** Stage name, what state it is in, and the way on to the next stage. */
-function StageHeader({ stage, label }: { stage: StageId; label: string }) {
+function StageHeader({ stage, label, onHide }: { stage: StageId; label: string; onHide(): void }) {
   const technology = useScene((s) => s.build.technology);
   const shown = getTechnology(technology)?.stages ?? STAGES.map((s) => s.id);
   const order = STAGES.filter((s) => shown.includes(s.id) && s.id !== 'machine');
@@ -104,6 +108,7 @@ function StageHeader({ stage, label }: { stage: StageId; label: string }) {
         <p className="status" role="status">{status.severity && <SeverityIcon severity={status.severity} className="size-3.5" />}<span>{status.text}</span></p>
       </div>
       {next && <Button size="sm" variant={primary ? 'default' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>}
+      <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
     </header>
   );
 }
@@ -154,6 +159,9 @@ function SelectionDrawer({ stage }: { stage: StageId }) {
   const instances = useScene((s) => s.build.instances);
   const tools = TOOLS[stage] ?? ['move'];
   const [tool, setTool] = useState<Tool>(tools[0]);
+  const request = useDrawerRequest();
+  // a shortcut or the palette asked for a tab (R = Scale part)
+  useEffect(() => { if (request.tool && tools.includes(request.tool)) setTool(request.tool); }, [request.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const ids = selection.filter((id) => instances[id]);
   if (!ids.length) return null;
   const body = (t: Tool) => t === 'repair' ? <PartIssues /> : t === 'move' ? <TransformSection lockable={stage === 'place'} />

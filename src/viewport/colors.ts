@@ -16,4 +16,9 @@ export const VP = {
   /** Geometry a preview adds or changes (repair). */
   added: '#34d399',
   label: '#ffd166',
+  /** The machine's front edge on the plate. */
+  front: '#8a95a8',
+  axisX: '#e5534b',
+  axisY: '#57ab5a',
+  axisZ: '#539bf5',
 } as const;
