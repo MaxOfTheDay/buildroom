@@ -22,7 +22,7 @@ import { useIssues } from '../core/issues/store';
 import { STAGES, EDIT_STAGES } from '../core/stages/stages';
 import { useDrawerRequest, closeTool, startRename, useRename, type Tool } from './drawer';
 import { RenameField } from './RenameField';
-import { TOOL_INFO, PartActions } from './PartStrip';
+import { toolLabel, toolApplies, PartActions } from './PartStrip';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
 import { ValidateSection, useRelease } from './ValidateSection';
@@ -45,7 +45,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
   const [size, setSize] = usePanelSize();
   const { tool } = useDrawerRequest();
   const hasSelection = useScene((s) => s.selection.some((id) => s.build.instances[id]));
-  const toolOpen = !!tool && hasSelection && EDIT_STAGES.includes(stage) && TOOL_INFO[tool].stages.includes(stage);
+  const toolOpen = !!tool && hasSelection && EDIT_STAGES.includes(stage) && toolApplies(tool);
   if (size.collapsed) return <PanelReopen onOpen={() => setSize({ ...size, collapsed: false })} />;
   return (
     <aside className="panel" aria-label={`${label} panel`} style={{ flexBasis: size.width }}>
@@ -140,7 +140,7 @@ function ToolView({ tool, stage, onHide }: { tool: Tool; stage: StageId; onHide(
     <header className="panel-head">
       <Button ref={back} variant="ghost" size="icon-xs" aria-label={`Back to ${STAGES.find((s) => s.id === stage)?.label ?? 'the stage'}`} title="Back (Esc)" onClick={closeTool}><ChevronLeft /></Button>
       <div className="min-w-0 flex-1">
-        <h2 className="truncate"><span className="crumb">{STAGES.find((s) => s.id === stage)?.label} ›</span> {TOOL_INFO[tool].label}</h2>
+        <h2 className="truncate"><span className="crumb">{STAGES.find((s) => s.id === stage)?.label} ›</span> {toolLabel(tool)}</h2>
         <p className="status truncate" title={sum ? [sum.size, ...sum.facts, sum.units?.text].filter(Boolean).join(' · ') : undefined}>{sum ? `${sum.title} · ${sum.size}` : ''}</p>
       </div>
       <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
@@ -172,7 +172,7 @@ function PartCard({ stage }: { stage: StageId }) {
       </div>
       <p className="muted">{sum.size}</p>
       {sum.units && <Badge variant="outline" className="part-card-units" title={sum.units.text}>{sum.units.chip}</Badge>}
-      <PartActions stage={stage} />
+      <PartActions />
     </section>
     {hasIssues && <PartIssues />}
     {EDIT_STAGES.includes(stage) && mode !== 'select' && <TransformSection lockable={stage === 'place'} />}
