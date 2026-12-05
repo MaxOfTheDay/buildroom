@@ -16,6 +16,7 @@ import type { LabelPlacement } from '../core/model/types';
 const STATUS = { ok: '#9aa3b2', warning: '#e0b65a', error: '#f08a5d' };
 
 const gpuCache = new Map<Id, PartGpu>();
+meshes.onRelease((id) => gpuCache.delete(id));
 function gpuFor(meshId: Id): PartGpu | undefined {
   let g = gpuCache.get(meshId);
   if (g) return g;

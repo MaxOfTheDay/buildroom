@@ -1,5 +1,6 @@
 import type { Command, Id, Mat4 } from '../../model/types';
 import { edit, newId } from '../../model/build';
+import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
 import { translate } from '../../model/mat4';
 import { instanceBounds, type Box } from '../../model/bounds';
@@ -99,7 +100,8 @@ export const dropToFloor: Command<void> = registerCommand<void>({
     const moves: [Id, number][] = [];
     for (const id of unlocked(ctx)) {
       const i = ctx.build.instances[id];
-      const b = await exactWorldBounds(ctx.build.parts[i.partId].meshId, i.transform);
+      const b = await abortable(exactWorldBounds(ctx.build.parts[i.partId].meshId, i.transform), ctx.signal);
+      if (!b) return [];
       if (Math.abs(b.min[2]) > 1e-4) moves.push([id, -b.min[2]]);
     }
     return edit(ctx.build, (d) => { for (const [id, dz] of moves) d.instances[id].transform = translate(d.instances[id].transform, [0, 0, dz]); });

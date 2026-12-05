@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { checkPlacement, clearPlacementCache } from '../src/geometry/placement';
+import { checkPlacement, clearPlacementCache, minScaleOf, placementCacheStats } from '../src/geometry/placement';
 import { boxMesh } from '../src/geometry/client';
 import type { Mesh } from '../src/geometry/mesh';
 
@@ -45,6 +45,37 @@ describe('placement check', () => {
     expect(checkPlacement(items, 3, get).pairs).toEqual([]);
     items[1].matrix = T(11);
     expect(checkPlacement(items, 3, get).pairs.map((p) => p.kind)).toEqual(['spacing']);
+  });
+});
+
+describe('placement check with shared BVHs', () => {
+  it('keeps one BVH per mesh however many copies there are', () => {
+    const items = Array.from({ length: 50 }, (_, k) => ({ id: `c${k}`, meshId: 'cube', matrix: T(k * 20) }));
+    expect(checkPlacement(items, 3, get).pairs).toEqual([]);
+    expect(placementCacheStats()).toEqual({ meshes: 1, copies: 50 });
+    expect(checkPlacement(items.slice(0, 10), 3, get).pairs).toEqual([]);
+    expect(placementCacheStats()).toEqual({ meshes: 1, copies: 10 });
+  });
+
+  it('measures rotated and scaled copies in world millimetres', () => {
+    // a cube scaled ×2 (20 mm, centred on x = 0) and a cube turned 90° about Z, 4 mm from it
+    const S2 = [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1];
+    const R = (x: number) => [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, x, 0, 0, 1];
+    const near = checkPlacement([{ id: 'a', meshId: 'cube', matrix: S2 }, { id: 'b', meshId: 'cube', matrix: R(19) }], 5, get);
+    expect(near.pairs.map((p) => p.kind)).toEqual(['spacing']);
+    expect(near.pairs[0].distance).toBeCloseTo(4, 3);
+    const hit = checkPlacement([{ id: 'a', meshId: 'cube', matrix: S2 }, { id: 'b', meshId: 'cube', matrix: R(12) }], 5, get);
+    expect(hit.pairs.map((p) => p.kind)).toEqual(['collision']);
+    // inside the scaled cube, not touching its surface
+    const buried = checkPlacement([{ id: 'a', meshId: 'cube', matrix: S2 }, { id: 'b', meshId: 'small', matrix: T(0, 0, 8) }], 1, get);
+    expect(buried.pairs.map((p) => p.kind)).toEqual(['collision']);
+  });
+
+  it('knows how much a transform can shrink a length', () => {
+    expect(minScaleOf(T(5))).toBeCloseTo(1, 6);
+    expect(minScaleOf([0.5, 0, 0, 0, 0, 3, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1])).toBeCloseTo(0.5, 6);
+    const c = Math.cos(0.7), s = Math.sin(0.7); // rotation then non-uniform scale
+    expect(minScaleOf([c * 0.4, s * 0.4, 0, 0, -s * 3, c * 3, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])).toBeCloseTo(0.4, 6);
   });
 });
 

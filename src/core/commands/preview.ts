@@ -26,6 +26,8 @@ export function setPreviewMessage(message: string) {
 }
 
 let active: { commandId: string; params: unknown; handle?: PreviewHandle } | undefined;
+/** True while a preview is on screen or loading: its meshes are in use but not in the build. */
+export const previewActive = () => !!active;
 
 export async function startPreview(commandId: string, params: unknown) {
   cancelPreview();

@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three/webgpu';
 import type { Id } from '../core/model/types';
-import { geometryWorker } from '../geometry/client';
+import { geometryWorker, meshes } from '../geometry/client';
 import { getInspection } from '../core/issues/store';
 import { onThicknessChunk } from '../core/issues/thickness';
 
@@ -20,6 +20,7 @@ export function heatColor(d: number, minWall: number, out: THREE.Color) {
 
 interface Heat { geometry?: THREE.BufferGeometry; colors?: THREE.BufferAttribute; loading?: Promise<void> }
 const heats = new Map<Id, Heat>();
+meshes.onRelease((id) => { heats.get(id)?.geometry?.dispose(); heats.delete(id); });
 let invalidate = () => {};
 
 function paint(h: Heat, from: number, values: ArrayLike<number>, minWall: number) {

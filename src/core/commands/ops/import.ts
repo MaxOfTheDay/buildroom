@@ -1,5 +1,6 @@
 import type { Command, Id, Instance, Part } from '../../model/types';
 import { edit, newId, translation } from '../../model/build';
+import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
 import { importFile } from '../../../geometry/client';
 import { effectiveVolume } from '../../../machines';
@@ -27,7 +28,8 @@ export const importParts: Command<ImportParams> = registerCommand({
       if (ctx.signal.aborted) return [];
       ctx.progress(done / files.length, `Reading ${file.name}`);
       try {
-        const r = await importFile(file);
+        const r = await abortable(importFile(file), ctx.signal);
+        if (!r) return [];
         for (const p of r.parts) {
           const part: Part = { id: newId('part'), name: p.name, source: { fileName: r.fileName, format: r.format }, unitsDetected: r.units, meshId: p.meshId, quantity: Math.max(1, p.placements.length),
             analysis: p.analysis };
