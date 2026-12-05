@@ -278,6 +278,7 @@ interface OutputAdapter {
 10. Panes: every docked pane is a `usePane` + `PaneHandle` (resizable, hideable, remembered, size independent of content). Resizing or toggling a pane never moves or rescales the viewport scene; only explicit framing does (`Viewport.reanchor`).
 11. If a rule blocks you, change the system (token, component, registry) in its own commit and say so in the PR; never work around it locally.
 12. One subject per area: the parts column is the parts and the selected part (list on top, inspector below: card, checks, transform, part tools); the context panel is the build at the current stage and never changes on selection; the Issues tray is the build's issue list. New controls go where their subject lives.
+13. Panels compose the layout primitives in `src/ui/components/panel.tsx` (`Section`, `Field`, `AxisFields`, `CheckField`, `Disclosure`, `Actions`, `Note`; docs/design-system.md "Panel layout"): one spacing scale, one label column, one type ramp. A panel adds no spacing or type CSS of its own.
 
 `npm run lint` checks rules 1, 9 and part of 7 (raw colours, controls, `title=`, Tailwind arbitrary values, inline styles other than positions and CSS variables, font size/radius/shadow/z-index from tokens). The baseline only covers code that existed before; never raise it to let a new problem in. Pieces not built yet (ToolPanel, ViewportOverlay, glossary, `test:visual`) arrive with the consistency foundation; until then follow the nearest existing pattern.
 

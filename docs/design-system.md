@@ -29,7 +29,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 
 - **Themes:** dark is the default; light is the original mockup look. The toggle sits in the top bar and is remembered (`src/ui/theme.ts`). Dark follows Carbon g100 layering: background < panel < hover; borders get lighter, never darker.
 - **Contrast is tested:** `test/ui/contrast.test.ts` checks every text pair at ≥ 4.5:1 and control borders at ≥ 3:1, in both themes. A new token pair in use gets a line in that test.
-- **Type:** Inter 14 px base, 12–13 px in dense panels, 15 px section headings. Tabular figures everywhere numbers appear.
+- **Type:** four sizes (`--type-xs/sm/md/lg`: 11/12/13/15 px); their roles in panels are under "Panel layout". Tabular figures everywhere numbers appear.
 - **Radius:** 6 px controls (`rounded-md`), 8–10 px cards and panels.
 
 ## Core components
@@ -44,7 +44,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | Checkbox | `checkbox.tsx` | Independent on/off options (uniform scale). |
 | Tooltip, Kbd | `tooltip.tsx`, `kbd.tsx` | Icon buttons always get a tooltip naming the action and its shortcut. Wrap disabled buttons in a span so the tooltip still explains why. Tooltips let the pointer through and close when it leaves the trigger (only `Hint` stays open under the pointer). `TruncatedTooltip` repeats a label only when it is cut off. See rule 10. |
 | Command, Dialog | `command.tsx` (cmdk), `dialog.tsx` | The command palette only (`src/app/CommandPalette.tsx`). Operations never open a dialog: their parameters live in the context panel. |
-| Collapsible | `collapsible.tsx` | Issues tray, advanced parameter groups. |
+| Collapsible | `collapsible.tsx` | Issues tray. Advanced parameters use `Disclosure` (Panel layout). |
 | Popover | `popover.tsx` | Small anchored menus that are not operations: history list, machine picker. |
 | Hint | `hint.tsx` | ⓘ with a tooltip for the why behind a control. Panels show labels, numbers and buttons; explanations go here, not in paragraphs. `corner` pins it to a section's top right. |
 | Tabs | `tabs.tsx` | Switching views inside a panel section. Active tab = selected fill, not primary. Part tools are not tabs: they sit in the floating part toolbar. |
@@ -61,8 +61,8 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 
 ## Usage rules
 
-1. **Density (Carbon compact).** Controls are 32 px (`default`), 28 px (`sm`) in dense rows such as the transform grid, 24 px (`xs`) inline in lists. Panel padding 20 px, 8–10 px between controls, 18–22 px between sections. Don't add larger sizes for chrome.
-2. **Numbers.** Right-aligned, tabular, unit shown, sensible digits (mm 1–2, degrees 0–1, % 0–1). Invalid input is marked in place (red border, message on hover) and never committed; out-of-range values are rejected, not clamped silently. X/Y/Z fields share one column header row instead of repeating labels.
+1. **Density (Carbon compact).** Controls are 32 px (`default`) in bars and empty states, 28 px (`sm`, `--size-row`) in panels, 24 px (`xs`) inline in lists and notes. Spacing follows "Panel layout" below. Don't add larger sizes for chrome.
+2. **Numbers.** Right-aligned, tabular, unit shown, sensible digits (mm 1–2, degrees 0–1, % 0–1). Invalid input is marked in place (red border, message on hover) and never committed; out-of-range values are rejected, not clamped silently. X/Y/Z fields carry the axis letter inside and the unit once on the row (`AxisFields`).
 3. **Issue states.** Colour goes on the status icon and the problem geometry only; labels and note text stay ink, notes have a left bar and no tinted fill. Issue counts appear on the rail and in the Issues tray, nowhere else. Three severities, each with its own shape *and* colour, never colour alone: error = octagon (blocks Validate), warning = triangle, info = circle. `IssueNote` is the inline notification (left bar, icon, one-sentence message, optional fix button); `SeverityCount` goes on the stage rail and tray header. Messages are plain language and name the part.
 4. **One primary in view, opt-in.** `Button` defaults to outline, so a new button never becomes a primary by accident. Clickable rows replace "Show" links. Everything else is outline or ghost. Destructive actions are undoable commands, so they use outline, not red.
 5. **Selected vs primary.** Selection, pressed toggles and the active stage use `--accent-soft`; full `--accent` fill is reserved for the primary action (and the active tool on the dark viewport).
@@ -73,6 +73,26 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 10. **Hover shows, it doesn't rearrange.** Hovering never adds, removes or resizes anything in a row or toolbar: a control that appears on hover shrinks its neighbour, which moves that neighbour's tooltip on top of the new control (the parts-list stepper bug). List rows show facts (name, status, ×count); secondary edits go on the part card or the right-click menu. A tooltip never repeats text that is fully visible, and never holds controls.
 11. **Panes crop, never rescale.** Every docked pane (parts column, panel, issues tray, any new one) sizes through `usePane` + `PaneHandle` in `src/app/Pane.tsx`: handle on the edge facing the viewport, drag / arrow keys / double-click resets / Enter hides, size remembered and independent of content (lists scroll). The viewport keeps the scene where it is on screen when a pane changes (`src/viewport/lens.ts`); only explicit framing re-fits.
 12. **Presses and drags.** Anything that follows a press (a handle, a pane edge, the viewport's clicks and box select) calls `startDrag` from `src/ui/pointer-drag.ts` in its `onPointerDown`, never its own `pointermove`/`pointerup` listeners. It captures the pointer, ends exactly once (release, or cancelled on pointercancel, lost capture, window blur and Esc, where a drag puts its value back), tells a click from a drag (`dragged` after 4 px, sticky) and from a press that only closed a menu (`dismissed`), and keeps text unselected while it lasts. The shell itself is `user-select: none`; fields stay editable and text worth copying (issue messages, errors) gets `.selectable`.
+
+## Panel layout
+
+Every pane (context panel, part inspector, part tools, settings) is built from the primitives in `src/ui/components/panel.tsx`, so spacing and alignment are decided once. Values live in `tokens.css`.
+
+| Piece | Use |
+|---|---|
+| `Section` | A titled group: title 13 px semibold, optional ⓘ (`hint`) and trailing `actions` on the title row. Sections are separated by a soft rule. A tool whose pane header already names it uses `titleHidden`: its ⓘ moves next to the header (`SectionHintSlot`). |
+| `Field` | One property: 12 px muted label left, control in the value column (`--width-value`, 104 px) right, so every field in a pane lines up. `wide` lets a segmented control or a plain value take its own width; `stacked` puts a long control under its label; `note` is a short line under the control (a range, what text will read). |
+| `AxisFields` | X/Y/Z values: label and unit once ("Position (mm)"), the axis letter inside each field (`NumberField prefix`), never a separate X/Y/Z header row or a unit per field. Label above in narrow panes, beside in panes ≥ 300 px (container query). |
+| `CheckField` | An on/off option: box, clickable label, optional ⓘ. |
+| `Disclosure` | Advanced or rare settings, closed by default (one level down; it never opens by itself). |
+| `Actions` | The section's buttons, after its fields: left aligned, 8 px apart, wrapping. `size="sm"` (28 px). |
+| `Note` | A short muted line (a state, a reason). Explanations go in a Hint. |
+
+- **Rhythm:** 4 px grid (`--space-1…5`: 4, 8, 12, 16, 24). 8 px between rows in a section, 12 px and a rule between sections, `--inset-pane` (12 px) from a pane's edges. Rows are `--size-row` (28 px): fields and buttons in panels use `size="sm"`.
+- **Type:** pane title and the part's name 15 px semibold · section title 13 px semibold · field label 12 px muted · values and body 13 px · notes 12 px muted. Nothing else.
+- **Icons:** 16 px in buttons and toolbars, 14 px inline in text rows and status lines, 12 px only in `xs` buttons.
+- **Checks on a part:** the message is the link (shows the problem on the part); the one button is its fix (`Repair…` opens the preview). The fix is not repeated on the part card.
+- A new panel needs no CSS: compose these. If one doesn't fit, change the primitive (UI rule 11), not the panel.
 
 ## Lint
 

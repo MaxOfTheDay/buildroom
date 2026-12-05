@@ -7,14 +7,11 @@ import { meshes } from '../geometry/client';
 import { instanceBounds, unionBox } from '../core/model/bounds';
 import { compose, decompose, translate } from '../core/model/mat4';
 import { NumberField } from '../ui/components/number-field';
-import { LengthField } from './LengthField';
-import { ArrowDownToLine, ChevronRight, Lock, LockOpen } from 'lucide-react';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/components/collapsible';
+import { LengthField, useLengthUnit } from './LengthField';
+import { ArrowDownToLine, Lock, LockOpen } from 'lucide-react';
+import { AxisFields, Actions, CheckField, Disclosure, Note, Section } from '../ui/components/panel';
 import { Action } from './Action';
 import { partLabel } from '../core/model/diff';
-import { Checkbox } from '../ui/components/checkbox';
-import { Hint } from '../ui/components/hint';
-import { Label } from '../ui/components/label';
 
 const AX = ['X', 'Y', 'Z'] as const;
 
@@ -55,51 +52,44 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
   };
 
   return (
-    <>
-      <section>
-        <h2>Transform</h2>
-        {locked && <p className="muted">Locked parts in the selection are not changed.</p>}
-        <div className="xyz" aria-hidden="true"><span /><span>X</span><span>Y</span><span>Z</span></div>
-        {single && trs ? (
-          <>
-            <Row label="Position" unit="mm" values={trs.position} onSet={(k, v) => setTrs('instances.move', (t) => { t.position[k] = v; })} />
-            <Row label="Rotation" unit="°" values={trs.rotationDeg} step={15} onSet={(k, v) => setTrs('instances.rotate', (t) => { t.rotationDeg[k] = v; })} />
-            {/* Scale normally means the part (Scale part, every copy). A copy scaled on its own is rare and usually a
-                mistake in powder bed work, so it sits closed under Advanced and says so when used. */}
-            <Collapsible open={advanced || copyScaled} onOpenChange={setAdvanced}>
-              <CollapsibleTrigger className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-                <ChevronRight className={`size-3.5 transition-transform ${advanced || copyScaled ? 'rotate-90' : ''}`} />Advanced: scale this copy only
-              </CollapsibleTrigger>
-              <CollapsibleContent className="flex flex-col gap-2 pt-2">
-                <Row label="Scale" unit="%" values={trs.scale.map((s) => s * 100) as Vec3} step={1} min={0.1} onSet={(k, v) => setTrs('instances.scale', (t) => {
-                  if (uniform) { const f = v / 100 / t.scale[k]; t.scale = t.scale.map((s) => s * f) as Vec3; } else t.scale[k] = v / 100;
-                })} />
-                <div className="flex items-center gap-2"><Checkbox id="uniform-scale" checked={uniform} onCheckedChange={(c) => setUniform(c === true)} /><Label htmlFor="uniform-scale" className="text-xs font-normal text-muted-foreground">Uniform scale</Label></div>
-                {copyScaled ? <p className="muted">This copy is scaled differently from the other copies.</p> : <Hint label="About per-copy scale">To change the size of every copy (shrinkage, units), use Scale part (R).</Hint>}
-              </CollapsibleContent>
-            </Collapsible>
-          </>
-        ) : box && (
-          <Row label="Centre" unit="mm" values={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, box.min[2]]} onSet={moveGroup} />
-        )}
-        <div className="toolrow">
-          <Action variant="outline" size="sm" tip="Lower onto the plate" onClick={() => run('instances.dropToFloor')}><ArrowDownToLine />Drop to plate</Action>
-          {lockable && <Action variant="outline" size="sm" tip={allLocked ? 'Let auto-nest and arrange move these copies again' : 'Keep these copies where they are when nesting or arranging'} keys="L"
-            onClick={() => run('instances.setLocked', { ids, locked: !allLocked })}>{allLocked ? <><LockOpen />Unlock</> : <><Lock />Lock</>}</Action>}
-        </div>
-      </section>
-    </>
+    <Section title="Transform">
+      {locked && <Note>Locked parts in the selection are not changed.</Note>}
+      {single && trs ? (
+        <>
+          <Row label="Position" unit="mm" values={trs.position} onSet={(k, v) => setTrs('instances.move', (t) => { t.position[k] = v; })} />
+          <Row label="Rotation" unit="°" values={trs.rotationDeg} step={15} onSet={(k, v) => setTrs('instances.rotate', (t) => { t.rotationDeg[k] = v; })} />
+          {/* Scale normally means the part (Scale part, every copy). A copy scaled on its own is rare and usually a
+              mistake in powder bed work, so it sits closed under a disclosure and says so when used. */}
+          <Disclosure label="Scale this copy only" open={advanced || copyScaled} onOpenChange={setAdvanced}>
+            <Row label="Scale" unit="%" values={trs.scale.map((s) => s * 100) as Vec3} step={1} min={0.1} onSet={(k, v) => setTrs('instances.scale', (t) => {
+              if (uniform) { const f = v / 100 / t.scale[k]; t.scale = t.scale.map((s) => s * f) as Vec3; } else t.scale[k] = v / 100;
+            })} />
+            <CheckField id="uniform-scale" label="Uniform scale" checked={uniform} onCheckedChange={setUniform}
+              hint={copyScaled ? undefined : 'To change the size of every copy (shrinkage, units), use Scale part (R).'} />
+            {copyScaled && <Note>This copy is scaled differently from the other copies.</Note>}
+          </Disclosure>
+        </>
+      ) : box && (
+        <Row label="Centre" unit="mm" values={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, box.min[2]]} onSet={moveGroup} />
+      )}
+      <Actions>
+        <Action variant="outline" size="sm" tip="Lower onto the plate" onClick={() => run('instances.dropToFloor')}><ArrowDownToLine />Drop to plate</Action>
+        {lockable && <Action variant="outline" size="sm" tip={allLocked ? 'Let auto-nest and arrange move these copies again' : 'Keep these copies where they are when nesting or arranging'} keys="L"
+          onClick={() => run('instances.setLocked', { ids, locked: !allLocked })}>{allLocked ? <><LockOpen />Unlock</> : <><Lock />Lock</>}</Action>}
+      </Actions>
+    </Section>
   );
 }
 
+/** One value per axis: label and unit once, the axis letter inside each field (UI review P5: values never clip). */
 function Row({ label, unit, values, onSet, step = 1, min }: { label: string; unit: string; values: Vec3 | number[]; onSet(k: number, v: number): void; step?: number; min?: number }) {
+  const lengthUnit = useLengthUnit();
   return (
-    <div className="xyz">
-      <span>{label}</span>
+    <AxisFields label={label} unit={unit === 'mm' ? lengthUnit : unit}>
       {AX.map((a, k) => unit === 'mm'
-        ? <LengthField key={a} label={`${label} ${a}`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />
-        : <NumberField key={a} label={`${label} ${a} (${unit})`} unit={unit} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
-    </div>
+        ? <LengthField key={a} prefix={a} showUnit={false} size="sm" label={`${label} ${a}`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />
+        : <NumberField key={a} prefix={a} size="sm" label={`${label} ${a} (${unit})`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
+    </AxisFields>
   );
 }
 
