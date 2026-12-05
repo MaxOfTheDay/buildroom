@@ -117,10 +117,10 @@ export function CommandPalette() {
             ))}
           </CommandGroup>
         )}
-        {/* 40 machines would bury everything else: they show once the user types */}
+        {/* 100 machines would bury everything else: they show once the user types */}
         {search.trim() !== '' && (
           <CommandGroup heading="Machine">
-            {MACHINES.filter((m) => m.id !== machineId).map((m) => (
+            {MACHINES.filter((m) => m.id !== machineId && !!getTechnology(m.technology)).map((m) => (
               <CommandItem key={m.id} value={`Use ${machineName(m)}`} keywords={['machine', m.vendor, m.model]}
                 onSelect={choose(() => run('machine.select', { machineId: m.id }))}>
                 Use {machineName(m)}

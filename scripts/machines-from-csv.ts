@@ -46,7 +46,7 @@ const seen = new Set<string>();
 for (const r of rows) {
   const vendor = col(r, 'manufacturer');
   const rawModel = col(r, 'model');
-  const model = rawModel.startsWith(`${vendor} `) ? rawModel.slice(vendor.length + 1) : rawModel;
+  const model = rawModel.startsWith(`${vendor} `) || rawModel.startsWith(`${vendor}-`) ? rawModel.slice(vendor.length + 1) : rawModel;
   const id = ID_OVERRIDES[`${vendor}|${rawModel}`] ?? slug(`${vendor} ${model}`);
   if (seen.has(id)) throw new Error(`Duplicate id ${id}`);
   seen.add(id);

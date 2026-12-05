@@ -1,0 +1,29 @@
+{
+  "id": "farsoon-fs621m",
+  "vendor": "Farsoon",
+  "model": "FS621M",
+  "technology": "metal-pbf",
+  "process": "LPBF (fiber lasers)",
+  "buildVolume": {
+    "x": 620,
+    "y": 620,
+    "z": 1700
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/products/fs621m/",
+  "sourceLabel": "farsoon-gl.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Tallest configuration; other heights offered"
+}

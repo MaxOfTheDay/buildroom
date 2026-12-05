@@ -43,7 +43,11 @@ describe('machine profiles', () => {
   it('groups machines by vendor for the picker', () => {
     const g = machinesByVendor();
     expect(g[0].vendor).toBe('Generic');
-    expect(new Set(g.map((x) => x.vendor)).size).toBe(g.length);
+    expect(new Set(g.map((x) => `${x.technology}:${x.vendor}`)).size).toBe(g.length);
+    // polymer machines come before metal ones
+    const firstMetal = g.findIndex((x) => x.technology === 'metal-pbf');
+    expect(firstMetal).toBeGreaterThan(0);
+    expect(g.slice(firstMetal).every((x) => x.technology === 'metal-pbf')).toBe(true);
     expect(g.reduce((n, x) => n + x.machines.length, 0)).toBe(MACHINES.length);
   });
   it('checks a cylindrical chamber by radius and arranges inside it', () => {
@@ -72,6 +76,14 @@ describe('machine profiles', () => {
 });
 
 describe('machine commands', () => {
+  it('lists metal machines but refuses to select one until a metal workflow exists', async () => {
+    const metal = MACHINES.filter((m) => m.technology === 'metal-pbf');
+    expect(metal.length).toBeGreaterThan(0);
+    for (const m of metal) expect(m.source).toMatch(/^https:\/\//);
+    const before = scene.getState().machine.id;
+    expect(await run('machine.select', { machineId: 'eos-m-290' })).toBe(false);
+    expect(scene.getState().machine.id).toBe(before);
+  });
   it('changes machine with undo, and the override goes with it', async () => {
     await run('machine.select', { machineId: 'generic-sls' });
     await run('machine.setBuildVolume', { x: 300, y: 300, z: 400 });

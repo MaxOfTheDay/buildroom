@@ -1,0 +1,29 @@
+{
+  "id": "eos-m-400-4",
+  "vendor": "EOS",
+  "model": "M 400-4",
+  "technology": "metal-pbf",
+  "process": "LPBF (4 × 400 W fiber laser)",
+  "buildVolume": {
+    "x": 400,
+    "y": 400,
+    "z": 400
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.eos.info/metal-solutions/metal-printers/eos-m-400-4",
+  "sourceLabel": "eos.info product page",
+  "sourceStatus": "manufacturer",
+  "note": "Height includes build platform"
+}

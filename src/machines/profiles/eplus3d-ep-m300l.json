@@ -1,0 +1,29 @@
+{
+  "id": "eplus3d-ep-m300l",
+  "vendor": "Eplus3D",
+  "model": "EP-M300L",
+  "technology": "metal-pbf",
+  "process": "LPBF (multi-laser)",
+  "buildVolume": {
+    "x": 300,
+    "y": 300,
+    "z": 450
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.eplus3d.com/products/ep-m300l-metal-3d-printer/",
+  "sourceLabel": "eplus3d.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Height incl. build plate"
+}

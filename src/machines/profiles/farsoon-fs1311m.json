@@ -1,0 +1,28 @@
+{
+  "id": "farsoon-fs1311m",
+  "vendor": "Farsoon",
+  "model": "FS1311M",
+  "technology": "metal-pbf",
+  "process": "LPBF (16 fiber lasers)",
+  "buildVolume": {
+    "x": 1340,
+    "y": 1340,
+    "z": 1650
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/products/fs1311m/",
+  "sourceLabel": "farsoon-gl.com product page",
+  "sourceStatus": "manufacturer"
+}

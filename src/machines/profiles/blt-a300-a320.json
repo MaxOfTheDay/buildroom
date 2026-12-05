@@ -1,0 +1,29 @@
+{
+  "id": "blt-a300-a320",
+  "vendor": "BLT",
+  "model": "A300 / A320",
+  "technology": "metal-pbf",
+  "process": "LPBF (1–2 × 500 W)",
+  "buildVolume": {
+    "x": 250,
+    "y": 250,
+    "z": 300
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.xa-blt.com/product/blt-a300-a320/",
+  "sourceLabel": "xa-blt.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Height excludes substrate; source page in Chinese"
+}

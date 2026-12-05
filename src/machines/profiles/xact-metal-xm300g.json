@@ -1,0 +1,29 @@
+{
+  "id": "xact-metal-xm300g",
+  "vendor": "Xact Metal",
+  "model": "XM300G",
+  "technology": "metal-pbf",
+  "process": "LPBF (1/2/4 × fiber laser)",
+  "buildVolume": {
+    "x": 300,
+    "y": 300,
+    "z": 300
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://xactmetal.com/xm300g/",
+  "sourceLabel": "xactmetal.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Extended option 300 × 300 × 400 mm"
+}
