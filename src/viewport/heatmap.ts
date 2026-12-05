@@ -11,21 +11,36 @@ import type { Id } from '../core/model/types';
 import { geometryWorker, meshes } from '../geometry/client';
 import { getInspection } from '../core/issues/store';
 import { onThicknessChunk } from '../core/issues/thickness';
-import { HEAT_TEX_WIDTH as W, rowsFor, encodeHeat, valueTexels } from '../geometry/heat-textures';
+import { VP } from './colors';
+import { HEAT_TEX_WIDTH as W, encodeHeat, valueTexels } from '../geometry/heat-textures';
 
-export const HEAT_LEGEND = { thin: '#e8452c', lo: '#f7e463', hi: '#4fc1c6', unknown: '#5e6676' };
+/** Thin = the problem-area red (one red per meaning, docs/design-system.md viewport rules). */
+export const HEAT_LEGEND = { thin: VP.affected as string, lo: '#f7e463', hi: '#4fc1c6', unknown: '#5e6676' };
 const rgb = (hex: string) => { const c = new THREE.Color(hex); return vec3(c.r, c.g, c.b); };
 
 /** The minimum wall the colours are measured against (the issues store's value, set by bind.ts). */
 const minWall = uniform(0.8);
 export function setHeatMinWall(mm: number) { minWall.value = mm; }
 
+/**
+ * A data texture read with textureLoad (no filtering). Leave `internalFormat` unset: WebGPU takes it verbatim as
+ * the GPU format, so a WebGL name such as 'R32UI' made the texture invalid there and the heatmap drew nothing.
+ * Both backends derive the right format from format + type (test/heat-gpu-formats.test.ts).
+ */
 function dataTexture(data: Float32Array | Uint32Array, rows: number, format: THREE.PixelFormat, type: THREE.TextureDataType) {
   const t = new THREE.DataTexture(data, W, rows, format, type);
   t.minFilter = t.magFilter = THREE.NearestFilter;
   t.generateMipmaps = false;
   t.needsUpdate = true;
   return t;
+}
+/** The three textures of a heatmap (exported for the format test). */
+export function makeHeatTextures(positions: Float32Array, indices: Uint32Array, values: Float32Array) {
+  return {
+    pos: dataTexture(positions, positions.length / 4 / W, THREE.RGBAFormat, THREE.FloatType),
+    idx: dataTexture(indices, indices.length / W, THREE.RedIntegerFormat, THREE.UnsignedIntType),
+    val: dataTexture(values, values.length / W, THREE.RedFormat, THREE.FloatType),
+  };
 }
 const at = (index: Parameters<typeof int>[0]) => { const i = int(index); return ivec2(i.mod(W), i.div(W)); };
 
@@ -48,7 +63,7 @@ class HeatMaterial extends THREE.MeshStandardNodeMaterial {
 }
 
 export interface HeatDraw { geometry: THREE.BufferGeometry; material: THREE.Material; triangles: number }
-interface Heat { draw?: HeatDraw; values?: Float32Array; val?: THREE.DataTexture; textures: THREE.Texture[]; uploadTimer?: ReturnType<typeof setTimeout> }
+interface Heat { failed?: boolean; draw?: HeatDraw; values?: Float32Array; val?: THREE.DataTexture; textures: THREE.Texture[]; uploadTimer?: ReturnType<typeof setTimeout> }
 const heats = new Map<Id, Heat>();
 meshes.onRelease((id) => {
   const h = heats.get(id);
@@ -59,6 +74,12 @@ meshes.onRelease((id) => {
   heats.delete(id);
 });
 let invalidate = () => {};
+/**
+ * Checks a new heatmap on the GPU before it replaces the shaded part (textures created, pipeline compiled).
+ * Until it says yes, and whenever it says no, the part stays drawn as usual: a colour mode must never hide geometry.
+ */
+export type HeatVerifier = (draw: HeatDraw, textures: THREE.Texture[]) => Promise<boolean>;
+let verify: HeatVerifier = async () => true;
 /** Streaming chunks re-upload the value texture at most this often (it is the whole texture each time). */
 const UPLOAD_MS = 200;
 
@@ -67,8 +88,9 @@ function upload(h: Heat) {
   h.uploadTimer = setTimeout(() => { h.uploadTimer = undefined; if (h.val) { h.val.needsUpdate = true; invalidate(); } }, UPLOAD_MS);
 }
 
-export function initHeatmaps(onChange: () => void) {
+export function initHeatmaps(onChange: () => void, verifier?: HeatVerifier) {
   invalidate = onChange;
+  if (verifier) verify = verifier;
   return onThicknessChunk((meshId, from, values) => {
     const h = heats.get(meshId);
     if (!h?.values) return;
@@ -77,7 +99,10 @@ export function initHeatmaps(onChange: () => void) {
   });
 }
 
-/** Heatmap draw for a mesh; starts loading on first call, undefined until ready (and for meshes over HEAT_MAX_TRIANGLES, which stay shaded). */
+/**
+ * Heatmap draw for a mesh; starts loading on first call. Undefined until it is ready and verified on the GPU, and
+ * for meshes over HEAT_MAX_TRIANGLES or a failed check: the caller then keeps drawing the part shaded.
+ */
 export function heatDraw(meshId: Id): HeatDraw | undefined {
   let h = heats.get(meshId);
   if (!h) {
@@ -87,13 +112,10 @@ export function heatDraw(meshId: Id): HeatDraw | undefined {
     void geometryWorker().heatTextures(meshId).then((r) => {
       if (!r || heats.get(meshId) !== heat) return;
       const triangles = (meshes.info(meshId)?.triangles ?? 0);
-      const pos = dataTexture(r.positions, r.positions.length / 4 / W, THREE.RGBAFormat, THREE.FloatType);
-      const idx = dataTexture(r.indices, r.indices.length / W, THREE.RedIntegerFormat, THREE.UnsignedIntType);
-      idx.internalFormat = 'R32UI';
       const values = valueTexels(triangles);
       const measured = getInspection(meshId)?.thickness?.perTriangle;
       if (measured) encodeHeat(measured, values);
-      const val = dataTexture(values, rowsFor(triangles), THREE.RedFormat, THREE.FloatType);
+      const { pos, idx, val } = makeHeatTextures(r.positions, r.indices, values);
       const geometry = new THREE.BufferGeometry();
       geometry.setDrawRange(0, triangles * 3);
       const info = meshes.info(meshId);
@@ -103,9 +125,38 @@ export function heatDraw(meshId: Id): HeatDraw | undefined {
       }
       heat.textures = [pos, idx, val];
       heat.values = values; heat.val = val;
-      heat.draw = { geometry, material: new HeatMaterial(pos, idx, val), triangles };
-      invalidate();
+      const draw: HeatDraw = { geometry, material: new HeatMaterial(pos, idx, val), triangles };
+      return verify(draw, heat.textures).catch(() => false).then((ok) => {
+        if (heats.get(meshId) !== heat) return;
+        if (ok) heat.draw = draw;
+        else { heat.failed = true; console.warn(`Wall-thickness heatmap could not be drawn on this device for ${meshId}; showing the part shaded.`); }
+        invalidate();
+      });
     });
   }
   return h.draw;
+}
+
+/**
+ * The GPU check for a renderer: on WebGPU, create the textures and compile the heatmap pipeline inside a
+ * validation error scope (WebGPU reports invalid textures and shaders there, not as exceptions). WebGL 2
+ * raises no such errors to catch; it passes.
+ */
+export function gpuVerifier(renderer: THREE.WebGPURenderer, camera: THREE.Camera): HeatVerifier {
+  return async (draw, textures) => {
+    const backend = renderer.backend as { isWebGPUBackend?: boolean; device?: GPUDevice };
+    const device = backend.isWebGPUBackend ? backend.device : undefined;
+    if (!device) return true;
+    device.pushErrorScope('validation');
+    let thrown = false;
+    try {
+      for (const t of textures) renderer.initTexture(t);
+      const probe = new THREE.InstancedMesh(draw.geometry, draw.material, 1);
+      probe.frustumCulled = false;
+      await renderer.compileAsync(probe, camera);
+    } catch { thrown = true; }
+    const error = await device.popErrorScope();
+    if (error) console.warn('Heatmap GPU check:', error.message);
+    return !thrown && !error;
+  };
 }

@@ -36,7 +36,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 
 | Component | File | Use |
 |---|---|---|
-| Button | `button.tsx` | `default` = the one primary action in a panel. `outline` for other actions, `ghost` in toolbars, `destructive` only where nothing can be undone. `aria-pressed` for on/off buttons. |
+| Button | `button.tsx` | `outline` is the default; `primary` is opt-in for the one action in view (the stage's next step, Apply in a preview, an empty state's action). Other actions stay outline, `ghost` in toolbars, `destructive` only where nothing can be undone. `aria-pressed` for on/off buttons. |
 | NumberField | `number-field.tsx` | Every numeric parameter. Commits on Enter/blur (one command per edit), Esc reverts, ↑/↓ steps (Shift ×10, Alt ×0.1), accepts `12,5` and `120/3`. Unit inside the field. `NaN` + `placeholder="Mixed"` for multi-selections. |
 | Input, Label | `input.tsx`, `label.tsx` | Text entry. Always labelled (visible label or `aria-label`). |
 | Select | `select.tsx` | Choosing one of a short list (machine, material). |
@@ -63,10 +63,10 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 
 1. **Density (Carbon compact).** Controls are 32 px (`default`), 28 px (`sm`) in dense rows such as the transform grid, 24 px (`xs`) inline in lists. Panel padding 20 px, 8–10 px between controls, 18–22 px between sections. Don't add larger sizes for chrome.
 2. **Numbers.** Right-aligned, tabular, unit shown, sensible digits (mm 1–2, degrees 0–1, % 0–1). Invalid input is marked in place (red border, message on hover) and never committed; out-of-range values are rejected, not clamped silently. X/Y/Z fields share one column header row instead of repeating labels.
-3. **Issue states.** Three severities, each with its own shape *and* colour, never colour alone: error = octagon (blocks Validate), warning = triangle, info = circle. `IssueNote` is the inline notification (left bar, icon, one-sentence message, optional fix button); `SeverityCount` goes on the stage rail and tray header. Messages are plain language and name the part.
-4. **One primary per panel.** Everything else is outline or ghost. Destructive actions are undoable commands, so they use outline, not red.
+3. **Issue states.** Colour goes on the status icon and the problem geometry only; labels and note text stay ink, notes have a left bar and no tinted fill. Issue counts appear on the rail and in the Issues tray, nowhere else. Three severities, each with its own shape *and* colour, never colour alone: error = octagon (blocks Validate), warning = triangle, info = circle. `IssueNote` is the inline notification (left bar, icon, one-sentence message, optional fix button); `SeverityCount` goes on the stage rail and tray header. Messages are plain language and name the part.
+4. **One primary in view, opt-in.** `Button` defaults to outline, so a new button never becomes a primary by accident. Clickable rows replace "Show" links. Everything else is outline or ghost. Destructive actions are undoable commands, so they use outline, not red.
 5. **Selected vs primary.** Selection, pressed toggles and the active stage use `--accent-soft`; full `--accent` fill is reserved for the primary action (and the active tool on the dark viewport).
-6. **Viewport overlays** use the `--vp-*` tokens so they look the same in both themes. **Colour in the viewport means state** (selected, error, warning, problem area, added by a preview); parts are neutral greys. The values live in `src/viewport/colors.ts` and are mirrored by the `--vp-*` tokens the legends use (`test/ui/vp-colors.test.ts`).
+6. **Viewport overlays** use the `--vp-*` tokens so they look the same in both themes. **Colour in the viewport means state** (selected, error, warning, problem area, added by a preview); parts are neutral greys. In the Issues view a copy with a problem gets a muted tint (`VP.errorTint`/`warningTint`); full colour is for the affected triangles. The legend lists only the colours on screen now. The values live in `src/viewport/colors.ts` and are mirrored by the `--vp-*` tokens the legends use (`test/ui/vp-colors.test.ts`).
 7. **Keyboard.** Every control is reachable by Tab with a visible focus ring. Global shortcuts (`src/app/shortcuts.ts`) are ignored while typing or while a popup is open.
 8. **One verb per action.** Repair (mesh fixes), Remove (copies), Arrange (flat layout on the plate), Auto-nest (pack the whole volume): the same word in the tray, panel, palette, toast and history. History labels name what changed (`Command.describe`).
 9. **Layout stays cheap to change.** Layout lives in `src/app/app.css` and the mockups; components carry no page layout. Restyle through tokens, never per component.
@@ -77,3 +77,26 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 ## Lint
 
 `npm run lint` (also in CI) enforces the parts of these rules a machine can check: no raw colours outside `tokens.css` and `src/viewport/colors.ts`; font size, radius, shadow and z-index from tokens in CSS; no raw `<button>`, `<input>`, `<select>` or `title=` in `src/app`; no Tailwind arbitrary values (`text-[13px]`) in `src/app`; inline `style` only for positions, sizes and CSS variables; no hand-written `pointerup`/`pointercancel`/`mouseup` listeners, `setPointerCapture` or `onPointerUp`/`onMouseDown` props outside `startDrag`. Our rules live in `scripts/lint/plugin.mjs` and `stylelint.config.mjs`. Problems that existed when the rules arrived are baselined (`scripts/lint/baseline.json`) and shown as a count; new code must pass.
+
+## Viewport visual rules
+
+What the 3D view draws follows one rule per meaning, so a look never has to be learned twice. Values live in `src/viewport/colors.ts` (mirrored by the `--vp-*` tokens for legends).
+
+1. **Parts are neutral.** Plain parts are greys that differ only in lightness. Anything with a hue means something.
+2. **One hue, one meaning.**
+
+   | Hue | Means | Where |
+   |---|---|---|
+   | Red (`error`, `affected`) | Error, or the triangles a problem affects | Issue tints and highlights, out-of-volume hatch, thin walls |
+   | Yellow (`warning`) | Warning | Issue tints |
+   | Blue (`selected`) | Selected | Selected copies, box select |
+   | Green (`added`) | Changed by a preview or the last command | Repair preview, result flash |
+   | Axis red/green/blue | X/Y/Z | Lines and small marks only: triad, gizmo, section plane outlines and knobs. Never a fill, so the Z blue can't read as selected |
+
+   Labels, cut faces and measurements carry no hue: they are geometry, not state (labels are dark neutral, they read as engraved).
+3. **Data ramps replace part colour, they don't mix with it.** Wall thickness and height colour the whole surface and come with a legend; the legend lists only colours on screen. Their low end avoids the selection blue's meaning where it can; red in a ramp means the same as red elsewhere (too thin).
+4. **Hatching means you are looking into material.** Fine neutral hatch (the part's own grey, darker) = a section cut face. Red hatch = material outside the build volume. Nothing else is hatched.
+5. **Overlays are lines, not sheets.** Planes, the build volume, box select and measure are thin lines (box select may have a faint fill while dragging). A filled translucent sheet over the build hides the parts and is not used.
+6. **Handles sit on something.** A handle lives on the geometry it moves (a section knob on the build-volume outline, the gizmo on the part), never floating in empty space. Its tag is neutral (`--vp-panel`) with the axis letter in the axis colour.
+7. **Draw styles change geometry, not meaning.** Solid, Wireframe and X-ray keep the same colours. Section caps show only in Solid (Wireframe and X-ray already show the inside). X-ray is one uniform opacity; no extra fills are layered under it.
+8. **Layering (back to front):** plate and grid → build volume lines → parts (with caps, out-of-volume hatch) → issue highlights and preview geometry (drawn on top) → plane outlines and handles → HTML overlays (tags, legend, status line).

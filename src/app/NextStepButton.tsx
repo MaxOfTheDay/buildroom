@@ -61,7 +61,7 @@ export function NextStepButton({ stage }: { stage: StageId }) {
   const Icon = step.kind === 'command' ? ICON[step.commandId] ?? LayoutGrid : step.kind === 'issue' ? Crosshair : undefined;
   const primary = step.kind !== 'stage' || step.stage === 'export';
   return (
-    <Button size="sm" variant={primary ? 'default' : 'outline'} data-next-step={step.kind} onClick={() => doNextStep(step)}>
+    <Button size="sm" variant={primary ? 'primary' : 'outline'} data-next-step={step.kind} onClick={() => doNextStep(step)}>
       {Icon && <Icon />}{step.label}{step.kind === 'stage' && <ArrowRight />}
     </Button>
   );
