@@ -18,7 +18,7 @@ import { read3ds } from './importers/3ds';
 import { readCad } from './importers/cad';
 import { baseName, type RawPart } from './importers/common';
 import { DEFAULT_IMPORT_OPTIONS, FORMAT_LIST, extensionOf, formatFromExtension, formatInfo, isSupportedName, type ImportOptions } from './formats';
-import { bounds, type Mesh } from '../geometry/mesh';
+import { bounds, dropCollapsed, type Mesh } from '../geometry/mesh';
 import { analyzeMesh } from '../geometry/analysis';
 import type { AnalysisSummary, SourceFormat, Units, Vec3 } from '../core/model/types';
 
@@ -88,6 +88,16 @@ export function withOffset(item: ArrayLike<number>, off: Vec3): number[] {
   return m;
 }
 
+/**
+ * Clean-up every reader applies before analysis: drop triangles whose corners welded together.
+ * Pushes one plain-language note per part that lost any.
+ */
+export function prepareMesh(raw: Mesh, partName: string, warnings: string[]): Mesh {
+  const { mesh, dropped } = dropCollapsed(raw);
+  if (dropped > 0) warnings.push(`${partName}: removed ${dropped.toLocaleString('en')} zero-size triangle${dropped === 1 ? '' : 's'}.`);
+  return mesh;
+}
+
 /** What a reader gets besides the bytes. */
 export interface ReadContext {
   options: ImportOptions;
@@ -123,10 +133,11 @@ export const registerReader = (f: SourceFormat, r: Reader) => { readers[f] = r; 
 
 /** Re-centre each part, compose file placements with the offset, summarise. */
 function finish(fileName: string, format: SourceFormat, raw: RawImport): ImportResult {
-  const parts = raw.parts.filter((p) => p.mesh.indices.length > 0);
+  const warnings = [...raw.warnings];
+  const parts = raw.parts.map((p) => ({ ...p, mesh: prepareMesh(p.mesh, p.name, warnings) })).filter((p) => p.mesh.indices.length > 0);
   if (!parts.length) throw new Error('No triangles found');
   return {
-    fileName, format, units: raw.units, warnings: raw.warnings,
+    fileName, format, units: raw.units, warnings,
     parts: parts.map((p) => {
       const { mesh, offset, bounds: b } = recentre(p.mesh);
       return { name: p.name, mesh, bounds: b, analysis: summarize(mesh), placements: p.items.map((t) => withOffset(t, offset)) };

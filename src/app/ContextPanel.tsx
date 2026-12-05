@@ -6,6 +6,7 @@ import type { Issue, StageId } from '../core/model/types';
 import { useScene, context, setStage } from '../core/model/store';
 import { MachinePanel } from './MachinePicker';
 import { InspectSection, PartIssues } from './InspectSection';
+import { Badge } from '../ui/components/badge';
 import { TransformSection, useSelectionSummary } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
 import { Button } from '../ui/components/button';
@@ -18,7 +19,7 @@ import { getCommand } from '../core/commands/registry';
 import { useIssues } from '../core/issues/store';
 import { STAGES, EDIT_STAGES } from '../core/stages/stages';
 import { useDrawerRequest, closeTool, type Tool } from './drawer';
-import { STAGE_TOOLS, TOOL_INFO } from './PartToolbar';
+import { TOOL_INFO } from './PartStrip';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
 import { ValidateSection, useRelease } from './ValidateSection';
@@ -40,7 +41,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
   const [size, setSize] = usePanelSize();
   const { tool } = useDrawerRequest();
   const hasSelection = useScene((s) => s.selection.some((id) => s.build.instances[id]));
-  const toolOpen = !!tool && hasSelection && EDIT_STAGES.includes(stage) && !!STAGE_TOOLS[stage]?.includes(tool);
+  const toolOpen = !!tool && hasSelection && EDIT_STAGES.includes(stage) && TOOL_INFO[tool].stages.includes(stage);
   if (size.collapsed) return <PanelReopen onOpen={() => setSize({ ...size, collapsed: false })} />;
   return (
     <aside className="panel" aria-label={`${label} panel`} style={{ flexBasis: size.width }}>
@@ -50,6 +51,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
       <div className="panel-body" ref={body}>
         {benchMode() && <BenchSection />}
         {stage === 'machine' ? <MachinePanel /> : <>
+          <PartCard stage={stage} />
           {stage === 'inspect' && <InspectSection />}
           {stage === 'place' && <ArrangeSection />}
           {stage === 'place' && <BuildSection />}
@@ -128,8 +130,7 @@ function ToolView({ tool, stage, onHide }: { tool: Tool; stage: StageId; onHide(
   const sum = useSelectionSummary();
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => { back.current?.focus({ preventScroll: true }); }, [tool]);
-  const body = tool === 'repair' ? <PartIssues /> : tool === 'move' ? <TransformSection lockable={stage === 'place'} />
-    : tool === 'scale' ? <ScaleSection /> : tool === 'cut' ? <CutSection /> : <LabelSection />;
+  const body = tool === 'scale' ? <ScaleSection /> : tool === 'cut' ? <CutSection /> : <LabelSection />;
   return <>
     <header className="panel-head">
       <Button ref={back} variant="ghost" size="icon-xs" aria-label={`Back to ${STAGES.find((s) => s.id === stage)?.label ?? 'the stage'}`} title="Back (Esc)" onClick={closeTool}><ChevronLeft /></Button>
@@ -140,6 +141,30 @@ function ToolView({ tool, stage, onHide }: { tool: Tool; stage: StageId; onHide(
       <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
     </header>
     <div className="panel-body tool-body" onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) { e.stopPropagation(); closeTool(); } }}>{body}</div>
+  </>;
+}
+
+/**
+ * The selected part's card, first in the panel: name, size and copies; file, volume and triangles behind ⓘ;
+ * a units chip only when the file had none. Then its problems, and the numeric position while Move or Rotate is on.
+ */
+function PartCard({ stage }: { stage: StageId }) {
+  const sum = useSelectionSummary();
+  const { mode } = useDrawerRequest();
+  const partIds = useScene((s) => [...new Set(s.selection.map((id) => s.build.instances[id]?.partId).filter(Boolean))].join(','));
+  const hasIssues = useIssues((s) => !!partIds && !partIds.includes(',') && s.issues.some((i) => i.partId === partIds));
+  if (!sum) return null;
+  return <>
+    <section className="part-card" aria-label="Selected part">
+      <div className="part-card-head">
+        <h2 className="truncate" title={sum.title}>{sum.title}</h2>
+        {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
+      </div>
+      <p className="muted">{sum.size}</p>
+      {sum.units && <Badge variant="outline" className="part-card-units" title={sum.units}>mm assumed</Badge>}
+    </section>
+    {hasIssues && <PartIssues />}
+    {EDIT_STAGES.includes(stage) && mode !== 'select' && <TransformSection lockable={stage === 'place'} />}
   </>;
 }
 
