@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { RenameField } from './RenameField';
 import { ActionMenu } from './PartMenu';
 import { startRename, useRename } from './drawer';
-import { useFileDragging, useWindowFileDrop } from './drop';
+import { useFileDragging } from './drop';
 import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
 import { useScene, run, select, scene } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
@@ -51,7 +51,6 @@ export function PartsColumn() {
   useEffect(() => { localStorage.setItem(KEY, hidden ? 'hidden' : 'shown'); }, [hidden]);
   const [width, setWidth] = useState(loadWidth);
   useEffect(() => { localStorage.setItem(WIDTH_KEY, String(width)); }, [width]);
-  useWindowFileDrop();
   const dragging = useFileDragging();
   const rename = useRename();
   const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();

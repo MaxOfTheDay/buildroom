@@ -3,8 +3,8 @@ import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewp
 import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
 import { PartStrip } from './PartStrip';
+import { useFileDragging, useWindowFileDrop } from './drop';
 import { drawerStore } from './drawer';
-import { useFileDragging } from './drop';
 import { BuildMetrics } from './BuildMetrics';
 import { SectionHandles, SectionStrip, SectionToggle, useSectionBinding } from './SectionView';
 import { StatusLine } from './StatusLine';
@@ -55,6 +55,7 @@ export function ViewportHost() {
   const [error, setError] = useState<string>();
   const empty = useScene((s) => Object.keys(s.build.instances).length === 0);
   const { vol } = useVolume();
+  useWindowFileDrop();
   const dragging = useFileDragging();
   const hasSelection = useScene((s) => s.selection.length > 0);
   const viewMode = useIssues((s) => s.viewMode);
