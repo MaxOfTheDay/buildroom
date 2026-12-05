@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useSettings } from '../core/settings';
+import { NAV_STATUS } from '../viewport/navigation';
 import { useScene } from '../core/model/store';
 import { isEditStage } from '../core/stages/stages';
 import { partLabel } from '../core/model/diff';
@@ -61,7 +63,8 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
   const ids = selection.filter((id) => build.instances[id]);
   const nameOf = (id: string) => partLabel(build.parts[build.instances[id]?.partId]?.name ?? '');
   const what = ids.length === 1 ? `${nameOf(ids[0])} selected` : ids.length ? `${ids.length} copies selected` : 'Nothing selected';
-  const keys = ids.length ? (editing ? 'W move · E rotate · R scale part · F frame · Del remove · right-click for more' : 'F frame · right-click for more') : 'Click to select · Shift+drag to box-select · drag to orbit · right-drag to pan · right-click a part for actions';
+  const navigation = useSettings((a) => a.navigation);
+  const keys = ids.length ? (editing ? 'W move · E rotate · R scale part · F frame · Del remove · right-click for more' : 'F frame · right-click for more') : `${NAV_STATUS[navigation]} · right-click a part for actions`;
   const hovering = hover && build.instances[hover] && !ids.includes(hover) ? nameOf(hover) : undefined;
 
   // the canvas is announced with what it shows

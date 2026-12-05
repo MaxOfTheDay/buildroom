@@ -24,6 +24,8 @@ let scaler: Scaler = async (meshId, f) => {
   setInspection(r.inspection);
   return { meshId: r.part.meshId, analysis: r.part.analysis };
 };
+/** A scaled copy of a mesh (new id), shared with the preview cache. Import uses it for files read as inches. */
+export const scaleMesh = (meshId: Id, f: [number, number, number]) => scaled(meshId, f);
 /** Tests: scale without a worker. */
 export const setScaler = (s: Scaler) => { scaler = s; cache.clear(); };
 
@@ -77,7 +79,10 @@ export const scaleParts: Command<ScaleParams> = registerCommand<ScaleParams>({
         d.parts[pid].meshId = r.meshId;
         if (r.analysis) d.parts[pid].analysis = r.analysis;
         // a part scaled up from tiny sizes has had its units decided
-        if (d.parts[pid].unitsDetected === 'unknown' && factors[0] === factors[1] && factors[1] === factors[2] && (factors[0] === 25.4 || factors[0] === 10)) d.parts[pid].unitsDetected = factors[0] === 10 ? 'cm' : 'in';
+        const p = d.parts[pid], f = factors[0], uniform = f === factors[1] && f === factors[2];
+        if (p.unitsDetected === 'unknown' && uniform && p.unitsAssumed !== 'in' && (f === 25.4 || f === 10)) p.unitsDetected = f === 10 ? 'cm' : 'in';
+        // read as inches, scaled back down: it was millimetres after all
+        if (p.unitsDetected === 'unknown' && uniform && p.unitsAssumed === 'in' && Math.abs(f * 25.4 - 1) < 1e-4) p.unitsDetected = 'mm';
       }
     });
   },

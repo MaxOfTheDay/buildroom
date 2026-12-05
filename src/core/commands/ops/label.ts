@@ -3,6 +3,7 @@
  * data on the copy until export, where the 3MF writer engraves it, so placing and nesting stay
  * instanced and fast. `{n}` in the text numbers the copies (`{nn}`, `{nnn}` pad with zeros).
  */
+import { fmtLength } from '../../units';
 import type { Command, Id, LabelPlacement, Vec3 } from '../../model/types';
 import { edit } from '../../model/build';
 import { registerCommand } from '../registry';
@@ -57,7 +58,7 @@ export const labelInstances: Command<LabelParams> = registerCommand<LabelParams>
   async preview(ctx, params) {
     const labels = await resolve(ctx, params);
     const shown = [...labels.values()].filter(Boolean);
-    setPreviewMessage(shown.length ? `Labelling ${shown.length} ${shown.length === 1 ? 'copy' : 'copies'}: ${shown[0]!.text}${shown.length > 1 ? ` … ${shown.at(-1)!.text}` : ''}. Engraved ${params.depth} mm deep when exported.` : 'Removing labels.');
+    setPreviewMessage(shown.length ? `Labelling ${shown.length} ${shown.length === 1 ? 'copy' : 'copies'}: ${shown[0]!.text}${shown.length > 1 ? ` … ${shown.at(-1)!.text}` : ''}. Engraved ${fmtLength(params.depth, 2)} deep when exported.` : 'Removing labels.');
     return { dispose: previewHost().showLabels(labels) };
   },
   async apply(ctx, params) {

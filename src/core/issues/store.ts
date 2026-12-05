@@ -1,4 +1,5 @@
 import { createStore } from 'zustand/vanilla';
+import { settings } from '../settings';
 import { useStore } from 'zustand';
 import type { Id, Issue, MeshInspection } from '../model/types';
 import { scene, run } from '../model/store';
@@ -103,6 +104,7 @@ export function startIssues() {
     if (minWall !== issuesStore.getState().minWall) { issuesStore.setState({ minWall }); rethreshold([...inspections.keys()], minWall); }
     ensureInspected(); recompute();
   });
+  settings.subscribe((a, b) => { if (a.displayUnits !== b.displayUnits) recompute(); }); // messages quote lengths
   ensureInspected();
   recompute();
   startPlacementChecks((found, checking) => {
