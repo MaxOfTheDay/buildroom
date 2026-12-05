@@ -37,6 +37,7 @@ Individual geometry operations are replaceable; the shell, scene model and comma
 | CAD import | `occt-import-js` (Open CASCADE, LGPL-2.1, WASM): STEP, IGES, BREP | Lazy-loaded on the first CAD file |
 | State | Zustand (UI state) + scene store with Immer patches (history) | |
 | Tests | Vitest (unit, geometry), Playwright (flows) | `playwright-core` + system Chrome for headless checks |
+| Lint | oxlint (TS, React, jsx-a11y + own design-system rules in `scripts/lint/plugin.mjs`) + Stylelint | `npm run lint`; existing problems baselined in `scripts/lint/baseline.json`, new ones fail CI |
 
 ## 3. Repository layout
 
@@ -263,6 +264,20 @@ interface OutputAdapter {
 - **Keyboard:** `Ctrl/Cmd+K` palette, `Ctrl/Cmd+Z` / `Shift+Ctrl/Cmd+Z`, `V/W/E` select/move/rotate, `R` Scale part, `C` Cut, `T` Label (scale means the part; a single copy is scaled only under Advanced in Transform), `F` frame selection, `0/7/1/3` iso/top/front/right view, `Del` remove, `Ctrl/Cmd+D` duplicate.
 - **Copy:** plain language, sentence case, no jargon without explanation.
 
+## 8a. UI rules (design system: docs/design-system.md, gallery: ?ui)
+
+1. Compose, don't style: app code uses src/ui components and patterns only. No colours, font sizes, radii or shadows in src/app; no raw `<button>`/`<input>`.
+2. New action = one entry in src/app/actions.ts (label, icon, keys, when, run|preview). Never add an item to a toolbar, menu or palette by hand.
+3. New operation with parameters = a ToolPanel (live preview, Cancel/Apply pinned, Enter/Esc).
+4. New viewport overlay = ViewportOverlay with a zone; never absolute pixel offsets.
+5. One primary button in view. Selected = soft accent; filled accent only for primary and the pressed tool on the viewport.
+6. Words come from docs/glossary.md. Labels, numbers and verbs; explanations go in Hint.
+7. Status colour = status only: error red, warning yellow, info blue, success green.
+8. New component or state = a gallery case in both themes; run `npm run test:visual` and include before/after screenshots in the PR.
+9. If a rule blocks you, change the system (token, component, registry) in its own commit and say so in the PR; never work around it locally.
+
+`npm run lint` checks rules 1 and part of 7 (raw colours, controls, `title=`, Tailwind arbitrary values, inline styles other than positions and CSS variables, font size/radius/shadow/z-index from tokens). The baseline only covers code that existed before; never raise it to let a new problem in. Pieces not built yet (actions.ts, ToolPanel, ViewportOverlay, glossary, `test:visual`) arrive with the consistency foundation; until then follow the nearest existing pattern.
+
 ## 9. Performance budgets
 
 | Metric | Budget |
@@ -362,3 +377,4 @@ interface OutputAdapter {
 | 2026-12-05 | One session lifecycle: `loadBuild` starts a new session (history cleared, `onNewSession` listeners drop the open preview, lagging overlap results and the focused issue; `sessionId()` for async work), and waits behind running commands like undo; restore skips while a command runs. One release path per side for mesh-derived data: main thread `meshes.onRelease` (now also label spots and pruned overlay merges), worker `forgetMesh` in `src/geometry/mesh-resources.ts` (placement BVHs and copies, cross-section profiles); worker mesh ids are made and recognised only there; `startIssues` and `startPlacementChecks` return stop functions | Architecture review item 6: a restore during a command failed that command with "the build changed", a preview of the old build survived the swap, and worker caches lived until their next run pruned them. Open and New build stay undoable commands, so they are not new sessions |
 | 2026-12-05 | The overlap/spacing check runs in ~12 ms slices in the geometry worker (`checkPlacementAsync`, a generator yielding per copy and per pair, resumed after a zero-delay MessageChannel task); a newer check aborts the running one | Architecture review item 5: one worker serves commands and background checks; a long check (1.3 s for three 0.35M-triangle copies after PR 18) made the next command wait for all of it, now for one slice. A second worker would double mesh memory. Inspect (one pass per new mesh) still runs whole |
 | 2026-12-05 | App settings: few only (mouse preset, units, machine for new builds, viewport quality), one typed module kept on the device, apart from build settings. Lengths stay mm in the model; only text and fields convert. Unitless files read as inches are scaled at import (new mesh) and marked `unitsAssumed` | Max approved these four (plus theme System and a viewport background: Match theme, Dark or Light; no custom themes); every setting is a choice pushed onto the user, so the rest waits for material profiles. Display conversion at the edges keeps CLAUDE.md §1.5 intact; scaling at import keeps placement, checks and export unit-free |
+| 2026-12-05 | Lint with oxlint + Stylelint, not ESLint; own rules as an oxlint JS plugin; existing problems baselined per file and rule | UI review P7 (consistency foundation, Max's OK): nothing stopped drift. The repo is on TypeScript 7, which has no JS API, so typescript-eslint can't parse it; oxlint parses TS/JSX natively and runs ESLint-style JS plugins. A count baseline lets the rules be errors on new code from day one without a cleanup PR first. oxlint and stylelint are MIT |
