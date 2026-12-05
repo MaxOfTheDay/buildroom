@@ -69,7 +69,8 @@ export async function run<P>(cmdOrId: Command<P> | string, params?: P): Promise<
     if (abort.signal.aborted || forward.length === 0) return false;
     const { build, inverse } = applyWithInverse(scene.getState().build, forward);
     history.push({ commandId: cmd.id, label: cmd.label, forward, inverse });
-    setBuild(build, { selection: cmd.selectAfter?.(ctx, p, forward) });
+    const sel = cmd.selectAfter?.(ctx, p, forward);
+    setBuild(build, sel ? { selection: sel } : {});
     return true;
   } catch (e) {
     if (!abort.signal.aborted) scene.setState({ error: `${cmd.label} failed: ${e instanceof Error ? e.message : String(e)}` });

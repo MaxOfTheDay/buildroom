@@ -1,5 +1,6 @@
 import type { StageId } from '../core/model/types';
 import { useScene, run } from '../core/model/store';
+import { MachinePanel } from './MachinePicker';
 
 const EMPTY: Record<StageId, string> = {
   machine: 'Pick the machine you are preparing this build for.',
@@ -13,7 +14,7 @@ const EMPTY: Record<StageId, string> = {
 export function ContextPanel({ stage }: { stage: StageId }) {
   return (
     <aside className="panel" aria-label="Context panel">
-      <PartsSection empty={EMPTY[stage]} />
+      {stage === 'machine' ? <MachinePanel /> : <PartsSection empty={EMPTY[stage]} />}
       <HistorySection />
     </aside>
   );

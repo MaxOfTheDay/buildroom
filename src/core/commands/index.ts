@@ -1,2 +1,3 @@
 /** Registers every built-in command. Import once at startup (and in tests). */
 import './ops/add-test-box';
+import './ops/machine';

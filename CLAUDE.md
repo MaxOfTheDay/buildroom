@@ -69,7 +69,7 @@ test/
 **Status (2026-12-05):** spikes done (see `SPIKES.md`). M1 in progress on branch `m1-foundation`:
 - App shell (`npm run dev`): top bar, stage rail, viewport area, context panel, issues tray (`src/app/`, tokens in `src/ui/tokens.css`).
 - Core model in `src/core/model/types.ts`; scene store + command runner in `src/core/model/store.ts` (zustand vanilla store, Immer patches); history in `src/core/commands/history.ts`; commands in `src/core/commands/ops/`, registered via `src/core/commands/index.ts`.
-- Machine profiles: `src/machines/schema.ts` (zod), `src/machines/profiles/*.json`, loaded by `src/machines/index.ts`.
+- Machine profiles: `src/machines/schema.ts` (zod), `src/machines/profiles/*.json` (generic SLS, EOS P 396; both unverified, unknown values 0), loaded by `src/machines/index.ts`. Picker in the top bar and the Machine stage; `machine.select` and `machine.setBuildVolume` are commands.
 - Headless smoke check of the built app: `npx vite build && npx tsx scripts/smoke.ts /tmp/shot.png`.
 
 ## 4. Scene model
@@ -273,3 +273,4 @@ interface OutputAdapter {
 - New operation = new command file + registration + test with a fixture. No direct store mutation.
 - Geometry algorithms get unit tests on fixtures in `test/fixtures/` (including non-manifold and broken files).
 - Do not add a dependency without checking its licence against §1.7 and logging it here.
+| 2026-12-05 | Unknown machine values stay 0 in the profile; the user can enter a build volume per build (`build.machineOverrides`) | Never invent machine data, but a build still needs a volume to place into. The entry is labelled as user-entered and never written back to the profile |
