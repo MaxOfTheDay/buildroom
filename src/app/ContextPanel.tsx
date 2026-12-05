@@ -10,6 +10,7 @@ const EMPTY: Record<StageId, string> = {
   machine: 'Pick the machine you are preparing this build for.',
   import: 'Drop STL or 3MF files on the viewport to add parts.',
   inspect: 'Select a part to see its size and mesh checks.',
+  support: 'Supports are not needed for this technology.',
   place: 'Select a part in the viewport or the list to move, rotate or scale it.',
   validate: 'Validation checks arrive in a later milestone.',
   export: '3MF export arrives in a later milestone.',

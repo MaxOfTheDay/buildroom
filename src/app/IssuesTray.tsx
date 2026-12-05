@@ -16,6 +16,13 @@ export function showIssue(issue: Issue) {
   requestAnimationFrame(() => { if (activeViewport && activeInteraction) activeViewport.frameBox(activeInteraction.selectionBox()); });
 }
 
+/** Run an issue's fix: repair takes the part, placement fixes act on the selected instance. */
+export function fix(i: Issue) {
+  if (i.fixCommandId === 'parts.repair') return run('parts.repair', { partIds: [i.partId!] });
+  if (i.instanceId) select([i.instanceId]);
+  return run(i.fixCommandId!);
+}
+
 export function IssuesTray() {
   const [open, setOpen] = useState(true);
   const [filter, setFilter] = useState<Filter>('all');
@@ -25,7 +32,7 @@ export function IssuesTray() {
   const focused = useIssues((s) => s.focused);
   const build = useScene((s) => s.build);
   const shown = issues.filter((i) => filter === 'all' || i.severity === filter);
-  const fixable = [...new Set(issues.filter((i) => i.fixCommandId && getCommand(i.fixCommandId)).map((i) => i.partId!))];
+  const fixable = [...new Set(issues.filter((i) => i.fixCommandId === 'parts.repair').map((i) => i.partId!))];
   const copies = (pid?: string) => (pid ? Object.values(build.instances).filter((i) => i.partId === pid).length : 0);
   const hasParts = Object.keys(build.parts).length > 0;
 
@@ -57,7 +64,7 @@ export function IssuesTray() {
                   <td className="name">{build.parts[i.partId!]?.name}{copies(i.partId) > 1 && <span className="q"> ×{copies(i.partId)}</span>}</td>
                   <td>{i.message}</td>
                   <td className="act"><button className="link" onClick={() => showIssue(i)}>Show</button></td>
-                  <td className="act">{i.fixCommandId && getCommand(i.fixCommandId) && <button className="btn small" onClick={() => run(i.fixCommandId!, { partIds: [i.partId!] })}>Repair</button>}</td>
+                  <td className="act">{i.fixCommandId && getCommand(i.fixCommandId) && <button className="btn small" onClick={() => fix(i)}>{getCommand(i.fixCommandId)!.label}</button>}</td>
                 </tr>
               ))}
             </tbody>

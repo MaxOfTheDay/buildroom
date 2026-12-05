@@ -5,6 +5,7 @@ import { scene } from '../model/store';
 import { meshes, geometryWorker } from '../../geometry/client';
 import { meshIssues, severityRank } from './mesh-issues';
 import { queueThickness, remeasureAll } from './thickness';
+import { getTechnology } from '../../tech';
 
 export type ViewMode = 'shaded' | 'issues' | 'thickness';
 
@@ -43,7 +44,10 @@ export function setThickness(meshId: Id, t: NonNullable<MeshInspection['thicknes
 
 function recompute() {
   const s = scene.getState();
-  const issues = meshIssues(s.build, (id) => inspections.get(id), (id) => meshes.info(id))
+  const tech = getTechnology(s.build.technology);
+  const ctx = { info: (id: Id) => meshes.info(id) };
+  const placement = tech ? tech.validators.flatMap((v) => v(s.build, s.machine, ctx)) : [];
+  const issues = [...meshIssues(s.build, (id) => inspections.get(id), (id) => meshes.info(id)), ...placement]
     .sort((a, b) => severityRank[a.severity] - severityRank[b.severity]);
   const counts = { error: 0, warning: 0, info: 0 };
   for (const i of issues) counts[i.severity]++;
@@ -71,7 +75,8 @@ export function startIssues() {
   if (started) return;
   started = true;
   let prev: unknown;
-  scene.subscribe((s) => { if (s.build === prev) return; prev = s.build; ensureInspected(); recompute(); });
+  let prevMachine: unknown;
+  scene.subscribe((s) => { if (s.build === prev && s.machine === prevMachine) return; prev = s.build; prevMachine = s.machine; ensureInspected(); recompute(); });
   ensureInspected();
   recompute();
 }

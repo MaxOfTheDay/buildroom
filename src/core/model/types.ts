@@ -11,7 +11,7 @@ export type Mat4 = Float32Array;
 export type Vec3 = [number, number, number];
 
 export type TechnologyId = 'polymer-pbf' | 'metal-pbf' | 'vpp' | 'mex';
-export type StageId = 'machine' | 'import' | 'inspect' | 'place' | 'validate' | 'export';
+export type StageId = 'machine' | 'import' | 'inspect' | 'support' | 'place' | 'validate' | 'export';
 export type SourceFormat = 'stl' | '3mf' | 'obj' | 'step';
 export type Units = 'mm' | 'cm' | 'in' | 'unknown';
 
@@ -154,4 +154,25 @@ export interface Command<P = void> {
   apply(ctx: CommandContext, params: P): Promise<Patch[]>;
   /** Selection to set after apply (instance ids). Optional. */
   selectAfter?(ctx: CommandContext, params: P, patches: Patch[]): Id[] | undefined;
+}
+
+// ---------------------------------------------------------------- technology modules (CLAUDE.md §7)
+
+export interface BuildMetric { id: string; label: string; value: number; unit: string; digits?: number }
+export interface AutoPlaceParams { spacing?: number }
+
+/** Everything process-specific lives behind this interface, in tech/<module>/. */
+export interface TechnologyModule {
+  id: TechnologyId;
+  label: string;
+  stages: StageId[];                 // polymer: no 'support' stage; metal adds it
+  placement: {
+    mode: 'volume-3d' | 'plate-2d';
+    /** Command id of the automatic placement (polymer: 3D nesting from M3; until then the 2D arrange). */
+    autoPlaceCommandId: string;
+  };
+  /** Placement and release checks, run on the main thread: keep them cheap. */
+  validators: ((build: Readonly<Build>, machine: MachineProfile, ctx: { info(meshId: Id): MeshInfo | undefined }) => Issue[])[];
+  metrics(build: Readonly<Build>, machine: MachineProfile, ctx: { info(meshId: Id): MeshInfo | undefined }): BuildMetric[];
+  supportGeneratorCommandId?: string; // metal / VPP only
 }

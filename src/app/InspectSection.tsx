@@ -4,7 +4,8 @@ import { NumberField } from '../ui/NumberField';
 import { startPreview } from '../core/commands/preview';
 import { lastRepairReports } from '../core/commands/ops/repair';
 import type { Issue } from '../core/model/types';
-import { showIssue } from './IssuesTray';
+import { showIssue, fix } from './IssuesTray';
+import { getCommand } from '../core/commands/registry';
 
 /** Inspect stage: build health, and the selected part's issues with fixes (mockup "Inspect"). */
 export function InspectSection() {
@@ -18,7 +19,7 @@ export function InspectSection() {
   if (!parts.length) return null;
   const byPart = new Map<string, Issue[]>();
   for (const i of issues) if (i.partId) byPart.set(i.partId, [...(byPart.get(i.partId) ?? []), i]);
-  const fixable = parts.filter((p) => byPart.get(p.id)?.some((i) => i.fixCommandId)).map((p) => p.id);
+  const fixable = parts.filter((p) => byPart.get(p.id)?.some((i) => i.fixCommandId === 'parts.repair')).map((p) => p.id);
   const attention = parts.filter((p) => byPart.get(p.id)?.some((i) => !i.fixCommandId && i.severity !== 'info') && !fixable.includes(p.id)).length;
   const ready = parts.length - fixable.length - attention;
   const selPart = selection.length === 1 ? build.parts[build.instances[selection[0]]?.partId] : undefined;
@@ -64,8 +65,8 @@ export function InspectSection() {
             <div key={i.id} className={`issue-card ${i.severity}`}>
               <div>{i.message}</div>
               <div style={{ display: 'flex', gap: 8 }}>
-                {i.fixCommandId && <button className="btn primary small-primary" onClick={() => run(i.fixCommandId!, { partIds: [selPart.id] })}>Repair</button>}
-                {i.fixCommandId && <button className="btn small" onClick={() => startPreview(i.fixCommandId!, { partIds: [selPart.id] })}>Preview</button>}
+                {i.fixCommandId && <button className="btn primary small-primary" onClick={() => fix(i)}>{getCommand(i.fixCommandId)?.label}</button>}
+                {i.fixCommandId === 'parts.repair' && <button className="btn small" onClick={() => startPreview(i.fixCommandId!, { partIds: [selPart.id] })}>Preview</button>}
                 <button className="btn small" onClick={() => { showIssue(i); focusIssue(i.id); }}>Show on part</button>
               </div>
             </div>
