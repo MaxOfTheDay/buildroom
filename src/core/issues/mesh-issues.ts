@@ -30,10 +30,11 @@ export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => 
         message: `Walls down to ${fmtLength(minOf(r.thickness.perTriangle), 2)}, below the ${fmtLength(r.thickness.minWall, 2)} minimum${r.thickness.done < 1 ? ' (still measuring)' : ''}.` });
     }
     const mi = info(part.meshId);
-    if (mi && part.unitsDetected === 'unknown' && part.unitsAssumed !== 'in') {
+    // a tiny part in a file without units, read as mm and not decided yet: probably inches or centimetres
+    if (mi && part.unitsDetected === 'unknown' && !part.unitsRead && part.unitsAssumed !== 'in') {
       const ext = Math.max(...mi.bounds.max.map((v, k) => v - mi.bounds.min[k]));
       if (ext < 3) out.push({ ...base, id: `${part.id}:units`, severity: 'warning', kind: 'units', location: {},
-        message: `Only ${fmtLength(ext, 2)} across. If the file was in inches or centimetres, scale it up.`, fixCommandId: 'parts.scale' });
+        message: `Only ${fmtLength(ext, 2)} across. If the file was in inches or centimetres, set its file units.`, fixCommandId: 'parts.setUnits' });
     }
   }
   return out;
