@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useSettings } from '../core/settings';
 import { fmtLength } from '../core/units';
 import { LengthField } from './LengthField';
-import { ArrowRight, Boxes, ChevronLeft, LayoutGrid, PanelRightClose, Pencil } from 'lucide-react';
+import { ArrowRight, Boxes, LayoutGrid, PanelRightClose } from 'lucide-react';
 import { PanelReopen } from './PanelResizer';
 import { PaneHandle, usePane, type PaneSpec } from './Pane';
 
@@ -11,9 +11,7 @@ import { Action } from './Action';
 import type { Issue, StageId } from '../core/model/types';
 import { useScene, context, setStage } from '../core/model/store';
 import { MachinePanel } from './MachinePicker';
-import { InspectSection, PartIssues } from './InspectSection';
-import { Badge } from '../ui/components/badge';
-import { TransformSection, useSelectionSummary } from './TransformSection';
+import { InspectSection } from './InspectSection';
 import { BenchSection, benchMode } from './BenchSection';
 import { Button } from '../ui/components/button';
 import { SeverityIcon } from '../ui/components/severity';
@@ -22,22 +20,16 @@ import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { startPreview } from '../core/commands/preview';
 import { getCommand } from '../core/commands/registry';
 import { useIssues } from '../core/issues/store';
-import { STAGES, EDIT_STAGES } from '../core/stages/stages';
-import { useDrawerRequest, closeTool, startRename, useRename, type Tool } from './drawer';
-import { RenameField } from './RenameField';
-import { TOOL_INFO, PartActions } from './PartStrip';
+import { STAGES } from '../core/stages/stages';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
 import { ValidateSection, useRelease } from './ValidateSection';
 import { ExportSection } from './ExportSection';
-import { ScaleSection } from './ScaleSection';
-import { CutSection } from './CutSection';
 import { Hint } from '../ui/components/hint';
-import { LabelSection } from './LabelSection';
 
 /**
- * The context panel shows one thing at a time: the stage (header with status and Continue, its sections,
- * the parts outline) or, once a tool is picked from the part toolbar, that tool for the selection.
+ * The context panel is the build at the current stage: header with status and the way on, then the stage's sections.
+ * It never changes with the selection: the selected part, its checks and its tools live under the parts list (PartInspector).
  */
 export function ContextPanel({ stage }: { stage: StageId }) {
   const body = useRef<HTMLDivElement>(null);
@@ -45,19 +37,14 @@ export function ContextPanel({ stage }: { stage: StageId }) {
   useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [stage]);
   const label = STAGES.find((s) => s.id === stage)?.label ?? stage;
   const [size, setSize] = usePane(PANE);
-  const { tool } = useDrawerRequest();
-  const hasSelection = useScene((s) => s.selection.some((id) => s.build.instances[id]));
-  const toolOpen = !!tool && hasSelection && EDIT_STAGES.includes(stage) && TOOL_INFO[tool].stages.includes(stage);
   if (size.hidden) return <PanelReopen onOpen={() => setSize({ ...size, hidden: false })} />;
   return (
     <aside className="panel" aria-label={`${label} panel`} style={{ flexBasis: size.size }}>
       <PaneHandle spec={PANE} edge="left" state={size} set={setSize} />
-      {toolOpen ? <ToolView tool={tool} stage={stage} onHide={() => setSize({ ...size, hidden: true })} /> : <>
       <StageHeader stage={stage} label={label} onHide={() => setSize({ ...size, hidden: true })} />
       <div className="panel-body" ref={body}>
         {benchMode() && <BenchSection />}
         {stage === 'machine' ? <MachinePanel /> : <>
-          <PartCard stage={stage} />
           {stage === 'inspect' && <InspectSection />}
           {stage === 'place' && <ArrangeSection />}
           {stage === 'place' && <BuildSection />}
@@ -65,7 +52,6 @@ export function ContextPanel({ stage }: { stage: StageId }) {
           {stage === 'export' && <ExportSection />}
         </>}
       </div>
-      </>}
     </aside>
   );
 }
@@ -129,55 +115,6 @@ function useStageStatus(stage: StageId): { text: string; severity?: Issue['sever
       return { text: `${plural(release.errors, 'error')} ${release.errors === 1 ? 'blocks' : 'block'} release`, severity: 'error' };
     default: return { text: '' };
   }
-}
-
-/** The panel as one tool for the selection: back to the stage, the tool's title and size, then its settings. */
-function ToolView({ tool, stage, onHide }: { tool: Tool; stage: StageId; onHide(): void }) {
-  const sum = useSelectionSummary();
-  const back = useRef<HTMLButtonElement>(null);
-  useEffect(() => { back.current?.focus({ preventScroll: true }); }, [tool]);
-  const body = tool === 'scale' ? <ScaleSection /> : tool === 'cut' ? <CutSection /> : <LabelSection />;
-  return <>
-    <header className="panel-head">
-      <Button ref={back} variant="ghost" size="icon-xs" aria-label={`Back to ${STAGES.find((s) => s.id === stage)?.label ?? 'the stage'}`} title="Back (Esc)" onClick={closeTool}><ChevronLeft /></Button>
-      <div className="min-w-0 flex-1">
-        <h2 className="truncate"><span className="crumb">{STAGES.find((s) => s.id === stage)?.label} ›</span> {TOOL_INFO[tool].label}</h2>
-        <p className="status truncate" title={sum ? [sum.size, ...sum.facts, sum.units?.text].filter(Boolean).join(' · ') : undefined}>{sum ? `${sum.title} · ${sum.size}` : ''}</p>
-      </div>
-      <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
-    </header>
-    <div className="panel-body tool-body" onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) { e.stopPropagation(); closeTool(); } }}>{body}</div>
-  </>;
-}
-
-/**
- * The selected part's card, first in the panel: name, size and copies; file, volume and triangles behind ⓘ;
- * a units chip only when the file had none. Then its problems, and the numeric position while Move or Rotate is on.
- */
-function PartCard({ stage }: { stage: StageId }) {
-  const sum = useSelectionSummary();
-  const { mode } = useDrawerRequest();
-  const partIds = useScene((s) => [...new Set(s.selection.map((id) => s.build.instances[id]?.partId).filter(Boolean))].join(','));
-  const single = !!partIds && !partIds.includes(',');
-  const hasIssues = useIssues((s) => single && s.issues.some((i) => i.partId === partIds));
-  const rename = useRename();
-  if (!sum) return null;
-  return <>
-    <section className="part-card" aria-label="Selected part">
-      <div className="part-card-head">
-        {rename.partId && rename.partId === partIds && rename.where === 'card' ? <RenameField partId={partIds} className="flex-1" /> : <>
-          <h2 className="truncate" title={sum.title} onDoubleClick={() => { if (single) startRename(partIds, 'card'); }}>{sum.title}</h2>
-          {single && <Button variant="ghost" size="icon-xs" aria-label="Rename part" title="Rename (F2)" onClick={() => startRename(partIds, 'card')}><Pencil /></Button>}
-        </>}
-        {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
-      </div>
-      <p className="muted">{sum.size}</p>
-      {sum.units && <Badge variant="outline" className="part-card-units" title={sum.units.text}>{sum.units.chip}</Badge>}
-      <PartActions stage={stage} />
-    </section>
-    {hasIssues && <PartIssues />}
-    {EDIT_STAGES.includes(stage) && mode !== 'select' && <TransformSection lockable={stage === 'place'} />}
-  </>;
 }
 
 function ArrangeSection() {

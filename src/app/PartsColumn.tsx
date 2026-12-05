@@ -5,6 +5,8 @@ import { startRename, useRename } from './drawer';
 import { useFileDragging } from './drop';
 import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
 import { useScene, run, select, scene } from '../core/model/store';
+import { PartInspector } from './PartInspector';
+import { drawerStore } from './drawer';
 import { useIssues } from '../core/issues/store';
 import { isEditStage } from '../core/stages/stages';
 import { partLabel } from '../core/model/diff';
@@ -22,7 +24,9 @@ import { formatShortcut } from './palette-format';
 import { ACCEPT } from '../io/formats';
 import { PaneHandle, usePane, type PaneSpec } from './Pane';
 
-const PANE: PaneSpec = { id: 'parts', min: 168, max: 420, initial: 216, label: 'parts list' };
+const PANE: PaneSpec = { id: 'parts', min: 200, max: 420, initial: 240, label: 'parts list' };
+/** The selected part under the list: its height (the list takes the rest and keeps at least four rows). */
+const INSPECTOR: PaneSpec = { id: 'partInspector', min: 140, max: 900, initial: 360, label: 'selected part' };
 
 /** A long name keeps its start and its end ("Oddball Christ…Bauble"): the start shrinks, the last characters stay. */
 function MiddleName({ name }: { name: string }) {
@@ -50,6 +54,11 @@ export function PartsColumn() {
   const [pane, setPane] = usePane(PANE);
   const hidden = pane.hidden;
   const setHidden = (h: boolean) => setPane({ ...pane, hidden: h });
+  const [insp, setInsp] = usePane(INSPECTOR);
+  // the selected part's tools and numbers live here: picking a tool or Move/Rotate brings a hidden column back
+  useEffect(() => drawerStore.subscribe((s, p) => { if ((s.tool && s.nonce !== p.nonce) || (s.mode !== p.mode && s.mode !== 'select')) setPane((v) => ({ ...v, hidden: false })); }), [setPane]);
+  const stage = useScene((s) => s.stage);
+  const hasSelection = useScene((s) => s.selection.some((id) => s.build.instances[id]));
   const dragging = useFileDragging();
   const rename = useRename();
   const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
@@ -135,6 +144,13 @@ export function PartsColumn() {
           );
         })}</ul>
       )}
+      {hasSelection && <>
+        {/* Enter on the split line is ignored: the selected part shows whenever something is selected */}
+        <div className="parts-col-inspector" style={{ '--inspector-h': `${insp.size}px` } as React.CSSProperties}>
+          <PaneHandle spec={INSPECTOR} edge="top" state={insp} set={(s) => setInsp({ ...s, hidden: false })} />
+          <PartInspector stage={stage} />
+        </div>
+      </>}
       {dragging && <div className="parts-col-drop" aria-hidden="true">Drop files to add parts</div>}
       <ActionMenu at={menuAt} fixed onClose={() => setMenuAt(undefined)} />
       {import.meta.env.DEV && <div className="toolrow"><Button variant="outline" size="xs" onClick={() => run('debug.addTestBox')}>Add test box</Button></div>}

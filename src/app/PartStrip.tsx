@@ -8,7 +8,7 @@ import { IconButton, Toolbar } from '../ui/components/icon-button';
 import { openTool, closeTool, useDrawerRequest, setEditMode, type Tool } from './drawer';
 import type { GizmoMode } from '../viewport/interaction';
 
-/** Part tools that open their settings (with preview) in the context panel. */
+/** Part tools that open their settings (with preview) in the part inspector under the parts list. */
 export const TOOL_INFO: Record<Tool, { label: string; keys?: string; icon: LucideIcon; stages: StageId[] }> = {
   scale: { label: 'Scale part', keys: 'R', icon: Scaling, stages: ['inspect', 'place'] },
   cut: { label: 'Cut', keys: 'C', icon: Scissors, stages: ['inspect', 'place'] },
@@ -19,7 +19,7 @@ const MODES: [GizmoMode, string, string, LucideIcon][] = [['select', 'Select', '
 
 /**
  * Modes only, anchored at the viewport's left edge: what a drag does (Select, Move, Rotate) and the part tools
- * that open in the panel with a live preview (Scale, Cut, Label in Place). Tools that do not apply are hidden,
+ * that open in the part inspector with a live preview (Scale, Cut, Label in Place). Tools that do not apply are hidden,
  * not greyed. Instant actions live on the part card (`PartActions`) and in the right-click menu.
  */
 export function PartStrip({ stage }: { stage: StageId }) {
