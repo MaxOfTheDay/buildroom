@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewport';
 import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
-import { PartToolbar } from './PartToolbar';
+import { PartStrip } from './PartStrip';
+import { drawerStore } from './drawer';
 import { BuildMetrics } from './BuildMetrics';
 import { SectionHandles, SectionStrip, SectionToggle, useSectionBinding } from './SectionView';
 import { StatusLine } from './StatusLine';
@@ -12,7 +13,7 @@ import { PreviewBar } from './PreviewBar';
 import { JobStrip } from './JobStrip';
 import { ResultToast } from './ResultToast';
 import { HEAT_LEGEND } from '../viewport/heatmap';
-import { Interaction, type GizmoMode } from '../viewport/interaction';
+import { Interaction } from '../viewport/interaction';
 import { installViewportShortcuts } from './shortcuts';
 import { useScene, run, scene } from '../core/model/store';
 import { useVolume } from './MachinePicker';
@@ -23,7 +24,7 @@ import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { Kbd } from '../ui/components/kbd';
 import { Button } from '../ui/components/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
-import { Move, Rotate3d, Scan, type LucideIcon } from 'lucide-react';
+import { Scan } from 'lucide-react';
 import { isEditStage } from '../core/stages/stages';
 import { loadSamples } from './samples';
 
@@ -44,7 +45,6 @@ function Tip({ text, k, side, children }: { text: string; k?: string; side: 'top
     </Tooltip>
   );
 }
-const TOOLS: [GizmoMode, string, string, LucideIcon][] = [['translate', 'Move', 'W', Move], ['rotate', 'Rotate', 'E', Rotate3d]];
 
 const showStats = () => /[?&]stats\b/.test(location.search) || import.meta.env.DEV;
 
@@ -55,7 +55,6 @@ export function ViewportHost() {
   const empty = useScene((s) => Object.keys(s.build.instances).length === 0);
   const { vol } = useVolume();
   const [dragging, setDragging] = useState(false);
-  const [mode, setMode] = useState<GizmoMode>('translate');
   const hasSelection = useScene((s) => s.selection.length > 0);
   const viewMode = useIssues((s) => s.viewMode);
   const editing = useScene((s) => isEditStage(s.stage));
@@ -91,8 +90,9 @@ export function ViewportHost() {
       const inter = new Interaction(vp, binding);
       activeInteraction = inter;
       setInterReady(inter);
-      setMode(inter.mode);
-      inter.onChange(() => setMode(inter.mode));
+      // the part strip and the shortcuts set the edit mode; the gizmo follows
+      inter.setMode(drawerStore.getState().mode);
+      cleanup.push(drawerStore.subscribe((d) => { if (d.mode !== inter.mode) inter.setMode(d.mode); }));
       cleanup.push(() => inter.dispose(), installViewportShortcuts(vp, inter));
       let last = 0;
       vp.onStats((s) => { const now = performance.now(); if (now - last > 250 || !s.interacting) { last = now; setStats({ ...s }); } });
@@ -106,18 +106,7 @@ export function ViewportHost() {
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
       {dragging && <div className="vp-drop">Drop to import</div>}
       {!empty && <>
-        {editing && (
-          <div className="vp-cluster vp-tools" role="toolbar" aria-label="Edit tools" aria-orientation="vertical">
-            <ToggleGroup type="single" size="sm" orientation="vertical" className="flex-col" aria-label="Transform tool" value={mode} disabled={!hasSelection}
-              onValueChange={(m) => { if (m) activeInteraction?.setMode(m as GizmoMode); }}>
-              {TOOLS.map(([m, label, key, Icon]) => (
-                <Tip key={m} text={hasSelection ? label : `${label}: select a part first`} k={key} side="right">
-                  <ToggleGroupItem value={m} aria-label={label} aria-keyshortcuts={key} className={TB}><Icon /></ToggleGroupItem>
-                </Tip>
-              ))}
-            </ToggleGroup>
-          </div>
-        )}
+        {editing && <PartStrip stage={stage} />}
         <div className="vp-cluster vp-views" role="toolbar" aria-label="Views">
           <ToggleGroup type="single" size="sm" aria-label="View mode" value={viewMode} onValueChange={(m) => { if (m) setViewMode(m as ViewMode); }}>
             {VIEW_MODES.map(([m, label, icon]) => (
@@ -146,7 +135,6 @@ export function ViewportHost() {
       </>}
       {vpReady && interReady && <PartMenu vp={vpReady} inter={interReady} />}
       {vpReady && <LockBadges vp={vpReady} />}
-      {vpReady && interReady && editing && <PartToolbar vp={vpReady} inter={interReady} stage={stage} />}
       {vpReady && !empty && <ViewTriad vp={vpReady} onView={goView} />}
       {!empty && (stage === 'place' || !editing ? <BuildMetrics suffix={vol.known ? volumeLabel(vol.size, vol.shape) : undefined} />
         : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}

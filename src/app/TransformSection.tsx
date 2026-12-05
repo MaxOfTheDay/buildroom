@@ -5,7 +5,7 @@ import { meshes } from '../geometry/client';
 import { instanceBounds, unionBox } from '../core/model/bounds';
 import { compose, decompose, translate } from '../core/model/mat4';
 import { NumberField } from '../ui/components/number-field';
-import { ArrowDownToLine, ChevronRight, Copy, Lock, LockOpen, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, ChevronRight, Lock, LockOpen } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/components/collapsible';
 import { Action } from './Action';
 import { partLabel } from '../core/model/diff';
@@ -82,8 +82,6 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
         )}
         <div className="toolrow">
           <Action variant="outline" size="sm" tip="Lower onto the plate" onClick={() => run('instances.dropToFloor')}><ArrowDownToLine />Drop to plate</Action>
-          <Action variant="outline" size="sm" tip="Add a copy next to it" keys="Mod+D" onClick={() => run('instances.duplicate')}><Copy />Duplicate</Action>
-          <Action variant="outline" size="sm" tip="Remove the selected copies from the build" keys="Delete" onClick={() => run('instances.delete')}><Trash2 />Remove</Action>
           {lockable && <Action variant="outline" size="sm" tip={allLocked ? 'Let auto-nest and arrange move these copies again' : 'Keep these copies where they are when nesting or arranging'} keys="L"
             onClick={() => run('instances.setLocked', { ids, locked: !allLocked })}>{allLocked ? <><LockOpen />Unlock</> : <><Lock />Lock</>}</Action>}
         </div>
