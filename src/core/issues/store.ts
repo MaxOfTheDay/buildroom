@@ -12,7 +12,8 @@ import { startPlacementChecks } from './placement';
 import { keepOutIssues } from './keep-out';
 
 /** How parts are drawn: shaded, see-through (wireframe, X-ray) or coloured by a check (issues, wall thickness). */
-export type ViewMode = 'shaded' | 'wireframe' | 'xray' | 'issues' | 'thickness';
+import type { DrawStyle, ColourId } from '../../viewport/view-modes';
+export type { DrawStyle, ColourId };
 
 export interface IssuesState {
   issues: Issue[];
@@ -21,7 +22,9 @@ export interface IssuesState {
   measuring: number;               // wall-thickness runs in progress
   checkingPlacement: boolean;      // overlap/spacing check running
   focused?: Id;                    // issue id shown in the viewport
-  viewMode: ViewMode;
+  /** How parts are drawn and what their colour means (view-mode registry: src/viewport/view-modes.ts). */
+  draw: DrawStyle;
+  colour: ColourId;
   minWall: number;                 // mm; mirror of build.settings.minWall for the panels and the legend
   version: number;                 // bumps when inspections change (viewport overlays listen)
 }
@@ -30,7 +33,7 @@ const inspections = new Map<Id, MeshInspection>();
 const requested = new Set<Id>();
 let placementFound: Issue[] = [];
 
-export const issuesStore = createStore<IssuesState>()(() => ({ issues: [], counts: { error: 0, warning: 0, info: 0 }, pending: 0, measuring: 0, checkingPlacement: false, viewMode: 'shaded', minWall: 0.8, version: 0 }));
+export const issuesStore = createStore<IssuesState>()(() => ({ issues: [], counts: { error: 0, warning: 0, info: 0 }, pending: 0, measuring: 0, checkingPlacement: false, draw: 'solid', colour: 'plain', minWall: 0.8, version: 0 }));
 export const useIssues = <T>(sel: (s: IssuesState) => T): T => useStore(issuesStore, sel);
 export const getInspection = (meshId: Id) => inspections.get(meshId);
 
@@ -119,8 +122,10 @@ export function startIssues(): () => void {
 // a new session: overlap results and the focused issue belong to the old build
 onNewSession(() => { placementFound = []; issuesStore.setState({ focused: undefined }); });
 
-export const setViewMode = (viewMode: ViewMode) => issuesStore.setState({ viewMode });
-export const focusIssue = (id: Id | undefined) => issuesStore.setState({ focused: id, viewMode: id && !['issues', 'thickness'].includes(issuesStore.getState().viewMode) ? 'issues' : issuesStore.getState().viewMode });
+export const setDraw = (draw: DrawStyle) => issuesStore.setState({ draw });
+export const setColour = (colour: ColourId) => issuesStore.setState({ colour });
+/** Focusing an issue shows it: colour by issues unless a data view (issues, thickness) is already on. */
+export const focusIssue = (id: Id | undefined) => issuesStore.setState((s) => ({ focused: id, colour: id && s.colour !== 'issues' && s.colour !== 'thickness' ? 'issues' : s.colour }));
 /** Change the build's minimum wall (one undo step); the issues follow through the build subscription. */
 export function setMinWall(minWall: number) {
   if (!(minWall > 0) || minWall === scene.getState().build.settings.minWall) return;

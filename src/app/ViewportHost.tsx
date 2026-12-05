@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { settings, useSettings, type AppSettings } from '../core/settings';
+import { settings, type AppSettings } from '../core/settings';
 import { useViewportScheme } from './viewport-scheme';
-import { fmtLen, fmtLength } from '../core/units';
 import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewport';
 import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
@@ -16,15 +15,13 @@ import { bindViewport } from '../viewport/bind';
 import { PreviewBar } from './PreviewBar';
 import { JobStrip } from './JobStrip';
 import { ResultToast } from './ResultToast';
-import { HEAT_LEGEND } from '../viewport/heatmap';
 import { Interaction } from '../viewport/interaction';
 import { installViewportShortcuts } from './shortcuts';
 import { useScene, run, scene } from '../core/model/store';
 import { useVolume } from './MachinePicker';
 import { volumeLabel } from '../machines';
-import { useIssues, setViewMode, type ViewMode } from '../core/issues/store';
+import { ViewMenus, ColourLegend } from './ViewMenus';
 import { Icon, type IconName } from '../ui/icons';
-import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { Kbd } from '../ui/components/kbd';
 import { Button } from '../ui/components/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
@@ -40,7 +37,6 @@ export let activeInteraction: Interaction | undefined;
 /** Toolbar button look on the dark viewport. The active item is styled by aria-checked: a tooltip trigger replaces data-state. */
 const TB = 'rounded-md text-vp-ink hover:bg-vp-line hover:text-white aria-checked:bg-primary aria-checked:text-primary-foreground aria-checked:hover:bg-primary aria-checked:hover:text-white data-[spacing=0]:rounded-md';
 const CAMERA: [CameraView, string, string, IconName][] = [['iso', 'Iso', '0', 'viewIso'], ['top', 'Top', '7', 'viewTop'], ['front', 'Front', '1', 'viewFront'], ['right', 'Right', '3', 'viewRight']];
-const VIEW_MODES: [ViewMode, string, IconName][] = [['shaded', 'Shaded', 'shaded'], ['wireframe', 'Wireframe', 'wireframe'], ['xray', 'X-ray: see through parts', 'xray'], ['issues', 'Issues', 'inspect'], ['thickness', 'Wall thickness', 'thickness']];
 
 /** Icon button tooltip with its key. */
 function Tip({ text, k, side, children }: { text: string; k?: string; side: 'top' | 'right' | 'bottom' | 'left'; children: React.ReactNode }) {
@@ -63,7 +59,6 @@ export function ViewportHost() {
   useWindowFileDrop();
   const dragging = useFileDragging();
   const hasSelection = useScene((s) => s.selection.length > 0);
-  const viewMode = useIssues((s) => s.viewMode);
   const editing = useScene((s) => isEditStage(s.stage));
   const stage = useScene((s) => s.stage);
   const [vpReady, setVpReady] = useState<Viewport>();
@@ -115,13 +110,7 @@ export function ViewportHost() {
       {!empty && <>
         {editing && <PartStrip stage={stage} />}
         <div className="vp-cluster vp-views" role="toolbar" aria-label="Views">
-          <ToggleGroup type="single" size="sm" aria-label="View mode" value={viewMode} onValueChange={(m) => { if (m) setViewMode(m as ViewMode); }}>
-            {VIEW_MODES.map(([m, label, icon]) => (
-              <Tip key={m} text={label} side="bottom">
-                <ToggleGroupItem value={m} aria-label={label} className={TB}><Icon name={icon} /></ToggleGroupItem>
-              </Tip>
-            ))}
-          </ToggleGroup>
+          <ViewMenus />
           <span className="vp-sep" aria-hidden="true" />
           <SectionToggle inter={interReady} className={`${TB} aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary`} />
         </div>
@@ -145,8 +134,7 @@ export function ViewportHost() {
       {vpReady && !empty && <ViewTriad vp={vpReady} onView={goView} />}
       {!empty && (stage === 'place' || !editing ? <BuildMetrics suffix={vol.known ? volumeLabel(vol.size, vol.shape) : undefined} />
         : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}
-      {viewMode === 'issues' && <div className="vp-legend"><span><i style={{ background: 'var(--vp-error)' }} />Error</span><span><i style={{ background: 'var(--vp-warning)' }} />Warning</span><span><i style={{ background: 'var(--vp-problem)' }} />Problem area</span><span><i style={{ background: 'var(--vp-selected)' }} />Selected</span></div>}
-      {viewMode === 'thickness' && <ThicknessLegend />}
+      <ColourLegend />
       {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
       {!error && empty && (
         <div className="vp-empty">
@@ -183,15 +171,3 @@ export function ViewportHost() {
   );
 }
 
-function ThicknessLegend() {
-  const minWall = useIssues((s) => s.minWall);
-  const measuring = useIssues((s) => s.measuring);
-  useSettings((s) => s.displayUnits);
-  return (
-    <div className="vp-legend">
-      <span><i style={{ background: HEAT_LEGEND.thin }} />Below {fmtLength(minWall, 2)}</span>
-      <span><i style={{ width: 60, background: `linear-gradient(90deg, ${HEAT_LEGEND.lo}, ${HEAT_LEGEND.hi})` }} />{fmtLen(minWall, 2)} to {fmtLength(minWall * 3, 2)} and thicker</span>
-      <span><i style={{ background: HEAT_LEGEND.unknown }} />{measuring ? 'Measuring…' : 'Not measured'}</span>
-    </div>
-  );
-}

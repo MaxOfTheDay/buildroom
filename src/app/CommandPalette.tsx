@@ -11,7 +11,8 @@ import { invokeFromPalette, paletteCommands, type PaletteMode } from '../core/co
 import { redo, scene, select, setStage, undo, useScene, run } from '../core/model/store';
 import { STAGES } from '../core/stages/stages';
 import { getTechnology } from '../tech';
-import { issuesStore, setViewMode, useIssues, type ViewMode } from '../core/issues/store';
+import { issuesStore, setDraw, setColour, useIssues } from '../core/issues/store';
+import { DRAW_STYLES, COLOUR_SOURCES } from '../viewport/view-modes';
 import { useRelease } from './ValidateSection';
 import { openTool } from './drawer';
 import { MACHINES, machineName, volumeLabel } from '../machines';
@@ -28,7 +29,6 @@ export const openPalette = () => paletteStore.setState({ open: true });
 const setOpen = (open: boolean) => paletteStore.setState({ open });
 
 const MODE_HINT: Record<PaletteMode, string> = { run: '', preview: 'Preview', panel: 'Open panel' };
-const VIEWS: [ViewMode, string][] = [['shaded', 'Shaded'], ['wireframe', 'Wireframe'], ['xray', 'X-ray'], ['issues', 'Issues'], ['thickness', 'Wall thickness']];
 
 export function CommandPalette() {
   const open = useStore(paletteStore, (s) => s.open);
@@ -39,7 +39,8 @@ export function CommandPalette() {
   const hasSelection = useScene((s) => s.selection.length > 0);
   const canUndo = useScene((s) => s.canUndo);
   const canRedo = useScene((s) => s.canRedo);
-  const viewMode = useIssues((s) => s.viewMode);
+  const draw = useIssues((s) => s.draw);
+  const colour = useIssues((s) => s.colour);
   const [theme, setTheme] = useTheme();
 
   useEffect(() => {
@@ -113,8 +114,11 @@ export function CommandPalette() {
         </CommandGroup>
         {hasParts && (
           <CommandGroup heading="View">
-            {VIEWS.filter(([m]) => m !== viewMode).map(([m, label]) => (
-              <CommandItem key={m} value={`Show ${label} view`} keywords={['view', 'mode', m === 'thickness' ? 'heatmap' : m === 'xray' ? 'transparent see-through' : '']} onSelect={choose(() => setViewMode(m))}>Show {label.toLowerCase()} view</CommandItem>
+            {DRAW_STYLES.filter((d) => d.id !== draw).map((d) => (
+              <CommandItem key={d.id} value={`Display ${d.label}`} keywords={['view', 'draw', d.id === 'xray' ? 'transparent see-through' : d.id === 'solid' ? 'shaded' : '']} onSelect={choose(() => setDraw(d.id))}>Display {d.label.toLowerCase()}</CommandItem>
+            ))}
+            {COLOUR_SOURCES.filter((c) => c.id !== colour).map((c) => (
+              <CommandItem key={c.id} value={`Colour by ${c.label}`} keywords={['view', 'color', 'colour', c.id === 'thickness' ? 'heatmap' : '']} onSelect={choose(() => setColour(c.id))}>Colour by {c.label.toLowerCase()}</CommandItem>
             ))}
           </CommandGroup>
         )}
