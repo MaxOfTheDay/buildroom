@@ -308,7 +308,12 @@ export class Viewport {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.invalidate();
+    // Resizing the canvas clears it. Draw now, inside the ResizeObserver callback (before the browser paints),
+    // not on the next animation frame: otherwise every resize step shows an empty canvas for a frame and the
+    // viewport flashes black while a pane is dragged.
+    if (!this.ready) return;
+    cancelAnimationFrame(this.scheduled);
+    this.frame();
   }
 
   private frame = () => {
