@@ -10,6 +10,7 @@ import { effectiveVolume } from '../../../machines';
 import { instanceBounds, type Box } from '../../model/bounds';
 import { placeOnPlate } from '../../model/arrange';
 import { count } from '../../model/diff';
+import { importOptions } from '../../../io/import-settings';
 
 export interface ImportParams { files: File[] }
 export interface ImportReport { file: string; ok: boolean; message: string }
@@ -34,11 +35,12 @@ export const importParts: Command<ImportParams> = registerCommand({
       if (ctx.signal.aborted) return [];
       ctx.progress(done / files.length, `Reading ${file.name}`);
       try {
-        const r = await abortable(importFile(file), ctx.signal);
+        const r = await abortable(importFile(file, importOptions()), ctx.signal);
         if (!r) return [];
-        // a file without units is read in the units chosen in Settings (the model stays in millimetres)
-        const inches = r.units === 'unknown' && settings.getState().unitlessFiles === 'in';
         for (const p of r.parts) {
+          // a file without units is read in the units chosen in Settings (the model stays in millimetres)
+          const units = p.source?.units ?? r.units;
+          const inches = units === 'unknown' && settings.getState().unitlessFiles === 'in';
           let { meshId, analysis } = p;
           if (inches) {
             const s = await abortable(scaleMesh(meshId, [MM_PER_IN, MM_PER_IN, MM_PER_IN]), ctx.signal);
@@ -46,8 +48,8 @@ export const importParts: Command<ImportParams> = registerCommand({
             ({ meshId } = s);
             analysis = s.analysis ?? analysis;
           }
-          const part: Part = { id: newId('part'), name: p.name, source: { fileName: r.fileName, format: r.format }, unitsDetected: r.units, meshId, quantity: Math.max(1, p.placements.length),
-            analysis, ...(r.units === 'unknown' ? { unitsAssumed: inches ? 'in' : 'mm' } : {}) };
+          const part: Part = { id: newId('part'), name: p.name, source: { fileName: p.source?.fileName ?? r.fileName, format: p.source?.format ?? r.format }, unitsDetected: units, meshId, quantity: Math.max(1, p.placements.length),
+            analysis, ...(units === 'unknown' ? { unitsAssumed: inches ? 'in' : 'mm' } : {}) };
           newParts.push(part);
           for (const m of p.placements) {
             const t = new Float32Array(m);

@@ -12,7 +12,7 @@ export type Vec3 = [number, number, number];
 
 export type TechnologyId = 'polymer-pbf' | 'metal-pbf' | 'vpp' | 'mex';
 export type StageId = 'machine' | 'import' | 'inspect' | 'support' | 'place' | 'validate' | 'export';
-export type SourceFormat = 'stl' | '3mf' | 'obj' | 'step';
+export type SourceFormat = 'stl' | '3mf' | 'obj' | 'ply' | 'off' | 'amf' | 'gltf' | 'dae' | 'x3d' | 'wrl' | '3ds' | 'step' | 'iges' | 'brep';
 export type Units = 'mm' | 'cm' | 'in' | 'unknown';
 
 // ---------------------------------------------------------------- scene model

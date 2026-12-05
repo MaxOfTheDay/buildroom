@@ -8,6 +8,7 @@ import { useThemeChoice } from '../ui/theme';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../ui/components/select';
 import { NAVIGATION, setSetting, useSettings } from '../core/settings';
 import { NAV_HELP } from '../viewport/navigation';
+import { setCadQuality, useCadQuality } from '../io/import-settings';
 import { machineName, machinesByVendor, startMachineId } from '../machines';
 
 /** One row: label (with an optional hint) left, control right. */
@@ -37,6 +38,7 @@ const QUALITY_HELP = 'Auto stays sharp and lowers resolution only while moving i
 export function SettingsMenu() {
   const [theme, setTheme] = useThemeChoice();
   const s = useSettings((a) => a);
+  const cadQuality = useCadQuality();
   return (
     <Popover>
       <Tooltip>
@@ -75,6 +77,9 @@ export function SettingsMenu() {
         </Row>
         <Row label="Files without units" hint="STL, OBJ and similar files carry no units. Parts from them are read in this unit and marked as assumed; Scale part can still change them.">
           <Choice label="Files without units" value={s.unitlessFiles} options={UNITS} onChange={(v) => setSetting('unitlessFiles', v)} />
+        </Row>
+        <Row label="CAD import quality" hint="How finely STEP, IGES and BREP surfaces are turned into triangles when added. Fine follows curves closely but makes bigger meshes. Applies to files added after the change.">
+          <Choice label="CAD import quality" value={cadQuality} options={[{ id: 'coarse', label: 'Coarse' }, { id: 'normal', label: 'Normal' }, { id: 'fine', label: 'Fine' }]} onChange={setCadQuality} />
         </Row>
         <Row label="Viewport background" hint="Match theme follows the theme above (a soft light grey in Light). Dark keeps parts and colours as bright as possible; Light suits bright rooms and printouts.">
           <Choice label="Viewport background" value={s.viewportBackground} options={[{ id: 'theme', label: 'Match' }, { id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }]} onChange={(v) => setSetting('viewportBackground', v)} />

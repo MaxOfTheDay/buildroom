@@ -1,0 +1,50 @@
+/**
+ * The file types Buildroom can add, in one list. Main-thread safe (no parsers here): the file dialog's
+ * accept list, drag-and-drop hints, the palette and the "unsupported file" message all read from it.
+ * The readers themselves live in `importers/` and run in the geometry worker (`import.ts`).
+ */
+import type { SourceFormat } from '../core/model/types';
+
+export interface FormatInfo {
+  id: SourceFormat;
+  label: string;
+  extensions: string[];            // lower case, without the dot
+  kind: 'mesh' | 'cad';            // cad = tessellated from exact geometry (loads the CAD reader on first use)
+}
+
+export const FORMATS: FormatInfo[] = [
+  { id: 'stl', label: 'STL', extensions: ['stl'], kind: 'mesh' },
+  { id: '3mf', label: '3MF', extensions: ['3mf'], kind: 'mesh' },
+  { id: 'obj', label: 'OBJ', extensions: ['obj'], kind: 'mesh' },
+  { id: 'ply', label: 'PLY', extensions: ['ply'], kind: 'mesh' },
+  { id: 'off', label: 'OFF', extensions: ['off'], kind: 'mesh' },
+  { id: 'amf', label: 'AMF', extensions: ['amf'], kind: 'mesh' },
+  { id: 'gltf', label: 'glTF', extensions: ['glb', 'gltf'], kind: 'mesh' },
+  { id: 'dae', label: 'Collada', extensions: ['dae'], kind: 'mesh' },
+  { id: 'x3d', label: 'X3D', extensions: ['x3d'], kind: 'mesh' },
+  { id: 'wrl', label: 'VRML', extensions: ['wrl', 'vrml'], kind: 'mesh' },
+  { id: '3ds', label: '3DS', extensions: ['3ds'], kind: 'mesh' },
+  { id: 'step', label: 'STEP', extensions: ['step', 'stp'], kind: 'cad' },
+  { id: 'iges', label: 'IGES', extensions: ['iges', 'igs'], kind: 'cad' },
+  { id: 'brep', label: 'BREP', extensions: ['brep', 'brp'], kind: 'cad' },
+];
+
+/** Containers that hold any of the above. */
+export const ARCHIVES = ['zip', 'gz'];
+
+/** For `<input accept>`. */
+export const ACCEPT = [...FORMATS.flatMap((f) => f.extensions), ...ARCHIVES].map((e) => `.${e}`).join(',');
+
+/** "STL, 3MF, OBJ, … or a zip of them" for messages and hints. */
+export const FORMAT_LIST = `${FORMATS.map((f) => f.label).join(', ')}, or a zip of them`;
+
+const BY_EXT = new Map(FORMATS.flatMap((f) => f.extensions.map((e) => [e, f.id] as const)));
+export const extensionOf = (fileName: string) => { const m = /\.([^./\\]+)$/.exec(fileName); return m ? m[1].toLowerCase() : ''; };
+export const formatFromExtension = (fileName: string): SourceFormat | undefined => BY_EXT.get(extensionOf(fileName));
+export const formatInfo = (id: SourceFormat) => FORMATS.find((f) => f.id === id)!;
+export const isSupportedName = (fileName: string) => BY_EXT.has(extensionOf(fileName)) || ARCHIVES.includes(extensionOf(fileName));
+
+/** CAD tessellation quality (STEP, IGES, BREP). */
+export type CadQuality = 'coarse' | 'normal' | 'fine';
+export interface ImportOptions { cadQuality: CadQuality }
+export const DEFAULT_IMPORT_OPTIONS: ImportOptions = { cadQuality: 'normal' };

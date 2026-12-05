@@ -32,6 +32,14 @@ export const NAV_HELP: Record<Navigation, { label: string; help: string }> = {
   fusion: { label: 'Fusion', help: 'Middle drag pans, Shift+middle orbits, wheel zooms. Left drag selects with a box.' },
 };
 
+/** The status line's idle hint: how to select and move the view with this preset. */
+export const NAV_STATUS: Record<Navigation, string> = {
+  buildroom: 'Click to select · Shift+drag to box-select · drag to orbit · right-drag to pan',
+  solidworks: 'Click to select · drag to box-select · middle-drag to orbit · Ctrl+middle to pan',
+  blender: 'Click to select · drag to box-select · middle-drag to orbit · Shift+middle to pan',
+  fusion: 'Click to select · drag to box-select · Shift+middle to orbit · middle-drag to pan',
+};
+
 /**
  * Values for OrbitControls.mouseButtons that give `navActions`. OrbitControls swaps rotate and pan
  * by itself while Ctrl, Cmd or Shift is held, so with a modifier down the opposite value is set.
