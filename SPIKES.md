@@ -2,28 +2,38 @@
 
 Three short spikes to de-risk the stack before M1. Two ran in a cloud workspace (2 vCPU Xeon @ 2.3 GHz, Node 22, single thread). The viewport spike has to run on real hardware.
 
-**Verdict:** stack confirmed for geometry and nesting. The viewport is **pending a measurement on a real GPU** (see §1).
+**Verdict:** stack confirmed for geometry and nesting. The viewport **fails the 10M-triangle target on a low-end integrated GPU**, so M1 includes render-on-demand, per-part level of detail and adaptive resolution (see §1).
 
 Test data: 10 generated polymer parts (`spikes/geometry/parts.ts`, built with manifold-3d) in quantities that make a 186-instance build. These are synthetic parts, not customer files. Repeat with real files before M2.
 
 ---
 
-## 1. Viewport — pending real-GPU measurement
+## 1. Viewport — fails target on integrated GPU; M1 adds LOD
 
 **Question:** does a browser viewport stay smooth with a full build at realistic mesh density?
 
 **Setup:** Three.js `WebGPURenderer` (automatic WebGL 2 fallback, `#webgl` forces it). One `InstancedMesh` per part. The scene is the full-chamber layout from §3: 744 instances, at 2.5M, 10M and 40M triangles (subdivision ×1, ×4, ×16).
 
 **Status:**
-- Works end to end in headless Chrome (WebGL 2 fallback, software GPU): page loads, nested build renders, no script errors.
-- Frame rates from that run say nothing about real hardware (software rasteriser: ~1–3 fps).
-- **To do:** open the published test page or `npm run spike:viewport` + any static server, click *Run benchmark*, paste the copied results below.
+- Works end to end with WebGPU, and with the WebGL 2 fallback.
+- Measured on real hardware below.
+- Headless runs here use a software GPU (~1–3 fps): use them as smoke tests only.
 
-**Decision rule:** ≥ 55 fps at 10M triangles on a typical engineering laptop → keep the plain instanced approach for M1. Below that → add LOD and frustum culling per instance batch in M1.
+**Decision rule:** ≥ 55 fps at 10M triangles on a typical engineering laptop → plain instancing for M1. Below that → add LOD and related measures in M1.
 
-| Machine | Backend | 2.5M | 10M | 40M |
+| Machine | Backend | 2.5M (×1) | 10M (×4) | 40M (×16) |
 |---|---|---|---|---|
-| _(to fill in)_ | | | | |
+| Laptop, Intel Gen-9 integrated GPU, 8 CPU threads | WebGPU | 39.2 fps (p95 47 ms) | **21.6 fps (p95 72 ms)** | 8.2 fps (p95 159 ms) |
+| _Engineering workstation (to add)_ | | | | |
+
+**Result:** fails the rule (21.6 fps at 10M), and stays under 60 fps even at typical density. The whole build is usually in view, so frustum culling helps little.
+
+**M1 viewport requirements:**
+
+1. **Render on demand:** draw only when the camera, selection or a transform changes. No continuous loop.
+2. **Per-part level of detail:** 2–3 simplified meshes per part, made in the geometry worker with `meshoptimizer` (MIT). Low detail while the camera moves or when a part is small on screen; full detail when idle.
+3. **Adaptive resolution:** lower the pixel ratio during interaction and restore it at rest.
+4. **Re-measure** with the same benchmark after M1. Target: ≥ 55 fps while orbiting a 10M-triangle build on this laptop.
 
 ## 2. Geometry off the main thread — confirmed
 
@@ -49,10 +59,14 @@ Test data: 10 generated polymer parts (`spikes/geometry/parts.ts`, built with ma
 - **Import and topology analysis are effectively instant:** under 0.5 s for a 1M-triangle part. A first version with `Map`/string keys was 10× slower; the typed-array versions are now in `src/geometry/`.
 - **Wall thickness is the slow one:** ~3.6 s per 1M triangles. Run it in a worker pool (split triangles across `navigator.hardwareConcurrency` workers) and show results progressively.
 - **manifold-3d cut and boolean take ~1 s per 1M triangles.** Fine in a worker with a progress indicator.
-- **Worker test in the browser:**
-  - On the main thread, a 517k-triangle analysis + wall thickness froze the UI for the full 2.3–2.8 s.
-  - In the worker, the remaining stalls came from software rendering in the headless test, not from the work.
-  - Re-check the "longest UI freeze" on the real-GPU run; target < 50 ms.
+- **Worker test in the browser** (laptop, Intel Gen-9, 517k triangles, analysis + wall thickness):
+
+  | Where | Work | Longest UI freeze |
+  |---|---|---|
+  | Main thread | 3.2 s | 3,250 ms |
+  | Worker | 2.9 s | 85 ms |
+
+  The worker removes the freeze. The remaining 85 ms is most likely the test copying the mesh on the main thread before sending it, plus slow frames on this GPU. The test does not transfer the buffers; M1 must, as CLAUDE.md requires.
 
 ## 3. 3D nesting — confirmed as a baseline
 
