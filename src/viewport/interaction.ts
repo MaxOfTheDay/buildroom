@@ -11,6 +11,7 @@ import { instanceBounds, unionBox } from '../core/model/bounds';
 import type { Viewport } from './viewport';
 import type { bindViewport } from './bind';
 import { VP } from './colors';
+import { quietGizmo } from './gizmo-style';
 import { isEditStage } from '../core/stages/stages';
 import { startDrag } from '../ui/pointer-drag';
 import { IS_MAC } from '../ui/shortcut';
@@ -37,7 +38,7 @@ export class Interaction {
     const dom = vp.renderer.domElement;
     vp.scene.add(this.pivot);
     this.gizmo = new TransformControls(vp.camera, dom);
-    this.gizmo.setSize(0.9);
+    quietGizmo(this.gizmo);
     const helper = this.gizmo.getHelper();
     vp.overlay.add(helper);
     this.gizmo.addEventListener('change', () => vp.invalidate());
@@ -160,6 +161,8 @@ export class Interaction {
     if (this.gizmo.dragging) { startDrag(e, { end: (d) => { if (d.cancelled) this.cancelGizmo(); } }); return; }
     const { clientX: x0, clientY: y0, button } = e;
     const shift = e.shiftKey, alt = e.altKey, macCtrl = IS_MAC && e.ctrlKey && !e.metaKey;
+    // Move mode: a press on a selected, unlocked copy slides the selection on the plate (orbiting starts anywhere else)
+    if (button === 0 && !shift && !alt && !macCtrl && this.slideOnPlate(e)) return;
     // Shift+drag draws a selection box that adds; with a CAD mouse preset a plain left drag draws one too
     const box = button === 0 && (shift || !this.vp.leftOrbits);
     if (box) this.vp.controls.enabled = false;
@@ -189,6 +192,47 @@ export class Interaction {
       },
     });
   };
+
+  /**
+   * Move by dragging the part itself: in Move mode, a press on a copy of the selection that the gizmo would move
+   * drags the whole selection in XY on the horizontal plane through the grabbed point, so the part follows the
+   * pointer; height stays. Ctrl snaps the offset to whole 10 mm steps. Same preview and one command on release as a
+   * gizmo drag; Esc, blur or a cancelled pointer put everything back.
+   */
+  private slideOnPlate(e: PointerEvent): boolean {
+    if (this.mode !== 'translate' || !this.gizmo.object) return false;
+    const s = scene.getState();
+    const hit = this.pickAll(e.clientX, e.clientY)[0];
+    if (!hit || !s.selection.includes(hit) || s.build.instances[hit]?.locked) return false;
+    const at = this.raycaster.intersectObjects(this.vp.parts.root.children, false)
+      .find((h) => h.instanceId !== undefined && h.object.visible && this.vp.parts.idFor(h.object, h.instanceId) === hit)?.point;
+    if (!at) return false;
+    const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -at.z);
+    const from = this.pivot.position.clone();
+    const point = (x: number, y: number) => { this.pickAll(x, y); return this.raycaster.ray.intersectPlane(plane, new THREE.Vector3()); };
+    this.vp.controls.enabled = false;                 // the orbit that started with this press stops here
+    this.beginDrag();
+    startDrag(e, {
+      move: ({ event, dragged }) => {
+        if (!dragged) return;
+        const p = point(event.clientX, event.clientY);
+        if (!p) return;
+        let dx = p.x - at.x, dy = p.y - at.y;
+        if (event.ctrlKey || event.metaKey) { dx = Math.round(dx / 10) * 10; dy = Math.round(dy / 10) * 10; }
+        this.pivot.position.set(from.x + dx, from.y + dy, from.z);
+        this.pivot.updateMatrixWorld(true);
+        this.preview();
+        this.vp.invalidate();
+      },
+      end: ({ cancelled, dragged, dismissed }) => {
+        this.vp.controls.enabled = true;
+        if (cancelled || !dragged) { this.cancelled = true; this.pivot.position.copy(from); }
+        void this.commit();
+        if (!cancelled && !dragged && !dismissed) select([hit]);   // a plain click still selects that copy
+      },
+    });
+    return true;
+  }
 
   /** Right-click without dragging (right-drag pans), at client coordinates. */
   onContextClick(fn: (x: number, y: number) => void) { this.contextListeners.add(fn); return () => { this.contextListeners.delete(fn); }; }
