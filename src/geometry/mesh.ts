@@ -45,6 +45,31 @@ export function weld(soup: Float32Array, tolerance = 1e-4): Mesh {
   return { positions: pos.slice(0, count * 3), indices };
 }
 
+/**
+ * Remove triangles that name the same vertex twice. Welding merges corners closer than its
+ * tolerance, so slivers in scans and fine CAD tessellation collapse to such triangles. They have
+ * no area, but left in they pair up edges three or four ways (false non-manifold and flipped
+ * edges) and the 3MF spec forbids them (core §4.1.4: v1, v2, v3 distinct).
+ * Returns the same mesh object when nothing collapsed.
+ */
+export function dropCollapsed(mesh: Mesh): { mesh: Mesh; dropped: number } {
+  const idx = mesh.indices;
+  let keep = 0;
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+    if (a !== b && b !== c && a !== c) keep++;
+  }
+  const dropped = idx.length / 3 - keep;
+  if (dropped === 0) return { mesh, dropped };
+  const out = new Uint32Array(keep * 3);
+  let o = 0;
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+    if (a !== b && b !== c && a !== c) { out[o++] = a; out[o++] = b; out[o++] = c; }
+  }
+  return { mesh: { positions: mesh.positions, indices: out }, dropped };
+}
+
 export function bounds(mesh: Mesh): Bounds {
   const p = mesh.positions;
   const min: [number, number, number] = [Infinity, Infinity, Infinity];

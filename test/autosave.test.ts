@@ -1,0 +1,113 @@
+import { describe, expect, it, beforeEach } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
+import '../src/core/commands';
+import { scene, run, resetScene, undo } from '../src/core/model/store';
+import { meshes } from '../src/geometry/client';
+import { AutosaveDb } from '../src/io/autosave-db';
+import { startAutosave, autosaveStore, type AutosaveBackend } from '../src/app/autosave';
+import { toManifest } from '../src/io/project';
+import { issuesStore, setMinWall } from '../src/core/issues/store';
+import { placeSettings } from '../src/core/place/settings';
+
+const st = () => scene.getState();
+const meshOf = (id: string) => { const b = meshes.buffers(id); return b && { positions: b.positions, indices: b.lods[0] }; };
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const until = async (f: () => boolean) => { for (let i = 0; i < 200 && !f(); i++) await wait(5); expect(f()).toBe(true); };
+
+/** The worker's job, done in-process: same database code, meshes from the main-thread registry. */
+function backendOn(db: AutosaveDb): AutosaveBackend & { writes: number[] } {
+  const writes: number[] = [];
+  return {
+    writes,
+    async save(s) { const r = await db.save(s, meshOf); writes.push(r.wroteMeshes); return r; },
+    async load() {
+      const r = await db.load();
+      if (!r) return undefined;
+      return { saved: r.saved, missing: r.saved.meshIds.filter((id) => !r.meshes.has(id)),
+        meshes: [...r.meshes].map(([meshId, m]) => ({ meshId, positions: m.positions, lods: [m.indices], bounds: { min: [0, 0, 0] as [number, number, number], max: [1, 1, 1] as [number, number, number] } })) };
+    },
+  };
+}
+
+beforeEach(() => { resetScene(); autosaveStore.setState({ status: 'starting' }, true); });
+
+describe('autosave database', () => {
+  it('writes each mesh once, drops meshes the build no longer uses, and loads it back', async () => {
+    const db = new AutosaveDb(new IDBFactory());
+    await run('debug.addTestBox', { at: [0, 0, 0] });
+    await run('debug.addTestBox', { at: [50, 0, 0] });
+    let { manifest, meshIds } = toManifest(st().build);
+    expect((await db.save({ manifest, meshIds, savedAt: 1 }, meshOf)).wroteMeshes).toBe(2);
+    expect((await db.save({ manifest, meshIds, savedAt: 2 }, meshOf)).wroteMeshes).toBe(0);
+    await run('instances.delete', { ids: [Object.keys(st().build.instances)[1]] }).catch(() => false);
+    const keepPart = Object.values(st().build.parts)[0];
+    ({ manifest, meshIds } = toManifest({ ...st().build, parts: { [keepPart.id]: keepPart }, instances: Object.fromEntries(Object.entries(st().build.instances).filter(([, i]) => i.partId === keepPart.id)) }));
+    await db.save({ manifest, meshIds, savedAt: 3 }, meshOf);
+    const r = (await db.load())!;
+    expect(r.saved.savedAt).toBe(3);
+    expect([...r.meshes.keys()]).toEqual([keepPart.meshId]);
+    expect(Array.from(r.meshes.get(keepPart.meshId)!.positions)).toEqual(Array.from(meshOf(keepPart.meshId)!.positions));
+    // a fresh connection (new page) sees the same
+    const again = await new AutosaveDb((db as unknown as { factory: IDBFactory }).factory).load();
+    expect(again?.meshes.size).toBe(1);
+  });
+});
+
+describe('autosave and restore', () => {
+  it('saves after a change and restores the build in a new session, without an undo entry', async () => {
+    const db = new AutosaveDb(new IDBFactory());
+    const backend = backendOn(db);
+    let stop = startAutosave({ backend, delayMs: 10, lock: false });
+    await until(() => autosaveStore.getState().status === 'saved');
+    await run('debug.addTestBox', { at: [0, 0, 0] });
+    const pid = Object.keys(st().build.parts)[0];
+    await run('parts.setQuantity', { partId: pid, quantity: 3 });
+    await run('build.rename', { name: 'Night shift' });
+    setMinWall(1.2);
+    placeSettings.setState({ spacing: 5 });
+    await until(() => autosaveStore.getState().status === 'saved' && backend.writes.length > 0);
+    await wait(30);
+    const saved = st().build;
+    stop();
+
+    // "reload": empty store, the main-thread registry keeps nothing the test needs
+    resetScene();
+    setMinWall(0.8); placeSettings.setState({ spacing: 3 });
+    autosaveStore.setState({ status: 'starting' }, true);
+    stop = startAutosave({ backend, delayMs: 10, lock: false });
+    await until(() => autosaveStore.getState().status === 'saved');
+    expect(st().build.name).toBe('Night shift');
+    expect(Object.keys(st().build.instances).sort()).toEqual(Object.keys(saved.instances).sort());
+    for (const [id, i] of Object.entries(saved.instances)) expect(Array.from(st().build.instances[id].transform)).toEqual(Array.from(i.transform));
+    expect(st().canUndo).toBe(false);
+    expect(issuesStore.getState().minWall).toBe(1.2);
+    expect(placeSettings.getState().spacing).toBe(5);
+    expect(st().result?.text).toMatch(/^Restored Night shift, saved /);
+    expect(st().result?.action?.label).toBe('Start new');
+
+    // Start new: an empty build, undoable, and autosaved too
+    st().result!.action!.run();
+    await until(() => Object.keys(st().build.parts).length === 0);
+    expect(st().canUndo).toBe(true);
+    undo();
+    expect(Object.keys(st().build.instances)).toHaveLength(3);
+    stop();
+  });
+
+  it('keeps the user\'s build when they start before the restore arrives', async () => {
+    const db = new AutosaveDb(new IDBFactory());
+    await run('debug.addTestBox', { at: [0, 0, 0] });
+    const { manifest, meshIds } = toManifest(st().build);
+    await db.save({ manifest, meshIds, savedAt: 1 }, meshOf);
+    resetScene();
+    const slow = backendOn(db);
+    const load = slow.load;
+    slow.load = async () => { await wait(30); return load(); };
+    const stop = startAutosave({ backend: slow, delayMs: 10, lock: false });
+    await run('debug.addTestBox', { at: [0, 0, 0] });
+    await run('build.rename', { name: 'Mine' });
+    await wait(60);
+    expect(st().build.name).toBe('Mine');
+    stop();
+  });
+});

@@ -41,10 +41,21 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
       e.preventDefault();
     };
     el.tabIndex = 0;
+    // Ring only when Tab brought focus here. :focus-visible also lights up after a click followed by any key
+    // (W, Ctrl+Z…), which framed the whole viewport in blue while working with the mouse.
+    let tabbed = false;
+    const onWinKey = (e: KeyboardEvent) => { if (e.key === 'Tab') tabbed = true; };
+    const onFocus = () => { if (tabbed) el.dataset.kbdFocus = ''; tabbed = false; };
+    const onBlur = () => { delete el.dataset.kbdFocus; };
+    const onDown = () => { delete el.dataset.kbdFocus; tabbed = false; };
+    window.addEventListener('keydown', onWinKey, true);
+    el.addEventListener('focus', onFocus);
+    el.addEventListener('blur', onBlur);
+    el.addEventListener('pointerdown', onDown);
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerleave', onLeave);
     el.addEventListener('keydown', onKey);
-    return () => { clearTimeout(timer); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointerleave', onLeave); el.removeEventListener('keydown', onKey); };
+    return () => { clearTimeout(timer); window.removeEventListener('keydown', onWinKey, true); el.removeEventListener('focus', onFocus); el.removeEventListener('blur', onBlur); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointerleave', onLeave); el.removeEventListener('keydown', onKey); };
   }, [vp, inter]);
 
   const ids = selection.filter((id) => build.instances[id]);

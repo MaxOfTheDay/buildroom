@@ -5,12 +5,13 @@
 import type { BuildMetric, Issue, TechnologyModule } from '../../core/model/types';
 import { instanceBounds, unionBox } from '../../core/model/bounds';
 import { effectiveVolume, outsideVolume } from '../../machines';
+import { linearDet } from '../../core/model/mat4';
 
 export const polymerPbf: TechnologyModule = {
   id: 'polymer-pbf',
   label: 'Polymer powder bed fusion',
   stages: ['machine', 'inspect', 'place', 'validate', 'export'],
-  placement: { mode: 'volume-3d', autoPlaceCommandId: 'build.autoNest', checkSpacing: true },
+  placement: { mode: 'volume-3d', autoPlaceCommandId: 'build.autoNest', checkSpacing: true, spacingReason: 'Parts this close can fuse.' },
   validators: [
     // every instance inside the build volume (needs a known volume)
     (build, machine, ctx) => {
@@ -33,7 +34,8 @@ export const polymerPbf: TechnologyModule = {
     const u = unionBox(boxes);
     const height = u ? Math.max(0, u.max[2]) : 0;
     const v = effectiveVolume(machine, build.machineOverrides.buildVolume);
-    const partVolume = Object.values(build.instances).reduce((s, i) => s + (build.parts[i.partId]?.analysis?.volume ?? 0), 0);
+    // a copy scaled on its own (Transform > Advanced) holds |det| times the part's volume
+    const partVolume = Object.values(build.instances).reduce((s, i) => s + Math.abs(linearDet(i.transform)) * (build.parts[i.partId]?.analysis?.volume ?? 0), 0);
     const metrics: BuildMetric[] = [
       { id: 'instances', label: 'Copies', value: boxes.length, unit: '', detail: true }, // the parts column counts parts
       { id: 'height', label: 'Build height', value: height, unit: 'mm', digits: 0 },

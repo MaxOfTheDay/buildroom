@@ -10,7 +10,7 @@
  * then the closest distance, always measured in world millimetres.
  */
 import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Ray, Triangle, Vector3 } from 'three';
-import { MeshBVH } from 'three-mesh-bvh';
+import { MeshBVH, type ExtendedTriangle } from 'three-mesh-bvh';
 import type { Mesh } from './mesh';
 import type { Vec3 } from '../core/model/types';
 
@@ -24,7 +24,7 @@ export interface PlacementPair {
 export interface PlacementReport { pairs: PlacementPair[]; checkedPairs: number; ms: number }
 
 /** One per mesh, in mesh coordinates. */
-interface Shared { mesh: Mesh; geom: BufferGeometry; other: BufferGeometry; bvh: MeshBVH }
+interface Shared { mesh: Mesh; geom: BufferGeometry; bvh: MeshBVH }
 /** One per copy: no geometry, only where it is. */
 interface Placed { key: string; shared: Shared; m: Matrix4; inv: Matrix4; minScale: number; min: Vec3; max: Vec3; probe: Vec3 }
 const shared = new Map<string, Shared>();   // by meshId
@@ -39,12 +39,7 @@ function sharedFor(meshId: string, mesh: Mesh): Shared {
   geom.setAttribute('position', new BufferAttribute(mesh.positions, 3));
   geom.setIndex(new BufferAttribute(mesh.indices, 1));
   const bvh = new MeshBVH(geom, { indirect: true });
-  // A second, BVH-free geometry over the same buffers is what other BVHs test against: building a
-  // BVH on a geometry changes how three-mesh-bvh 0.10 treats it as the "other" one.
-  const other = new BufferGeometry();
-  other.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-  other.setIndex(new BufferAttribute(mesh.indices, 1));
-  const s: Shared = { mesh, geom, other, bvh };
+  const s: Shared = { mesh, geom, bvh };
   shared.set(meshId, s);
   return s;
 }
@@ -126,7 +121,7 @@ export function checkPlacement(items: PlacementItem[], spacing: number, getMesh:
       // query with the BVH of the larger mesh, iterate the smaller one
       const [big, small] = a.b.shared.mesh.indices.length >= b.b.shared.mesh.indices.length ? [a, b] : [b, a];
       toBig.multiplyMatrices(big.b.inv, small.b.m); // small's mesh space → big's mesh space
-      if (big.b.shared.bvh.intersectsGeometry(small.b.shared.other, toBig) || inside(a.b, b.b.probe) || inside(b.b, a.b.probe)) {
+      if (surfacesIntersect(big.b, small.b, toBig) || inside(a.b, b.b.probe) || inside(b.b, a.b.probe)) {
         // overlap: point at the centre of the shared box
         const c: Vec3 = [0, 1, 2].map((r) => (Math.max(a.b.min[r], b.b.min[r]) + Math.min(a.b.max[r], b.b.max[r])) / 2) as Vec3;
         pairs.push({ a: a.item.id, b: b.item.id, kind: 'collision', distance: 0, point: c });
@@ -140,6 +135,26 @@ export function checkPlacement(items: PlacementItem[], spacing: number, getMesh:
   return { pairs, checkedPairs: checked, ms: performance.now() - t0 };
 }
 
+/**
+ * Do the two surfaces cross? Both BVHs are walked together (bvhcast), so only node pairs whose
+ * boxes overlap reach the triangle test. `intersectsGeometry` with a BVH-less geometry tested every
+ * triangle of one copy against the other's tree: 97% of a 112 s check on three 0.35M-triangle
+ * copies (profiled); this is the same test with the cost following the overlap region.
+ */
+function surfacesIntersect(big: Placed, small: Placed, smallToBig: Matrix4): boolean {
+  // three-mesh-bvh 0.10 accepts `intersectsTriangles` at runtime; its typings list only `intersectsRanges`
+  const callbacks: { intersectsTriangles: (t1: ExtendedTriangle, t2: ExtendedTriangle) => boolean } = { intersectsTriangles: (t1, t2) => t1.intersectsTriangle(t2) };
+  return big.shared.bvh.bvhcast(small.shared.bvh, smallToBig, callbacks as unknown as Parameters<MeshBVH['bvhcast']>[2]);
+}
+
+/** Distance between two boxes (0 when they touch or overlap). */
+function boxDistance(a: Box3, b: Box3): number {
+  const dx = Math.max(0, a.min.x - b.max.x, b.min.x - a.max.x);
+  const dy = Math.max(0, a.min.y - b.max.y, b.min.y - a.max.y);
+  const dz = Math.max(0, a.min.z - b.max.z, b.min.z - a.max.z);
+  return Math.sqrt(dx * dx + dy * dy + dz * dz);
+}
+
 /** Forget copies that are gone, and meshes no copy uses. */
 function prune(items: PlacementItem[]) {
   const live = new Set(items.map((i) => i.id)), meshes = new Set(items.map((i) => i.meshId));
@@ -148,38 +163,52 @@ function prune(items: PlacementItem[]) {
 }
 
 /**
- * Closest world distance between two copies, if below `limit`: every triangle of `small` near
- * `big`'s box is mapped into big's mesh space and tested against its BVH; candidate triangles are
- * mapped back to world space for the distance (own triangle-triangle distance; three-mesh-bvh
- * 0.10's closestPointToGeometry returned 0 for copies exactly 3 mm apart, measured).
+ * Closest world distance between two copies, if below `limit`. Two levels of pruning:
+ * 1. `small`'s BVH is walked top-down; a node is opened only if some triangle of `big` lies
+ *    within the current best distance of the node's box (exact box-triangle test in big's BVH,
+ *    box grown conservatively by best / small's smallest scale). Regions of `small` that are far
+ *    from big's surface (most of a nested neighbour) are dropped high in the tree.
+ * 2. For each surviving triangle of `small`, big's BVH yields the candidates within best, and our
+ *    own triangle-triangle distance measures them in world millimetres (three-mesh-bvh 0.10's
+ *    closestPointToGeometry returned 0 for copies exactly 3 mm apart, measured).
+ * Cost follows the area where the two surfaces come close, not the triangle count.
  */
 function closest(big: Placed, small: Placed, limit: number): { distance: number; point: Vec3 } | undefined {
-  const p = small.shared.mesh.positions, ix = small.shared.mesh.indices;
-  const bigBox = new Box3(new Vector3(...big.min), new Vector3(...big.max)).expandByScalar(limit);
   const tri = new Triangle(new Vector3(), new Vector3(), new Vector3());     // small, world
   const local = new Triangle(new Vector3(), new Vector3(), new Vector3());   // small, big's space
   const cand = new Triangle(new Vector3(), new Vector3(), new Vector3());    // big, world
-  const box = new Box3(), grown = new Box3();
+  const box = new Box3(), nodeBox = new Box3();
   const pa = new Vector3(), pb = new Vector3(), bestA = new Vector3(), bestB = new Vector3();
-  // a world length L is at least L / maxStretch in big's space; grow local boxes by best / minScale
-  const toLocal = 1 / Math.max(big.minScale, 1e-9);
+  const smallToBig = new Matrix4().multiplyMatrices(big.inv, small.m);
+  // a world length L is at least L / maxStretch in a mesh's space; grow local boxes by best / minScale
+  const bigScale = Math.max(big.minScale, 1e-9), toSmallLocal = 1 / Math.max(small.minScale, 1e-9);
   let best = limit;
-  for (let t = 0; t < ix.length && best > 0; t += 3) {
-    tri.a.fromArray(p, ix[t] * 3).applyMatrix4(small.m); tri.b.fromArray(p, ix[t + 1] * 3).applyMatrix4(small.m); tri.c.fromArray(p, ix[t + 2] * 3).applyMatrix4(small.m);
-    box.makeEmpty().expandByPoint(tri.a).expandByPoint(tri.b).expandByPoint(tri.c);
-    if (!box.intersectsBox(bigBox)) continue;
-    local.a.copy(tri.a).applyMatrix4(big.inv); local.b.copy(tri.b).applyMatrix4(big.inv); local.c.copy(tri.c).applyMatrix4(big.inv);
-    box.makeEmpty().expandByPoint(local.a).expandByPoint(local.b).expandByPoint(local.c);
-    big.shared.bvh.shapecast({
-      intersectsBounds: (b) => { grown.copy(box).expandByScalar(best * toLocal); return b.intersectsBox(grown); },
-      intersectsTriangle: (other) => {
-        cand.a.copy(other.a).applyMatrix4(big.m); cand.b.copy(other.b).applyMatrix4(big.m); cand.c.copy(other.c).applyMatrix4(big.m);
-        const d = triangleDistance(tri, cand, pa, pb);
-        if (d < best) { best = d; bestA.copy(pa); bestB.copy(pb); }
-        return best === 0;
-      },
-    });
-  }
+  small.shared.bvh.shapecast({
+    intersectsBounds: (b) => {
+      if (best === 0) return false;
+      nodeBox.copy(b).expandByScalar(best * toSmallLocal);
+      return big.shared.bvh.intersectsBox(nodeBox, smallToBig);
+    },
+    intersectsTriangle: (s) => {
+      tri.a.copy(s.a).applyMatrix4(small.m); tri.b.copy(s.b).applyMatrix4(small.m); tri.c.copy(s.c).applyMatrix4(small.m);
+      local.a.copy(s.a).applyMatrix4(smallToBig); local.b.copy(s.b).applyMatrix4(smallToBig); local.c.copy(s.c).applyMatrix4(smallToBig);
+      box.makeEmpty().expandByPoint(local.a).expandByPoint(local.b).expandByPoint(local.c);
+      big.shared.bvh.shapecast({
+        // closest nodes first, and a node only if it could hold something strictly closer than
+        // `best` (box-to-box distance, a lower bound): flat faces facing each other no longer pull
+        // in every neighbour within `best` sideways
+        boundsTraverseOrder: (o) => boxDistance(o, box),
+        intersectsBounds: (o, _leaf, score) => (score ?? boxDistance(o, box)) * bigScale < best,
+        intersectsTriangle: (other) => {
+          cand.a.copy(other.a).applyMatrix4(big.m); cand.b.copy(other.b).applyMatrix4(big.m); cand.c.copy(other.c).applyMatrix4(big.m);
+          const d = triangleDistance(tri, cand, pa, pb);
+          if (d < best) { best = d; bestA.copy(pa); bestB.copy(pb); }
+          return best === 0;
+        },
+      });
+      return best === 0;
+    },
+  });
   return best < limit ? { distance: best, point: [(bestA.x + bestB.x) / 2, (bestA.y + bestB.y) / 2, (bestA.z + bestB.z) / 2] } : undefined;
 }
 
@@ -219,56 +248,9 @@ function triangleDistance(t1: Triangle, t2: Triangle, a: Vector3, b: Vector3): n
   return best;
 }
 
-export interface CrossSections { step: number; areas: Float32Array } // mm per slice, mm² per slice (slice k at z = (k + 0.5) · step)
+// Cross-sections moved to cross-sections.ts (cached per mesh and orientation); re-exported for callers.
+export { crossSections, type CrossSections } from './cross-sections';
 
-/**
- * Part cross-section area per height for the whole build: for each slice plane, every triangle
- * that crosses it adds its segment's shoelace term (segments oriented by the outward normal),
- * which sums to the enclosed area of closed meshes. Vertices are moved to world space on the fly.
- */
-export function crossSections(items: PlacementItem[], step: number, getMesh: (meshId: string) => Mesh | undefined): CrossSections {
-  let top = 0;
-  const copies = items.flatMap((item) => { const m = getMesh(item.meshId); if (!m) return []; const b = place(item, m); top = Math.max(top, b.max[2]); return [{ m: item.matrix, mesh: m }]; });
-  const n = Math.max(1, Math.ceil(top / step));
-  const areas = new Float64Array(n);
-  const z = [0, 0, 0], x = [0, 0, 0], y = [0, 0, 0];
-  for (const { m, mesh } of copies) {
-    const p = mesh.positions, ix = mesh.indices;
-    for (let t = 0; t < ix.length; t += 3) {
-      for (let k = 0; k < 3; k++) {
-        const v = ix[t + k] * 3, px = p[v], py = p[v + 1], pz = p[v + 2];
-        x[k] = m[0] * px + m[4] * py + m[8] * pz + m[12];
-        y[k] = m[1] * px + m[5] * py + m[9] * pz + m[13];
-        z[k] = m[2] * px + m[6] * py + m[10] * pz + m[14];
-      }
-      const lo = Math.min(z[0], z[1], z[2]), hi = Math.max(z[0], z[1], z[2]);
-      if (hi <= 0 || hi - lo < 1e-9) continue;
-      // outward normal (xy part) decides the segment direction
-      const ux = x[1] - x[0], uy = y[1] - y[0], uz = z[1] - z[0], vx = x[2] - x[0], vy = y[2] - y[0], vz = z[2] - z[0];
-      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz;
-      const k0 = Math.max(0, Math.ceil(lo / step - 0.5)), k1 = Math.min(n - 1, Math.floor(hi / step - 0.5));
-      for (let k = k0; k <= k1; k++) {
-        const h = (k + 0.5) * step;
-        let m = 0; const sx = [0, 0], sy = [0, 0];
-        for (let e = 0; e < 3 && m < 2; e++) {
-          const a = e, c = (e + 1) % 3;
-          if ((z[a] - h) * (z[c] - h) < 0 || (z[a] === h && z[c] !== h)) {
-            const f = (h - z[a]) / (z[c] - z[a]);
-            sx[m] = x[a] + f * (x[c] - x[a]); sy[m] = y[a] + f * (y[c] - y[a]); m++;
-          }
-        }
-        if (m < 2) continue;
-        // tangent (-ny, nx) keeps the solid on the left: counter-clockwise outer boundary
-        const dx = sx[1] - sx[0], dy = sy[1] - sy[0];
-        const [px, py, qx, qy] = dx * -ny + dy * nx >= 0 ? [sx[0], sy[0], sx[1], sy[1]] : [sx[1], sy[1], sx[0], sy[0]];
-        areas[k] += (px * qy - qx * py) / 2;
-      }
-    }
-  }
-  return { step, areas: Float32Array.from(areas, (a) => Math.max(0, a)) };
-}
-
-/** Tests: forget cached BVHs. */
 export const clearPlacementCache = () => { shared.clear(); placed.clear(); };
 /** Tests: how many BVHs and placed copies are held. */
 export const placementCacheStats = () => ({ meshes: shared.size, copies: placed.size });

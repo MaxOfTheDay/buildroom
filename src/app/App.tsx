@@ -12,11 +12,16 @@ import { startMeshGc } from '../core/model/mesh-gc';
 import { ViewportHost } from './ViewportHost';
 import { TooltipProvider } from '../ui/components/tooltip';
 import { CommandPalette } from './CommandPalette';
+import { startAutosave, autosaveCurrent, autosaveStore } from './autosave';
 
-/** The build lives only in this tab until saving exists: ask before a reload or close throws it away. */
+/** ?bench (benchmark scenes) and ?noautosave run without restoring or saving the build. */
+const AUTOSAVE = !/[?&](bench|noautosave)\b/.test(location.search);
+if (!AUTOSAVE) autosaveStore.setState({ status: 'off' });
+
+/** Ask before a reload or close throws away changes autosave does not have yet (pending, failed, or another tab). */
 function warnBeforeLeaving() {
   const onLeave = (e: BeforeUnloadEvent) => {
-    if (Object.keys(scene.getState().build.instances).length === 0) return;
+    if (Object.keys(scene.getState().build.instances).length === 0 || autosaveCurrent()) return;
     e.preventDefault();
     e.returnValue = ''; // older browsers need it set to show the prompt
   };
@@ -30,6 +35,7 @@ export function App() {
   useEffect(startIssues, []);
   useEffect(() => startMeshGc(), []);
   useEffect(warnBeforeLeaving, []);
+  useEffect(() => (AUTOSAVE ? startAutosave() : undefined), []);
   return (
     <TooltipProvider>
     <div className="app">
