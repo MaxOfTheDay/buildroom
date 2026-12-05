@@ -9,7 +9,7 @@ export function PreviewBar() {
   return (
     <div className="preview-bar" role="status">
       <span>{p.message ?? (p.loading ? `Preparing ${p.label.toLowerCase()} preview…` : `Previewing ${p.label.toLowerCase()}. Green shows what is added.`)}</span>
-      <Button size="sm" disabled={p.loading} onClick={() => void applyPreview()}>Apply</Button>
+      <Button size="sm" variant="primary" disabled={p.loading} onClick={() => void applyPreview()}>Apply</Button>
       <Button size="sm" variant="outline" onClick={cancelPreview}>Cancel</Button>
     </div>
   );
