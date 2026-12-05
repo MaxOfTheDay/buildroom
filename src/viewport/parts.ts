@@ -4,7 +4,7 @@
  * instance goes to the level that fits its size on screen (coarser only while interacting with slow frames).
  */
 import * as THREE from 'three/webgpu';
-import { uniform, positionWorld, vec3, float, mix, step, max, fract, length, select, clamp } from 'three/tsl';
+import { uniform, positionWorld, vec3, float, mix, step, max, fract, length, select, clamp, screenCoordinate } from 'three/tsl';
 import { HEIGHT_RAMP } from './view-modes';
 import type { Id } from '../core/model/types';
 import { heatDraw } from './heatmap';
@@ -87,7 +87,18 @@ const HIGHLIGHT: string = VP.affected;
 export type PartLook = 'solid' | 'wireframe' | 'xray';
 const XRAY_OPACITY = 0.28;
 
-const CAP_MATERIAL = new THREE.MeshBasicMaterial({ color: VP.cap, side: THREE.BackSide });
+/**
+ * Section caps: the part's own shade (instance colour), a step darker, with a fine diagonal hatch in screen space,
+ * the drafting convention for "cut material". Unlit, so the cut reads as one flat face. No hue: a cut is not a state.
+ */
+function capMaterial() {
+  const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
+  const line = step(1 - CAP_HATCH.line, fract(screenCoordinate.x.add(screenCoordinate.y).div(CAP_HATCH.period)));
+  m.colorNode = vec3(mix(float(CAP_HATCH.fill), float(CAP_HATCH.ink), line));
+  return m;
+}
+const CAP_HATCH = { period: 9, line: 0.25, fill: VP.capFill, ink: VP.capInk };
+let CAP_MATERIAL: THREE.MeshBasicNodeMaterial | undefined;
 
 class PartDraw {
   readonly levels: THREE.InstancedMesh[] = [];
@@ -162,10 +173,11 @@ class PartDraw {
   setCaps(on: boolean) {
     if (on && !this.caps.length) {
       this.caps = this.levels.map((m) => {
-        const c = new THREE.InstancedMesh(m.geometry, CAP_MATERIAL, this.capacity);
+        const c = new THREE.InstancedMesh(m.geometry, CAP_MATERIAL ??= capMaterial(), this.capacity);
         c.instanceMatrix = m.instanceMatrix;
+        c.instanceColor = m.instanceColor; // the part's shade (or selection), darkened by the cap material
         c.frustumCulled = false;
-        c.raycast = () => {}; // picking sees the parts, not their insides
+        // pickable: where the section cuts a part, its cap is what you see and click (back faces only)
         this.root.add(c);
         return c;
       });
@@ -177,9 +189,11 @@ class PartDraw {
 
   update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false, look: PartLook = 'solid', caps = false): number {
     this.setLook(look);
-    this.setCaps(caps && this.levels.length > 0);
+    // caps only where the cut would otherwise look hollow: in Solid. Wireframe and X-ray show the inside anyway
+    // (caps there fill every part with its back faces), and the heatmap draws its own mesh.
+    this.setCaps(caps && look === 'solid' && !heatmap && this.levels.length > 0);
     if (heatmap) { const tris = this.updateHeat(); if (tris >= 0) return tris; }
-    if (this.heat) this.heat.visible = false;
+    if (this.heat) { this.heat.visible = false; this.heat.count = 0; }
     const nLevels = this.levels.length;
     const counts = new Array(nLevels).fill(0);
     const thresholds = interacting ? MOVE_PX : REST_PX;
@@ -227,6 +241,8 @@ class PartDraw {
   }
 
   isHeat(o: THREE.Object3D) { return o === this.heat; }
+  /** Detail level a level mesh or its section cap draws, or -1. */
+  levelOf(o: THREE.Object3D) { const l = this.levels.indexOf(o as THREE.InstancedMesh); return l >= 0 ? l : this.caps.indexOf(o as THREE.InstancedMesh); }
 
   /**
    * Thickness heatmap: full detail, drawn by vertex pulling (heatmap.ts), no LOD in this mode. Picking uses the
@@ -347,14 +363,29 @@ export class PartLayer {
     this.invalidate();
   }
 
-  /** Instance id for a hit on one of the level meshes. */
+  /** Instance id for a hit on a level mesh, its section cap or the heatmap. */
   idFor(mesh: THREE.Object3D, instanceId: number): Id | undefined {
     for (const d of this.draws.values()) {
       if (d.isHeat(mesh)) return d.instances.filter((i) => !i.hidden)[instanceId]?.id;
-      const l = d.levels.indexOf(mesh as THREE.InstancedMesh);
+      const l = d.levelOf(mesh);
       if (l >= 0) return d.ids[l][instanceId];
     }
     return undefined;
+  }
+
+  /**
+   * Copies under a ray, nearest first, each once. Only what is drawn counts: the surface as drawn (its current
+   * detail level, its section cap where a plane cuts it), never a hidden mesh (three raycasts invisible objects
+   * too, e.g. the heatmap after leaving that mode) and never a point the section cut away.
+   */
+  pick(ray: THREE.Raycaster): Id[] {
+    const out: Id[] = [];
+    for (const h of ray.intersectObjects(this.root.children, false)) {
+      if (h.instanceId === undefined || !h.object.visible || this.isClipped(h.point)) continue;
+      const id = this.idFor(h.object, h.instanceId);
+      if (id && !out.includes(id)) out.push(id);
+    }
+    return out;
   }
 
   update(camera: THREE.PerspectiveCamera, heightPx: number, interacting: boolean) {

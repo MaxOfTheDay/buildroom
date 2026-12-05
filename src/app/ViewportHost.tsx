@@ -116,7 +116,7 @@ export function ViewportHost() {
           <div>
             <b>Drop 3D or CAD files here<Hint label="Supported files">{FORMAT_LIST}</Hint></b>or start with a sample
             <div className="vp-empty-actions">
-              <Button size="sm" onClick={() => void loadSamples('starter')}>Load sample build</Button>
+              <Button size="sm" variant="primary" onClick={() => void loadSamples('starter')}>Load sample build</Button>
               <Button size="sm" variant="outline" onClick={() => void loadSamples('issues', 'inspect')}>Samples with issues</Button>
             </div>
           </div>

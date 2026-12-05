@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { cn } from '@/ui/cn';
+import { startDrag } from '@/ui/pointer-drag';
 
 export type CubeFace = 'top' | 'bottom' | 'front' | 'back' | 'left' | 'right';
 
@@ -10,8 +11,6 @@ const FACES: { face: CubeFace; label: string }[] = [
   { face: 'left', label: 'Left' }, { face: 'right', label: 'Right' },
 ];
 
-const DRAG_PX = 4;
-
 /**
  * Orientation cube for a 3D view. `rotation` is a CSS `matrix3d(...)` that turns the cube's own frame (x right,
  * y toward the back, z up, mirrored on y for CSS) into screen space, so the cube turns with the camera.
@@ -21,32 +20,23 @@ const DRAG_PX = 4;
 export function ViewCube({ rotation, onFace, onTurn, className }: {
   rotation: string; onFace(face: CubeFace): void; onTurn?(dx: number, dy: number): void; className?: string;
 }) {
-  const drag = React.useRef<{ x: number; y: number; moved: boolean; id: number }>(undefined);
-  const dragged = React.useRef(false);                 // the last press turned the camera: its click picks nothing
+  // a press is followed with startDrag: a drag turns the camera, a press that stays put picks the face it began on
   const down = (e: React.PointerEvent) => {
-    dragged.current = false;
-    if (e.button === 0 && onTurn) drag.current = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
+    if (e.button !== 0) return;
+    const face = (e.target as Element).closest<HTMLElement>('[data-face]')?.dataset.face as CubeFace | undefined;
+    let x = 0, y = 0;
+    startDrag(e, {
+      move: ({ dx, dy, dragged }) => { if (!dragged || !onTurn) return; onTurn(dx - x, dy - y); x = dx; y = dy; },
+      end: ({ dragged, cancelled, dismissed }) => { if (!dragged && !cancelled && !dismissed && face) onFace(face); },
+    });
   };
-  const move = (e: React.PointerEvent) => {
-    const d = drag.current;
-    if (!d || d.id !== e.pointerId) return;
-    const dx = e.clientX - d.x, dy = e.clientY - d.y;
-    if (!d.moved && Math.hypot(dx, dy) < DRAG_PX) return;
-    if (!d.moved) { d.moved = true; dragged.current = true; e.currentTarget.setPointerCapture(e.pointerId); }
-    d.x = e.clientX; d.y = e.clientY;
-    onTurn?.(dx, dy);
-  };
-  const up = (e: React.PointerEvent) => {
-    if (drag.current?.moved && e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    drag.current = undefined;
-  };
-  const click = (face: CubeFace) => () => { if (!dragged.current) onFace(face); };
+  // keyboard activation (Enter/Space gives a click with detail 0); pointer clicks are handled by the press above
+  const key = (face: CubeFace) => (e: React.MouseEvent) => { if (e.detail === 0) onFace(face); };
   return (
-    <fieldset aria-label="Views" className={cn('view-cube', className)}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <fieldset aria-label="Views" className={cn('view-cube', className)} onPointerDown={down}>
       <div className="view-cube-body" style={{ '--view-cube-rotation': rotation } as React.CSSProperties}>
         {FACES.map(({ face, label }) => (
-          <button key={face} type="button" className="view-cube-face" data-face={face} aria-label={`${label} view`} onClick={click(face)}>
+          <button key={face} type="button" className="view-cube-face" data-face={face} aria-label={`${label} view`} onClick={key(face)}>
             {label}
           </button>
         ))}

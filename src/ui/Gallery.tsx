@@ -52,14 +52,14 @@ export function Gallery() {
           ))}
         </Section>
 
-        <Section title="Button" note="Default 32 px; sm 28 px for dense rows. One primary button per panel.">
-          <Button>Primary</Button>
+        <Section title="Button" note="Default 32 px; sm 28 px for dense rows. Outline is the default; primary is opt-in, one in view.">
+          <Button variant="primary">Primary</Button>
           <Button variant="outline">Outline</Button>
           <Button variant="secondary">Secondary</Button>
           <Button variant="ghost">Ghost</Button>
           <Button variant="destructive">Delete</Button>
           <Button variant="outline" aria-pressed="true">Pressed</Button>
-          <Button disabled>Disabled</Button>
+          <Button variant="primary" disabled>Disabled</Button>
           <Button size="sm" variant="outline">Small</Button>
           <Tooltip>
             <TooltipTrigger asChild><Button size="icon" variant="outline" aria-label="Undo"><Undo2 /></Button></TooltipTrigger>
