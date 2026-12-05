@@ -28,6 +28,7 @@
   "include": [
     "src",
     "spikes",
+    "scripts",
     "test",
     "vite.config.ts"
   ]

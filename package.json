@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
+    "samples": "tsx scripts/make-samples.ts",
     "fixtures": "tsx spikes/geometry/make-fixtures.ts && tsx spikes/geometry/make-3mf-fixtures.ts",
     "spike:geometry": "tsx spikes/geometry/bench.ts",
     "spike:nesting": "tsx spikes/nesting/bench.ts",
