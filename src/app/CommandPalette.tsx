@@ -19,6 +19,7 @@ import { useTheme } from '../ui/theme';
 import { activeInteraction, activeViewport } from './ViewportHost';
 import { loadSamples } from './samples';
 import { openFiles } from './PartsColumn';
+import { saveBuild } from './project';
 import { formatShortcut, paletteFilter } from './palette-format';
 
 const paletteStore = createStore<{ open: boolean }>()(() => ({ open: false }));
@@ -128,6 +129,9 @@ export function CommandPalette() {
             ))}
           </CommandGroup>
         )}
+        <CommandGroup heading="Build file">
+          <CommandItem value="Save build" keywords={['save', 'download', 'project', 'file', 'keep']} onSelect={choose(saveBuild)}>Save build<CommandShortcut>{formatShortcut('Mod+S')}</CommandShortcut></CommandItem>
+        </CommandGroup>
         <CommandGroup heading="Add">
           <CommandItem value="Add parts" keywords={['import', 'open', 'file', 'stl', '3mf']} onSelect={choose(openFiles)}>Add parts…<CommandShortcut>{formatShortcut('Mod+O')}</CommandShortcut></CommandItem>
         </CommandGroup>
