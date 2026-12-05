@@ -9,7 +9,7 @@ import { effectiveVolume, outsideVolume } from '../../machines';
 export const polymerPbf: TechnologyModule = {
   id: 'polymer-pbf',
   label: 'Polymer powder bed fusion',
-  stages: ['machine', 'import', 'inspect', 'place', 'validate', 'export'],
+  stages: ['machine', 'inspect', 'place', 'validate', 'export'],
   placement: { mode: 'volume-3d', autoPlaceCommandId: 'build.autoNest', checkSpacing: true },
   validators: [
     // every instance inside the build volume (needs a known volume)

@@ -4,6 +4,7 @@ import { useScene, setStage, scene } from '../core/model/store';
 import { TopBar } from './TopBar';
 import { StageRail } from './StageRail';
 import { ContextPanel } from './ContextPanel';
+import { PartsColumn } from './PartsColumn';
 import { IssuesTray } from './IssuesTray';
 import { installShortcuts } from './shortcuts';
 import { startIssues } from '../core/issues/store';
@@ -35,6 +36,7 @@ export function App() {
       <TopBar />
       <div className="body">
         <StageRail stage={stage} onStage={setStage} />
+        <PartsColumn />
         <main className="center">
           <ViewportHost />
           <IssuesTray />

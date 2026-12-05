@@ -1,0 +1,136 @@
+import { useEffect, useState } from 'react';
+import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
+import { useScene, run, select, scene } from '../core/model/store';
+import { useIssues } from '../core/issues/store';
+import { isEditStage } from '../core/stages/stages';
+import { partLabel } from '../core/model/diff';
+import { loadSampleManifest, type SampleEntry, type SampleIcon } from '../io/samples';
+import { loadSamples } from './samples';
+import { addShortcut } from './shortcuts';
+import { Button } from '../ui/components/button';
+import { Kbd } from '../ui/components/kbd';
+import { NumberField } from '../ui/components/number-field';
+import { SeverityIcon } from '../ui/components/severity';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
+import { formatShortcut } from './palette-format';
+
+const KEY = 'buildroom.parts';
+const ICONS: Record<SampleIcon, LucideIcon> = { bauble: CircleDot, star: Star, tree: TreePine, snowflake: Snowflake, gingerbread: Cookie, bell: Bell, 'candy-cane': CandyCane, gift: Gift };
+
+/** Open the file dialog and add the chosen files as parts (Add, Ctrl+O, the palette). */
+export function openFiles() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.multiple = true;
+  input.accept = '.stl,.3mf';
+  input.onchange = () => { const files = [...(input.files ?? [])]; if (files.length) void run('parts.import', { files }); };
+  input.click();
+}
+
+/**
+ * The parts of the build, in every stage, between the rail and the viewport: status, name, copies and lock.
+ * Click selects the part's copies; the stepper shows on hover in edit stages. "Add" opens files or samples.
+ */
+export function PartsColumn() {
+  const [hidden, setHidden] = useState(() => localStorage.getItem(KEY) === 'hidden');
+  useEffect(() => { localStorage.setItem(KEY, hidden ? 'hidden' : 'shown'); }, [hidden]);
+  useEffect(() => addShortcut((e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'o') return false;
+    openFiles();
+    return true;
+  }), []);
+  const parts = useScene((s) => s.build.parts);
+  const instances = useScene((s) => s.build.instances);
+  const selection = useScene((s) => s.selection);
+  const editable = useScene((s) => isEditStage(s.stage));
+  const error = useScene((s) => s.error);
+  const issues = useIssues((s) => s.issues);
+  const list = Object.values(parts);
+
+  if (hidden) {
+    return (
+      <div className="parts-col collapsed">
+        <Tooltip>
+          <TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="Show parts" onClick={() => setHidden(false)}><PanelLeftOpen /></Button></TooltipTrigger>
+          <TooltipContent side="right">Show parts</TooltipContent>
+        </Tooltip>
+        {list.length > 0 && <span className="parts-col-count" aria-hidden="true">{list.length}</span>}
+      </div>
+    );
+  }
+
+  const worst = (pid: string) => {
+    const own = issues.filter((i) => i.partId === pid);
+    return own.some((i) => i.severity === 'error') ? 'error' : own.some((i) => i.severity === 'warning') ? 'warning' : undefined;
+  };
+  return (
+    <aside className="parts-col" aria-label="Parts">
+      <header>
+        <h2>Parts{list.length > 0 && <span className="muted"> {list.length}</span>}</h2>
+        <AddMenu />
+        <Button variant="ghost" size="icon-xs" aria-label="Hide parts" title="Hide parts" onClick={() => setHidden(true)}><PanelLeftClose /></Button>
+      </header>
+      {error && (
+        <div className="parts-col-error" role="alert">
+          <SeverityIcon severity="error" className="size-3.5" /><span>{error}</span>
+          <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={() => scene.setState({ error: undefined })}><X /></Button>
+        </div>
+      )}
+      {list.length === 0 ? <p className="empty">Drop STL or 3MF files on the plate.</p> : (
+        <ul className="parts-col-list">{list.map((p) => {
+          const own = Object.values(instances).filter((i) => i.partId === p.id);
+          const locked = own.filter((i) => i.locked).length;
+          const picked = own.length > 0 && own.every((i) => selection.includes(i.id));
+          const sev = worst(p.id);
+          return (
+            <li key={p.id} className={picked ? 'picked' : ''}>
+              <span className="sev">{sev && <SeverityIcon severity={sev} className="size-3.5" />}</span>
+              <button className="name" title={p.name} aria-pressed={picked} onClick={() => select(own.map((i) => i.id))}>{partLabel(p.name)}</button>
+              {locked > 0 && <span className="lk" title={`${locked} locked`} aria-label={`${locked} locked`}><Lock className="size-3" /></span>}
+              <span className="q">×{own.length}</span>
+              {editable && (
+                <span className="qty">
+                  <Button variant="ghost" size="icon-xs" aria-label={`Fewer ${p.name}`} disabled={own.length <= 1} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length - 1 })}>−</Button>
+                  <NumberField label={`Quantity of ${p.name}`} size="sm" className="w-12" value={own.length} digits={0} min={1} max={5000} onCommit={(v) => run('parts.setQuantity', { partId: p.id, quantity: Math.round(v) })} />
+                  <Button variant="ghost" size="icon-xs" aria-label={`More ${p.name}`} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length + 1 })}>+</Button>
+                </span>
+              )}
+            </li>
+          );
+        })}</ul>
+      )}
+      {import.meta.env.DEV && <div className="toolrow"><Button variant="outline" size="xs" onClick={() => run('debug.addTestBox')}>Add test box</Button></div>}
+    </aside>
+  );
+}
+
+/** "Add": files first, then the built-in samples, one click each. */
+function AddMenu() {
+  const [open, setOpen] = useState(false);
+  const [samples, setSamples] = useState<SampleEntry[]>();
+  useEffect(() => { if (open && !samples) loadSampleManifest().then((m) => setSamples(m.samples), () => setSamples([])); }, [open, samples]);
+  const pick = (f: () => void) => () => { setOpen(false); f(); };
+  const group = (g: SampleEntry['group']) => samples?.filter((s) => s.group === g) ?? [];
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button size="xs" className="ml-auto"><Plus />Add</Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" side="bottom" className="w-60 p-1.5">
+        <div className="menu" role="menu" aria-label="Add parts">
+          <button role="menuitem" onClick={pick(openFiles)}><FileUp />Files…<Kbd className="ml-auto">{formatShortcut('Mod+O')}</Kbd></button>
+          <div className="menu-sep" role="separator" />
+          <button role="menuitem" onClick={pick(() => void loadSamples('starter'))}><Gift />Sample build</button>
+          <button role="menuitem" onClick={pick(() => void loadSamples('issues', 'inspect'))}><Gift />Samples with problems</button>
+          {([['clean', 'Samples'], ['issues', 'Samples with a problem']] as const).map(([g, title]) => group(g).length > 0 && (
+            <div key={g} role="group" aria-label={title}>
+              <div className="menu-label">{title}</div>
+              {group(g).map((s) => { const I = ICONS[s.icon]; return <button key={s.id} role="menuitem" title={s.description} onClick={pick(() => void loadSamples([s.id]))}><I />{s.name}</button>; })}
+            </div>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

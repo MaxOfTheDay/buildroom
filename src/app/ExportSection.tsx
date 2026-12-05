@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { useScene, setStage, startJob } from '../core/model/store';
 import { meshes } from '../geometry/client';
 import { adaptersFor } from '../io/adapters';
+import { openFiles } from './PartsColumn';
 import type { OutputAdapter } from '../core/model/types';
 import { Button } from '../ui/components/button';
 import { Checkbox } from '../ui/components/checkbox';
@@ -59,7 +60,7 @@ export function ExportSection() {
       <h2>Files</h2>
       {!hasParts && (
         <IssueNote severity="info" title="Nothing to export yet"
-          action={<Button size="xs" variant="outline" onClick={() => setStage('import')}>Go to Import</Button>}>
+          action={<Button size="xs" variant="outline" onClick={openFiles}>Add parts</Button>}>
           Import parts and place them, then download the build here.
         </IssueNote>
       )}

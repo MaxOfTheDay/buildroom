@@ -15,9 +15,9 @@ export let lastImportReport: ImportReport[] = [];
 
 export const importParts: Command<ImportParams> = registerCommand({
   id: 'parts.import',
-  palette: 'panel',
-  label: 'Import parts',
-  stages: ['import'],
+  palette: 'hidden', // the palette offers "Add parts…", which opens the file dialog
+  label: 'Add parts',
+  stages: ['inspect', 'place'],
   announce: true,
   describe: (_p, before, after) => `Import ${count(Object.keys(after.parts).length - Object.keys(before.parts).length, 'part')}`,
   isAvailable: () => true,
