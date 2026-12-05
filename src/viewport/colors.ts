@@ -15,14 +15,19 @@ export const VP = {
   affected: '#ff1f3d',
   /** Geometry a preview adds or changes (repair). */
   added: '#34d399',
-  label: '#ffd166',
+  /** Label text (engraved at export): dark neutral, so it reads as a recess, not as a warning. */
+  label: '#3d434d',
   /** The machine's front edge on the plate. */
   front: '#8a95a8',
   axisX: '#e5534b',
   axisY: '#57ab5a',
   axisZ: '#539bf5',
-  /** Faces cut open by the section view: pale sand, so a cut wall reads as solid material, not as a state. */
-  cap: '#e6d3ad',
+  /**
+   * Faces cut open by the section view: the part's own shade times these factors (fill, and the hatch lines),
+   * so a cut reads as solid material of that part, not as a state. No hue.
+   */
+  capFill: 0.62,
+  capInk: 0.9,
 } as const;
 
 /**

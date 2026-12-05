@@ -74,3 +74,26 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 ## Lint
 
 `npm run lint` (also in CI) enforces the parts of these rules a machine can check: no raw colours outside `tokens.css` and `src/viewport/colors.ts`; font size, radius, shadow and z-index from tokens in CSS; no raw `<button>`, `<input>`, `<select>` or `title=` in `src/app`; no Tailwind arbitrary values (`text-[13px]`) in `src/app`; inline `style` only for positions, sizes and CSS variables. Our rules live in `scripts/lint/plugin.mjs` and `stylelint.config.mjs`. Problems that existed when the rules arrived are baselined (`scripts/lint/baseline.json`) and shown as a count; new code must pass.
+
+## Viewport visual rules
+
+What the 3D view draws follows one rule per meaning, so a look never has to be learned twice. Values live in `src/viewport/colors.ts` (mirrored by the `--vp-*` tokens for legends).
+
+1. **Parts are neutral.** Plain parts are greys that differ only in lightness. Anything with a hue means something.
+2. **One hue, one meaning.**
+
+   | Hue | Means | Where |
+   |---|---|---|
+   | Red (`error`, `affected`) | Error, or the triangles a problem affects | Issue tints and highlights, out-of-volume hatch, thin walls |
+   | Yellow (`warning`) | Warning | Issue tints |
+   | Blue (`selected`) | Selected | Selected copies, box select |
+   | Green (`added`) | Changed by a preview or the last command | Repair preview, result flash |
+   | Axis red/green/blue | X/Y/Z | Lines and small marks only: triad, gizmo, section plane outlines and knobs. Never a fill, so the Z blue can't read as selected |
+
+   Labels, cut faces and measurements carry no hue: they are geometry, not state (labels are dark neutral, they read as engraved).
+3. **Data ramps replace part colour, they don't mix with it.** Wall thickness and height colour the whole surface and come with a legend; the legend lists only colours on screen. Their low end avoids the selection blue's meaning where it can; red in a ramp means the same as red elsewhere (too thin).
+4. **Hatching means you are looking into material.** Fine neutral hatch (the part's own grey, darker) = a section cut face. Red hatch = material outside the build volume. Nothing else is hatched.
+5. **Overlays are lines, not sheets.** Planes, the build volume, box select and measure are thin lines (box select may have a faint fill while dragging). A filled translucent sheet over the build hides the parts and is not used.
+6. **Handles sit on something.** A handle lives on the geometry it moves (a section knob on the build-volume outline, the gizmo on the part), never floating in empty space. Its tag is neutral (`--vp-panel`) with the axis letter in the axis colour.
+7. **Draw styles change geometry, not meaning.** Solid, Wireframe and X-ray keep the same colours. Section caps show only in Solid (Wireframe and X-ray already show the inside). X-ray is one uniform opacity; no extra fills are layered under it.
+8. **Layering (back to front):** plate and grid → build volume lines → parts (with caps, out-of-volume hatch) → issue highlights and preview geometry (drawn on top) → plane outlines and handles → HTML overlays (tags, legend, status line).
