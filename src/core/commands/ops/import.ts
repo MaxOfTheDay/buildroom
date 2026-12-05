@@ -61,5 +61,10 @@ export const importParts: Command<ImportParams> = registerCommand({
       for (const i of newInstances) d.instances[i.id] = i;
     });
   },
-  selectAfter: (_ctx, _p, patches) => patches.filter((p) => p.path[0] === 'instances' && p.op === 'add').map((p) => String(p.path[1])),
+  // One new copy is selected so it can be moved straight away. A batch selects nothing: a selection left over
+  // from import would quietly narrow later actions (auto-nest, arrange) to those copies.
+  selectAfter: (_ctx, _p, patches) => {
+    const added = patches.filter((p) => p.path[0] === 'instances' && p.op === 'add').map((p) => String(p.path[1]));
+    return added.length === 1 ? added : [];
+  },
 });
