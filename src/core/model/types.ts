@@ -54,7 +54,8 @@ export interface Support {           // reserved for metal PBF / VPP
   kind: string;                      // defined by the technology module
 }
 
-export interface LabelPlacement { point: Vec3; normal: Vec3; height: number }
+/** Where an engraved label sits, in part coordinates: surface point, face normal, text height and engraving depth (mm). */
+export interface LabelPlacement { point: Vec3; normal: Vec3; height: number; depth: number }
 
 export interface AnalysisSummary {
   triangles: number;

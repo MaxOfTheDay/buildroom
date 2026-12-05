@@ -2,7 +2,7 @@
  * Preview before commit (CLAUDE.md §1.3): a command's preview() draws ghost results through
  * the preview host (the viewport registers itself); Apply runs the command, Cancel disposes.
  */
-import type { Id, PreviewHandle } from '../model/types';
+import type { Id, LabelPlacement, PreviewHandle } from '../model/types';
 import { scene, context, run } from '../model/store';
 import { getCommand } from './registry';
 
@@ -11,11 +11,13 @@ export interface PreviewHost {
   swapMeshes(byPart: Map<Id, MeshSwap>): () => void;
   /** Draw instances at other transforms (column-major) until the returned function is called. */
   moveInstances(transforms: Map<Id, ArrayLike<number>>): () => void;
+  /** Draw these labels instead of the copies' own (undefined = no label) until the returned function is called. */
+  showLabels(labels: Map<Id, { text: string; placement: LabelPlacement } | undefined>): () => void;
 }
 
 let host: PreviewHost | undefined;
 export const setPreviewHost = (h: PreviewHost | undefined) => { host = h; };
-export const previewHost = (): PreviewHost => host ?? { swapMeshes: () => () => {}, moveInstances: () => () => {} };
+export const previewHost = (): PreviewHost => host ?? { swapMeshes: () => () => {}, moveInstances: () => () => {}, showLabels: () => () => {} };
 
 /** A running preview reports what it shows (e.g. the nest's current best). */
 export function setPreviewMessage(message: string) {

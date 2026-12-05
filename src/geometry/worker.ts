@@ -24,6 +24,7 @@ import { bakeLinear, type AutoNestOptions, type AutoNestResult, type NestGroup }
 import type { NestWorkerApi } from '../nesting/nest-worker';
 import { build3mf, type Build3mfRequest } from '../io/adapters/threemf';
 import { cutMesh, type Axis } from './cut';
+import { engrave, findLabelPoint, labelMesh, type LabelFace, type LabelSpec } from './label';
 
 export interface AutoNestRequest {
   groups: { meshId: string; linear: number[]; instanceIds: string[]; volume: number }[];
@@ -212,9 +213,27 @@ const api = {
     const highlight = Uint32Array.from({ length: count }, (_, k) => first + k);
     return transfer({ pieces, preview: { part: pv.part, highlight } }, [highlight.buffer, ...pieces.flatMap((x) => derivedBuffers(x)), ...derivedBuffers(pv)]);
   },
+  /** Where a label goes on a face of a stored mesh (part coordinates). */
+  labelPoint(meshId: string, face: LabelFace) { const m = store.get(meshId); return m ? findLabelPoint(m, face) : undefined; },
+  /** Display mesh of a label (part coordinates), transferred. */
+  async labelMesh(spec: LabelSpec): Promise<Mesh | undefined> {
+    const m = await labelMesh(spec);
+    return m && transfer(m, [m.positions.buffer as ArrayBuffer, m.indices.buffer as ArrayBuffer]);
+  },
   /** Zipped 3MF build package of stored meshes (transferred). */
-  export3mf(req: Build3mfRequest): Uint8Array {
-    const bytes = build3mf(req, (id) => store.get(id));
+  async export3mf(req: Build3mfRequest): Promise<Uint8Array> {
+    const labelled = new Map<number, Mesh>();
+    const engraved = new Map<string, Mesh>(); // same part + same label → engrave once
+    for (const [k, item] of req.items.entries()) {
+      if (!item.label) continue;
+      const meshId = req.parts[item.part].meshId, mesh = store.get(meshId);
+      if (!mesh) continue;
+      const key = `${meshId}|${JSON.stringify(item.label)}`;
+      let m = engraved.get(key);
+      if (!m) { m = await engrave(mesh, item.label); engraved.set(key, m); }
+      labelled.set(k, m);
+    }
+    const bytes = build3mf(req, (id) => store.get(id), labelled);
     return transfer(bytes, [bytes.buffer as ArrayBuffer]);
   },
   /** Forget a mesh (history entry dropped). */

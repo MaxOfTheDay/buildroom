@@ -17,6 +17,7 @@ import { ValidateSection } from './ValidateSection';
 import { ExportSection } from './ExportSection';
 import { ScaleSection } from './ScaleSection';
 import { CutSection } from './CutSection';
+import { LabelSection } from './LabelSection';
 
 const EMPTY: Record<StageId, string> = {
   machine: 'Pick the machine you are preparing this build for.',
@@ -39,6 +40,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
         {stage === 'inspect' && <CutSection />}
         <TransformSection />
         {stage === 'place' && <ArrangeSection />}
+        {stage === 'place' && <LabelSection />}
         {stage === 'place' && <BuildSection />}
         {stage === 'validate' && <ValidateSection />}
         {stage === 'export' && <ExportSection />}

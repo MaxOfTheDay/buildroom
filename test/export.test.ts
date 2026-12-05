@@ -58,3 +58,20 @@ describe('job summary', () => {
   });
 });
 
+
+describe('3MF with labels', () => {
+  it('writes each labelled copy as its own object and drops unused shared objects', async () => {
+    const { boxMesh } = await import('../src/geometry/client');
+    const { engrave, findLabelPoint } = await import('../src/geometry/label');
+    const box = boxMesh(40, 20, 10);
+    const spec = { text: 'A1', ...findLabelPoint(box, '+z')!, height: 5, depth: 0.5 };
+    const T = (x: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1];
+    const req = { parts: [{ name: 'Box', meshId: 'b' }], items: [{ part: 0, transform: T(0), label: spec }, { part: 0, transform: T(50) }], metadata: {} };
+    const engraved = await engrave(box, spec);
+    const model = read3mf(build3mf(req, () => box, new Map([[0, engraved]])).buffer as ArrayBuffer);
+    expect(model.items).toHaveLength(2);
+    expect(model.objects.map((o) => o.name).sort()).toEqual(['Box', 'Box [A1]']);
+    const all = read3mf(build3mf({ ...req, items: [req.items[0]] }, () => box, new Map([[0, engraved]])).buffer as ArrayBuffer);
+    expect(all.objects.map((o) => o.name)).toEqual(['Box [A1]']);
+  });
+});
