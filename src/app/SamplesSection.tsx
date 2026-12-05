@@ -8,7 +8,8 @@ import { Checkbox } from '../ui/components/checkbox';
 const ICONS: Record<SampleIcon, LucideIcon> = { bauble: CircleDot, star: Star, tree: TreePine, snowflake: Snowflake, gingerbread: Cookie, bell: Bell, 'candy-cane': CandyCane, gift: Gift };
 
 /** Import stage: built-in sample parts, clean and with planted issues, added through the normal import. */
-export function SamplesSection() {
+export function SamplesSection({ compact = false }: { compact?: boolean }) {
+  const [expanded, setExpanded] = useState(false);
   const [samples, setSamples] = useState<SampleEntry[]>();
   const [failed, setFailed] = useState<string>();
   const [picked, setPicked] = useState<string[]>([]);
@@ -24,9 +25,21 @@ export function SamplesSection() {
   };
   const group = (g: SampleEntry['group']) => samples?.filter((s) => s.group === g) ?? [];
 
+  // once real parts are in, the list folds into one button (the palette still offers every sample)
+  if (compact && !expanded) {
+    return (
+      <section aria-label="Samples">
+        <div className="toolrow"><Button variant="ghost" size="sm" onClick={() => setExpanded(true)}><Gift />Add samples…</Button></div>
+      </section>
+    );
+  }
+
   return (
     <section>
-      <h2>Samples</h2>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2>Samples</h2>
+        {compact && <Button variant="ghost" size="xs" onClick={() => setExpanded(false)}>Hide</Button>}
+      </div>
       <p className="muted">No files at hand? Add some Christmas parts. The ones with issues show what Inspect finds and repairs.</p>
       {failed && <p className="muted">{failed}</p>}
       {samples && ([['clean', 'Clean'], ['issues', 'With issues']] as const).map(([g, title]) => (

@@ -1,10 +1,10 @@
 .app { height: 100%; display: flex; flex-direction: column; }
 
 /* top bar */
-.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.topbar { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
 .divider { width: 1px; height: 24px; background: var(--line); }
-.buildname { display: flex; flex-direction: column; }
+.buildname { display: flex; flex-direction: column; min-width: 0; }
 .buildname input { font: inherit; font-weight: 600; color: var(--ink); background: none; border: 1px solid transparent; border-radius: var(--radius); padding: 0 4px; margin-left: -5px; max-width: 240px; }
 .buildname input:hover { border-color: var(--line); }
 .buildname input:focus-visible { outline: none; border-color: var(--accent); background: var(--bg); }
@@ -15,7 +15,11 @@
 .menu button:hover, .menu button:focus-visible { background: var(--line-soft); outline: none; }
 .menu button svg { width: 16px; height: 16px; }
 .spacer { flex: 1; }
-.metrics { display: flex; gap: 16px; font-size: 12px; color: var(--muted); }
+.topbar > * { flex-shrink: 0; }
+.topbar > .metrics { flex-shrink: 1; min-width: 0; overflow: hidden; }
+.metrics span { white-space: nowrap; }
+.metrics { display: flex; gap: 16px; font-size: 12px; color: var(--muted); background: none; border: 1px solid transparent; border-radius: var(--radius); padding: 4px 6px; }
+.metrics:hover { border-color: var(--line); }
 .metrics b { color: var(--ink); }
 
 /* body */
@@ -87,6 +91,7 @@
 .partlist .sev { flex: none; width: 14px; display: inline-flex; }
 .field-row { display: grid; grid-template-columns: 1fr 110px; gap: 8px; align-items: center; font-size: 13px; }
 .field-row > label { color: var(--muted); }
+.field-row.auto { grid-template-columns: 1fr auto; }
 .samples h3 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: none; }
 .samples ul { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .samples li { display: flex; gap: 8px; align-items: flex-start; }

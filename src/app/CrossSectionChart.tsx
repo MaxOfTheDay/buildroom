@@ -60,12 +60,13 @@ function CrossSectionChart() {
 }
 
 /** Place panel: live build metrics and the cross-section profile. */
+/** Place panel: the detail behind the top bar numbers (which stay up there only). The top bar metrics open it. */
 export function BuildSection() {
-  const metrics = useBuildMetrics();
+  const metrics = useBuildMetrics().filter((m) => m.detail);
   if (!metrics.length) return null;
   return (
-    <section>
-      <h2>Build</h2>
+    <section id="build-section" tabIndex={-1} aria-label="Build detail">
+      <h2>Build detail</h2>
       <dl className="metric-list">
         {metrics.map((m) => <div key={m.id}><dt>{m.label}</dt><dd>{m.value.toLocaleString(undefined, { maximumFractionDigits: m.digits ?? 0 })}{m.unit && ` ${m.unit}`}</dd></div>)}
       </dl>

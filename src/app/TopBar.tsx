@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronDown, Ellipsis, Redo2, Undo2 } from 'lucide-react';
+import { Check, ChevronDown, Redo2, Settings, Undo2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Icon } from '../ui/icons';
 import { useScene, undo, redo, setStage, goToHistory, run } from '../core/model/store';
@@ -46,11 +46,11 @@ export function TopBar() {
       <MachineButton />
       <BuildMetrics />
       <div className="spacer" />
-      <Button variant="secondary" className="min-w-[220px] justify-between text-muted-foreground" onClick={openPalette} aria-keyshortcuts="Control+K Meta+K">Search commands<Kbd>{MOD}K</Kbd></Button>
+      <Button variant="secondary" className="min-w-[200px] justify-between text-muted-foreground" onClick={openPalette} aria-keyshortcuts="Control+K Meta+K">Search commands<Kbd>{MOD}K</Kbd></Button>
       <IconAction label="Undo" tip={lastDone ? `Undo ${lastDone}` : 'Nothing to undo'} keys={canUndo ? `${MOD}Z` : undefined} disabled={!canUndo} onClick={undo}><Undo2 /></IconAction>
       <IconAction label="Redo" tip={nextRedo ? `Redo ${nextRedo}` : 'Nothing to redo'} keys={canRedo ? `${MOD}Shift+Z` : undefined} disabled={!canRedo} onClick={redo}><Redo2 /></IconAction>
       <HistoryMenu />
-      <MoreMenu />
+      <SettingsMenu />
       {/* the build's end goal: primary once pre-flight is green, otherwise it carries what blocks release */}
       <Button variant={hasParts && release.ready ? 'default' : 'outline'} disabled={!hasParts} onClick={() => setStage('export')}
         aria-label={hasParts && !release.ready && release.errors ? `Export, ${release.errors} ${release.errors === 1 ? 'error blocks' : 'errors block'} release` : 'Export'}>
@@ -116,15 +116,15 @@ function BuildName() {
   );
 }
 
-/** Settings that are not part of the build: theme for now. Also offered in the palette. */
-function MoreMenu() {
+/** Settings that are not part of the build: theme for now (also in the palette). */
+function SettingsMenu() {
   const [theme, setTheme] = useTheme();
   return (
     <Popover>
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="More"><Ellipsis /></Button>
+            <Button variant="ghost" size="icon" aria-label="Settings"><Settings /></Button>
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent>Theme and other settings</TooltipContent>

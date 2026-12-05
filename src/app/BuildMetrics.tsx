@@ -1,4 +1,4 @@
-import { useScene } from '../core/model/store';
+import { useScene, setStage } from '../core/model/store';
 import { getTechnology } from '../tech';
 import { meshes } from '../geometry/client';
 import { useStats } from '../core/place/stats';
@@ -18,8 +18,18 @@ export function BuildMetrics() {
   const metrics = useBuildMetrics().filter((m) => !m.detail);
   if (!metrics.length) return null;
   return (
-    <div className="metrics" aria-label="Build metrics">
+    <button className="metrics" aria-label="Build metrics: open the build detail" title="Volume and cross-section per height" onClick={openBuildDetail}>
       {metrics.map((m) => <span key={m.id}>{m.label} <b>{m.value.toLocaleString(undefined, { maximumFractionDigits: m.digits ?? 0 })}{m.unit && ` ${m.unit}`}</b></span>)}
-    </div>
+    </button>
   );
+}
+
+/** Goes to Place and brings its Build detail section into view (after the panel has reset its scroll). */
+function openBuildDetail() {
+  setStage('place');
+  setTimeout(() => {
+    const el = document.getElementById('build-section');
+    el?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    el?.focus({ preventScroll: true });
+  }, 50);
 }
