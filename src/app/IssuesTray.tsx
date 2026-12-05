@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/components/collapsible';
 import { Button } from '../ui/components/button';
@@ -36,8 +36,18 @@ export function fix(i: Issue) {
 /** Rows drawn at once; a 200-copy build can raise hundreds of spacing warnings. */
 const MAX_ROWS = 100;
 
+const OPEN_KEY = 'buildroom.trayOpen';
+const storedOpen = () => { try { return localStorage.getItem(OPEN_KEY) !== '0'; } catch { return true; } };
+
+/**
+ * Issues tray. With nothing to report it is a one-line strip; it opens by itself when a new error appears
+ * and otherwise remembers whether the user left it open. Machine and Validate leave it out: Machine has no
+ * parts to check and Validate lists the same issues in its pre-flight.
+ */
 export function IssuesTray() {
-  const [open, setOpen] = useState(true);
+  const [open, setOpenState] = useState(storedOpen);
+  const setOpen = (o: boolean) => { setOpenState(o); try { localStorage.setItem(OPEN_KEY, o ? '1' : '0'); } catch { /* private mode */ } };
+  const stage = useScene((s) => s.stage);
   const [filter, setFilter] = useState<Filter>('all');
   const issues = useIssues((s) => s.issues);
   const counts = useIssues((s) => s.counts);
@@ -55,6 +65,23 @@ export function IssuesTray() {
   const copies = (pid?: string) => (pid ? copyCount.get(pid) ?? 0 : 0);
   const hasParts = Object.keys(build.parts).length > 0;
   const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
+  // a new error opens the tray, whatever the user chose before
+  const lastErrors = useRef(counts.error);
+  useEffect(() => { if (counts.error > lastErrors.current) setOpenState(true); lastErrors.current = counts.error; }, [counts.error]);
+
+  if (stage === 'machine' || stage === 'validate') return null;
+  if (issues.length === 0) {
+    return (
+      <section className="tray strip" aria-label="Issues">
+        <div className="tray-head">
+          <h2>Issues</h2>
+          <span className="text-xs text-muted-foreground" role="status">
+            {pending > 0 ? `Checking ${pending} part${pending === 1 ? '' : 's'}…` : !hasParts ? 'Parts are checked as soon as you import them.' : 'None. Every part is closed and consistently oriented.'}
+          </span>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen}>
@@ -78,7 +105,7 @@ export function IssuesTray() {
         </div>
         <CollapsibleContent>
           {shown.length === 0 ? (
-            <p>{!hasParts ? 'No parts yet. Import files and each one is checked for problems.' : issues.length > 0 ? `No ${filter === 'error' ? 'errors' : filter === 'warning' ? 'warnings' : 'notes'}. Choose All to see the rest.` : pending ? 'Checking meshes…' : 'No issues found. Every part is closed and consistently oriented.'}</p>
+            <p>{`No ${filter === 'error' ? 'errors' : filter === 'warning' ? 'warnings' : 'notes'}. Choose All to see the rest.`}</p>
           ) : (
             <div className="tray-list">
               <table>
