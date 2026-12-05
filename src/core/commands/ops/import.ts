@@ -20,6 +20,8 @@ export interface ImportParams {
   unitless?: 'mm' | 'in';
   /** Ignore placements stored in the files and put every copy in a free spot (adding to a build that already has parts). */
   placeFree?: boolean;
+  /** Name the build this, but only when it had no parts yet (adding a sample build to an empty build). */
+  buildName?: string;
 }
 export interface ImportReport { file: string; ok: boolean; message: string }
 /** Last import's per-file outcome, for the panel. */
@@ -33,7 +35,7 @@ export const importParts: Command<ImportParams> = registerCommand({
   announce: true,
   describe: (_p, before, after) => `Import ${count(Object.keys(after.parts).length - Object.keys(before.parts).length, 'part')}`,
   isAvailable: () => true,
-  async apply(ctx, { files, copies, unitless, placeFree }) {
+  async apply(ctx, { files, copies, unitless, placeFree, buildName }) {
     const report: ImportReport[] = [];
     const newParts: Part[] = [];
     const newInstances: Instance[] = [];
@@ -89,7 +91,9 @@ export const importParts: Command<ImportParams> = registerCommand({
     const centres = placeOnPlate(infos.map((b) => ({ x: b.bounds.max[0] - b.bounds.min[0], y: b.bounds.max[1] - b.bounds.min[1] })), area, existing);
     toPlace.forEach((inst, k) => { inst.transform = translation(centres[k]); });
 
+    const wasEmpty = Object.keys(ctx.build.parts).length === 0;
     return edit(ctx.build, (d) => {
+      if (buildName && wasEmpty) d.name = buildName;
       for (const p of newParts) d.parts[p.id] = p;
       for (const i of newInstances) d.instances[i.id] = i;
     });

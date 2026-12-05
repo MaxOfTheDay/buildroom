@@ -45,7 +45,7 @@ describe('sample library', () => {
   it('manifest matches the files on disk, within the size budget', () => {
     const files = readdirSync(dir).filter((f) => f !== 'manifest.json' && f !== 'thumbs').sort();
     expect(manifest.samples.map((s) => s.file).sort()).toEqual(files);
-    expect(readdirSync(`${dir}/thumbs`).sort()).toEqual(manifest.samples.map((s) => s.thumb.replace('thumbs/', '')).sort());
+    expect(readdirSync(`${dir}/thumbs`).sort()).toEqual([...manifest.samples.map((s) => s.thumb), manifest.build.thumb].map((t) => t.replace('thumbs/', '')).sort());
     for (const s of manifest.samples) {
       const size = readFileSync(`${dir}/${s.file}`).byteLength;
       expect(s.bytes).toBe(size);
@@ -60,9 +60,11 @@ describe('sample library', () => {
     const picked = manifest.build.parts.map((p) => by.get(p.id)!);
     expect(picked.every(Boolean)).toBe(true);
     const copies = manifest.build.parts.reduce((a, p) => a + p.copies, 0);
+    expect(manifest.build.copies).toBe(copies);
     expect(copies).toBeGreaterThanOrEqual(15);
     expect(copies).toBeLessThanOrEqual(30);
     const issues = picked.filter((s) => s.issue).map((s) => s.issue);
+    expect(manifest.build.issues).toBe(issues.length);
     expect(issues.length).toBeGreaterThanOrEqual(2);
     expect(issues.length).toBeLessThanOrEqual(4);
     // fixable in the app: repair, scale, or a warning to look at; never one that needs CAD or another machine

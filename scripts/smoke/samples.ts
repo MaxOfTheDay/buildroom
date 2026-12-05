@@ -4,7 +4,7 @@
  */
 import type { Page } from 'playwright-core';
 export default async function (page: Page) {
-  const st = () => page.evaluate(() => { const s = (window as any).__buildroom.scene.getState(); return { parts: Object.values(s.build.parts).map((p: any) => `${p.name} ×${p.quantity}`), copies: Object.keys(s.build.instances).length, history: s.historyLabels?.length }; });
+  const st = () => page.evaluate(() => { const s = (window as any).__buildroom.scene.getState(); return { name: s.build.name, parts: Object.values(s.build.parts).map((p: any) => `${p.name} ×${p.quantity}`), copies: Object.keys(s.build.instances).length, history: s.historyLabels?.length }; });
   const rows = () => page.evaluate(() => [...document.querySelectorAll('.tray-list tr')].map((tr) => tr.textContent));
   await page.getByRole('button', { name: 'Add sample build' }).click();
   await page.waitForFunction(() => Object.keys((window as any).__buildroom.scene.getState().build.instances).length > 0, null, { timeout: 30000 });

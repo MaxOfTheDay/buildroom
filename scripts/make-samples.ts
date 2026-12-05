@@ -113,15 +113,33 @@ const giant = scaled(tree, 8);
 stl('Giant tree.stl', giant);
 add({ id: 'giantTree', file: 'Giant tree.stl', name: 'Giant tree', format: 'STL', group: 'issues', issue: 'out-of-volume', description: '680 mm tall, taller than most machines. Scale it down or pick a bigger machine.' }, [giant]);
 
+// --- the sample build ---
+const buildParts = [
+  { id: 'tree', copies: 1 }, { id: 'starTopper', copies: 2 }, { id: 'hook', copies: 12 }, { id: 'candyCane', copies: 4 },
+  { id: 'crackedBauble', copies: 2 }, { id: 'bellInches', copies: 1 }, { id: 'fragileSnowflake', copies: 2 },
+];
+// thumbnail: one of each part (the bell at its intended size), side by side
+const buildMeshes: Record<string, Mesh> = { tree, starTopper: topper, hook, candyCane: cane, crackedBauble: cracked, bellInches: scaled(bellInches, 25.4), fragileSnowflake: fragile };
+// rows of about 150 mm, so the picture stays roughly square
+let x = 0, y = 0, rowDepth = 0;
+const row = buildParts.map(({ id }) => {
+  const m = buildMeshes[id], b = bounds(m), w = b.max[0] - b.min[0], d = b.max[1] - b.min[1];
+  if (x > 0 && x + w > 150) { x = 0; y -= rowDepth + 10; rowDepth = 0; }
+  const at: [number, number, number] = [x - b.min[0], y - b.max[1], -b.min[2]];
+  x += w + 10; rowDepth = Math.max(rowDepth, d);
+  return { mesh: m, offset: at };
+});
+writeFileSync(`${dir}/thumbs/build.png`, renderThumb(row, 240));
+
 const manifest: SampleManifest = {
   version: 2,
   samples: entries,
   build: {
     name: 'Christmas workshop',
-    parts: [
-      { id: 'tree', copies: 1 }, { id: 'starTopper', copies: 2 }, { id: 'hook', copies: 12 }, { id: 'candyCane', copies: 4 },
-      { id: 'crackedBauble', copies: 2 }, { id: 'bellInches', copies: 1 }, { id: 'fragileSnowflake', copies: 2 },
-    ],
+    parts: buildParts,
+    copies: buildParts.reduce((a, p) => a + p.copies, 0),
+    issues: buildParts.filter((p) => entries.find((e) => e.id === p.id)?.issue).length,
+    thumb: 'thumbs/build.png',
   },
 };
 writeFileSync(`${dir}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n');

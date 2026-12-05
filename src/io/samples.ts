@@ -24,7 +24,13 @@ export interface SampleManifest {
   version: 2;
   samples: SampleEntry[];
   /** The sample build: which samples, how many copies of each. */
-  build: { name: string; parts: { id: Id; copies: number }[] };
+  build: {
+    name: string;
+    parts: { id: Id; copies: number }[];
+    copies: number;                   // total, for labels ("24 copies, 3 issues to fix")
+    issues: number;                   // planted issues in the build, one per sample with an issue
+    thumb: string;                    // PNG, relative to samples/
+  };
 }
 
 export const sampleUrl = (path: string) => `${base()}${path.split('/').map(encodeURIComponent).join('/')}`;
