@@ -9,9 +9,10 @@
  * of one inside the other by ray parity, so a small part inside a hollow part's cavity is fine),
  * then the closest distance, always measured in world millimetres.
  */
-import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Ray, Triangle, Vector3 } from 'three';
-import { MeshBVH, type ExtendedTriangle } from 'three-mesh-bvh';
+import { Box3, BufferGeometry, DoubleSide, Matrix4, Ray, Triangle, Vector3 } from 'three';
+import type { MeshBVH, ExtendedTriangle } from 'three-mesh-bvh';
 import type { Mesh } from './mesh';
+import { bvhOf } from './bvh';
 import type { Vec3 } from '../core/model/types';
 
 export interface PlacementItem { id: string; meshId: string; matrix: number[] }
@@ -35,11 +36,8 @@ const TOLERANCE = 1e-3;
 function sharedFor(meshId: string, mesh: Mesh): Shared {
   const hit = shared.get(meshId);
   if (hit && hit.mesh === mesh) return hit;
-  const geom = new BufferGeometry();
-  geom.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-  geom.setIndex(new BufferAttribute(mesh.indices, 1));
-  const bvh = new MeshBVH(geom, { indirect: true });
-  const s: Shared = { mesh, geom, bvh };
+  const bvh = bvhOf(mesh); // the mesh's shared BVH (bvh.ts), also used by wall thickness and labels
+  const s: Shared = { mesh, geom: bvh.geometry, bvh };
   shared.set(meshId, s);
   return s;
 }
@@ -96,13 +94,18 @@ function inside(b: Placed, p: Vec3): boolean {
   return b.shared.bvh.raycast(new Ray(origin, dir), DoubleSide).length % 2 === 1;
 }
 
-export function checkPlacement(items: PlacementItem[], spacing: number, getMesh: (meshId: string) => Mesh | undefined, signal?: { aborted: boolean }): PlacementReport {
+/**
+ * The check as steps: yields after each copy is placed and after each pair is tested, so the async
+ * version can pause between steps (see checkPlacementAsync). The sync version runs it straight through.
+ */
+function* checkSteps(items: PlacementItem[], spacing: number, getMesh: (meshId: string) => Mesh | undefined, signal?: { aborted: boolean }): Generator<void, PlacementReport> {
   const t0 = performance.now();
   prune(items);
   const copies: { item: PlacementItem; b: Placed }[] = [];
   for (const item of items) {
     const mesh = getMesh(item.meshId);
     if (mesh) copies.push({ item, b: place(item, mesh) });
+    yield;
   }
   const order = copies.map((_, k) => k).sort((a, c) => copies[a].b.min[0] - copies[c].b.min[0]);
   const pairs: PlacementPair[] = [];
@@ -117,6 +120,8 @@ export function checkPlacement(items: PlacementItem[], spacing: number, getMesh:
       if (B.b.min[1] > A.b.max[1] + spacing || A.b.min[1] > B.b.max[1] + spacing) continue;
       if (B.b.min[2] > A.b.max[2] + spacing || A.b.min[2] > B.b.max[2] + spacing) continue;
       checked++;
+      yield;
+      if (signal?.aborted) break;
       const [a, b] = A.item.id < B.item.id ? [A, B] : [B, A];
       // query with the BVH of the larger mesh, iterate the smaller one
       const [big, small] = a.b.shared.mesh.indices.length >= b.b.shared.mesh.indices.length ? [a, b] : [b, a];
@@ -133,6 +138,37 @@ export function checkPlacement(items: PlacementItem[], spacing: number, getMesh:
     }
   }
   return { pairs, checkedPairs: checked, ms: performance.now() - t0 };
+}
+
+export function checkPlacement(items: PlacementItem[], spacing: number, getMesh: (meshId: string) => Mesh | undefined, signal?: { aborted: boolean }): PlacementReport {
+  const steps = checkSteps(items, spacing, getMesh, signal);
+  for (;;) { const r = steps.next(); if (r.done) return r.value; }
+}
+
+/** A zero-delay macrotask: lets the worker answer other calls (commands) between slices of a check. */
+export function nextTask(): Promise<void> {
+  if (typeof MessageChannel === 'undefined') return new Promise((r) => setTimeout(r, 0));
+  return new Promise((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); r(); }; ch.port2.postMessage(0); });
+}
+
+/**
+ * The same check in slices of about `sliceMs`, giving the thread back between them, so a command
+ * that arrives while a long check runs waits one slice, not the whole check (architecture review
+ * item 5). Stops early when `signal.aborted` (a newer check superseded it).
+ */
+export async function checkPlacementAsync(items: PlacementItem[], spacing: number, getMesh: (meshId: string) => Mesh | undefined, signal?: { aborted: boolean }, sliceMs = 12): Promise<PlacementReport> {
+  const steps = checkSteps(items, spacing, getMesh, signal);
+  let sliceStart = performance.now(), paused = 0;
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return { ...r.value, ms: r.value.ms - paused };
+    if (performance.now() - sliceStart > sliceMs) {
+      const t = performance.now();
+      await nextTask();
+      paused += performance.now() - t;
+      sliceStart = performance.now();
+    }
+  }
 }
 
 /**

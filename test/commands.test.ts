@@ -47,6 +47,19 @@ describe('command history', () => {
     expect(scene.getState().build.name).toBe('Untitled build');
   });
 
+  it('renames a part as one undo step and ignores empty names', async () => {
+    await run('debug.addTestBox');
+    const pid = Object.keys(scene.getState().build.parts)[0];
+    const before = scene.getState().build.parts[pid].name;
+    await run('parts.rename', { partId: pid, name: '  Bauble large ' });
+    expect(scene.getState().build.parts[pid].name).toBe('Bauble large');
+    await run('parts.rename', { partId: pid, name: ' ' });
+    expect(scene.getState().build.parts[pid].name).toBe('Bauble large');
+    expect(scene.getState().historyLabels.at(-1)?.label).toBe('Rename part to Bauble large');
+    undo();
+    expect(scene.getState().build.parts[pid].name).toBe(before);
+  });
+
   it('merges quick repeated quantity steps into one entry named after the change', async () => {
     await run('debug.addTestBox');
     const pid = Object.keys(scene.getState().build.parts)[0];

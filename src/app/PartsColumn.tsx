@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react';
+import { RenameField } from './RenameField';
+import { ActionMenu } from './PartMenu';
+import { startRename, useRename } from './drawer';
+import { useFileDragging } from './drop';
 import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
 import { useScene, run, select, scene } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
@@ -15,8 +19,19 @@ import { SeverityIcon } from '../ui/components/severity';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { formatShortcut } from './palette-format';
+import { ACCEPT } from '../io/formats';
 
 const KEY = 'buildroom.parts';
+const WIDTH_KEY = 'buildroom.partsWidth';
+const MIN_W = 168, MAX_W = 420, DEFAULT_W = 216;
+const loadWidth = () => { const w = Number(localStorage.getItem(WIDTH_KEY)); return w >= MIN_W && w <= MAX_W ? w : DEFAULT_W; };
+
+/** A long name keeps its start and its end ("Oddball Christ…Bauble"): the start shrinks, the last characters stay. */
+function MiddleName({ name }: { name: string }) {
+  if (name.length <= 14) return <span className="nm-start">{name}</span>;
+  const cut = Math.max(name.length - 7, 7);
+  return <><span className="nm-start">{name.slice(0, cut)}</span><span className="nm-end">{name.slice(cut)}</span></>;
+}
 const ICONS: Record<SampleIcon, LucideIcon> = { bauble: CircleDot, star: Star, tree: TreePine, snowflake: Snowflake, gingerbread: Cookie, bell: Bell, 'candy-cane': CandyCane, gift: Gift };
 
 /** Open the file dialog and add the chosen files as parts (Add, Ctrl+O, the palette); a saved build opens as the build. */
@@ -24,7 +39,7 @@ export function openFiles() {
   const input = document.createElement('input');
   input.type = 'file';
   input.multiple = true;
-  input.accept = '.stl,.3mf';
+  input.accept = ACCEPT;
   input.onchange = () => { const files = [...(input.files ?? [])]; if (files.length) void addFiles(files); };
   input.click();
 }
@@ -36,6 +51,11 @@ export function openFiles() {
 export function PartsColumn() {
   const [hidden, setHidden] = useState(() => localStorage.getItem(KEY) === 'hidden');
   useEffect(() => { localStorage.setItem(KEY, hidden ? 'hidden' : 'shown'); }, [hidden]);
+  const [width, setWidth] = useState(loadWidth);
+  useEffect(() => { localStorage.setItem(WIDTH_KEY, String(width)); }, [width]);
+  const dragging = useFileDragging();
+  const rename = useRename();
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
   useEffect(() => addShortcut((e) => {
     if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'o') return false;
     openFiles();
@@ -66,7 +86,8 @@ export function PartsColumn() {
     return own.some((i) => i.severity === 'error') ? 'error' : own.some((i) => i.severity === 'warning') ? 'warning' : undefined;
   };
   return (
-    <aside className="parts-col" aria-label="Parts">
+    <aside className={`parts-col${dragging ? ' dropping' : ''}`} aria-label="Parts" style={{ flexBasis: width }}>
+      <WidthHandle width={width} set={setWidth} />
       <header>
         <h2>Parts{list.length > 0 && <span className="muted"> {list.length}</span>}</h2>
         <AddMenu />
@@ -84,16 +105,32 @@ export function PartsColumn() {
           const locked = own.filter((i) => i.locked).length;
           const picked = own.length > 0 && own.every((i) => selection.includes(i.id));
           const sev = worst(p.id);
+          const label = partLabel(p.name);
+          const pick = (e: React.MouseEvent) => {
+            const ids = own.map((i) => i.id);
+            // Shift or Ctrl/Cmd adds this part's copies to the selection (or takes them out)
+            if (e.shiftKey || e.ctrlKey || e.metaKey) select(picked ? selection.filter((id) => !ids.includes(id)) : [...new Set([...selection, ...ids])]);
+            else select(ids);
+          };
           return (
-            <li key={p.id} className={picked ? 'picked' : ''}>
+            <li key={p.id} className={`${picked ? 'picked' : ''}${own.length > 1 ? ' multi' : ''}`}
+              onContextMenu={(e) => { e.preventDefault(); if (!picked) select(own.map((i) => i.id)); setMenuAt({ x: e.clientX, y: e.clientY }); }}>
               <span className="sev">{sev && <SeverityIcon severity={sev} className="size-3.5" />}</span>
-              <button className="name" title={p.name} aria-pressed={picked} onClick={() => select(own.map((i) => i.id))}>{partLabel(p.name)}</button>
+              {rename.partId === p.id && rename.where === 'list' ? <RenameField partId={p.id} className="flex-1" /> : (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button className="name" aria-pressed={picked} aria-label={label} onClick={pick} onDoubleClick={() => startRename(p.id, 'list')}
+                      onKeyDown={(e) => { if (e.key === 'F2') { e.preventDefault(); e.stopPropagation(); startRename(p.id, 'list'); } }}><MiddleName name={label} /></button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right">{label}<Kbd>F2</Kbd></TooltipContent>
+                </Tooltip>
+              )}
               {locked > 0 && <span className="lk" title={`${locked} locked`} aria-label={`${locked} locked`}><Lock className="size-3" /></span>}
-              <span className="q">×{own.length}</span>
-              {editable && (
+              {own.length > 1 && <span className="q" aria-label={`${own.length} copies`}>×{own.length}</span>}
+              {editable && rename.partId !== p.id && (
                 <span className="qty">
                   <Button variant="ghost" size="icon-xs" aria-label={`Fewer ${p.name}`} disabled={own.length <= 1} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length - 1 })}>−</Button>
-                  <NumberField label={`Quantity of ${p.name}`} size="sm" className="w-12" value={own.length} digits={0} min={1} max={5000} onCommit={(v) => run('parts.setQuantity', { partId: p.id, quantity: Math.round(v) })} />
+                  <NumberField label={`Quantity of ${p.name}`} size="sm" className="w-9" value={own.length} digits={0} min={1} max={5000} onCommit={(v) => run('parts.setQuantity', { partId: p.id, quantity: Math.round(v) })} />
                   <Button variant="ghost" size="icon-xs" aria-label={`More ${p.name}`} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length + 1 })}>+</Button>
                 </span>
               )}
@@ -101,8 +138,33 @@ export function PartsColumn() {
           );
         })}</ul>
       )}
+      {dragging && <div className="parts-col-drop" aria-hidden="true">Drop files to add parts</div>}
+      <ActionMenu at={menuAt} fixed onClose={() => setMenuAt(undefined)} />
       {import.meta.env.DEV && <div className="toolrow"><Button variant="outline" size="xs" onClick={() => run('debug.addTestBox')}>Add test box</Button></div>}
     </aside>
+  );
+}
+
+/** Drag the column's right edge to resize it (remembered); double-click resets, arrow keys step 16 px. */
+function WidthHandle({ width, set }: { width: number; set(w: number): void }) {
+  const clamp = (w: number) => Math.min(MAX_W, Math.max(MIN_W, Math.round(w)));
+  const onDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const x0 = e.clientX, w0 = width;
+    const move = (ev: PointerEvent) => set(clamp(w0 + ev.clientX - x0));
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+  return (
+    <div className="parts-col-handle" role="separator" aria-orientation="vertical" aria-label="Resize the parts list (double-click resets)" tabIndex={0}
+      aria-valuenow={width} aria-valuemin={MIN_W} aria-valuemax={MAX_W} title="Drag to resize · double-click to reset" onPointerDown={onDown} onDoubleClick={() => set(DEFAULT_W)}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowRight') set(clamp(width + 16));
+        else if (e.key === 'ArrowLeft') set(clamp(width - 16));
+        else return;
+        e.preventDefault();
+      }} />
   );
 }
 

@@ -7,6 +7,7 @@ import { effectiveVolume } from '../../../machines';
 import { instanceBounds, type Box } from '../../model/bounds';
 import { placeOnPlate } from '../../model/arrange';
 import { count } from '../../model/diff';
+import { importOptions } from '../../../io/import-settings';
 
 export interface ImportParams { files: File[] }
 export interface ImportReport { file: string; ok: boolean; message: string }
@@ -31,10 +32,10 @@ export const importParts: Command<ImportParams> = registerCommand({
       if (ctx.signal.aborted) return [];
       ctx.progress(done / files.length, `Reading ${file.name}`);
       try {
-        const r = await abortable(importFile(file), ctx.signal);
+        const r = await abortable(importFile(file, importOptions()), ctx.signal);
         if (!r) return [];
         for (const p of r.parts) {
-          const part: Part = { id: newId('part'), name: p.name, source: { fileName: r.fileName, format: r.format }, unitsDetected: r.units, meshId: p.meshId, quantity: Math.max(1, p.placements.length),
+          const part: Part = { id: newId('part'), name: p.name, source: { fileName: p.source?.fileName ?? r.fileName, format: p.source?.format ?? r.format }, unitsDetected: p.source?.units ?? r.units, meshId: p.meshId, quantity: Math.max(1, p.placements.length),
             analysis: p.analysis };
           newParts.push(part);
           if (p.placements.length) for (const m of p.placements) newInstances.push({ id: newId('inst'), partId: part.id, transform: new Float32Array(m), locked: false });

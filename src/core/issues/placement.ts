@@ -7,7 +7,7 @@ import { scene } from '../model/store';
 import { geometryWorker, ensureInWorker } from '../../geometry/client';
 import { getTechnology } from '../../tech';
 import { getCommand } from '../commands/registry';
-import { effectiveSpacing, placeSettings } from '../place/settings';
+import { effectiveSpacing } from '../place/settings';
 import type { PlacementPair } from '../../geometry/placement';
 import { statsStore } from '../place/stats';
 
@@ -48,7 +48,7 @@ export function startPlacementChecks(onResult: PlacementListener) {
       const part = build.parts[i.partId];
       return part ? [{ id: i.id, meshId: part.meshId, matrix: Array.from(i.transform) }] : [];
     });
-    const spacing = effectiveSpacing(machine).value;
+    const spacing = effectiveSpacing(machine, build.settings).value;
     try {
       if (!items.length) { statsStore.setState({ crossSection: undefined }); onResult([], false); return; }
       await ensureInWorker(new Set(items.map((i) => i.meshId)));
@@ -64,6 +64,5 @@ export function startPlacementChecks(onResult: PlacementListener) {
   };
   let prev: unknown, prevMachine: unknown;
   scene.subscribe((s) => { if (s.build === prev && s.machine === prevMachine) return; prev = s.build; prevMachine = s.machine; schedule(); });
-  placeSettings.subscribe(schedule);
   schedule();
 }
