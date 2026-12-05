@@ -46,9 +46,8 @@ export function ValidateSection() {
               {c.issues.length > 0 && (
                 <div className="mt-2 flex flex-col gap-2">
                   {c.issues.slice(0, MAX_NOTES).map((i) => (
-                    <IssueNote key={i.id} severity={i.severity} title={i.partId ? names[i.partId]?.name : undefined}
+                    <IssueNote key={i.id} severity={i.severity} title={i.partId ? names[i.partId]?.name : undefined} onShow={() => showIssue(i)}
                       action={<>
-                        <Button size="xs" variant="outline" onClick={() => showIssue(i)}>Show</Button>
                         {i.fixCommandId && getCommand(i.fixCommandId) && <Button size="xs" variant="outline" onClick={() => void fix(i)}>{getCommand(i.fixCommandId)!.label}</Button>}
                       </>}>{i.message}</IssueNote>
                   ))}
