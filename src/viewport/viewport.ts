@@ -14,6 +14,7 @@ import type { ViewportQuality } from '../core/settings';
 import { orbitButtons, leftOrbits } from './navigation';
 import type { Navigation } from '../core/settings';
 import { VP_SCENE, type VpScheme } from './colors';
+import { SelectionMarks } from './selection-marks';
 import { anchorLens, followResize, viewOffset, type Lens, type Rect } from './lens';
 
 export interface ViewportStats {
@@ -42,6 +43,8 @@ export class Viewport {
   readonly controls: OrbitControls;
   readonly parts: PartLayer;
   readonly overlay = new THREE.Group();   // gizmo, highlights: drawn on top of parts
+  /** Brackets on the selected copies and their footprint (bind.ts keeps them in step). */
+  readonly marks = new SelectionMarks();
   private volumeGroup = new THREE.Group();
   private hemi = new THREE.HemisphereLight();
   private key = new THREE.DirectionalLight();
@@ -95,6 +98,7 @@ export class Viewport {
     this.parts = new PartLayer(() => this.invalidate());
     this.scene.add(this.parts.root);
     this.scene.add(this.overlay);
+    this.scene.add(this.marks.root);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = false; // damping needs a continuous loop
@@ -125,6 +129,7 @@ export class Viewport {
     this.resizeObs.disconnect();
     this.controls.dispose();
     this.parts.dispose();
+    this.marks.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
@@ -203,6 +208,7 @@ export class Viewport {
     this.hemi.intensity = C.hemi;
     this.key.intensity = C.key;
     setPartScheme(this.scheme);
+    this.marks.setScheme(this.scheme);
   }
 
   /** The build volume as drawn (a stand-in while unknown). */

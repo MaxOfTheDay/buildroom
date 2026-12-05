@@ -63,6 +63,13 @@ export const VP_SCENE: Record<VpScheme, SceneColors> = {
 
 /**
  * How state reads on a part: the selection keeps the part's shading (the shade is pulled towards the selection
- * blue, not replaced by it), hover is a lighter step towards the same blue ("this is what a click selects").
+ * blue, not replaced by it) and is marked by brackets that hold in every colour mode; hover is a lighter step
+ * towards the same blue ("this is what a click selects").
  */
-export const VP_STATE = { selectedMix: 0.72, hoverMix: 0.28 } as const;
+export const VP_STATE = {
+  selectedMix: 0.55, hoverMix: 0.22,
+  /** Selection marks (selection-marks.ts): the part of a bracket hidden behind other geometry, the plate footprint. */
+  occludedOpacity: 0.35, footprintOpacity: 0.55,
+  /** Other copies of a multi-selection: their brackets this far from the selection colour towards the backdrop. */
+  secondaryDim: 0.4,
+} as const;

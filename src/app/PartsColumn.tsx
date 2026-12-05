@@ -19,6 +19,7 @@ import { Tooltip, TooltipContent, TooltipTrigger, TruncatedTooltip } from '../ui
 import { formatShortcut } from './palette-format';
 import { ACCEPT } from '../io/formats';
 import { PaneHandle, usePane, type PaneSpec } from './Pane';
+import { setHover, useHover } from '../core/model/hover';
 
 const PANE: PaneSpec = { id: 'parts', min: 200, max: 420, initial: 240, label: 'parts list' };
 /** The selected part under the list: its height (the list takes the rest and keeps at least four rows). */
@@ -62,6 +63,9 @@ export function PartsColumn() {
   const parts = useScene((s) => s.build.parts);
   const instances = useScene((s) => s.build.instances);
   const selection = useScene((s) => s.selection);
+  // the copy under the pointer in the viewport lights its part's row
+  const hoverInstance = useHover((h) => h.instance);
+  const hoveredPart = useScene((s) => (hoverInstance ? s.build.instances[hoverInstance]?.partId : undefined));
   const error = useScene((s) => s.error);
   const issues = useIssues((s) => s.issues);
   const list = Object.values(parts);
@@ -110,7 +114,8 @@ export function PartsColumn() {
             else select(ids);
           };
           return (
-            <li key={p.id} className={`${picked ? 'picked' : ''}${own.length > 1 ? ' multi' : ''}`}
+            <li key={p.id} className={`${picked ? 'picked' : ''}${own.length > 1 ? ' multi' : ''}${hoveredPart === p.id ? ' hovered' : ''}`}
+              onPointerEnter={() => setHover({ part: p.id })} onPointerLeave={() => setHover({})}
               onContextMenu={(e) => { e.preventDefault(); if (!picked) select(own.map((i) => i.id)); setMenuAt({ x: e.clientX, y: e.clientY }); }}>
               <span className="sev">{sev && <SeverityIcon severity={sev} className="size-3.5" />}</span>
               {rename.partId === p.id && rename.where === 'list' ? <RenameField partId={p.id} className="flex-1" /> : (
