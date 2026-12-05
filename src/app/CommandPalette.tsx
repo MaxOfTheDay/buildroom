@@ -14,16 +14,11 @@ import { getTechnology } from '../tech';
 import { issuesStore, setDraw, setColour, useIssues } from '../core/issues/store';
 import { DRAW_STYLES, COLOUR_SOURCES } from '../viewport/view-modes';
 import { useRelease } from './ValidateSection';
-import { openTool } from './drawer';
 import { MACHINES, machineName, volumeLabel } from '../machines';
 import { useTheme } from '../ui/theme';
-import { activeInteraction, activeViewport } from './ViewportHost';
-import { addSampleBuild } from './samples';
-import { openAddMenu } from './AddMenu';
-import { openFiles } from './PartsColumn';
 import { FORMATS } from '../io/formats';
-import { pickProject, saveBuild } from './project';
 import { formatShortcut, paletteFilter } from './palette-format';
+import { actionContext, actionsIn, actionState, allActions, runAction, useActionContext, type Action, type ActionContext } from './actions';
 
 const paletteStore = createStore<{ open: boolean }>()(() => ({ open: false }));
 export const openPalette = () => paletteStore.setState({ open: true });
@@ -62,9 +57,13 @@ export function CommandPalette() {
   const commands = useMemo(() => {
     if (!open) return [];
     const repairable = issuesStore.getState().issues.some((i) => i.fixCommandId === 'parts.repair');
-    return paletteCommands(undefined, scene.getState().stage).filter((c) => c.available && (c.id !== 'parts.repair' || repairable));
+    // a command an action wraps is listed as that action while the action applies (e.g. Remove for the selection)
+    const c = actionContext();
+    const shadowed = new Set(allActions().filter((a) => a.commandId && actionState(a.id, c).visible).map((a) => a.commandId!));
+    return paletteCommands(undefined, scene.getState().stage).filter((x) => x.available && !shadowed.has(x.id) && (x.id !== 'parts.repair' || repairable));
   }, [open]);
   const release = useRelease();
+  const ctx = useActionContext();
   const stages = getTechnology(technology)?.stages ?? STAGES.map((s) => s.id);
 
   const choose = (action: () => unknown) => () => { setOpen(false); void action(); };
@@ -95,17 +94,7 @@ export function CommandPalette() {
           <CommandGroup heading="Selection and tools">
             <CommandItem value="Select all" onSelect={choose(() => select(Object.keys(scene.getState().build.instances)))}>Select all<CommandShortcut>{formatShortcut('Mod+A')}</CommandShortcut></CommandItem>
             {hasSelection && <CommandItem value="Clear selection" onSelect={choose(() => select([]))}>Clear selection<CommandShortcut>Esc</CommandShortcut></CommandItem>}
-            <CommandItem value={hasSelection ? 'Frame selection' : 'Frame build'} keywords={['zoom', 'fit']} onSelect={choose(() => activeInteraction && activeViewport?.frameBox(activeInteraction.selectionBox()))}>
-              {hasSelection ? 'Frame selection' : 'Frame build'}<CommandShortcut>F</CommandShortcut>
-            </CommandItem>
-            {([['iso', 'Iso view', '0'], ['top', 'Top view', '7'], ['front', 'Front view', '1'], ['right', 'Right view', '3']] as const).map(([v, label, key]) => (
-              <CommandItem key={v} value={label} keywords={['camera', 'view']} onSelect={choose(() => activeViewport?.view(v, activeInteraction && scene.getState().selection.length ? activeInteraction.selectionBox() : undefined))}>
-                {label}<CommandShortcut>{key}</CommandShortcut>
-              </CommandItem>
-            ))}
-            <CommandItem value="Move tool" keywords={['translate', 'gizmo']} onSelect={choose(() => activeInteraction?.setMode('translate'))}>Move tool<CommandShortcut>W</CommandShortcut></CommandItem>
-            <CommandItem value="Rotate tool" keywords={['gizmo']} onSelect={choose(() => activeInteraction?.setMode('rotate'))}>Rotate tool<CommandShortcut>E</CommandShortcut></CommandItem>
-            {hasSelection && <CommandItem value="Scale part" keywords={['size', 'resize', 'units']} onSelect={choose(() => openTool('scale'))}>Scale part<CommandShortcut>R</CommandShortcut></CommandItem>}
+            {(['view', 'mode', 'tool', 'part'] as const).flatMap((g) => actionsIn(g)).map((a) => <ActionItem key={a.id} action={a} c={ctx} choose={choose} />)}
           </CommandGroup>
         )}
         <CommandGroup heading="Go to stage">
@@ -136,21 +125,27 @@ export function CommandPalette() {
           </CommandGroup>
         )}
         <CommandGroup heading="Build file">
-          <CommandItem value="Save build" keywords={['save', 'download', 'project', 'file', 'keep']} onSelect={choose(saveBuild)}>Save build<CommandShortcut>{formatShortcut('Mod+S')}</CommandShortcut></CommandItem>
-          <CommandItem value="Save build as" keywords={['save', 'copy', 'project', 'file']} onSelect={choose(() => saveBuild({ as: true }))}>Save build as…</CommandItem>
-          <CommandItem value="Open build" keywords={['open', 'load', 'project', 'file', 'saved']} onSelect={choose(pickProject)}>Open build…</CommandItem>
+          {actionsIn('file').filter((a) => a.id !== 'build.export').map((a) => <ActionItem key={a.id} action={a} c={ctx} choose={choose} />)}
         </CommandGroup>
         <CommandGroup heading="Add">
-          <CommandItem value="Add parts" keywords={['import', 'open', 'file', ...FORMATS.flatMap((f) => [f.label.toLowerCase(), ...f.extensions]), 'zip']} onSelect={choose(openFiles)}>Add parts…<CommandShortcut>{formatShortcut('Mod+O')}</CommandShortcut></CommandItem>
-        </CommandGroup>
-        <CommandGroup heading="Samples">
-          <CommandItem value="Add sample build" keywords={['example', 'demo', 'christmas', 'start']} onSelect={choose(() => addSampleBuild())}>Add sample build</CommandItem>
-          <CommandItem value="Browse sample parts…" keywords={['example', 'demo', 'broken', 'issues', 'gallery']} onSelect={choose(() => openAddMenu('samples'))}>Browse sample parts…</CommandItem>
+          {actionsIn('add').map((a) => <ActionItem key={a.id} action={a} c={ctx} choose={choose}
+            keywords={a.id === 'files.add' ? FORMATS.flatMap((f) => [f.label.toLowerCase(), ...f.extensions]) : undefined} />)}
         </CommandGroup>
         <CommandGroup heading="Settings">
           <CommandItem value={`Switch to ${other} theme`} keywords={['theme', 'dark', 'light']} onSelect={choose(() => setTheme(other))}>Switch to {other} theme</CommandItem>
         </CommandGroup>
       </CommandList>
     </CommandDialog>
+  );
+}
+
+/** A registry action in the palette: listed only when it applies now, with its key. */
+function ActionItem({ action, c, choose, keywords = [] }: { action: Action; c: ActionContext; choose(f: () => unknown): () => void; keywords?: string[] }) {
+  const st = actionState(action.id, c);
+  if (!st.ok) return null;
+  return (
+    <CommandItem value={st.label} keywords={[...(action.keywords ?? []), ...keywords, action.id]} onSelect={choose(() => runAction(action.id, c))}>
+      {st.label}{action.keys && <CommandShortcut>{formatShortcut(action.keys)}</CommandShortcut>}
+    </CommandItem>
   );
 }

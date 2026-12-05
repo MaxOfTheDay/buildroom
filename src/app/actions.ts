@@ -1,0 +1,234 @@
+/**
+ * The action registry (CLAUDE.md §8a rule 2): one entry per thing a user can do from a toolbar, menu, key or
+ * the palette. The part strip, the part card, the right-click menu, the palette, the keyboard and tooltips all
+ * render from here, so they cannot disagree on a label, a key, when it applies or what it does.
+ *
+ * - `visible`: offered here at all (stage, selection). Hidden actions are left out, not greyed.
+ * - `disabled`: offered but cannot run now; the string says why (tooltip, palette).
+ * - `run`: does it. Actions with parameters open their tool (preview before commit), never apply defaults.
+ * - `commandId`: the scene command it wraps, so the palette does not list it twice.
+ */
+import * as React from 'react';
+import { ArrowDownToLine, Copy, FilePlus, FileUp, FolderOpen, Gift, LayoutGrid, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, type LucideIcon } from 'lucide-react';
+import { run, scene, select, setStage } from '../core/model/store';
+import { useScene } from '../core/model/store';
+import { issuesStore, useIssues } from '../core/issues/store';
+import { isEditStage } from '../core/stages/stages';
+import { startPreview } from '../core/commands/preview';
+import type { Build, Id, StageId } from '../core/model/types';
+import type { CameraView } from '../viewport/viewport';
+import { Icon, type IconName } from '../ui/icons';
+import { closeTool, drawerStore, openTool, setEditMode, startRename, useDrawerRequest, type Tool } from './drawer';
+import type { GizmoMode } from '../viewport/interaction';
+import { activeInteraction, activeViewport } from './ViewportHost';
+import { pickProject, saveBuild } from './project';
+import { addSampleBuild } from './samples';
+import { openAddMenu } from './AddMenu';
+import { openFiles } from './PartsColumn';
+
+/** What every action reads to decide whether it applies. Built from the stores in one place. */
+export interface ActionContext {
+  build: Readonly<Build>;
+  stage: StageId;
+  editing: boolean;
+  /** selected copies that exist */
+  ids: Id[];
+  /** their parts */
+  partIds: Id[];
+  tool?: Tool;
+  mode: GizmoMode;
+  repairable: boolean;
+  allLocked: boolean;
+  hasParts: boolean;
+}
+
+export type ActionGroup = 'mode' | 'tool' | 'part' | 'view' | 'file' | 'add';
+
+export interface Action {
+  id: string;
+  group: ActionGroup;
+  label: string | ((c: ActionContext) => string);
+  icon: LucideIcon | IconName | ((c: ActionContext) => LucideIcon);
+  /** 'V', 'Mod+D', 'Delete', 'F2' … one key or chord, shown in tooltips, menus and the palette and bound globally. */
+  keys?: string;
+  /** extra words the palette matches */
+  keywords?: string[];
+  commandId?: string;
+  visible?(c: ActionContext): boolean;
+  disabled?(c: ActionContext): string | undefined;
+  pressed?(c: ActionContext): boolean;
+  run(c: ActionContext): unknown;
+  /** first-run guide: where it is introduced and one line on what it is for */
+  explore?: { group: StageId; hint: string };
+}
+
+// ---------------------------------------------------------------- context
+
+const PART_TOOL_STAGES: StageId[] = ['inspect', 'place'];
+
+export function actionContext(): ActionContext {
+  const s = scene.getState();
+  const ids = s.selection.filter((id) => s.build.instances[id]);
+  const partIds = [...new Set(ids.map((id) => s.build.instances[id].partId))];
+  const parts = new Set(partIds);
+  const d = drawerStore.getState();
+  return {
+    build: s.build,
+    stage: s.stage,
+    editing: isEditStage(s.stage),
+    ids,
+    partIds,
+    tool: d.tool,
+    mode: d.mode,
+    repairable: issuesStore.getState().issues.some((i) => i.fixCommandId === 'parts.repair' && !!i.partId && parts.has(i.partId)),
+    allLocked: ids.length > 0 && ids.every((id) => s.build.instances[id].locked),
+    hasParts: Object.keys(s.build.instances).length > 0,
+  };
+}
+
+/** The context, re-rendered when the build, selection, stage, tool, mode or issues change. */
+export function useActionContext(): ActionContext {
+  useScene((s) => s.build);
+  useScene((s) => s.selection);
+  useScene((s) => s.stage);
+  useDrawerRequest();
+  useIssues((s) => s.issues);
+  return actionContext();
+}
+
+// ---------------------------------------------------------------- entries
+
+const needsSelection = (c: ActionContext) => c.ids.length > 0;
+const editsSelection = (c: ActionContext) => c.editing && c.ids.length > 0;
+const frameSelection = () => { if (activeInteraction) activeViewport?.frameBox(activeInteraction.selectionBox()); };
+const goView = (v: CameraView) => () => {
+  const i = activeInteraction;
+  activeViewport?.view(v, i && scene.getState().selection.length ? i.selectionBox() : undefined);
+};
+const toggleTool = (t: Tool) => (c: ActionContext) => (c.tool === t ? closeTool() : openTool(t));
+
+const ACTIONS: Action[] = [
+  // modes: what a drag does
+  { id: 'mode.select', group: 'mode', label: 'Select', icon: MousePointer2, keys: 'V', keywords: ['pointer'], pressed: (c) => c.mode === 'select', run: () => setEditMode('select') },
+  { id: 'mode.move', group: 'mode', label: 'Move', icon: Move, keys: 'W', keywords: ['translate', 'gizmo'], pressed: (c) => c.mode === 'translate', run: () => setEditMode('translate') },
+  { id: 'mode.rotate', group: 'mode', label: 'Rotate', icon: Rotate3d, keys: 'E', keywords: ['turn', 'gizmo'], pressed: (c) => c.mode === 'rotate', run: () => setEditMode('rotate') },
+
+  // part tools: open in the panel with a live preview
+  { id: 'tool.scale', group: 'tool', label: 'Scale part', icon: Scaling, keys: 'R', keywords: ['size', 'resize', 'units', 'inches'],
+    visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'scale', run: toggleTool('scale') },
+  { id: 'tool.cut', group: 'tool', label: 'Cut', icon: Scissors, keys: 'C', keywords: ['split', 'plane'],
+    visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'cut', run: toggleTool('cut') },
+  { id: 'tool.label', group: 'tool', label: 'Label', icon: Tag, keys: 'T', keywords: ['text', 'engrave', 'serial'],
+    visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'label', run: toggleTool('label') },
+
+  // instant actions on the selection (undo, no preview), except Repair, which previews
+  { id: 'part.repair', group: 'part', label: 'Repair…', icon: Wrench, commandId: 'parts.repair', keywords: ['fix', 'holes', 'flipped'],
+    visible: (c) => editsSelection(c) && c.repairable, run: (c) => void startPreview('parts.repair', { partIds: c.partIds }) },
+  { id: 'part.rename', group: 'part', label: 'Rename', icon: Pencil, keys: 'F2', commandId: 'parts.rename',
+    visible: (c) => c.partIds.length === 1, run: (c) => startRename(c.partIds[0]) },
+  { id: 'part.duplicate', group: 'part', label: 'Duplicate', icon: Copy, keys: 'Mod+D', commandId: 'instances.duplicate', keywords: ['copy'],
+    visible: editsSelection, run: () => void run('instances.duplicate') },
+  { id: 'part.dropToPlate', group: 'part', label: 'Drop to plate', icon: ArrowDownToLine, commandId: 'instances.dropToFloor', keywords: ['floor', 'down'],
+    visible: editsSelection, run: () => void run('instances.dropToFloor') },
+  { id: 'part.lock', group: 'part', label: (c) => (c.allLocked ? 'Unlock' : 'Lock'), icon: (c: ActionContext) => (c.allLocked ? Lock : LockOpen), keys: 'L', commandId: 'instances.setLocked', keywords: ['pin', 'fix in place'],
+    visible: editsSelection, pressed: (c) => c.allLocked, run: (c) => void run('instances.setLocked', { ids: c.ids, locked: !c.allLocked }) },
+  { id: 'part.remove', group: 'part', label: 'Remove', icon: Trash2, keys: 'Delete', commandId: 'instances.delete', keywords: ['delete'],
+    visible: editsSelection, run: () => void run('instances.delete') },
+
+  // looking
+  { id: 'view.frame', group: 'view', label: (c) => (c.ids.length ? 'Frame selection' : 'Frame all'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
+    visible: (c) => c.hasParts, run: frameSelection },
+  { id: 'view.iso', group: 'view', label: 'Iso view', icon: 'viewIso', keys: '0', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('iso') },
+  { id: 'view.top', group: 'view', label: 'Top view', icon: 'viewTop', keys: '7', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('top') },
+  { id: 'view.front', group: 'view', label: 'Front view', icon: 'viewFront', keys: '1', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('front') },
+  { id: 'view.right', group: 'view', label: 'Right view', icon: 'viewRight', keys: '3', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('right') },
+
+  // the build file
+  { id: 'files.add', group: 'add', label: 'Import files…', icon: FileUp, keys: 'Mod+O', keywords: ['add', 'open', 'import', 'stl', '3mf', 'step', 'zip'], run: () => openFiles(),
+    explore: { group: 'inspect', hint: 'Add your own parts' } },
+  { id: 'samples.addBuild', group: 'add', label: 'Add sample build', icon: Gift, keywords: ['example', 'demo', 'christmas', 'start'], run: () => void addSampleBuild(),
+    explore: { group: 'inspect', hint: 'Try the whole flow on ready parts' } },
+  { id: 'samples.browse', group: 'add', label: 'Browse sample parts…', icon: LayoutGrid, keywords: ['example', 'gallery', 'broken', 'repair', 'issues'], run: () => openAddMenu('samples') },
+  { id: 'build.new', group: 'file', label: 'New build', icon: FilePlus, commandId: 'build.new', disabled: (c) => (Object.keys(c.build.parts).length ? undefined : 'the build is already empty'), run: () => void run('build.new') },
+  { id: 'build.open', group: 'file', label: 'Open build…', icon: FolderOpen, keywords: ['load', 'project'], run: () => void pickProject() },
+  { id: 'build.save', group: 'file', label: 'Save', icon: Save, keys: 'Mod+S', keywords: ['project', 'download', 'keep'], run: () => void saveBuild() },
+  { id: 'build.saveAs', group: 'file', label: 'Save as…', icon: SaveAll, keywords: ['copy', 'project'], run: () => void saveBuild({ as: true }) },
+  { id: 'build.export', group: 'file', label: 'Export build', icon: 'export', keywords: ['download', '3mf', 'job summary'], visible: (c) => c.hasParts, run: () => setStage('export') },
+];
+
+const BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
+export const allActions = (): readonly Action[] => ACTIONS;
+export const actionsIn = (group: ActionGroup): readonly Action[] => ACTIONS.filter((a) => a.group === group);
+export const getAction = (id: string): Action => {
+  const a = BY_ID.get(id);
+  if (!a) throw new Error(`Unknown action ${id}`);
+  return a;
+};
+/** Command ids that an action wraps: the palette lists the action, not the bare command. */
+export const wrappedCommandIds = (): Set<string> => new Set(ACTIONS.flatMap((a) => (a.commandId ? [a.commandId] : [])));
+
+// ---------------------------------------------------------------- reading and running
+
+export interface ActionState {
+  id: string;
+  label: string;
+  keys?: string;
+  visible: boolean;
+  /** visible and not disabled */
+  ok: boolean;
+  reason?: string;
+  pressed?: boolean;
+}
+
+export function actionState(id: string, c: ActionContext = actionContext()): ActionState {
+  const a = getAction(id);
+  const visible = a.visible ? a.visible(c) : true;
+  const reason = visible ? a.disabled?.(c) : 'not available here';
+  return { id, label: labelOf(a, c), keys: a.keys, visible, ok: visible && !reason, reason, pressed: a.pressed?.(c) };
+}
+
+/** Runs an action if it applies now; returns whether it ran. */
+export function runAction(id: string, c: ActionContext = actionContext()): boolean {
+  const st = actionState(id, c);
+  if (!st.ok) return false;
+  void getAction(id).run(c);
+  return true;
+}
+
+export const labelOf = (a: Action, c: ActionContext): string => (typeof a.label === 'function' ? a.label(c) : a.label);
+
+/** The action's icon as an element. */
+export function actionIcon(a: Action, c: ActionContext): React.ReactNode {
+  if (typeof a.icon === 'string') return React.createElement(Icon, { name: a.icon });
+  // lucide icons are forwardRef objects; a plain function picks the icon from the context (Lock / Unlock)
+  const I = typeof a.icon === 'function' ? (a.icon as (c: ActionContext) => LucideIcon)(c) : a.icon;
+  return React.createElement(I);
+}
+
+// ---------------------------------------------------------------- keys
+
+/** 'Mod+Shift+D' against a key event. */
+export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>): boolean {
+  const parts = keys.split('+');
+  const key = parts.pop()!.toLowerCase();
+  const mod = parts.includes('Mod'), shift = parts.includes('Shift'), alt = parts.includes('Alt');
+  if ((e.ctrlKey || e.metaKey) !== mod || e.altKey !== alt) return false;
+  // Shift only matters when named or for letters (Shift+1 types '!', so digits are matched by key alone)
+  if (shift !== e.shiftKey && /^[a-z]$/.test(key)) return false;
+  const k = e.key.toLowerCase();
+  return k === key || (key === 'delete' && k === 'backspace');
+}
+
+/** The action a key event triggers, if one applies now. */
+export function actionForKey(e: KeyboardEvent, c: ActionContext = actionContext()): Action | undefined {
+  for (const a of ACTIONS) if (a.keys && matchesKeys(a.keys, e) && actionState(a.id, c).ok) return a;
+  return undefined;
+}
+
+/** Ids for the right-click menu, in order. */
+export const MENU_ACTIONS = ['view.frame', 'part.rename', 'part.duplicate', 'part.dropToPlate', 'part.lock', 'tool.scale', 'tool.cut', 'tool.label', 'part.repair', 'part.remove'];
+/** Ids for the part card's action row. */
+export const CARD_ACTIONS = ['part.repair', 'part.duplicate', 'part.lock', 'part.remove'];
+
+/** Select every copy (Mod+A) and clear (Esc) stay in shortcuts.ts: they have no button. */
+export const selectAll = () => select(Object.keys(scene.getState().build.instances));

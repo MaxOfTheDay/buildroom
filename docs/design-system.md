@@ -40,9 +40,9 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | NumberField | `number-field.tsx` | Every numeric parameter. Commits on Enter/blur (one command per edit), Esc reverts, ↑/↓ steps (Shift ×10, Alt ×0.1), accepts `12,5` and `120/3`. Unit inside the field. `NaN` + `placeholder="Mixed"` for multi-selections. |
 | Input, Label | `input.tsx`, `label.tsx` | Text entry. Always labelled (visible label or `aria-label`). |
 | Select | `select.tsx` | Choosing one of a short list (machine, material). |
-| ToggleGroup | `toggle-group.tsx` | Mutually exclusive modes (gizmo W/E, viewport overlays). Pressed = selected fill, not primary fill. |
+| ToggleGroup | `toggle-group.tsx` | Mutually exclusive modes (gizmo W/E, viewport overlays). Pressed = selected fill, not primary fill. Joined (default `spacing={0}`): items overlap by 1px and the pressed one is raised, so its frame is whole; never style item borders per use. A group that may wrap uses `spacing={1}` (a joined row cannot wrap cleanly). |
 | Checkbox | `checkbox.tsx` | Independent on/off options (uniform scale). |
-| Tooltip, Kbd | `tooltip.tsx`, `kbd.tsx` | Icon buttons always get a tooltip naming the action and its shortcut. Wrap disabled buttons in a span so the tooltip still explains why. |
+| Tooltip, Kbd | `tooltip.tsx`, `kbd.tsx` | Icon buttons always get a tooltip naming the action and its shortcut. Wrap disabled buttons in a span so the tooltip still explains why. Tooltips let the pointer through and close when it leaves the trigger (only `Hint` stays open under the pointer). `TruncatedTooltip` repeats a label only when it is cut off. See rule 10. |
 | Command, Dialog | `command.tsx` (cmdk), `dialog.tsx` | The command palette only (`src/app/CommandPalette.tsx`). Operations never open a dialog: their parameters live in the context panel. |
 | Collapsible | `collapsible.tsx` | Issues tray, advanced parameter groups. |
 | Popover | `popover.tsx` | Small anchored menus that are not operations: history list, machine picker. |
@@ -52,6 +52,12 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | Action | `src/app/Action.tsx` | Panel action: leading lucide icon + verb, tooltip with the explanation and the key chip. Shortcuts are shown this way only (and in the palette), never as `(L)` in a label or a `title`. |
 | Result toast | `src/app/ResultToast.tsx` | Confirms an announced command with Undo; it is the polite live region for results. |
 | Badge, Separator | `badge.tsx`, `separator.tsx` | Metadata tags (format, unverified), dividers. |
+
+## Icon buttons, toolbars and menus
+
+- Every icon-only control is `IconButton` (`src/ui/components/icon-button.tsx`): `label` (name + tooltip), `icon`, `keys`, `pressed` (toggle) or `checked` (one of a radio group), `disabledReason` (shown in the tooltip; the button stays hoverable). `surface="viewport"` over the 3D view (pressed = filled accent), `"panel"` on cards and panels (pressed = soft accent with an accent border), `"ghost"` for quiet panel headers.
+- Groups of controls sit in a `Toolbar` (one tab stop, arrow keys move inside it; `surface="viewport"` gives the floating cluster).
+- Every menu is `DropdownMenu` (Radix): items with an icon on the left and the key on the right (`DropdownMenuShortcut`), one choice of several as `DropdownMenuRadioGroup` (check on the right), a menu at the pointer by anchoring the trigger there (see `ActionMenu` in `src/app/PartMenu.tsx`). Popovers are for small forms (Settings, the machine picker), not for lists of commands.
 
 ## Usage rules
 
@@ -64,6 +70,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 7. **Keyboard.** Every control is reachable by Tab with a visible focus ring. Global shortcuts (`src/app/shortcuts.ts`) are ignored while typing or while a popup is open.
 8. **One verb per action.** Repair (mesh fixes), Remove (copies), Arrange (flat layout on the plate), Auto-nest (pack the whole volume): the same word in the tray, panel, palette, toast and history. History labels name what changed (`Command.describe`).
 9. **Layout stays cheap to change.** Layout lives in `src/app/app.css` and the mockups; components carry no page layout. Restyle through tokens, never per component.
+10. **Hover shows, it doesn't rearrange.** Hovering never adds, removes or resizes anything in a row or toolbar: a control that appears on hover shrinks its neighbour, which moves that neighbour's tooltip on top of the new control (the parts-list stepper bug). List rows show facts (name, status, ×count); secondary edits go on the part card or the right-click menu. A tooltip never repeats text that is fully visible, and never holds controls.
 
 ## Lint
 

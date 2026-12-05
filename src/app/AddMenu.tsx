@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import { ChevronLeft, FileUp, Gift, LayoutGrid, Plus } from 'lucide-react';
+import { ChevronLeft, Plus } from 'lucide-react';
 import { loadSampleManifest, sampleUrl, type SampleEntry } from '../io/samples';
-import { addSampleBuild, addSamples } from './samples';
+import { addSamples } from './samples';
 import { fmtLength } from '../core/units';
 import { Button } from '../ui/components/button';
-import { Kbd } from '../ui/components/kbd';
 import { SeverityIcon } from '../ui/components/severity';
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
-import { Separator } from '../ui/components/separator';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
+import { Popover, PopoverAnchor, PopoverContent } from '../ui/components/popover';
 import { Toggle } from '../ui/components/toggle';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
+import { actionContext, actionIcon, actionState, actionsIn, labelOf, runAction } from './actions';
 import { formatShortcut } from './palette-format';
 
-/** Which view of the Add menu is open: closed, the three actions, or the sample parts gallery. */
+/** Which view of the Add menu is open: closed, the menu of add actions, or the sample parts gallery. */
 type AddView = false | 'menu' | 'samples';
 const addMenuStore = createStore<{ view: AddView }>()(() => ({ view: false }));
 /** Open the Add menu (or straight into the sample gallery) from anywhere: the empty viewport, the palette. */
@@ -22,27 +22,34 @@ export const openAddMenu = (view: Exclude<AddView, false> = 'menu') => addMenuSt
 export const useAddMenuOpen = () => useStore(addMenuStore, (s) => s.view !== false);
 
 /**
- * "Add" in the parts column: three actions (Import files…, Add sample build, Browse sample parts…).
- * Browsing swaps the menu for a compact thumbnail gallery in the same popover; Back returns.
+ * "Add" in the parts column: the registry's 'add' actions (Import files…, Add sample build, Browse sample parts…).
+ * Browsing opens a compact thumbnail gallery anchored to the same button; Back returns to the menu.
  */
-export function AddMenu({ openFiles }: { openFiles: () => void }) {
+export function AddMenu() {
   const view = useStore(addMenuStore, (s) => s.view);
-  const close = () => addMenuStore.setState({ view: false });
-  const pick = (f: () => void) => () => { close(); f(); };
+  const set = (v: AddView) => addMenuStore.setState({ view: v });
+  const c = actionContext();
+  const items = view === 'menu' ? actionsIn('add').filter((a) => actionState(a.id, c).ok) : [];
   return (
-    <Popover open={view !== false} onOpenChange={(o) => addMenuStore.setState({ view: o ? 'menu' : false })}>
-      <PopoverTrigger asChild>
-        <Button size="xs" className="ml-auto"><Plus />Add</Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" side="bottom" className={view === 'samples' ? 'sample-popover p-0' : 'w-60 p-1.5'}>
-        {view === 'samples' ? <SampleGallery onBack={() => addMenuStore.setState({ view: 'menu' })} onDone={close} /> : (
-          <div className="add-menu" role="menu" aria-label="Add parts">
-            <Button variant="ghost" size="sm" role="menuitem" onClick={pick(openFiles)}><FileUp />Import files…<Kbd className="ml-auto">{formatShortcut('Mod+O')}</Kbd></Button>
-            <Separator className="my-1" />
-            <Button variant="ghost" size="sm" role="menuitem" onClick={pick(() => void addSampleBuild())}><Gift />Add sample build</Button>
-            <Button variant="ghost" size="sm" role="menuitem" onClick={() => addMenuStore.setState({ view: 'samples' })}><LayoutGrid />Browse sample parts…</Button>
-          </div>
-        )}
+    <Popover open={view === 'samples'} onOpenChange={(o) => { if (!o) set(false); }}>
+      <DropdownMenu open={view === 'menu'} onOpenChange={(o) => { if (o) set('menu'); else if (addMenuStore.getState().view === 'menu') set(false); }} modal={false}>
+        <PopoverAnchor asChild>
+          <DropdownMenuTrigger asChild>
+            <Button size="xs" className="ml-auto"><Plus />Add</Button>
+          </DropdownMenuTrigger>
+        </PopoverAnchor>
+        {/* the gallery takes focus when Browse opens it; don't pull focus back to the button */}
+        <DropdownMenuContent align="start" side="bottom" className="w-60" aria-label="Add parts" onCloseAutoFocus={(e) => { if (addMenuStore.getState().view === 'samples') e.preventDefault(); }}>
+          {items.map((a, k) => [
+            k === 1 && <DropdownMenuSeparator key="sep" />,
+            <DropdownMenuItem key={a.id} onSelect={() => { if (a.id !== 'samples.browse') set(false); runAction(a.id, c); }}>
+              {actionIcon(a, c)}{labelOf(a, c)}{a.keys && <DropdownMenuShortcut>{formatShortcut(a.keys)}</DropdownMenuShortcut>}
+            </DropdownMenuItem>,
+          ])}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <PopoverContent align="start" side="bottom" className="sample-popover p-0">
+        <SampleGallery onBack={() => set('menu')} onDone={() => set(false)} />
       </PopoverContent>
     </Popover>
   );

@@ -4,7 +4,8 @@ import { useViewportScheme } from './viewport-scheme';
 import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewport';
 import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
-import { PartStrip } from './PartStrip';
+import { PartStrip, ActionButton } from './PartStrip';
+import { actionState, getAction, runAction, useActionContext } from './actions';
 import { useFileDragging, useWindowFileDrop } from './drop';
 import { drawerStore } from './drawer';
 import { BuildMetrics } from './BuildMetrics';
@@ -17,37 +18,20 @@ import { JobStrip } from './JobStrip';
 import { ResultToast } from './ResultToast';
 import { Interaction } from '../viewport/interaction';
 import { installViewportShortcuts } from './shortcuts';
-import { useScene, run, scene } from '../core/model/store';
+import { useScene, scene } from '../core/model/store';
 import { useVolume } from './MachinePicker';
 import { volumeLabel } from '../machines';
 import { ViewMenus, ColourLegend } from './ViewMenus';
-import { Icon, type IconName } from '../ui/icons';
-import { Kbd } from '../ui/components/kbd';
 import { Button } from '../ui/components/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
-import { Scan } from 'lucide-react';
 import { isEditStage } from '../core/stages/stages';
-import { addSampleBuild } from './samples';
-import { openAddMenu } from './AddMenu';
 import { Hint } from '../ui/components/hint';
+import { Toolbar } from '../ui/components/icon-button';
 import { FORMAT_LIST } from '../io/formats';
 
 export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
 
-/** Toolbar button look on the dark viewport. The active item is styled by aria-checked: a tooltip trigger replaces data-state. */
-const TB = 'rounded-md text-vp-ink hover:bg-vp-line hover:text-white aria-checked:bg-primary aria-checked:text-primary-foreground aria-checked:hover:bg-primary aria-checked:hover:text-white data-[spacing=0]:rounded-md';
-const CAMERA: [CameraView, string, string, IconName][] = [['iso', 'Iso', '0', 'viewIso'], ['top', 'Top', '7', 'viewTop'], ['front', 'Front', '1', 'viewFront'], ['right', 'Right', '3', 'viewRight']];
-
-/** Icon button tooltip with its key. */
-function Tip({ text, k, side, children }: { text: string; k?: string; side: 'top' | 'right' | 'bottom' | 'left'; children: React.ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side={side}>{text}{k && <Kbd>{k}</Kbd>}</TooltipContent>
-    </Tooltip>
-  );
-}
+const CAMERA = ['view.iso', 'view.top', 'view.front', 'view.right'];
 
 const showStats = () => /[?&]stats\b/.test(location.search) || import.meta.env.DEV;
 
@@ -59,7 +43,7 @@ export function ViewportHost() {
   const { vol } = useVolume();
   useWindowFileDrop();
   const dragging = useFileDragging();
-  const hasSelection = useScene((s) => s.selection.length > 0);
+  const actions = useActionContext();
   const editing = useScene((s) => isEditStage(s.stage));
   const stage = useScene((s) => s.stage);
   const [vpReady, setVpReady] = useState<Viewport>();
@@ -92,7 +76,7 @@ export function ViewportHost() {
       // the part strip and the shortcuts set the edit mode; the gizmo follows
       inter.setMode(drawerStore.getState().mode);
       cleanup.push(drawerStore.subscribe((d) => { if (d.mode !== inter.mode) inter.setMode(d.mode); }));
-      cleanup.push(() => inter.dispose(), installViewportShortcuts(vp, inter));
+      cleanup.push(() => inter.dispose(), installViewportShortcuts());
       // app settings the viewport follows (Settings menu)
       let quality: AppSettings['viewportQuality'] | undefined;
       const applySettings = (a: AppSettings) => { vp.navigation = a.navigation; if (a.viewportQuality !== quality) vp.setQuality(quality = a.viewportQuality); };
@@ -109,26 +93,19 @@ export function ViewportHost() {
     <div className="viewport" data-theme={scheme} ref={ref} aria-label="3D viewport">
       {dragging && <div className="vp-drop">Drop files to add parts</div>}
       {!empty && <>
-        {editing && <PartStrip stage={stage} />}
-        <div className="vp-cluster vp-views" role="toolbar" aria-label="Views">
+        {editing && <PartStrip />}
+        <Toolbar surface="viewport" label="Views" className="vp-views">
           <ViewMenus />
           <span className="vp-sep" aria-hidden="true" />
-          <SectionToggle inter={interReady} className={`${TB} aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary`} />
-        </div>
+          <SectionToggle inter={interReady} />
+        </Toolbar>
         <SectionStrip />
         {vpReady && interReady && <SectionHandles vp={vpReady} inter={interReady} />}
-        <div className="vp-cluster vp-camera" role="toolbar" aria-label="Camera">
-          <Tip text={hasSelection ? 'Frame selection' : 'Frame all'} k="F" side="top">
-            <Button size="sm" variant="ghost" aria-label={hasSelection ? 'Frame selection' : 'Frame all'} aria-keyshortcuts="F" className={TB}
-              onClick={() => activeInteraction && activeViewport?.frameBox(activeInteraction.selectionBox())}><Scan /></Button>
-          </Tip>
+        <Toolbar surface="viewport" label="Camera" className="vp-camera">
+          <ActionButton action={getAction('view.frame')} c={actions} surface="viewport" tooltipSide="top" />
           <span className="vp-sep" aria-hidden="true" />
-          {CAMERA.map(([v, label, key, icon]) => (
-            <Tip key={v} text={`${label} view`} k={key} side="top">
-              <Button size="sm" variant="ghost" aria-label={`${label} view`} aria-keyshortcuts={key} className={TB} onClick={() => goView(v)}><Icon name={icon} /></Button>
-            </Tip>
-          ))}
-        </div>
+          {CAMERA.map((id) => <ActionButton key={id} action={getAction(id)} c={actions} surface="viewport" tooltipSide="top" />)}
+        </Toolbar>
       </>}
       {vpReady && interReady && <PartMenu vp={vpReady} inter={interReady} />}
       {vpReady && <LockBadges vp={vpReady} />}
@@ -142,8 +119,8 @@ export function ViewportHost() {
           <div>
             <b>Drop 3D or CAD files here<Hint label="Supported files">{FORMAT_LIST}</Hint></b>or start with a sample
             <div className="vp-empty-actions">
-              <Button size="sm" onClick={() => void addSampleBuild()}>Add sample build</Button>
-              <Button size="sm" variant="outline" onClick={() => openAddMenu('samples')}>Browse sample parts…</Button>
+              <Button size="sm" onClick={() => runAction('samples.addBuild')}>{actionState('samples.addBuild').label}</Button>
+              <Button size="sm" variant="outline" onClick={() => runAction('samples.browse')}>{actionState('samples.browse').label}</Button>
             </div>
           </div>
         </div>
