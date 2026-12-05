@@ -1,0 +1,45 @@
+# Checks every pull request before it merges: types, unit tests, build, and a headless smoke run
+# of the built app (real mouse/keyboard input on 8 fixture parts). Deploys stay in pages.yml.
+name: Checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npx vite build
+      - name: Smoke (select, gizmo drag, undo, duplicate, delete; validate; export)
+        env:
+          SMOKE_HASH: '?debug'
+          SMOKE_STRICT: '1'
+        run: |
+          F=$(ls test/fixtures/*.stl | grep -v broken | head -8)
+          for s in transform validate export; do
+            echo "::group::$s"
+            SMOKE_STEPS=$PWD/scripts/smoke/$s.ts npx tsx scripts/smoke.ts /tmp/smoke-$s.png --drop $F
+            echo "::endgroup::"
+          done
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: /tmp/smoke-*.png

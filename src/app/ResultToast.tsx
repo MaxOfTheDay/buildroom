@@ -25,7 +25,8 @@ export function ResultToast() {
         <div className="vp-toast">
           <Check className="size-4 text-good" aria-hidden="true" />
           <span>{result.text}</span>
-          <Button size="xs" variant="ghost" className="text-vp-ink hover:bg-vp-line hover:text-white" onClick={() => undoResult(result.id)}><Undo2 />Undo</Button>
+          {result.undoable !== false && <Button size="xs" variant="ghost" className="text-vp-ink hover:bg-vp-line hover:text-white" onClick={() => undoResult(result.id)}><Undo2 />Undo</Button>}
+          {result.action && <Button size="xs" variant="ghost" className="text-vp-ink hover:bg-vp-line hover:text-white" onClick={() => { setShown(undefined); result.action!.run(); }}>{result.action.label}</Button>}
         </div>
       )}
     </div>
