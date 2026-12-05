@@ -9,10 +9,15 @@ import { HEIGHT_RAMP } from './view-modes';
 import type { Id } from '../core/model/types';
 import { heatGeometry } from './heatmap';
 
-import { VP } from './colors';
+import { VP, VP_SCENE, type VpScheme } from './colors';
 
-const PALETTE = VP.parts;
-const SELECTED = new THREE.Color(VP.selected);
+// part shades and the selection colour follow the viewport background (setPartScheme)
+let PALETTE: THREE.Color[] = VP_SCENE.dark.parts.map((c) => new THREE.Color(c));
+const SELECTED = new THREE.Color(VP_SCENE.dark.selected);
+export function setPartScheme(s: VpScheme) {
+  PALETTE = VP_SCENE[s].parts.map((c) => new THREE.Color(c));
+  SELECTED.set(VP_SCENE[s].selected);
+}
 const OUTSIDE = new THREE.Color(VP.error);
 const WHITE = new THREE.Color('#ffffff');
 /** A copy that sticks out is tinted this much towards the error colour as a whole; the part outside is hatched in full. */
@@ -90,7 +95,9 @@ class PartDraw {
   private caps: THREE.InstancedMesh[] = [];
   readonly ids: Id[][] = [];          // per level: instance index -> instance id (for picking)
   instances: InstanceDraw[] = [];
-  readonly color: THREE.Color;
+  private colorIndex: number;
+  /** This part's neutral shade in the current viewport scheme. */
+  get color() { return PALETTE[this.colorIndex % PALETTE.length]; }
   private capacity = 0;
   private geoms: THREE.BufferGeometry[] = [];
   private material: THREE.MeshStandardNodeMaterial;
@@ -101,7 +108,7 @@ class PartDraw {
   private tints: (THREE.Color | undefined)[] = [];
 
   constructor(readonly root: THREE.Group, readonly gpu: PartGpu, colorIndex: number, readonly meshId: Id) {
-    this.color = new THREE.Color(PALETTE[colorIndex % PALETTE.length]);
+    this.colorIndex = colorIndex;
     this.material = outsideMaterial();
     const pos = new THREE.BufferAttribute(gpu.positions, 3);
     for (const idx of gpu.lods) {
@@ -295,6 +302,8 @@ export class PartLayer {
   heatmap = false;
   /** Solid, wireframe or X-ray. */
   look: PartLook = 'solid';
+  /** LOD bias from the quality setting: > 1 keeps full detail for smaller parts on screen. */
+  detail = 1;
   private colorSeq = 0;
 
   constructor(private invalidate: () => void) {}
@@ -338,7 +347,7 @@ export class PartLayer {
   }
 
   update(camera: THREE.PerspectiveCamera, heightPx: number, interacting: boolean) {
-    const pxPerUnit = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    const pxPerUnit = this.detail * heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     let tris = 0;
     for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel, this.heatmap, this.look, !!this.section);
     this.drawnTriangles = tris;

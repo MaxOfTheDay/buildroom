@@ -2,6 +2,7 @@
  * Pre-flight: what still blocks releasing the build (CLAUDE.md §6: Validate is green only when
  * no error issues remain). Technology-agnostic: it reads issues by kind group, not by process.
  */
+import { fmtLengths } from '../units';
 import type { Build, Issue, MachineProfile } from '../model/types';
 import { effectiveVolume } from '../../machines';
 
@@ -28,7 +29,7 @@ export function releaseStatus(build: Readonly<Build>, machine: MachineProfile, i
   const checks: ReleaseCheck[] = [
     { id: 'parts', label: 'Parts in the build', state: n ? 'ok' : 'error', detail: n ? `${plural(n, 'part')} placed.` : 'Import parts first.', issues: [] },
     { id: 'machine', label: 'Machine and build volume', state: vol.known ? 'ok' : 'error',
-      detail: vol.known ? `${machine.vendor} ${machine.model}, ${vol.size.x} × ${vol.size.y} × ${vol.size.z} mm${vol.userEntered ? ' (entered by you)' : ''}.` : 'The build volume is unknown. Enter it in the Machine stage.', issues: [] },
+      detail: vol.known ? `${machine.vendor} ${machine.model}, ${fmtLengths([vol.size.x, vol.size.y, vol.size.z])}${vol.userEntered ? ' (entered by you)' : ''}.` : 'The build volume is unknown. Enter it in the Machine stage.', issues: [] },
     n ? group('mesh', 'Mesh quality', issues.filter((i) => MESH_KINDS.has(i.kind)), progress.inspecting || progress.measuring, 'Every part is closed, consistently oriented and thick enough.', 'Still checking meshes and wall thickness…')
       : { id: 'mesh', label: 'Mesh quality', state: 'pending', detail: 'Checked as soon as parts are imported.', issues: [] },
     n ? group('placement', 'Placement', issues.filter((i) => !MESH_KINDS.has(i.kind)), progress.checkingPlacement, 'Every part is inside the volume, with no overlaps and the minimum spacing kept.', 'Still checking overlaps and spacing…')

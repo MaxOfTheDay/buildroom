@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { settings, type AppSettings } from '../core/settings';
+import { useViewportScheme } from './viewport-scheme';
 import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewport';
 import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
@@ -60,6 +62,9 @@ export function ViewportHost() {
   const editing = useScene((s) => isEditStage(s.stage));
   const stage = useScene((s) => s.stage);
   const [vpReady, setVpReady] = useState<Viewport>();
+  // the viewport's own background scheme: its overlays read the --vp-* tokens of this data-theme
+  const scheme = useViewportScheme();
+  useEffect(() => { vpReady?.setScheme(scheme); }, [vpReady, scheme]);
   const [interReady, setInterReady] = useState<Interaction>();
   useSectionBinding(vpReady, interReady);
   /** A standard view of the selection, or of the whole volume when nothing is selected. */
@@ -87,6 +92,11 @@ export function ViewportHost() {
       inter.setMode(drawerStore.getState().mode);
       cleanup.push(drawerStore.subscribe((d) => { if (d.mode !== inter.mode) inter.setMode(d.mode); }));
       cleanup.push(() => inter.dispose(), installViewportShortcuts(vp, inter));
+      // app settings the viewport follows (Settings menu)
+      let quality: AppSettings['viewportQuality'] | undefined;
+      const applySettings = (a: AppSettings) => { vp.navigation = a.navigation; if (a.viewportQuality !== quality) vp.setQuality(quality = a.viewportQuality); };
+      applySettings(settings.getState());
+      cleanup.push(settings.subscribe(applySettings));
       let last = 0;
       vp.onStats((s) => { const now = performance.now(); if (now - last > 250 || !s.interacting) { last = now; setStats({ ...s }); } });
       vp.invalidate();
@@ -95,7 +105,7 @@ export function ViewportHost() {
   }, []);
 
   return (
-    <div className="viewport" ref={ref} aria-label="3D viewport">
+    <div className="viewport" data-theme={scheme} ref={ref} aria-label="3D viewport">
       {dragging && <div className="vp-drop">Drop files to add parts</div>}
       {!empty && <>
         {editing && <PartStrip stage={stage} />}

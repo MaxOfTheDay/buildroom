@@ -21,7 +21,7 @@ import { inspectMesh } from './inspect';
 import { repairMesh, type RepairReport } from './repair';
 import { buildLods } from './lod';
 import { subdivide } from './subdivide';
-import { checkPlacement, crossSections, type CrossSections, type PlacementItem, type PlacementReport } from './placement';
+import { checkPlacementAsync, crossSections, type CrossSections, type PlacementItem, type PlacementReport } from './placement';
 import { bakeLinear, type AutoNestOptions, type AutoNestResult, type NestGroup } from '../nesting/auto-nest';
 import type { NestWorkerApi } from '../nesting/nest-worker';
 import { build3mfChunks, type Build3mfRequest } from '../io/adapters/threemf';
@@ -40,6 +40,8 @@ let nesting: Worker | undefined;
 import type { AnalysisSummary, MeshInspection, SourceFormat, Units, Vec3 } from '../core/model/types';
 
 const store = new Map<string, Mesh>();
+/** The overlap check in progress; a new one aborts it. */
+let placementRun = { aborted: false };
 /** Bytes of mesh + BVH copies the wall-thickness pool may hold at once (each worker gets one). */
 const POOL_COPY_BUDGET = 768 * 2 ** 20;
 let seq = 0;
@@ -159,8 +161,15 @@ const api = {
   /** Take a copy of a mesh made on the main thread (test boxes), so worker queries can use it. */
   adopt(meshId: string, positions: Float32Array, indices: Uint32Array) { if (!store.has(meshId)) store.set(meshId, { positions, indices }); },
   /** Overlaps and too-close pairs between placed copies (see placement.ts). */
-  checkPlacement(items: PlacementItem[], spacing: number): PlacementReport {
-    return checkPlacement(items, spacing, (id) => store.get(id));
+  /**
+   * Runs in slices, so commands are answered between them; a newer check stops the one before
+   * (its result would be dropped anyway). `superseded` tells the caller its result is partial.
+   */
+  async checkPlacement(items: PlacementItem[], spacing: number): Promise<PlacementReport & { superseded?: boolean }> {
+    placementRun.aborted = true;
+    const run = (placementRun = { aborted: false });
+    const r = await checkPlacementAsync(items, spacing, (id) => store.get(id), run);
+    return run.aborted ? { ...r, superseded: true } : r;
   },
   /**
    * Auto-nest in its own worker (terminated to cancel). Meshes are baked with each group's

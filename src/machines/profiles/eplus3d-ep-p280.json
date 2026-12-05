@@ -1,0 +1,29 @@
+{
+  "id": "eplus3d-ep-p280",
+  "vendor": "Eplus3D",
+  "model": "EP-P280",
+  "technology": "polymer-pbf",
+  "process": "SLS",
+  "buildVolume": {
+    "x": 280,
+    "y": 280,
+    "z": 360
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.eplus3d.com/products/ep-p280-sls-3d-printer/",
+  "sourceLabel": "eplus3d.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Building chamber size"
+}

@@ -13,6 +13,27 @@ const FAST = 0.85;
 const STEP_DOWN = 0.85;
 const STEP_UP = 1.15;
 
+/** What the viewport quality setting means (Settings → Viewport). */
+export interface QualityProfile {
+  /** Pixel ratio at rest, and the most the governor may use. */
+  pixelRatio: number;
+  /** Drop resolution and detail while interacting when frames are slow. */
+  adaptive: boolean;
+  /** Multiplies each part's size on screen when picking its LOD level: > 1 keeps full detail longer. */
+  detail: number;
+}
+
+/**
+ * Auto: sharp up to 2× pixels, adaptive (SPIKES.md §1). High: full device resolution up to 3×, finer LOD,
+ * never lowered while moving. Battery: 1× pixels, coarser LOD, adaptive: fewer pixels and triangles per frame.
+ */
+export function qualityProfile(q: 'auto' | 'high' | 'battery', devicePixelRatio: number): QualityProfile {
+  const dpr = devicePixelRatio || 1;
+  if (q === 'high') return { pixelRatio: Math.min(dpr, 3), adaptive: false, detail: 2 };
+  if (q === 'battery') return { pixelRatio: Math.min(dpr, 1), adaptive: true, detail: 0.5 };
+  return { pixelRatio: Math.min(dpr, 2), adaptive: true, detail: 1 };
+}
+
 export class QualityGovernor {
   /** Lowest pixel ratio it will use: 60% of the device ratio, never below 0.75. */
   readonly floor: number;

@@ -1,0 +1,29 @@
+{
+  "id": "blt-s210",
+  "vendor": "BLT",
+  "model": "S210",
+  "technology": "metal-pbf",
+  "process": "LPBF (1–2 × 500 W)",
+  "buildVolume": {
+    "x": 160,
+    "y": 160,
+    "z": 200
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.xa-blt.com/product/blt-s210/",
+  "sourceLabel": "xa-blt.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Height excludes substrate; source page in Chinese"
+}

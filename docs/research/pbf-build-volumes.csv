@@ -1,0 +1,103 @@
+manufacturer,model,family,technology,x_mm,y_mm,z_mm,shape,status,source_label,note,source_url
+EOS,FORMIGA P 110 Velocis,polymer-pbf,SLS (CO₂ laser),200,250,330,box,manufacturer,eos.info datasheet,,https://www.eos.info/polymer-solutions/polymer-printers/data-sheets/sds-formiga-p-110-velocis
+EOS,FORMIGA P 110 FDR,polymer-pbf,"FDR (CO laser, fine detail)",200,250,330,box,manufacturer,eos.info datasheet,,https://www.eos.info/polymer-solutions/polymer-printers/data-sheets/sds-formiga-p-110-fdr
+EOS,EOS P 396,polymer-pbf,SLS (CO₂ laser),340,340,600,box,manufacturer,eos.info datasheet,Legacy; current M1 profile,https://www.eos.info/polymer-solutions/polymer-printers/data-sheets/sds-eos-p-396
+EOS,EOS P3 NEXT,polymer-pbf,SLS (CO₂ laser),340,340,600,box,manufacturer,eos.info product page,,https://www.eos.info/polymer-solutions/polymer-printers/eos-p3-next
+EOS,EOS P 500,polymer-pbf,SLS (2 × CO₂ laser),500,330,400,box,manufacturer,eos.info datasheet,,https://www.eos.info/polymer-solutions/polymer-printers/data-sheets/sds-eos-p-500
+EOS,EOS P 770,polymer-pbf,SLS (2 × CO₂ laser),700,380,580,box,manufacturer,eos.info datasheet,For PA 2200; depends on material,https://www.eos.info/polymer-solutions/polymer-printers/data-sheets/sds-eos-p-770
+EOS,EOS HELIOR,polymer-pbf,SLS (3 × CO₂ laser),700,380,580,box,manufacturer,eos.info product page,,https://www.eos.info/polymer-solutions/polymer-printers/eos-helior
+Formlabs,Fuse 1,polymer-pbf,SLS (10 W fiber laser),165,165,300,box,manufacturer,formlabs.com tech specs,,https://formlabs.com/3d-printers/fuse-1/tech-specs/
+Formlabs,Fuse 1+ 30W,polymer-pbf,SLS (30 W fiber laser),165,165,300,box,manufacturer,formlabs.com tech specs,,https://formlabs.com/3d-printers/fuse-1/tech-specs/
+Formlabs,Fuse X1,polymer-pbf,SLS (120 W fiber laser),330,330,565,box,manufacturer,formlabs.com tech specs,,https://formlabs.com/3d-printers/fuse-1/tech-specs/
+HP,Jet Fusion 5600,polymer-pbf,Multi Jet Fusion,380,284,380,box,manufacturer,hp.com compare page,,https://www.hp.com/us-en/printers/3d-printers/products.html
+HP,Jet Fusion 5420W,polymer-pbf,Multi Jet Fusion,380,284,380,box,manufacturer,hp.com compare page,Listed as 5400,https://www.hp.com/us-en/printers/3d-printers/products.html
+HP,Jet Fusion 5200,polymer-pbf,Multi Jet Fusion,380,284,380,box,manufacturer,hp.com compare page,,https://www.hp.com/us-en/printers/3d-printers/products.html
+HP,Jet Fusion 5000,polymer-pbf,Multi Jet Fusion,380,284,250,box,manufacturer,hp.com compare page,,https://www.hp.com/us-en/printers/3d-printers/products.html
+HP,MJF 1200,polymer-pbf,Multi Jet Fusion,320,165,230,box,manufacturer,hp.com compare page,,https://www.hp.com/us-en/printers/3d-printers/products.html
+HP,Jet Fusion 4200,polymer-pbf,Multi Jet Fusion,380,284,380,box,unconfirmed,used-machine listing,Not on HP's current page,https://www.machineseeker.ie/hp-jet+fusion+3d+4200/i-22461527
+Farsoon,Flight HT1002P-CAMS,polymer-pbf,SLS (fiber lasers),1000,500,650,box,manufacturer,farsoon-gl.com launch news,Nov 2026 launch,https://www.farsoon-gl.com/news/farsoon-unveils-flight-ht1002p-for-industrial-polymer-production/
+Farsoon,Flight HT1001P-CAMS,polymer-pbf,SLS (4 × fiber laser),1000,500,450,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/flight-ht1001p/
+Farsoon,HT1001P-2-CAMS,polymer-pbf,SLS (2 × CO₂ laser),1000,500,450,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/ht1001p/
+Farsoon,Flight HT601P-4-CAMS,polymer-pbf,SLS (4 × fiber laser),600,600,600,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/flight-ht601p-4/
+Farsoon,Flight 403P series,polymer-pbf,SLS (fiber laser),400,400,540,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/flight-403p-series/
+Farsoon,Flight 403P-2 series,polymer-pbf,SLS (2 × fiber laser),400,400,540,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/flight-403p-2-dual-laser-series/
+Farsoon,403P series,polymer-pbf,SLS (CO₂ laser),400,400,540,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/403p-series/
+Farsoon,Flight 252P series,polymer-pbf,SLS (fiber laser),250,250,320,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/flight-252p-series/
+Farsoon,252P series,polymer-pbf,SLS (CO₂ laser),250,250,320,box,manufacturer,farsoon-gl.com,,https://www.farsoon-gl.com/products/252p-series/
+3D Systems,SLS 380,polymer-pbf,SLS (CO₂ laser),381,330,460,box,manufacturer,3dsystems.com product page,Max envelope,https://www.3dsystems.com/3d-printers/sls-380
+3D Systems,ProX SLS 6100,polymer-pbf,SLS (CO₂ laser),381,330,460,box,manufacturer,3D Systems spec sheet (2018),Legacy,https://it.3dsystems.com/sites/default/files/2018-04/3d-systems-SLS-printers-tech-specs-usen-2018-04-24-web.pdf
+3D Systems,sPro 60 HD-HS,polymer-pbf,SLS (CO₂ laser),381,330,460,box,manufacturer,3D Systems spec sheet (2018),Legacy,https://it.3dsystems.com/sites/default/files/2018-04/3d-systems-SLS-printers-tech-specs-usen-2018-04-24-web.pdf
+3D Systems,sPro 140,polymer-pbf,SLS (CO₂ laser),550,550,460,box,manufacturer,3D Systems spec sheet (2018),Legacy,https://it.3dsystems.com/sites/default/files/2018-04/3d-systems-SLS-printers-tech-specs-usen-2018-04-24-web.pdf
+3D Systems,sPro 230,polymer-pbf,SLS (CO₂ laser),550,550,750,box,manufacturer,3D Systems spec sheet (2018),Legacy,https://it.3dsystems.com/sites/default/files/2018-04/3d-systems-SLS-printers-tech-specs-usen-2018-04-24-web.pdf
+Sinterit,Lisa X,polymer-pbf,SLS (compact),130,180,330,box,manufacturer,sinterit.com printer overview,See notes,https://sinterit.com/3dprinters/
+Prodways,ProMaker P1000 X,polymer-pbf,SLS (CO₂ laser),300,300,360,box,unconfirmed,Aniwaa listing,,https://www.aniwaa.com/product/3d-printers/prodways-promaker-p1000-x/
+Prodways,ProMaker P1000,polymer-pbf,SLS (CO₂ laser),300,300,300,box,unconfirmed,3D Printing Industry,,https://3dprintingindustry.com/news/prodways-unveils-new-promaker-p1000-x-sls-3d-printer-and-materials-156008/
+Prodways,ProMaker P2000 HT,polymer-pbf,SLS (CO₂ laser),250,250,320,box,unconfirmed,DirectIndustry listing,Single source,https://www.directindustry.com/prod/prodways-tech/product-123917-1957333.html
+Sintratec,S3 (MCU 220),polymer-pbf,SLS (fiber laser),220,220,400,cylinder,unconfirmed,reseller (Dynagraph),Cylinder Ø220 × 400,https://www.dynagraph.net/sintratec-3d
+Sintratec,S3 / S2 (MCU 160),polymer-pbf,SLS (fiber laser),160,160,400,cylinder,unconfirmed,"Sintratec datasheet, reseller-hosted",Cylinder Ø160 × 400,https://www.3dees.cz/images/printers/sintratec/sintratec-S2/SINTRATEC_AMP_Datasheet.pdf
+EOS,EOS M 290,metal-pbf,LPBF (1 × 400 W fiber laser),250,250,325,box,manufacturer,eos.info product page,Height includes build platform,https://www.eos.info/metal-solutions/metal-printers/eos-m-290
+EOS,EOS M 290 1kW,metal-pbf,LPBF (1 kW fiber laser),250,250,325,box,manufacturer,eos.info product page,Height includes build platform,https://www.eos.info/metal-solutions/metal-printers/eos-m-290-1kw
+EOS,EOS M 290-2,metal-pbf,LPBF (2 × 400 W fiber laser),250,250,325,box,manufacturer,eos.info product page,Height includes build platform,https://www.eos.info/metal-solutions/metal-printers/eos-m-290-2
+EOS,EOS M 400-4,metal-pbf,LPBF (4 × 400 W fiber laser),400,400,400,box,manufacturer,eos.info product page,Height includes build platform,https://www.eos.info/metal-solutions/metal-printers/eos-m-400-4
+EOS,EOS M4 ONYX,metal-pbf,LPBF (fiber lasers),450,450,400,box,manufacturer,eos.info product page,Height includes build platform,https://www.eos.info/metal-solutions/metal-printers/eos-m4-onyx
+EOS,EOS M4 ONYX FLX,metal-pbf,LPBF (beam-shaping fiber lasers),450,450,400,box,manufacturer,eos.info product page,Height includes build platform (35–40 mm),https://www.eos.info/metal-solutions/metal-printers/eos-m4-onyx-flx
+AMCM,M 290 series,metal-pbf,LPBF (EOS M 290 platform),250,250,300,box,manufacturer,eos.info AMCM page,,https://www.eos.info/metal-solutions/metal-printers/amcm
+AMCM,M 450,metal-pbf,LPBF,450,450,360,box,manufacturer,eos.info AMCM page,,https://www.eos.info/metal-solutions/metal-printers/amcm
+AMCM,M 4K,metal-pbf,LPBF (EOS M 400 platform),450,450,1000,box,manufacturer,eos.info AMCM page,,https://www.eos.info/metal-solutions/metal-printers/amcm
+AMCM,M 8K,metal-pbf,LPBF,800,800,1200,box,manufacturer,eos.info AMCM page,"1,600 mm height option",https://www.eos.info/metal-solutions/metal-printers/amcm
+Renishaw,RenAM 500S,metal-pbf,LPBF (1 × 500 W laser),250,250,350,box,manufacturer,renishaw.com RenAM 500 series page,Series figure (wall to wall),https://www.renishaw.com/en/renam-500-metal-additive-manufacturing-3d-printing-systems--37011
+Renishaw,RenAM 500Q,metal-pbf,LPBF (4 × 500 W laser),250,250,350,box,manufacturer,renishaw.com RenAM 500 series page,Series figure (wall to wall),https://www.renishaw.com/en/renam-500-metal-additive-manufacturing-3d-printing-systems--37011
+Renishaw,RenAM 500 Ultra,metal-pbf,LPBF (4 × 500 W laser),250,250,350,box,manufacturer,renishaw.com RenAM 500 series page,Series figure (wall to wall),https://www.renishaw.com/en/renam-500-metal-additive-manufacturing-3d-printing-systems--37011
+3D Systems,DMP Factory 500,metal-pbf,LPBF (3 × 500 W fiber laser),500,500,500,box,manufacturer,3dsystems.com metal printers page,,https://www.3dsystems.com/3d-printers/dmp-factory-500
+3D Systems,DMP Flex 350,metal-pbf,LPBF (1 × 500 W laser),275,275,420,box,manufacturer,3dsystems.com metal printers page,,https://www.3dsystems.com/3d-printers/dmp-flex-350
+3D Systems,DMP Flex 350 Dual,metal-pbf,LPBF (2 × 500 W laser),275,275,420,box,manufacturer,3dsystems.com metal printers page,,https://www.3dsystems.com/3d-printers/dmp-flex-350-dual
+3D Systems,DMP Flex 350 Triple,metal-pbf,LPBF (3 × 500 W laser),275,275,420,box,manufacturer,3dsystems.com metal printers page,275 RPM; a 350 RPM option gives 350 × 350 × 350 mm,https://www.3dsystems.com/3d-printers/dmp-flex-350-triple
+3D Systems,DMP Factory 350,metal-pbf,LPBF (1 × 500 W laser),275,275,420,box,manufacturer,3dsystems.com metal printers page,,https://www.3dsystems.com/3d-printers/dmp-factory-350
+3D Systems,DMP Factory 350 Dual,metal-pbf,LPBF (2 × 500 W laser),275,275,420,box,manufacturer,3dsystems.com metal printers page,,https://www.3dsystems.com/3d-printers/dmp-factory-350-dual
+3D Systems,DMP Flex 200,metal-pbf,LPBF (1 × 500 W fiber laser),140,140,115,box,manufacturer,3dsystems.com metal printers page,,https://www.3dsystems.com/3d-printers/dmp-flex-200
+Velo3D,Sapphire,metal-pbf,LPBF,315,315,400,cylinder,manufacturer,velo3d.com product page,Cylinder Ø315 × 400; height depends on build plate,https://www.velo3d.com/sapphire
+Velo3D,Sapphire 1MZ,metal-pbf,LPBF,315,315,1000,cylinder,manufacturer,velo3d.com product page,Cylinder Ø315 × 1000; height depends on build plate,https://www.velo3d.com/sapphire
+Velo3D,Sapphire XC,metal-pbf,LPBF,600,600,550,cylinder,manufacturer,velo3d.com product page,Cylinder Ø600 × 550,https://www.velo3d.com/sapphire-xc
+Velo3D,Sapphire XC 1MZ,metal-pbf,LPBF,600,600,1000,cylinder,manufacturer,velo3d.com product page,Cylinder Ø600 × 1000,https://www.velo3d.com/sapphire-xc
+Farsoon,FS1521M,metal-pbf,LPBF (up to 32 fiber lasers),1530,1530,1650,box,manufacturer,farsoon-gl.com product page,Largest (square cartridge) configuration; circular cartridges also offered,https://www.farsoon-gl.com/products/fs1521m/
+Farsoon,FS1311M,metal-pbf,LPBF (16 fiber lasers),1340,1340,1650,box,manufacturer,farsoon-gl.com product page,,https://www.farsoon-gl.com/products/fs1311m/
+Farsoon,FS812M-U,metal-pbf,LPBF (fiber lasers),840,840,1700,box,manufacturer,farsoon-gl.com product page,,https://www.farsoon-gl.com/products/fs812m/
+Farsoon,FS621M,metal-pbf,LPBF (fiber lasers),620,620,1700,box,manufacturer,farsoon-gl.com product page,Tallest configuration; other heights offered,https://www.farsoon-gl.com/products/fs621m/
+Farsoon,FS721M CAMS,metal-pbf,LPBF (fiber lasers),720,420,650,box,manufacturer,farsoon-gl.com product page,,https://www.farsoon-gl.com/products/fs721m-cams/
+Farsoon,FS422M,metal-pbf,LPBF (4 × fiber laser),425,425,550,box,manufacturer,farsoon-gl.com product page,,https://www.farsoon-gl.com/products/fs422m/
+Farsoon,FS350M-4,metal-pbf,LPBF (4 × fiber laser),433,358,400,box,manufacturer,farsoon-gl.com product page,,https://www.farsoon-gl.com/products/fs350m-4/
+Farsoon,FS273M,metal-pbf,LPBF (fiber laser),275,275,355,box,manufacturer,farsoon-gl.com product page,,https://www.farsoon-gl.com/products/fs273m/
+Farsoon,FS191M,metal-pbf,LPBF (500 W fiber laser),195,195,220,cylinder,manufacturer,farsoon-gl.com product page,Cylinder Ø195 × 220,https://www.farsoon-gl.com/products/fs191m/
+Eplus3D,EP-M150,metal-pbf,LPBF (fiber laser),150,150,225,cylinder,manufacturer,eplus3d.com product page,Cylinder Ø150 × 225 (140 mm height option); height incl. build plate,https://www.eplus3d.com/products/ep-m150-metal-3d-printer/
+Eplus3D,EP-M260,metal-pbf,LPBF (2 × fiber laser),260,260,390,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m260-metal-3d-printer/
+Eplus3D,EP-M300,metal-pbf,LPBF (2 × fiber laser),300,300,450,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m300-metal-3d-printer/
+Eplus3D,EP-M300L,metal-pbf,LPBF (multi-laser),300,300,450,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m300l-metal-3d-printer/
+Eplus3D,EP-M400,metal-pbf,LPBF (fiber lasers),400,400,450,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m400-metal-3d-printer/
+Eplus3D,EP-M400S,metal-pbf,LPBF (fiber lasers),400,400,450,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m400s-metal-3d-printer/
+Eplus3D,EP-M450,metal-pbf,LPBF (fiber lasers),450,450,550,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m450-metal-3d-printer/
+Eplus3D,EP-M450H,metal-pbf,LPBF (fiber lasers),450,450,1300,box,manufacturer,eplus3d.com product page,Spec table figure (height incl. build plate); page text also says 1080 mm chamber,https://www.eplus3d.com/products/ep-m450h-metal-3d-printer/
+Eplus3D,EP-M4750,metal-pbf,LPBF (fiber lasers),450,750,530,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m4750-metal-3d-printer/
+Eplus3D,EP-M550,metal-pbf,LPBF (fiber lasers),550,550,450,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m550-metal-3d-printer/
+Eplus3D,EP-M550L,metal-pbf,LPBF (multi-laser),550,550,600,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m550l-metal-3d-printer/
+Eplus3D,EP-M650,metal-pbf,LPBF (4/6/8 fiber lasers),650,650,800,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m650-metal-3d-printer/
+Eplus3D,EP-M650H,metal-pbf,LPBF (fiber lasers),650,650,1300,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m650h-metal-3d-printer/
+Eplus3D,EP-M825,metal-pbf,LPBF (10 × fiber laser),825,825,1100,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m825-metal-3d-printer/
+Eplus3D,EP-M1250,metal-pbf,LPBF (9/16 × fiber laser),1250,1250,1350,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m1250-metal-3d-printer/
+Eplus3D,EP-M1550,metal-pbf,LPBF (16 × fiber laser),1550,1550,1100,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m1550-metal-3d-printer/
+Eplus3D,EP-M2050,metal-pbf,LPBF (fiber lasers),2050,2050,1100,box,manufacturer,eplus3d.com product page,Height incl. build plate,https://www.eplus3d.com/products/ep-m2050-metal-3d-printer/
+Eplus3D,EP-P280,polymer-pbf,SLS,280,280,360,box,manufacturer,eplus3d.com product page,Building chamber size,https://www.eplus3d.com/products/ep-p280-sls-3d-printer/
+Eplus3D,EP-P420,polymer-pbf,SLS,420,420,460,box,manufacturer,eplus3d.com product page,,https://www.eplus3d.com/products/ep-p420-sls-3d-printer/
+Xact Metal,XM300G,metal-pbf,LPBF (1/2/4 × fiber laser),300,300,300,box,manufacturer,xactmetal.com product page,Extended option 300 × 300 × 400 mm,https://xactmetal.com/xm300g/
+Xact Metal,XM200G,metal-pbf,LPBF (fiber laser),150,150,150,box,manufacturer,xactmetal.com product page,Extended height option up to 290 mm,https://xactmetal.com/xm200g-affordable-metal-3d-printing/
+Sinterit,Suzy,polymer-pbf,SLS (compact),130,180,330,box,manufacturer,sinterit.com blog (Suzy vs Lisa X),Same build volume as Lisa X,https://sinterit.com/blog/sls-technology/suzy-vs-lisa-x-which-printer-will-be-more-suitable-for-your-project/
+Stratasys,H350,polymer-pbf,SAF (Selective Absorption Fusion),315,208,293,box,manufacturer,stratasys.com product page,,https://www.stratasys.com/en/3d-printers/printer-catalog/saf/h350/
+BLT,BLT-A160,metal-pbf,LPBF (1–2 × 500 W),160,160,200,box,manufacturer,xa-blt.com product page,Height excludes substrate; source page in Chinese,https://www.xa-blt.com/product/blt-a160/
+BLT,BLT-S210,metal-pbf,LPBF (1–2 × 500 W),160,160,200,box,manufacturer,xa-blt.com product page,Height excludes substrate; source page in Chinese,https://www.xa-blt.com/product/blt-s210/
+BLT,BLT-A300 / A320,metal-pbf,LPBF (1–2 × 500 W),250,250,300,box,manufacturer,xa-blt.com product page,Height excludes substrate; source page in Chinese,https://www.xa-blt.com/product/blt-a300-a320/
+BLT,BLT-S400,metal-pbf,LPBF (2–6 × 500 W),450,300,400,box,manufacturer,xa-blt.com product page,Height excludes substrate; source page in Chinese,https://www.xa-blt.com/product/blt-s400/
+BLT,BLT-S450,metal-pbf,LPBF (4–8 × 500 W),450,450,500,box,manufacturer,xa-blt.com product page,Height excludes substrate; source page in Chinese,https://www.xa-blt.com/product/blt-s450/
+BLT,BLT-S510,metal-pbf,LPBF (4+ × 500 W),500,500,1000,box,manufacturer,xa-blt.com product page,Height excludes substrate; source page in Chinese,https://www.xa-blt.com/product/blt-s510-s515/
+BLT,BLT-S515,metal-pbf,LPBF (4+ × 500 W),500,500,1500,box,manufacturer,xa-blt.com product page,Height excludes substrate; source page in Chinese,https://www.xa-blt.com/product/blt-s510-s515/
+BLT,BLT-S600,metal-pbf,LPBF (4–8 × 500 W),650,650,850,box,manufacturer,xa-blt.com product page,Height excludes substrate; source page in Chinese,https://www.xa-blt.com/product/blt-s600/
+BLT,BLT-S800,metal-pbf,LPBF (6–10 × 500 W),800,800,650,box,manufacturer,xa-blt.com product page,Height excludes substrate; source page in Chinese,https://www.xa-blt.com/product/blt-s800/
+BLT,BLT-S1000,metal-pbf,LPBF (8–12 × 500 W),1200,600,1500,box,manufacturer,xa-blt.com product page,Height excludes substrate; source page in Chinese,https://www.xa-blt.com/product/blt-s1000/

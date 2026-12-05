@@ -15,7 +15,8 @@ import { strToU8, strFromU8, unzipSync } from 'fflate';
 import { modelXmlChunks, MODEL_PATH, ROOT_RELS } from './writers/3mf';
 import { zipChunks } from './writers/zip';
 import type { Mesh } from '../geometry/mesh';
-import type { Build, Id, Instance, Part } from '../core/model/types';
+import type { Build, BuildSettings, Id, Instance, Part } from '../core/model/types';
+import { settingsFrom } from '../core/model/build';
 
 export const PROJECT_JSON = 'Metadata/buildroom.json';
 const MESH_DIR = 'Metadata/buildroom/';
@@ -24,16 +25,15 @@ export const PROJECT_VERSION = 1;
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="json" ContentType="application/json"/><Default Extension="bin" ContentType="application/octet-stream"/></Types>\n`;
 
-export interface BuildSettings { minWall?: number; spacing?: number; rotations?: 'all' | 'z-only' | 'none'; voxel?: number }
 export interface ProjectPart extends Omit<Part, 'meshId'> { mesh: number }
 export interface ProjectInstance extends Omit<Instance, 'transform'> { transform: number[] }
 export interface ProjectManifest {
   format: typeof PROJECT_FORMAT;
   version: number;
   savedAt: string;
-  build: Omit<Build, 'parts' | 'instances'> & { parts: ProjectPart[]; instances: ProjectInstance[] };
-  /** Check settings kept with the build (minimum wall, spacing, auto-nest options); missing = keep the current ones. */
-  settings?: BuildSettings;
+  build: Omit<Build, 'parts' | 'instances' | 'settings'> & { settings?: Partial<BuildSettings>; parts: ProjectPart[]; instances: ProjectInstance[] };
+  /** Files saved before settings moved into the build kept them here; read for those, never written. */
+  settings?: Partial<BuildSettings>;
   /** One entry per mesh file, in order: `mesh` in a part is an index into this list. */
   meshes: { file: string; vertices: number; triangles: number }[];
 }
@@ -68,7 +68,8 @@ export function fromManifest(m: ProjectManifest, meshIds: Id[]): Build {
     instances[i.id] = { ...i, transform: new Float32Array(i.transform) };
   }
   const { parts: _p, instances: _i, ...head } = m.build;
-  return { ...head, machineOverrides: head.machineOverrides ?? {}, supports: head.supports ?? {}, parts, instances };
+  // settings: in the build since they became build data; older files kept them beside it
+  return { ...head, machineOverrides: head.machineOverrides ?? {}, settings: settingsFrom({ ...m.settings, ...head.settings }), supports: head.supports ?? {}, parts, instances };
 }
 
 const bytesOf = (a: Float32Array | Uint32Array) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);

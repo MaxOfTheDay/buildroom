@@ -1,0 +1,28 @@
+{
+  "id": "3d-systems-dmp-flex-350",
+  "vendor": "3D Systems",
+  "model": "DMP Flex 350",
+  "technology": "metal-pbf",
+  "process": "LPBF (1 × 500 W laser)",
+  "buildVolume": {
+    "x": 275,
+    "y": 275,
+    "z": 420
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.3dsystems.com/3d-printers/dmp-flex-350",
+  "sourceLabel": "3dsystems.com metal printers page",
+  "sourceStatus": "manufacturer"
+}

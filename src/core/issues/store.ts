@@ -1,7 +1,8 @@
 import { createStore } from 'zustand/vanilla';
+import { settings } from '../settings';
 import { useStore } from 'zustand';
 import type { Id, Issue, MeshInspection } from '../model/types';
-import { scene } from '../model/store';
+import { scene, run } from '../model/store';
 import { meshes, geometryWorker } from '../../geometry/client';
 import { meshIssues, severityRank } from './mesh-issues';
 import { queueThickness, rethreshold, dropThickness, setThicknessFilter } from './thickness';
@@ -23,7 +24,7 @@ export interface IssuesState {
   /** How parts are drawn and what their colour means (view-mode registry: src/viewport/view-modes.ts). */
   draw: DrawStyle;
   colour: ColourId;
-  minWall: number;                 // mm; user setting (default from the spike tests, not machine data)
+  minWall: number;                 // mm; mirror of build.settings.minWall for the panels and the legend
   version: number;                 // bumps when inspections change (viewport overlays listen)
 }
 
@@ -98,7 +99,15 @@ export function startIssues() {
   setThicknessFilter(inBuild);
   let prev: unknown;
   let prevMachine: unknown;
-  scene.subscribe((s) => { if (s.build === prev && s.machine === prevMachine) return; prev = s.build; prevMachine = s.machine; ensureInspected(); recompute(); });
+  scene.subscribe((s) => {
+    if (s.build === prev && s.machine === prevMachine) return;
+    prev = s.build; prevMachine = s.machine;
+    // the minimum wall is build data (undo, open, restore change it): re-threshold, never re-measure
+    const minWall = s.build.settings.minWall;
+    if (minWall !== issuesStore.getState().minWall) { issuesStore.setState({ minWall }); rethreshold([...inspections.keys()], minWall); }
+    ensureInspected(); recompute();
+  });
+  settings.subscribe((a, b) => { if (a.displayUnits !== b.displayUnits) recompute(); }); // messages quote lengths
   ensureInspected();
   recompute();
   startPlacementChecks((found, checking) => {
@@ -112,8 +121,8 @@ export const setDraw = (draw: DrawStyle) => issuesStore.setState({ draw });
 export const setColour = (colour: ColourId) => issuesStore.setState({ colour });
 /** Focusing an issue shows it: colour by issues unless a data view (issues, thickness) is already on. */
 export const focusIssue = (id: Id | undefined) => issuesStore.setState((s) => ({ focused: id, colour: id && s.colour !== 'issues' && s.colour !== 'thickness' ? 'issues' : s.colour }));
+/** Change the build's minimum wall (one undo step); the issues follow through the build subscription. */
 export function setMinWall(minWall: number) {
-  if (!(minWall > 0) || minWall === issuesStore.getState().minWall) return;
-  issuesStore.setState({ minWall });
-  rethreshold([...inspections.keys()], minWall);
+  if (!(minWall > 0) || minWall === scene.getState().build.settings.minWall) return;
+  void run('build.setSettings', { minWall });
 }

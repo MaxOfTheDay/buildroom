@@ -1,0 +1,29 @@
+{
+  "id": "blt-s515",
+  "vendor": "BLT",
+  "model": "S515",
+  "technology": "metal-pbf",
+  "process": "LPBF (4+ × 500 W)",
+  "buildVolume": {
+    "x": 500,
+    "y": 500,
+    "z": 1500
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.xa-blt.com/product/blt-s510-s515/",
+  "sourceLabel": "xa-blt.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Height excludes substrate; source page in Chinese"
+}

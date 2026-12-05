@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
+import { LengthField } from './LengthField';
 import { scene, useScene } from '../core/model/store';
 import { startPreview, cancelPreview } from '../core/commands/preview';
 import { meshes } from '../geometry/client';
 import type { CutAxis } from '../core/commands/ops/cut';
 import { Button } from '../ui/components/button';
-import { NumberField } from '../ui/components/number-field';
 import { Hint } from '../ui/components/hint';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 
@@ -40,7 +40,7 @@ export function CutSection() {
       </ToggleGroup>
       <div className="field-row mt-2">
         <label>Plane at {axis.toUpperCase()} <span className="muted">({+lo.toFixed(1)} to {+hi.toFixed(1)})</span></label>
-        <NumberField size="sm" label={`Cut plane position along ${axis.toUpperCase()} in mm`} unit="mm" value={offset} digits={2} step={1} min={lo} max={hi} onCommit={(v) => show(axis, v)} />
+        <LengthField size="sm" label={`Cut plane position along ${axis.toUpperCase()}`} value={offset} digits={2} step={1} min={lo} max={hi} onCommit={(v) => show(axis, v)} />
       </div>
       <div className="toolrow mt-2"><Button size="sm" variant="outline" onClick={() => show(axis, offset, true)}>Preview cut</Button></div>
     </section>

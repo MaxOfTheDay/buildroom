@@ -1,4 +1,7 @@
 import { useEffect, useRef } from 'react';
+import { useSettings } from '../core/settings';
+import { fmtLength } from '../core/units';
+import { LengthField } from './LengthField';
 import { ArrowRight, Boxes, ChevronLeft, LayoutGrid, PanelRightClose, Pencil } from 'lucide-react';
 import { PanelHandle, PanelReopen, usePanelSize } from './PanelResizer';
 import { Action } from './Action';
@@ -10,9 +13,8 @@ import { Badge } from '../ui/components/badge';
 import { TransformSection, useSelectionSummary } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
 import { Button } from '../ui/components/button';
-import { NumberField } from '../ui/components/number-field';
 import { SeverityIcon } from '../ui/components/severity';
-import { usePlaceSettings, placeSettings, effectiveSpacing, DEFAULT_SPACING, type Rotations } from '../core/place/settings';
+import { usePlaceSettings, setPlaceSettings, effectiveSpacing, DEFAULT_SPACING, type Rotations } from '../core/place/settings';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { startPreview } from '../core/commands/preview';
 import { getCommand } from '../core/commands/registry';
@@ -137,7 +139,7 @@ function ToolView({ tool, stage, onHide }: { tool: Tool; stage: StageId; onHide(
       <Button ref={back} variant="ghost" size="icon-xs" aria-label={`Back to ${STAGES.find((s) => s.id === stage)?.label ?? 'the stage'}`} title="Back (Esc)" onClick={closeTool}><ChevronLeft /></Button>
       <div className="min-w-0 flex-1">
         <h2 className="truncate"><span className="crumb">{STAGES.find((s) => s.id === stage)?.label} ›</span> {TOOL_INFO[tool].label}</h2>
-        <p className="status truncate" title={sum ? [sum.size, ...sum.facts, sum.units].filter(Boolean).join(' · ') : undefined}>{sum ? `${sum.title} · ${sum.size}` : ''}</p>
+        <p className="status truncate" title={sum ? [sum.size, ...sum.facts, sum.units?.text].filter(Boolean).join(' · ') : undefined}>{sum ? `${sum.title} · ${sum.size}` : ''}</p>
       </div>
       <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
     </header>
@@ -167,7 +169,7 @@ function PartCard({ stage }: { stage: StageId }) {
         {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
       <p className="muted">{sum.size}</p>
-      {sum.units && <Badge variant="outline" className="part-card-units" title={sum.units}>mm assumed</Badge>}
+      {sum.units && <Badge variant="outline" className="part-card-units" title={sum.units.text}>{sum.units.chip}</Badge>}
       <PartActions stage={stage} />
     </section>
     {hasIssues && <PartIssues />}
@@ -176,11 +178,12 @@ function PartCard({ stage }: { stage: StageId }) {
 }
 
 function ArrangeSection() {
+  useSettings((s) => s.displayUnits);
   const any = useScene((s) => Object.keys(s.build.instances).length > 0);
   const n = useScene((s) => s.selection.length);
   const machine = useScene((s) => s.machine);
-  usePlaceSettings((s) => s.spacing);
-  const spacing = effectiveSpacing(machine);
+  const settings = usePlaceSettings((s) => s);
+  const spacing = effectiveSpacing(machine, settings);
   const checking = useIssues((s) => s.checkingPlacement);
   const rotations = usePlaceSettings((s) => s.rotations);
   const canNest = useScene((s) => !!getCommand('build.autoNest')?.isAvailable(context()));
@@ -203,15 +206,15 @@ function ArrangeSection() {
       {!canNest && <p className="muted">Needs a build volume: set one under Machine.</p>}
       <p className="muted" role="status">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'problem' : 'problems'}` : 'No overlaps, spacing kept.'}</p>
       <div className="field-row">
-        <label htmlFor="min-spacing" className="inline-flex items-center gap-1">Minimum spacing{spacing.source === 'user' && <Hint>A starting point: the machine profile has no spacing yet ({DEFAULT_SPACING} mm default). Use your material's guidance.</Hint>}</label>
+        <label htmlFor="min-spacing" className="inline-flex items-center gap-1">Minimum spacing{spacing.source === 'user' && <Hint>A starting point: the machine profile has no spacing yet ({fmtLength(DEFAULT_SPACING)} default). Use your material's guidance.</Hint>}</label>
         {spacing.source === 'machine'
-          ? <span>{spacing.value} mm <span className="muted">(machine profile)</span></span>
-          : <NumberField id="min-spacing" label="Minimum spacing" unit="mm" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => placeSettings.setState({ spacing: v })} />}
+          ? <span>{fmtLength(spacing.value)} <span className="muted">(machine profile)</span></span>
+          : <LengthField id="min-spacing" label="Minimum spacing" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => void setPlaceSettings({ spacing: v })} />}
       </div>
       <div className="field-row auto">
         <span id="nest-turns" className="text-muted-foreground">Turn parts</span>
         <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="nest-turns" value={rotations}
-          onValueChange={(v) => { if (v) placeSettings.setState({ rotations: v as Rotations }); }}>
+          onValueChange={(v) => { if (v) void setPlaceSettings({ rotations: v as Rotations }); }}>
           <ToggleGroupItem value="all" title="Auto-nest may try all 12 axis-aligned orientations">Any</ToggleGroupItem>
           <ToggleGroupItem value="z-only" title="Turn around Z only (0° and 90°)">On Z</ToggleGroupItem>
           <ToggleGroupItem value="none" title="Keep each part as it is">Keep</ToggleGroupItem>

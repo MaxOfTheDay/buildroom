@@ -1,0 +1,29 @@
+{
+  "id": "blt-s800",
+  "vendor": "BLT",
+  "model": "S800",
+  "technology": "metal-pbf",
+  "process": "LPBF (6–10 × 500 W)",
+  "buildVolume": {
+    "x": 800,
+    "y": 800,
+    "z": 650
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.xa-blt.com/product/blt-s800/",
+  "sourceLabel": "xa-blt.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Height excludes substrate; source page in Chinese"
+}

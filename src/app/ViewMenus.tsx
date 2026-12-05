@@ -7,6 +7,8 @@ import { Button } from '../ui/components/button';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { HEAT_LEGEND } from '../viewport/heatmap';
+import { useSettings } from '../core/settings';
+import { fmtLen, fmtLength } from '../core/units';
 
 const TRIGGER = 'h-7 gap-1.5 rounded-md px-2 text-[12px] font-medium text-vp-ink hover:bg-vp-line hover:text-white data-[state=open]:bg-vp-line';
 
@@ -61,11 +63,12 @@ export function ColourLegend() {
   const colour = useIssues((s) => s.colour);
   const minWall = useIssues((s) => s.minWall);
   const measuring = useIssues((s) => s.measuring);
+  useSettings((s) => s.displayUnits); // lengths follow the mm/inch setting
   if (colour === 'issues') return <div className="vp-legend"><span><i style={{ background: 'var(--vp-error)' }} />Error</span><span><i style={{ background: 'var(--vp-warning)' }} />Warning</span><span><i style={{ background: 'var(--vp-problem)' }} />Problem area</span><span><i style={{ background: 'var(--vp-selected)' }} />Selected</span></div>;
   if (colour === 'thickness') return (
     <div className="vp-legend">
-      <span><i style={{ background: HEAT_LEGEND.thin }} />Below {minWall} mm</span>
-      <span><i style={{ width: 60, background: `linear-gradient(90deg, ${HEAT_LEGEND.lo}, ${HEAT_LEGEND.hi})` }} />{minWall} to {+(minWall * 3).toFixed(2)} mm and thicker</span>
+      <span><i style={{ background: HEAT_LEGEND.thin }} />Below {fmtLength(minWall, 2)}</span>
+      <span><i style={{ width: 60, background: `linear-gradient(90deg, ${HEAT_LEGEND.lo}, ${HEAT_LEGEND.hi})` }} />{fmtLen(minWall, 2)} to {fmtLength(minWall * 3, 2)} and thicker</span>
       <span><i style={{ background: HEAT_LEGEND.unknown }} />{measuring ? 'Measuring…' : 'Not measured'}</span>
     </div>
   );

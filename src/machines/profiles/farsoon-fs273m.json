@@ -1,0 +1,28 @@
+{
+  "id": "farsoon-fs273m",
+  "vendor": "Farsoon",
+  "model": "FS273M",
+  "technology": "metal-pbf",
+  "process": "LPBF (fiber laser)",
+  "buildVolume": {
+    "x": 275,
+    "y": 275,
+    "z": 355
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/products/fs273m/",
+  "sourceLabel": "farsoon-gl.com product page",
+  "sourceStatus": "manufacturer"
+}

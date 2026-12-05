@@ -1,0 +1,28 @@
+{
+  "id": "farsoon-fs422m",
+  "vendor": "Farsoon",
+  "model": "FS422M",
+  "technology": "metal-pbf",
+  "process": "LPBF (4 × fiber laser)",
+  "buildVolume": {
+    "x": 425,
+    "y": 425,
+    "z": 550
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/products/fs422m/",
+  "sourceLabel": "farsoon-gl.com product page",
+  "sourceStatus": "manufacturer"
+}

@@ -1,16 +1,24 @@
 import { useState } from 'react';
+import { useSettings } from '../core/settings';
+import { LengthField } from './LengthField';
 import { useScene, run, setStage } from '../core/model/store';
 import { Check, ChevronDown } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../ui/components/command';
 import { effectiveVolume, machineName as name, machinesByVendor, volumeLabel } from '../machines';
-import { NumberField } from '../ui/components/number-field';
 import { Button } from '../ui/components/button';
 import { IssueNote, SeverityIcon } from '../ui/components/severity';
-import type { MachineProfile } from '../core/model/types';
+import { getTechnology } from '../tech';
+import type { MachineProfile, TechnologyId } from '../core/model/types';
 
 const known = (m: MachineProfile) => m.buildVolume.x > 0 && m.buildVolume.y > 0 && m.buildVolume.z > 0;
 const profileDims = (m: MachineProfile) => (known(m) ? volumeLabel(m.buildVolume, m.buildVolumeShape) : 'volume unknown');
+
+/** A machine can be chosen only when its technology has a workflow (metal PBF is listed but not built yet). */
+const usable = (m: MachineProfile) => !!getTechnology(m.technology);
+const FAMILY: Partial<Record<TechnologyId, string>> = { 'metal-pbf': 'Metal' };
+const groupHeading = (g: { technology: TechnologyId; vendor: string }) => (FAMILY[g.technology] ? `${FAMILY[g.technology]} · ${g.vendor}` : g.vendor);
+const NOT_YET = 'metal workflow not available yet';
 
 /** Marks a build volume that comes from a third-party listing, not a manufacturer page. */
 function Unconfirmed() {
@@ -20,6 +28,7 @@ function Unconfirmed() {
 export function useVolume() {
   const machine = useScene((s) => s.machine);
   const override = useScene((s) => s.build.machineOverrides.buildVolume);
+  useSettings((s) => s.displayUnits); // labels follow the display units
   return { machine, vol: effectiveVolume(machine, override) };
 }
 
@@ -55,12 +64,12 @@ export function MachineButton() {
           <CommandList className="max-h-[360px]">
             <CommandEmpty>No machine matches.</CommandEmpty>
             {machinesByVendor().map((g) => (
-              <CommandGroup key={g.vendor} heading={g.vendor}>
+              <CommandGroup key={`${g.technology}:${g.vendor}`} heading={groupHeading(g)}>
                 {g.machines.map((m) => (
-                  <CommandItem key={m.id} value={`${name(m)} ${profileDims(m)} ${m.process ?? ''}`} onSelect={() => choose(m.id)}
+                  <CommandItem key={m.id} value={`${name(m)} ${profileDims(m)} ${m.process ?? ''} ${FAMILY[m.technology] ?? ''}`} onSelect={() => choose(m.id)} disabled={!usable(m)}
                     data-checked={m.id === machine.id} className="flex-col items-start gap-0">
                     <span className="flex w-full items-center gap-2"><span className="font-medium">{m.model}</span>{m.id === machine.id && <Check className="ml-auto size-3.5" aria-label="Current machine" />}</span>
-                    <span className="text-xs text-muted-foreground">{profileDims(m)}{m.sourceStatus === 'unconfirmed' ? ' · unconfirmed' : ''}</span>
+                    <span className="text-xs text-muted-foreground">{profileDims(m)}{m.sourceStatus === 'unconfirmed' ? ' · unconfirmed' : ''}{usable(m) ? '' : ` · ${NOT_YET}`}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -95,21 +104,22 @@ export function MachinePanel() {
           const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'];
           if (!keys.includes(e.key)) return;
           e.preventDefault();
-          const list = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=radio]')];
+          const list = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=radio]:not(:disabled)')];
           const i = list.indexOf(document.activeElement as HTMLButtonElement);
           const next = list[(i + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
           next?.focus(); // Space or Enter chooses: choosing is a command (history, resets an entered volume)
         }}>
         {machinesByVendor().map((g) => (
-          <div key={g.vendor} className="machine-group">
-            <h3>{g.vendor}</h3>
+          <div key={`${g.technology}:${g.vendor}`} className="machine-group">
+            <h3>{groupHeading(g)}</h3>
             <div className="machine-list">
               {g.machines.map((m) => (
                 <button key={m.id} className="machine-card" role="radio" aria-checked={m.id === machine.id} data-checked={m.id === machine.id} tabIndex={m.id === machine.id ? 0 : -1}
-                  onClick={() => run('machine.select', { machineId: m.id })}>
+                  disabled={!usable(m)} aria-disabled={!usable(m)} onClick={() => run('machine.select', { machineId: m.id })}>
                   <b>{m.model}</b>
                   <span>{known(m) ? profileDims(m) : 'Build volume not in the profile'}{m.process ? ` · ${m.process}` : ''}</span>
                   {m.sourceStatus === 'unconfirmed' && <span><Unconfirmed /> · {m.sourceLabel ?? 'third-party source'}</span>}
+                  {!usable(m) && <span>Listed for reference: {NOT_YET}</span>}
                 </button>
               ))}
             </div>
@@ -147,7 +157,7 @@ function VolumeFields({ size, onSet }: { size: { x: number; y: number; z: number
       <div className="xyz">
         <span>Size</span>
         {(['x', 'y', 'z'] as const).map((k) => (
-          <NumberField key={k} label={`Build volume ${k.toUpperCase()}`} unit="mm" value={size[k]} digits={1} min={0} onCommit={(v) => onSet(k, v)} />
+          <LengthField key={k} label={`Build volume ${k.toUpperCase()}`} value={size[k]} digits={1} min={0} onCommit={(v) => onSet(k, v)} />
         ))}
       </div>
     </>

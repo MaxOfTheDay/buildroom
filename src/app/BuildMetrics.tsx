@@ -1,4 +1,6 @@
 import { useScene, setStage } from '../core/model/store';
+import { metricText } from '../core/units';
+import { useSettings } from '../core/settings';
 import { getTechnology } from '../tech';
 import { meshes } from '../geometry/client';
 import { useStats } from '../core/place/stats';
@@ -17,10 +19,11 @@ export function useBuildMetrics(): BuildMetric[] {
 /** The headline metrics as one quiet line in the viewport corner (Place and the review stages); opens the build detail. */
 export function BuildMetrics({ suffix }: { suffix?: string }) {
   const metrics = useBuildMetrics().filter((m) => !m.detail);
+  useSettings((s) => s.displayUnits);
   if (!metrics.length) return suffix ? <span className="vp-dims">{suffix}</span> : null;
   return (
     <button className="vp-dims vp-metrics" aria-label="Build metrics: open the build detail" title="Volume and cross-section per height" onClick={openBuildDetail}>
-      {metrics.map((m) => <span key={m.id}>{m.label} <b>{m.value.toLocaleString(undefined, { maximumFractionDigits: m.digits ?? 0 })}{m.unit && ` ${m.unit}`}</b></span>)}
+      {metrics.map((m) => <span key={m.id}>{m.label} <b>{metricText(m)}</b></span>)}
       {suffix && <span>{suffix}</span>}
     </button>
   );

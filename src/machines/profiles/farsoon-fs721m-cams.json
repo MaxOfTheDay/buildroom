@@ -1,0 +1,28 @@
+{
+  "id": "farsoon-fs721m-cams",
+  "vendor": "Farsoon",
+  "model": "FS721M CAMS",
+  "technology": "metal-pbf",
+  "process": "LPBF (fiber lasers)",
+  "buildVolume": {
+    "x": 720,
+    "y": 420,
+    "z": 650
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/products/fs721m-cams/",
+  "sourceLabel": "farsoon-gl.com product page",
+  "sourceStatus": "manufacturer"
+}
