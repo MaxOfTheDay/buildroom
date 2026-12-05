@@ -15,7 +15,7 @@ export interface SceneState {
   machine: MachineProfile;          // resolved from build.machineId
   selection: Id[];                  // instance ids (UI state, not undoable)
   stage: StageId;
-  historyLabels: { label: string; undone: boolean }[];
+  historyLabels: { label: string; undone: boolean; commandId: string }[];
   canUndo: boolean;
   canRedo: boolean;
   jobs: Job[];
@@ -47,7 +47,7 @@ function setBuild(build: Build, extra: Partial<SceneState> = {}) {
   scene.setState({
     build, machine, selection, ...extra,
     canUndo: history.canUndo, canRedo: history.canRedo,
-    historyLabels: history.entries.map((e, i) => ({ label: e.label, undone: i >= history.index })),
+    historyLabels: history.entries.map((e, i) => ({ label: e.label, undone: i >= history.index, commandId: e.commandId })),
   });
 }
 

@@ -10,7 +10,7 @@ import { Hint } from '../ui/components/hint';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { useDrawerRequest, closeTool, startRename, useRename, type Tool } from './drawer';
 import { RenameField } from './RenameField';
-import { TOOL_INFO, PartActions } from './PartStrip';
+import { toolLabel, toolApplies, PartActions } from './PartStrip';
 import { PartIssues } from './InspectSection';
 import { TransformSection, useSelectionSummary } from './TransformSection';
 import { ScaleSection } from './ScaleSection';
@@ -21,7 +21,7 @@ import { LabelSection } from './LabelSection';
 export function useOpenTool(stage: StageId): Tool | undefined {
   const { tool } = useDrawerRequest();
   const hasSelection = useScene((s) => s.selection.some((id) => s.build.instances[id]));
-  return tool && hasSelection && EDIT_STAGES.includes(stage) && TOOL_INFO[tool].stages.includes(stage) ? tool : undefined;
+  return tool && hasSelection && EDIT_STAGES.includes(stage) && toolApplies(tool) ? tool : undefined;
 }
 
 /**
@@ -33,7 +33,7 @@ export function PartInspector({ stage }: { stage: StageId }) {
   const sum = useSelectionSummary();
   if (!sum) return null;
   return (
-    <section className="inspector" aria-label={tool ? `${sum.title}: ${TOOL_INFO[tool].label}` : 'Selected part'}>
+    <section className="inspector" aria-label={tool ? `${sum.title}: ${toolLabel(tool)}` : 'Selected part'}>
       {tool ? <ToolView tool={tool} title={sum.title} /> : <div className="inspector-body"><PartCard stage={stage} /></div>}
     </section>
   );
@@ -47,7 +47,7 @@ function ToolView({ tool, title }: { tool: Tool; title: string }) {
   return <>
     <header className="inspector-head">
       <Button ref={back} variant="ghost" size="icon-xs" aria-label={`Back to ${title}`} title="Back (Esc)" onClick={closeTool}><ChevronLeft /></Button>
-      <h2 className="truncate"><span className="crumb">{title} ›</span> {TOOL_INFO[tool].label}</h2>
+      <h2 className="truncate"><span className="crumb">{title} ›</span> {toolLabel(tool)}</h2>
     </header>
     {/* Esc goes back through the global shortcut (cancels a running preview first) */}
     <div className="inspector-body tool-body">{body}</div>
@@ -80,7 +80,7 @@ function PartCard({ stage }: { stage: StageId }) {
       </div>
       <p className="muted">{sum.size}</p>
       {sum.units && <Badge variant="outline" className="part-card-units" title={sum.units.text}>{sum.units.chip}</Badge>}
-      <PartActions stage={stage} />
+      <PartActions />
     </div>
     {hasIssues && <PartIssues />}
     {EDIT_STAGES.includes(stage) && mode !== 'select' && <TransformSection lockable={stage === 'place'} />}
