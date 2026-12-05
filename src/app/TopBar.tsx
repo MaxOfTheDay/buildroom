@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, History, Redo2, Search, Undo2 } from 'lucide-react';
+import { ChevronDown, FileCheck, FileClock, FilePlus, FolderOpen, History, MonitorCheck, Redo2, Save, SaveAll, Search, TriangleAlert, Undo2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Icon } from '../ui/icons';
 import { useScene, undo, redo, setStage, goToHistory, run } from '../core/model/store';
@@ -11,6 +11,8 @@ import { Kbd } from '../ui/components/kbd';
 import { SeverityCount } from '../ui/components/severity';
 import { useRelease } from './ValidateSection';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
+import { useAutosave } from './autosave';
+import { pickProject, saveBuild, useFileState } from './project';
 
 const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const MOD = mac ? '⌘' : 'Ctrl+';
@@ -113,10 +115,65 @@ function BuildName() {
           if (e.key === 'Enter') e.currentTarget.blur();
           if (e.key === 'Escape') { setValue(name); requestAnimationFrame(() => (e.target as HTMLInputElement).blur()); }
         }} />
-      <Tooltip>
-        <TooltipTrigger asChild><span className="unsaved" tabIndex={0} aria-label="Not saved" /></TooltipTrigger>
-        <TooltipContent>Not saved: builds are not kept yet, so a reload starts a new one</TooltipContent>
-      </Tooltip>
+      <BuildMenu />
     </div>
+  );
+}
+
+const time = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+/** Where the build is kept, in words: this browser (autosave) and a file (Save). */
+export function useSaveState() {
+  const build = useScene((s) => s.build);
+  const auto = useAutosave((s) => s);
+  const file = useFileState((s) => s);
+  const browser = auto.status === 'saved' ? `Kept in this browser${auto.savedAt ? ` at ${time(auto.savedAt)}` : ''}`
+    : auto.status === 'saving' ? 'Keeping in this browser…'
+    : auto.status === 'starting' ? 'Restoring the last build…'
+    : auto.status === 'off' ? 'Not kept in this browser (autosave off)'
+    : auto.message ?? 'Autosave failed';
+  const inFile = !file.build ? 'Not saved to a file yet'
+    : file.build === build ? `Saved to ${file.name}`
+    : `Changed since ${file.name}${file.at ? ` (${time(file.at)})` : ''}`;
+  const problem = auto.status === 'error' || auto.status === 'other-tab' || auto.status === 'off';
+  return { browser, inFile, problem, fileCurrent: !!file.build && file.build === build };
+}
+
+/**
+ * The build's file menu, next to its name: New, Open, Save, Save as, and where the build is kept.
+ * A warning dot shows only when the browser is not keeping the build (autosave failed or is in another tab).
+ */
+function BuildMenu() {
+  const { browser, inFile, problem, fileCurrent } = useSaveState();
+  const [open, setOpen] = useState(false);
+  const act = (f: () => unknown) => () => { setOpen(false); void f(); };
+  const canNew = useScene((s) => Object.keys(s.build.parts).length > 0);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label={`Build file menu. ${browser}. ${inFile}.`} className="buildmenu-trigger">
+              {problem ? <span className="unsaved" aria-hidden="true" /> : <ChevronDown />}
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{problem ? browser : 'New, open, save'}</TooltipContent>
+      </Tooltip>
+      <PopoverContent align="start" className="w-72 p-1.5">
+        <div className="menu" role="menu" aria-label="Build file">
+          <button role="menuitem" onClick={act(() => run('build.new'))} disabled={!canNew}><FilePlus />New build</button>
+          <button role="menuitem" onClick={act(pickProject)}><FolderOpen />Open build…</button>
+          <div className="menu-sep" />
+          <button role="menuitem" onClick={act(() => saveBuild())}><Save />Save<Kbd className="ml-auto">{MOD}S</Kbd></button>
+          <button role="menuitem" onClick={act(() => saveBuild({ as: true }))}><SaveAll />Save as…</button>
+          <div className="menu-sep" />
+          <div className="save-state" role="status">
+            <p className={problem ? 'warn' : ''}>{problem ? <TriangleAlert /> : <MonitorCheck />}{browser}</p>
+            <p>{fileCurrent ? <FileCheck /> : <FileClock />}{inFile}</p>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

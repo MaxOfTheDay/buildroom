@@ -8,6 +8,7 @@ import type { Build, Id, Issue } from '../model/types';
 import { scene } from '../model/store';
 import { geometryWorker, ensureInWorker } from '../../geometry/client';
 import { getTechnology } from '../../tech';
+import { getCommand } from '../commands/registry';
 import { effectiveSpacing, placeSettings } from '../place/settings';
 import type { PlacementPair } from '../../geometry/placement';
 import { statsStore } from '../place/stats';
@@ -20,13 +21,19 @@ export type PlacementListener = (issues: Issue[] | undefined, checking: boolean)
 let timer: ReturnType<typeof setTimeout> | undefined;
 let generation = 0;
 
+/** Overlap and spacing issues. The fix and the reason come from the technology module, not from core. */
 export function placementIssues(build: Readonly<Build>, pairs: PlacementPair[], spacing: number): Issue[] {
   const name = (iid: Id) => build.parts[build.instances[iid]?.partId]?.name ?? 'another part';
+  const placement = getTechnology(build.technology)?.placement;
+  const fixCommandId = placement?.autoPlaceCommandId;
+  const fixLabel = fixCommandId ? getCommand(fixCommandId)?.label.toLowerCase() : undefined;
+  const move = fixLabel ? `Move one of them or run ${fixLabel}.` : 'Move one of them.';
+  const reason = placement?.spacingReason ? ` ${placement.spacingReason}` : '';
   return pairs.filter((p) => build.instances[p.a] && build.instances[p.b]).map((p) => p.kind === 'collision'
     ? { id: `${p.a}:${p.b}:collision`, severity: 'error' as const, kind: 'collision', instanceId: p.a, partId: build.instances[p.a].partId,
-        location: { point: p.point }, message: `Overlaps ${name(p.b)}. Move one of them or run auto-nest.`, fixCommandId: 'build.autoNest' }
+        location: { point: p.point }, message: `Overlaps ${name(p.b)}. ${move}`, fixCommandId }
     : { id: `${p.a}:${p.b}:spacing`, severity: 'warning' as const, kind: 'spacing', instanceId: p.a, partId: build.instances[p.a].partId,
-        location: { point: p.point }, message: `${fmtLength(p.distance)} from ${name(p.b)}, closer than the ${fmtLength(spacing)} minimum spacing. Parts this close can fuse.`, fixCommandId: 'build.autoNest' });
+        location: { point: p.point }, message: `${fmtLength(p.distance)} from ${name(p.b)}, closer than the ${fmtLength(spacing)} minimum spacing.${reason}`, fixCommandId });
 }
 
 export function startPlacementChecks(onResult: PlacementListener) {

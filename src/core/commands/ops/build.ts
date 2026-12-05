@@ -1,6 +1,8 @@
 import type { Command } from '../../model/types';
-import { edit } from '../../model/build';
+import { edit, emptyBuild } from '../../model/build';
 import { registerCommand } from '../registry';
+import { getMachine, startMachineId } from '../../../machines';
+import { settings } from '../../settings';
 
 /** Names the build (top bar). Used as the 3MF title and for export file names. */
 export const renameBuild: Command<{ name: string }> = registerCommand({
@@ -15,4 +17,22 @@ export const renameBuild: Command<{ name: string }> = registerCommand({
     if (!n || n === ctx.build.name) return [];
     return edit(ctx.build, (d) => { d.name = n; });
   },
+});
+
+/** Start an empty build on the machine for new builds (Settings; top bar menu, palette). Undo brings the previous build back. */
+export const newBuild: Command = registerCommand({
+  id: 'build.new',
+  label: 'New build',
+  stages: ['machine', 'import', 'inspect', 'place', 'validate', 'export'],
+  announce: true,
+  isAvailable: (ctx) => Object.keys(ctx.build.parts).length > 0 || ctx.build.name !== emptyBuild(ctx.build.machineId, ctx.build.technology).name,
+  async apply(ctx) {
+    const machine = getMachine(startMachineId(settings.getState().defaultMachineId));
+    const next = emptyBuild(machine.id, machine.technology);
+    return edit(ctx.build, (d) => {
+      d.id = next.id; d.name = next.name; d.parts = {}; d.instances = {}; d.supports = {};
+      if (d.machineId !== machine.id) { d.machineId = machine.id; d.technology = machine.technology; d.machineOverrides = {}; }
+    });
+  },
+  selectAfter: () => [],
 });

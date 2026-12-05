@@ -1,9 +1,9 @@
 /**
  * 3MF build package: one object per part (its mesh, in millimetres), one build item per placed
- * copy with its transform. Core 3MF spec; pure, runs in the geometry worker.
+ * copy with its transform. Core 3MF spec; pure, runs in the geometry worker. Streamed
+ * (`writers/3mf.ts`), so the size of a build is bounded by memory for the compressed file only.
  */
-import { zipSync, strToU8 } from 'fflate';
-import { write3mfXml, CONTENT_TYPES, ROOT_RELS } from '../importers/3mf';
+import { joinChunks, modelXmlChunks, package3mf, type ModelStats } from '../writers/3mf';
 import type { Mesh } from '../../geometry/mesh';
 import type { LabelSpec } from '../../geometry/label';
 
@@ -17,7 +17,7 @@ export interface Build3mfRequest {
  * `labelled` holds the engraved mesh of each labelled item (by item index): such a copy is its own
  * object, named after the part and its label.
  */
-export function build3mf(req: Build3mfRequest, getMesh: (meshId: string) => Mesh | undefined, labelled = new Map<number, Mesh>()): Uint8Array {
+export function build3mfChunks(req: Build3mfRequest, getMesh: (meshId: string) => Mesh | undefined, labelled = new Map<number, Mesh>(), stats?: ModelStats): Uint8Array[] {
   const objects: { id: number; name: string; mesh: Mesh }[] = req.parts.map((p, k) => {
     const mesh = getMesh(p.meshId);
     if (!mesh) throw new Error(`Mesh for ${p.name} is missing`);
@@ -32,10 +32,8 @@ export function build3mf(req: Build3mfRequest, getMesh: (meshId: string) => Mesh
   });
   // parts whose every copy is labelled are not needed as shared objects
   const used = new Set(items.map((i) => i.objectId));
-  const xml = write3mfXml(objects.filter((o) => used.has(o.id)), items, 'millimeter', req.metadata);
-  return zipSync({
-    '[Content_Types].xml': strToU8(CONTENT_TYPES),
-    '_rels/.rels': strToU8(ROOT_RELS),
-    '3D/3dmodel.model': [strToU8(xml), { level: 6 }],
-  }, { level: 0 });
+  return package3mf(modelXmlChunks(objects.filter((o) => used.has(o.id)), items, 'millimeter', req.metadata, stats));
 }
+
+/** The package as one buffer (tests, small builds). */
+export const build3mf = (...args: Parameters<typeof build3mfChunks>): Uint8Array => joinChunks(build3mfChunks(...args));

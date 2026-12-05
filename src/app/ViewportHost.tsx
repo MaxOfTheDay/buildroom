@@ -5,6 +5,7 @@ import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewp
 import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
 import { PartStrip } from './PartStrip';
+import { useFileDragging, useWindowFileDrop } from './drop';
 import { drawerStore } from './drawer';
 import { BuildMetrics } from './BuildMetrics';
 import { SectionHandles, SectionStrip, SectionToggle, useSectionBinding } from './SectionView';
@@ -56,7 +57,8 @@ export function ViewportHost() {
   const [error, setError] = useState<string>();
   const empty = useScene((s) => Object.keys(s.build.instances).length === 0);
   const { vol } = useVolume();
-  const [dragging, setDragging] = useState(false);
+  useWindowFileDrop();
+  const dragging = useFileDragging();
   const hasSelection = useScene((s) => s.selection.length > 0);
   const viewMode = useIssues((s) => s.viewMode);
   const editing = useScene((s) => isEditStage(s.stage));
@@ -72,13 +74,6 @@ export function ViewportHost() {
     return () => clearTimeout(t);
   }, [empty, vpReady]);
   const goView = (v: CameraView) => { const i = activeInteraction; activeViewport?.view(v, i && scene.getState().selection.length ? i.selectionBox() : undefined); };
-  const onDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragging(false);
-    const files = [...(e.dataTransfer?.files ?? [])];
-    if (files.length) void run('parts.import', { files });
-  };
-
   useEffect(() => {
     const vp = new Viewport(ref.current!);
     let binding: ReturnType<typeof bindViewport> | undefined;
@@ -109,9 +104,8 @@ export function ViewportHost() {
   }, []);
 
   return (
-    <div className="viewport" ref={ref} aria-label="3D viewport"
-      onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
-      {dragging && <div className="vp-drop">Drop to import</div>}
+    <div className="viewport" ref={ref} aria-label="3D viewport">
+      {dragging && <div className="vp-drop">Drop files to add parts</div>}
       {!empty && <>
         {editing && <PartStrip stage={stage} />}
         <div className="vp-cluster vp-views" role="toolbar" aria-label="Views">

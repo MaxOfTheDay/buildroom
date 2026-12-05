@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { checkPlacement, clearPlacementCache, minScaleOf, placementCacheStats } from '../src/geometry/placement';
 import { boxMesh } from '../src/geometry/client';
+import { subdivide } from '../src/geometry/subdivide';
 import type { Mesh } from '../src/geometry/mesh';
 
 const T = (x: number, y = 0, z = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
@@ -101,5 +102,33 @@ describe('cross-sections', () => {
     expect(r.areas[7]).toBeCloseTo(100 + 100 + 400 - 256, 1); // both cubes + hollow wall ring
     expect(r.areas[12]).toBeCloseTo(100 + 400 - 256, 1);
     expect(r.areas[19]).toBeCloseTo(400, 1);              // hollow's lid
+  });
+});
+
+describe('placement check on dense meshes', () => {
+  // a 10 mm cube subdivided to ~196k triangles: the cost must follow where the surfaces meet,
+  // not the triangle count (the old per-triangle overlap test took minutes on 0.35M-triangle scans)
+  let dense = boxMesh(10, 10, 10);
+  for (let k = 0; k < 7; k++) dense = subdivide(dense);
+  const getDense = (id: string) => (id === 'dense' ? dense : meshes[id]);
+
+  it('finds a collision, a too-close pair and a clear pair quickly, with the exact gap', () => {
+    const t = performance.now();
+    const r = checkPlacement([
+      { id: 'a', meshId: 'dense', matrix: T(0) },
+      { id: 'b', meshId: 'dense', matrix: T(9) },      // overlaps a by 1 mm
+      { id: 'c', meshId: 'dense', matrix: T(40) },
+      { id: 'd', meshId: 'dense', matrix: T(51.25) },  // 1.25 mm gap to c
+      { id: 'e', meshId: 'dense', matrix: T(80) },
+      { id: 'f', meshId: 'dense', matrix: T(93.5) },   // 3.5 mm gap to e: fine
+    ], 3, getDense);
+    const ms = performance.now() - t;
+    const by = Object.fromEntries(r.pairs.map((p) => [`${p.a}${p.b}`, p]));
+    expect(by.ab?.kind).toBe('collision');
+    expect(by.cd?.kind).toBe('spacing');
+    expect(by.cd.distance).toBeCloseTo(1.25, 3);
+    expect(by.ef).toBeUndefined();
+    expect(r.pairs).toHaveLength(2);
+    expect(ms).toBeLessThan(5000); // ~0.3 s here; minutes before
   });
 });

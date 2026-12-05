@@ -201,6 +201,8 @@ export interface TechnologyModule {
     autoPlaceCommandId: string;
     /** Check copies for overlaps and the minimum spacing (exact, in the geometry worker). */
     checkSpacing: boolean;
+    /** Why copies closer than the minimum spacing are a problem, in one plain sentence (the technology's words). */
+    spacingReason?: string;
   };
   /** Placement and release checks, run on the main thread: keep them cheap. */
   validators: ((build: Readonly<Build>, machine: MachineProfile, ctx: { info(meshId: Id): MeshInfo | undefined }) => Issue[])[];

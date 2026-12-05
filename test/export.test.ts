@@ -2,12 +2,12 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import '../src/core/commands';
 import { scene, run, resetScene } from '../src/core/model/store';
 import { meshes } from '../src/geometry/client';
-import { build3mf } from '../src/io/adapters/threemf';
+import { build3mf, build3mfChunks } from '../src/io/adapters/threemf';
 import { threeMfBuild, setThreeMfWriter, adaptersFor } from '../src/io/adapters';
 import { read3mf } from '../src/io/importers/3mf';
 
 const meshOf = (id: string) => { const b = meshes.buffers(id); return b && { positions: b.positions, indices: b.lods[0] }; };
-setThreeMfWriter(async (req) => build3mf(req, meshOf));
+setThreeMfWriter(async (req) => build3mfChunks(req, meshOf));
 beforeEach(resetScene);
 const st = () => scene.getState();
 const ctx = () => ({ machine: st().machine, signal: new AbortController().signal, progress: () => {}, info: (id: string) => meshes.info(id), issues: [], metrics: [] });

@@ -4,6 +4,7 @@ import '../src/core/commands';
 import { DEFAULT_MACHINE_ID, MACHINES, effectiveVolume, getMachine, machinesByVendor, outsideVolume, startMachineId } from '../src/machines';
 import { parseMachineProfile } from '../src/machines/schema';
 import { scene, run, undo, resetScene } from '../src/core/model/store';
+import { resetSettings, setSetting } from '../src/core/settings';
 
 beforeEach(resetScene);
 
@@ -94,5 +95,17 @@ describe('machine commands', () => {
     expect(startMachineId(other)).toBe(other);
     expect(startMachineId(null)).toBe(DEFAULT_MACHINE_ID);
     expect(startMachineId('removed-profile')).toBe(DEFAULT_MACHINE_ID);
+  });
+
+  it('New build opens on the machine chosen in Settings; undo restores the old build', async () => {
+    await run('build.rename', { name: 'Old' });
+    setSetting('defaultMachineId', 'generic-sls');
+    try {
+      expect(await run('build.new')).toBe(true);
+      expect(scene.getState().machine.id).toBe('generic-sls');
+      undo();
+      expect(scene.getState().machine.id).toBe(DEFAULT_MACHINE_ID);
+      expect(scene.getState().build.name).toBe('Old');
+    } finally { resetSettings(); }
   });
 });
