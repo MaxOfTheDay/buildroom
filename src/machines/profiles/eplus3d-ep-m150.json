@@ -1,0 +1,29 @@
+{
+  "id": "eplus3d-ep-m150",
+  "vendor": "Eplus3D",
+  "model": "EP-M150",
+  "technology": "metal-pbf",
+  "process": "LPBF (fiber laser)",
+  "buildVolume": {
+    "x": 150,
+    "y": 150,
+    "z": 225
+  },
+  "buildVolumeShape": "cylinder",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.eplus3d.com/products/ep-m150-metal-3d-printer/",
+  "sourceLabel": "eplus3d.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Cylinder Ø150 × 225 (140 mm height option); height incl. build plate"
+}

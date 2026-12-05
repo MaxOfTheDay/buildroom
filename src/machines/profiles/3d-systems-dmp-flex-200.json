@@ -1,0 +1,28 @@
+{
+  "id": "3d-systems-dmp-flex-200",
+  "vendor": "3D Systems",
+  "model": "DMP Flex 200",
+  "technology": "metal-pbf",
+  "process": "LPBF (1 × 500 W fiber laser)",
+  "buildVolume": {
+    "x": 140,
+    "y": 140,
+    "z": 115
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.3dsystems.com/3d-printers/dmp-flex-200",
+  "sourceLabel": "3dsystems.com metal printers page",
+  "sourceStatus": "manufacturer"
+}

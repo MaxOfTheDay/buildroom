@@ -1,0 +1,28 @@
+{
+  "id": "farsoon-fs350m-4",
+  "vendor": "Farsoon",
+  "model": "FS350M-4",
+  "technology": "metal-pbf",
+  "process": "LPBF (4 × fiber laser)",
+  "buildVolume": {
+    "x": 433,
+    "y": 358,
+    "z": 400
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/products/fs350m-4/",
+  "sourceLabel": "farsoon-gl.com product page",
+  "sourceStatus": "manufacturer"
+}

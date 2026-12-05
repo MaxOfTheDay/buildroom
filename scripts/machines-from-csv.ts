@@ -1,13 +1,14 @@
 /**
  * Generates src/machines/profiles/*.json from the researched build-volume table
- * (docs/research/sls-build-volumes.csv). Only the build volume, its shape and its source come
+ * (docs/research/pbf-build-volumes.csv). Only the build volume, its shape and its source come
  * from the table; every other machine value stays 0 / empty (unknown) and "verified" stays false.
  *
  *   npx tsx scripts/machines-from-csv.ts
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const CSV = 'docs/research/sls-build-volumes.csv';
+const CSV = 'docs/research/pbf-build-volumes.csv';
+const FAMILIES = new Set(['polymer-pbf', 'metal-pbf']);
 const OUT = 'src/machines/profiles';
 /** Keep ids that builds already reference. */
 const ID_OVERRIDES: Record<string, string> = { 'EOS|EOS P 396': 'eos-p396' };
@@ -45,7 +46,7 @@ const seen = new Set<string>();
 for (const r of rows) {
   const vendor = col(r, 'manufacturer');
   const rawModel = col(r, 'model');
-  const model = rawModel.startsWith(`${vendor} `) ? rawModel.slice(vendor.length + 1) : rawModel;
+  const model = rawModel.startsWith(`${vendor} `) || rawModel.startsWith(`${vendor}-`) ? rawModel.slice(vendor.length + 1) : rawModel;
   const id = ID_OVERRIDES[`${vendor}|${rawModel}`] ?? slug(`${vendor} ${model}`);
   if (seen.has(id)) throw new Error(`Duplicate id ${id}`);
   seen.add(id);
@@ -55,12 +56,14 @@ for (const r of rows) {
   if (status !== 'manufacturer' && status !== 'unconfirmed') throw new Error(`Bad status for ${id}: ${status}`);
   const shape = col(r, 'shape');
   if (shape !== 'box' && shape !== 'cylinder') throw new Error(`Bad shape for ${id}: ${shape}`);
+  const family = col(r, 'family') || 'polymer-pbf';
+  if (!FAMILIES.has(family)) throw new Error(`Bad family for ${id}: ${family}`);
   const note = col(r, 'note');
   const profile = {
     id,
     vendor,
     model,
-    technology: 'polymer-pbf',
+    technology: family,
     process: col(r, 'technology'),
     buildVolume: { x, y, z },
     buildVolumeShape: shape,

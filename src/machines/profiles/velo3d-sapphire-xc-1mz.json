@@ -1,0 +1,29 @@
+{
+  "id": "velo3d-sapphire-xc-1mz",
+  "vendor": "Velo3D",
+  "model": "Sapphire XC 1MZ",
+  "technology": "metal-pbf",
+  "process": "LPBF",
+  "buildVolume": {
+    "x": 600,
+    "y": 600,
+    "z": 1000
+  },
+  "buildVolumeShape": "cylinder",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.velo3d.com/sapphire-xc",
+  "sourceLabel": "velo3d.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Cylinder Ø600 × 1000"
+}

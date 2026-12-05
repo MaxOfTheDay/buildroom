@@ -10,6 +10,7 @@ import { NAVIGATION, setSetting, useSettings } from '../core/settings';
 import { NAV_HELP } from '../viewport/navigation';
 import { setCadQuality, useCadQuality } from '../io/import-settings';
 import { machineName, machinesByVendor, startMachineId } from '../machines';
+import { getTechnology } from '../tech';
 
 /** One row: label (with an optional hint) left, control right. */
 function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
@@ -63,8 +64,8 @@ export function SettingsMenu() {
           <Select value={startMachineId(s.defaultMachineId)} onValueChange={(v) => setSetting('defaultMachineId', v)}>
             <SelectTrigger size="sm" className="w-44" aria-label="Machine for new builds"><SelectValue /></SelectTrigger>
             <SelectContent className="max-h-80">
-              {machinesByVendor().map((g) => (
-                <SelectGroup key={g.vendor}>
+              {machinesByVendor().filter((g) => getTechnology(g.technology)).map((g) => ( // only machines a build can use now
+                <SelectGroup key={`${g.technology}:${g.vendor}`}>
                   <SelectLabel>{g.vendor}</SelectLabel>
                   {g.machines.map((m) => <SelectItem key={m.id} value={m.id}>{machineName(m)}</SelectItem>)}
                 </SelectGroup>

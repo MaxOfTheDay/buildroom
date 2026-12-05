@@ -1,0 +1,29 @@
+{
+  "id": "blt-s400",
+  "vendor": "BLT",
+  "model": "S400",
+  "technology": "metal-pbf",
+  "process": "LPBF (2–6 × 500 W)",
+  "buildVolume": {
+    "x": 450,
+    "y": 300,
+    "z": 400
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.xa-blt.com/product/blt-s400/",
+  "sourceLabel": "xa-blt.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Height excludes substrate; source page in Chinese"
+}

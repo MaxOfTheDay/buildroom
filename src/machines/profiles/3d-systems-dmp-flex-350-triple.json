@@ -1,0 +1,29 @@
+{
+  "id": "3d-systems-dmp-flex-350-triple",
+  "vendor": "3D Systems",
+  "model": "DMP Flex 350 Triple",
+  "technology": "metal-pbf",
+  "process": "LPBF (3 × 500 W laser)",
+  "buildVolume": {
+    "x": 275,
+    "y": 275,
+    "z": 420
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.3dsystems.com/3d-printers/dmp-flex-350-triple",
+  "sourceLabel": "3dsystems.com metal printers page",
+  "sourceStatus": "manufacturer",
+  "note": "275 RPM; a 350 RPM option gives 350 × 350 × 350 mm"
+}

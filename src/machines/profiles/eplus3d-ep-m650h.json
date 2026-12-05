@@ -1,0 +1,29 @@
+{
+  "id": "eplus3d-ep-m650h",
+  "vendor": "Eplus3D",
+  "model": "EP-M650H",
+  "technology": "metal-pbf",
+  "process": "LPBF (fiber lasers)",
+  "buildVolume": {
+    "x": 650,
+    "y": 650,
+    "z": 1300
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.eplus3d.com/products/ep-m650h-metal-3d-printer/",
+  "sourceLabel": "eplus3d.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Height incl. build plate"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "sinterit-suzy",
+  "vendor": "Sinterit",
+  "model": "Suzy",
+  "technology": "polymer-pbf",
+  "process": "SLS (compact)",
+  "buildVolume": {
+    "x": 130,
+    "y": 180,
+    "z": 330
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://sinterit.com/blog/sls-technology/suzy-vs-lisa-x-which-printer-will-be-more-suitable-for-your-project/",
+  "sourceLabel": "sinterit.com blog (Suzy vs Lisa X)",
+  "sourceStatus": "manufacturer",
+  "note": "Same build volume as Lisa X"
+}

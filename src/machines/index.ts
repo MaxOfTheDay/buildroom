@@ -1,15 +1,17 @@
-import type { MachineProfile, Vec3 } from '../core/model/types';
+import type { MachineProfile, TechnologyId, Vec3 } from '../core/model/types';
 import { fmtLengths } from '../core/units';
 import type { Box } from '../core/model/bounds';
 import { parseMachineProfile } from './schema';
 
 const files = import.meta.glob<{ default: unknown }>('./profiles/*.json', { eager: true });
 
+const TECH_ORDER: TechnologyId[] = ['polymer-pbf', 'metal-pbf', 'vpp', 'mex'];
 const byName = (a: MachineProfile, b: MachineProfile) =>
+  TECH_ORDER.indexOf(a.technology) - TECH_ORDER.indexOf(b.technology) ||
   Number(b.vendor === 'Generic') - Number(a.vendor === 'Generic') ||
   a.vendor.localeCompare(b.vendor) || a.model.localeCompare(b.model, undefined, { numeric: true });
 
-/** All machine profiles, validated at load. One JSON file per machine in profiles/; generic first, then by vendor and model. */
+/** All machine profiles, validated at load. One JSON file per machine in profiles/; by technology, generic first, then vendor and model. */
 export const MACHINES: MachineProfile[] = Object.values(files).map((f) => parseMachineProfile(f.default)).sort(byName);
 /** Default for a new build: a machine whose build volume comes from the manufacturer's datasheet. */
 export const DEFAULT_MACHINE_ID = 'eos-p396';
@@ -25,13 +27,15 @@ export function getMachine(id: string): MachineProfile {
   return m;
 }
 
-/** Vendors in display order, each with its machines. */
-export function machinesByVendor(): { vendor: string; machines: MachineProfile[] }[] {
-  const groups: { vendor: string; machines: MachineProfile[] }[] = [];
+export interface MachineGroup { technology: TechnologyId; vendor: string; machines: MachineProfile[] }
+
+/** Technology, then vendor, in display order, each with its machines. */
+export function machinesByVendor(): MachineGroup[] {
+  const groups: MachineGroup[] = [];
   for (const m of MACHINES) {
     const g = groups.at(-1);
-    if (g && g.vendor === m.vendor) g.machines.push(m);
-    else groups.push({ vendor: m.vendor, machines: [m] });
+    if (g && g.vendor === m.vendor && g.technology === m.technology) g.machines.push(m);
+    else groups.push({ technology: m.technology, vendor: m.vendor, machines: [m] });
   }
   return groups;
 }

@@ -1,0 +1,29 @@
+{
+  "id": "velo3d-sapphire-1mz",
+  "vendor": "Velo3D",
+  "model": "Sapphire 1MZ",
+  "technology": "metal-pbf",
+  "process": "LPBF",
+  "buildVolume": {
+    "x": 315,
+    "y": 315,
+    "z": 1000
+  },
+  "buildVolumeShape": "cylinder",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.velo3d.com/sapphire",
+  "sourceLabel": "velo3d.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Cylinder Ø315 × 1000; height depends on build plate"
+}
