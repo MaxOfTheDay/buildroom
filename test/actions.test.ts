@@ -3,7 +3,7 @@ vi.mock('../src/app/ViewportHost', () => ({ activeViewport: undefined, activeInt
 vi.mock('../src/app/PartsColumn', () => ({ openFiles: () => {} }));
 vi.mock('../src/app/project', () => ({ pickProject: () => {}, saveBuild: () => {} }));
 vi.mock('../src/app/samples', () => ({ loadSamples: () => {} }));
-import { allActions, actionState, CARD_ACTIONS, MENU_ACTIONS, matchesKeys, getAction } from '../src/app/actions';
+import { allActions, actionContext, actionState, CARD_ACTIONS, EXCLUSIVE_GROUPS, MENU_ACTIONS, matchesKeys, getAction } from '../src/app/actions';
 
 describe('action registry', () => {
   it('has unique ids and keys, and every listed id exists', () => {
@@ -30,5 +30,15 @@ describe('action registry', () => {
     expect(n.ok).toBe(false);
     expect(n.reason).toMatch(/empty/);
     expect(actionState('mode.select').ok).toBe(true);
+  });
+  it('shows exactly one active tool in the strip, whatever mode and part tool are set', () => {
+    const strip = allActions().filter((a) => EXCLUSIVE_GROUPS.includes(a.group));
+    for (const mode of ['select', 'translate', 'rotate'] as const) {
+      for (const tool of [undefined, 'scale', 'cut', 'label'] as const) {
+        const c = { ...actionContext(), stage: 'inspect' as const, editing: true, ids: ['i1'], partIds: ['p1'], mode, tool };
+        const active = strip.filter((a) => actionState(a.id, c).visible && actionState(a.id, c).pressed).map((a) => a.id);
+        expect(active, `${mode} + ${tool ?? 'no tool'}`).toEqual([tool ? `tool.${tool}` : `mode.${mode === 'translate' ? 'move' : mode}`]);
+      }
+    }
   });
 });

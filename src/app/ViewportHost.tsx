@@ -72,8 +72,10 @@ export function ViewportHost() {
       activeInteraction = inter;
       setInterReady(inter);
       // the part strip and the shortcuts set the edit mode; the gizmo follows
-      inter.setMode(drawerStore.getState().mode);
-      cleanup.push(drawerStore.subscribe((d) => { if (d.mode !== inter.mode) inter.setMode(d.mode); }));
+      // an open part tool owns the viewport: no gizmo until it closes and the edit mode comes back
+      const gizmoMode = (d: ReturnType<typeof drawerStore.getState>) => (d.tool ? 'select' : d.mode);
+      inter.setMode(gizmoMode(drawerStore.getState()));
+      cleanup.push(drawerStore.subscribe((d) => { if (gizmoMode(d) !== inter.mode) inter.setMode(gizmoMode(d)); }));
       cleanup.push(() => inter.dispose(), installViewportShortcuts());
       // app settings the viewport follows (Settings menu)
       let quality: AppSettings['viewportQuality'] | undefined;
