@@ -64,7 +64,7 @@ const noteVariants = cva('flex items-start gap-2 rounded-md border-l-[3px] px-3 
 /**
  * Inline notification (Carbon pattern; no tinted fill: the bar and the icon carry the severity, the text stays plain): a located issue or a panel-level notice, with an optional fix action
  * and dismiss. Errors are announced (role=alert); warnings and info are polite (role=status).
- * With `onShow` the note itself is the link to the issue (rule 14): a click anywhere but its buttons shows it, and the
+ * With `onShow` the note itself is the link to the issue (rule 15): a click anywhere but its buttons shows it, and the
  * title is a button for the keyboard. No separate "Show" button.
  */
 export function IssueNote({ severity, title, children, action, onDismiss, onShow, className, ...props }: {
@@ -99,7 +99,7 @@ export function IssueNote({ severity, title, children, action, onDismiss, onShow
 }
 
 /**
- * A status mark the user can act on (rule 14 in docs/design-system.md): hover says what it is, click goes there.
+ * A status mark the user can act on (rule 15 in docs/design-system.md): hover says what it is, click goes there.
  * Looks like the plain icon (no button chrome), with a pointer cursor and a soft hover/focus ring.
  * `label` is the issue in words ("Open edges: 12 edges have one face"); `onShow` selects, frames and highlights it.
  */
