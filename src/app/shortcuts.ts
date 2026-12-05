@@ -1,4 +1,6 @@
-import { redo, undo } from '../core/model/store';
+import { redo, undo, run, select, scene } from '../core/model/store';
+import type { Viewport } from '../viewport/viewport';
+import type { Interaction } from '../viewport/interaction';
 
 export type ShortcutHandler = (e: KeyboardEvent) => boolean;
 const handlers: ShortcutHandler[] = [];
@@ -17,4 +19,22 @@ export function installShortcuts() {
   };
   window.addEventListener('keydown', onKey);
   return () => window.removeEventListener('keydown', onKey);
+}
+
+/** Viewport shortcuts (CLAUDE.md §8): W/E/R gizmo mode, F frame, Del delete, Mod+D duplicate, Esc clear, Mod+A all. */
+export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
+  return addShortcut((e) => {
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    if (mod && k === 'd') { void run('instances.duplicate'); return true; }
+    if (mod && k === 'a') { select(Object.keys(scene.getState().build.instances)); return true; }
+    if (mod || e.altKey) return false;
+    if (k === 'w') { inter.setMode('translate'); return true; }
+    if (k === 'e') { inter.setMode('rotate'); return true; }
+    if (k === 'r') { inter.setMode('scale'); return true; }
+    if (k === 'f') { vp.frameBox(inter.selectionBox()); return true; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { void run('instances.delete'); return true; }
+    if (e.key === 'Escape') { select([]); return true; }
+    return false;
+  });
 }

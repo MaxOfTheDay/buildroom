@@ -8,7 +8,7 @@
 import { expose, transfer } from 'comlink';
 import { analyzeMesh } from './analysis';
 import { wallThickness } from './thickness';
-import type { Mesh } from './mesh';
+import { bounds, transformMesh, type Mesh } from './mesh';
 import { importBuffer } from '../io/import';
 import { buildLods } from './lod';
 import type { AnalysisSummary, SourceFormat, Units, Vec3 } from '../core/model/types';
@@ -56,6 +56,13 @@ const api = {
   async lods(positions: Float32Array, indices: Uint32Array) {
     const levels = await buildLods({ positions, indices });
     return transfer({ positions, levels }, [positions.buffer as ArrayBuffer, ...levels.map((l) => l.buffer as ArrayBuffer)]);
+  },
+  /** Exact world-space bounds of a stored mesh under a column-major transform; undefined if unknown. */
+  worldBounds(meshId: string, m: number[]): { min: Vec3; max: Vec3 } | undefined {
+    const mesh = store.get(meshId);
+    if (!mesh) return undefined;
+    const b = bounds(transformMesh(mesh, m));
+    return { min: b.min, max: b.max };
   },
   meshCount: () => store.size,
 };

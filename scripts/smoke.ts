@@ -41,6 +41,8 @@ if (drop.length) {
   await page.waitForTimeout(Number(process.env.SMOKE_WAIT ?? 6000));
 }
 if (process.env.SMOKE_EVAL) console.log('eval:', await page.evaluate(process.env.SMOKE_EVAL));
+// SMOKE_STEPS=path/to/steps.ts exporting `default async (page) => result` for real mouse/keyboard input
+if (process.env.SMOKE_STEPS) console.log('steps:', await (await import(process.env.SMOKE_STEPS)).default(page));
 await page.screenshot({ path: out });
 console.log('screenshot:', out);
 console.log('errors:', errors.length ? errors : 'none');

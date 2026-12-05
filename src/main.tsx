@@ -10,5 +10,5 @@ createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictM
 
 // Debug handle for smoke tests and the console (?debug or dev server only).
 if (import.meta.env.DEV || /[?&]debug\b/.test(location.search)) {
-  (window as unknown as Record<string, unknown>).__buildroom = { ...store, viewport: () => host.activeViewport };
+  (window as unknown as Record<string, unknown>).__buildroom = { ...store, viewport: () => host.activeViewport, interaction: () => host.activeInteraction };
 }

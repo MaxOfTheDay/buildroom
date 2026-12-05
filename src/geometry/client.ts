@@ -55,3 +55,14 @@ export async function importFile(file: File): Promise<WorkerImport> {
   for (const p of r.parts) meshes.add(p.meshId, p.positions, p.lods, p.bounds);
   return r;
 }
+
+/** Exact world bounds of a mesh under a transform, computed in the worker from the canonical mesh. */
+export async function exactWorldBounds(meshId: Id, m: ArrayLike<number>): Promise<{ min: Vec3; max: Vec3 }> {
+  const r = meshId.startsWith('mesh_w') ? await geometryWorker().worldBounds(meshId, Array.from(m)) : undefined;
+  if (r) return r;
+  // meshes made on the main thread (test boxes) are not in the worker: use the local bounds
+  const info = meshes.info(meshId);
+  if (!info) throw new Error(`Unknown mesh ${meshId}`);
+  const { worldBounds } = await import('../core/model/bounds');
+  return worldBounds(info.bounds, m);
+}

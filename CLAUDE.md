@@ -74,7 +74,8 @@ test/
 - Import: `src/io/import.ts` (format detection, re-centring, analysis summary; runs in the worker), `src/geometry/worker.ts` keeps canonical meshes and transfers GPU copies, `src/geometry/client.ts` (main-thread mesh registry + worker proxy). Command `parts.import`; parts without a file placement go to the first free spot on the plate (`src/core/model/arrange.ts`).
 - 3MF: `src/io/importers/3mf.ts` (fflate + attribute scanner, no DOMParser in workers): units, components (flattened, incl. production `p:path`), one part per object, one instance per build item. Fixtures `Batch_tray.3mf`, `Assembly_cm.3mf` from `spikes/geometry/make-3mf-fixtures.ts` (part of `npm run fixtures`).
 - LOD: `src/geometry/lod.ts` (meshoptimizer, levels share the vertex buffer; ≥2,000-triangle parts get up to 2 coarser levels at 25% and 6%), built in the worker at import. The viewport picks a level per instance from its size on screen, one level coarser while interacting; selected parts stay at full detail. `?stats` overlay has a Detail override.
-- Headless smoke check of the built app: `npx vite build && npx tsx scripts/smoke.ts /tmp/shot.png`.
+- Selection + gizmo: `src/viewport/interaction.ts` (click / Shift+click / Shift+drag box; TransformControls drag is a viewport-only preview and commits one `instances.move|rotate|scale` command on release). Numeric transform in `src/app/TransformSection.tsx`. Other commands: `instances.delete`, `instances.duplicate`, `instances.dropToFloor` (exact, from the worker mesh), `instances.arrange` (2D, no overlaps). Shortcuts in `src/app/shortcuts.ts`.
+- Headless smoke check of the built app: `npx vite build && npx tsx scripts/smoke.ts /tmp/shot.png [--drop files…]`; `SMOKE_STEPS=scripts/smoke/transform.ts` drives real mouse/keyboard input (select, gizmo drag, undo, duplicate, delete).
 
 ## 4. Scene model
 
@@ -278,3 +279,4 @@ interface OutputAdapter {
 - Geometry algorithms get unit tests on fixtures in `test/fixtures/` (including non-manifold and broken files).
 - Do not add a dependency without checking its licence against §1.7 and logging it here.
 | 2026-12-05 | Unknown machine values stay 0 in the profile; the user can enter a build volume per build (`build.machineOverrides`) | Never invent machine data, but a build still needs a volume to place into. The entry is labelled as user-entered and never written back to the profile |
+| 2026-12-05 | M1 picking raycasts the instanced meshes as drawn (current LOD level); `three-mesh-bvh` not used yet | Selected parts are always at full detail, so a click picks what the user sees; no main-thread BVH build (>16 ms on large parts). Move BVH into the worker when M2/M3 need exact queries |

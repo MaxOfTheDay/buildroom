@@ -93,6 +93,8 @@ class PartDraw {
     this.levels.forEach((m, l) => {
       m.count = counts[l];
       m.instanceMatrix.needsUpdate = true;
+      m.boundingSphere = null; // recomputed on demand for picking
+      m.boundingBox = null;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
       tris += counts[l] * this.gpu.lods[l].length / 3;
     });

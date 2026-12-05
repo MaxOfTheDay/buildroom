@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Viewport, type ViewportStats } from '../viewport/viewport';
 import { bindViewport } from '../viewport/bind';
+import { Interaction, type GizmoMode } from '../viewport/interaction';
+import { installViewportShortcuts } from './shortcuts';
 import { useScene, run } from '../core/model/store';
 import { useVolume } from './MachinePicker';
 
 export let activeViewport: Viewport | undefined;
+export let activeInteraction: Interaction | undefined;
 
 const showStats = () => /[?&]stats\b/.test(location.search) || import.meta.env.DEV;
 
@@ -15,6 +18,8 @@ export function ViewportHost() {
   const empty = useScene((s) => Object.keys(s.build.instances).length === 0);
   const { vol } = useVolume();
   const [dragging, setDragging] = useState(false);
+  const [mode, setMode] = useState<GizmoMode>('translate');
+  const hasSelection = useScene((s) => s.selection.length > 0);
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
@@ -26,21 +31,34 @@ export function ViewportHost() {
     const vp = new Viewport(ref.current!);
     let binding: ReturnType<typeof bindViewport> | undefined;
     let alive = true;
+    const cleanup: (() => void)[] = [];
     vp.init().then(() => {
       if (!alive) return;
       activeViewport = vp;
       binding = bindViewport(vp);
+      const inter = new Interaction(vp, binding);
+      activeInteraction = inter;
+      setMode(inter.mode);
+      inter.onChange(() => setMode(inter.mode));
+      cleanup.push(() => inter.dispose(), installViewportShortcuts(vp, inter));
       let last = 0;
       vp.onStats((s) => { const now = performance.now(); if (now - last > 250 || !s.interacting) { last = now; setStats({ ...s }); } });
       vp.invalidate();
     }).catch((e) => setError(e instanceof Error ? e.message : String(e)));
-    return () => { alive = false; binding?.unbind(); vp.dispose(); if (activeViewport === vp) activeViewport = undefined; };
+    return () => { alive = false; for (const c of cleanup) c(); binding?.unbind(); vp.dispose(); if (activeViewport === vp) { activeViewport = undefined; activeInteraction = undefined; } };
   }, []);
 
   return (
     <div className="viewport" ref={ref} aria-label="3D viewport"
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
       {dragging && <div className="vp-drop">Drop to import</div>}
+      {!empty && (
+        <div className="vp-toolbar" role="group" aria-label="Transform tool">
+          {(['translate', 'rotate', 'scale'] as const).map((m, i) => (
+            <button key={m} aria-pressed={mode === m} disabled={!hasSelection} title={`${['W', 'E', 'R'][i]}`} onClick={() => activeInteraction?.setMode(m)}>{['Move', 'Rotate', 'Scale'][i]}</button>
+          ))}
+        </div>
+      )}
       {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
       {!error && empty && <div className="vp-empty"><div><b>Drop STL or 3MF files here</b>Parts land on the build plate of the selected machine.</div></div>}
       {!vol.known && <div className="vp-warning">Build volume unknown for this machine. Set it in the Machine stage to check parts against it.</div>}
@@ -59,7 +77,7 @@ export function ViewportHost() {
           </select>
         </div>
       )}
-      <div className="vp-hint">Drag to orbit · right-drag to pan · scroll to zoom</div>
+      <div className="vp-hint">Click to select · Shift+drag to box-select · drag to orbit · right-drag to pan · F to frame</div>
     </div>
   );
 }
