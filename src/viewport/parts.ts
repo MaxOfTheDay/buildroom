@@ -22,6 +22,10 @@ export interface PartGpu { positions: Float32Array; lods: Uint32Array[]; center:
 export interface InstanceDraw { id: Id; matrix: THREE.Matrix4; selected: boolean; outside: boolean; hidden?: boolean; tint?: string }
 const HIGHLIGHT: string = VP.problem;
 
+/** How the parts are drawn outside the heatmap. */
+export type PartLook = 'solid' | 'wireframe' | 'xray';
+const XRAY_OPACITY = 0.28;
+
 class PartDraw {
   readonly levels: THREE.InstancedMesh[] = [];
   readonly ids: Id[][] = [];          // per level: instance index -> instance id (for picking)
@@ -72,7 +76,23 @@ class PartDraw {
   }
 
   /** Assign instances to LOD levels for this camera. Returns drawn triangles. */
-  update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false): number {
+  private look: PartLook = 'solid';
+
+  /** Solid, wireframe or see-through (X-ray: copies inside or behind others stay visible). */
+  private setLook(look: PartLook) {
+    if (look === this.look) return;
+    this.look = look;
+    const m = this.material;
+    m.wireframe = look === 'wireframe';
+    m.transparent = look === 'xray';
+    m.opacity = look === 'xray' ? XRAY_OPACITY : 1;
+    m.depthWrite = look !== 'xray';
+    m.side = look === 'xray' ? THREE.DoubleSide : THREE.FrontSide;
+    m.needsUpdate = true;
+  }
+
+  update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false, look: PartLook = 'solid'): number {
+    this.setLook(look);
     if (heatmap) { const tris = this.updateHeat(); if (tris >= 0) return tris; }
     if (this.heat) this.heat.visible = false;
     const nLevels = this.levels.length;
@@ -186,6 +206,8 @@ export class PartLayer {
   forceLevel: number | undefined;
   /** Draw the wall-thickness heatmap instead of the shaded parts. */
   heatmap = false;
+  /** Solid, wireframe or X-ray. */
+  look: PartLook = 'solid';
   private colorSeq = 0;
 
   constructor(private invalidate: () => void) {}
@@ -231,7 +253,7 @@ export class PartLayer {
   update(camera: THREE.PerspectiveCamera, heightPx: number, interacting: boolean) {
     const pxPerUnit = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     let tris = 0;
-    for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel, this.heatmap);
+    for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel, this.heatmap, this.look);
     this.drawnTriangles = tris;
   }
 
