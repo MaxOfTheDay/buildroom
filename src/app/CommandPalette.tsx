@@ -18,7 +18,8 @@ import { openTool } from './drawer';
 import { MACHINES, machineName, volumeLabel } from '../machines';
 import { useTheme } from '../ui/theme';
 import { activeInteraction, activeViewport } from './ViewportHost';
-import { loadSamples } from './samples';
+import { addSampleBuild } from './samples';
+import { openAddMenu } from './AddMenu';
 import { openFiles } from './PartsColumn';
 import { FORMATS } from '../io/formats';
 import { pickProject, saveBuild } from './project';
@@ -143,8 +144,8 @@ export function CommandPalette() {
           <CommandItem value="Add parts" keywords={['import', 'open', 'file', ...FORMATS.flatMap((f) => [f.label.toLowerCase(), ...f.extensions]), 'zip']} onSelect={choose(openFiles)}>Add parts…<CommandShortcut>{formatShortcut('Mod+O')}</CommandShortcut></CommandItem>
         </CommandGroup>
         <CommandGroup heading="Samples">
-          <CommandItem value="Load sample parts" keywords={['example', 'demo']} onSelect={choose(() => loadSamples('starter'))}>Load sample parts</CommandItem>
-          <CommandItem value="Load sample parts with problems" keywords={['example', 'demo', 'broken', 'issues']} onSelect={choose(() => loadSamples('issues', 'inspect'))}>Load sample parts with problems</CommandItem>
+          <CommandItem value="Add sample build" keywords={['example', 'demo', 'christmas', 'start']} onSelect={choose(() => addSampleBuild())}>Add sample build</CommandItem>
+          <CommandItem value="Browse sample parts…" keywords={['example', 'demo', 'broken', 'issues', 'gallery']} onSelect={choose(() => openAddMenu('samples'))}>Browse sample parts…</CommandItem>
         </CommandGroup>
         <CommandGroup heading="Settings">
           <CommandItem value={`Switch to ${other} theme`} keywords={['theme', 'dark', 'light']} onSelect={choose(() => setTheme(other))}>Switch to {other} theme</CommandItem>

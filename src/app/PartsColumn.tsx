@@ -3,13 +3,12 @@ import { RenameField } from './RenameField';
 import { ActionMenu } from './PartMenu';
 import { startRename, useRename } from './drawer';
 import { useFileDragging } from './drop';
-import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
+import { Lock, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { useScene, run, select, scene } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
 import { isEditStage } from '../core/stages/stages';
 import { partLabel } from '../core/model/diff';
-import { loadSampleManifest, type SampleEntry, type SampleIcon } from '../io/samples';
-import { loadSamples } from './samples';
+import { AddMenu, useAddMenuOpen } from './AddMenu';
 import { addShortcut } from './shortcuts';
 import { addFiles } from './project';
 import { Button } from '../ui/components/button';
@@ -32,7 +31,6 @@ function MiddleName({ name }: { name: string }) {
   const cut = Math.max(name.length - 7, 7);
   return <><span className="nm-start">{name.slice(0, cut)}</span><span className="nm-end">{name.slice(cut)}</span></>;
 }
-const ICONS: Record<SampleIcon, LucideIcon> = { bauble: CircleDot, star: Star, tree: TreePine, snowflake: Snowflake, gingerbread: Cookie, bell: Bell, 'candy-cane': CandyCane, gift: Gift };
 
 /** Open the file dialog and add the chosen files as parts (Add, Ctrl+O, the palette); a saved build opens as the build. */
 export function openFiles() {
@@ -56,6 +54,8 @@ export function PartsColumn() {
   const dragging = useFileDragging();
   const rename = useRename();
   const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
+  const addOpen = useAddMenuOpen();
+  useEffect(() => { if (addOpen) setHidden(false); }, [addOpen]); // the Add menu opened from elsewhere needs its button
   useEffect(() => addShortcut((e) => {
     if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'o') return false;
     openFiles();
@@ -90,7 +90,7 @@ export function PartsColumn() {
       <WidthHandle width={width} set={setWidth} />
       <header>
         <h2>Parts{list.length > 0 && <span className="muted"> {list.length}</span>}</h2>
-        <AddMenu />
+        <AddMenu openFiles={openFiles} />
         <Button variant="ghost" size="icon-xs" aria-label="Hide parts" title="Hide parts" onClick={() => setHidden(true)}><PanelLeftClose /></Button>
       </header>
       {error && (
@@ -168,32 +168,3 @@ function WidthHandle({ width, set }: { width: number; set(w: number): void }) {
   );
 }
 
-/** "Add": files first, then the built-in samples, one click each. */
-function AddMenu() {
-  const [open, setOpen] = useState(false);
-  const [samples, setSamples] = useState<SampleEntry[]>();
-  useEffect(() => { if (open && !samples) loadSampleManifest().then((m) => setSamples(m.samples), () => setSamples([])); }, [open, samples]);
-  const pick = (f: () => void) => () => { setOpen(false); f(); };
-  const group = (g: SampleEntry['group']) => samples?.filter((s) => s.group === g) ?? [];
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button size="xs" className="ml-auto"><Plus />Add</Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" side="bottom" className="w-60 p-1.5">
-        <div className="menu" role="menu" aria-label="Add parts">
-          <button role="menuitem" onClick={pick(openFiles)}><FileUp />Files…<Kbd className="ml-auto">{formatShortcut('Mod+O')}</Kbd></button>
-          <div className="menu-sep" role="separator" />
-          <button role="menuitem" onClick={pick(() => void loadSamples('starter'))}><Gift />Sample build</button>
-          <button role="menuitem" onClick={pick(() => void loadSamples('issues', 'inspect'))}><Gift />Samples with problems</button>
-          {([['clean', 'Samples'], ['issues', 'Samples with a problem']] as const).map(([g, title]) => group(g).length > 0 && (
-            <div key={g} role="group" aria-label={title}>
-              <div className="menu-label">{title}</div>
-              {group(g).map((s) => { const I = ICONS[s.icon]; return <button key={s.id} role="menuitem" title={s.description} onClick={pick(() => void loadSamples([s.id]))}><I />{s.name}</button>; })}
-            </div>
-          ))}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}

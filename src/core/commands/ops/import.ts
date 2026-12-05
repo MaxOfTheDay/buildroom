@@ -12,7 +12,15 @@ import { placeOnPlate } from '../../model/arrange';
 import { count } from '../../model/diff';
 import { importOptions } from '../../../io/import-settings';
 
-export interface ImportParams { files: File[] }
+export interface ImportParams {
+  files: File[];
+  /** Copies per file (same order as `files`), for parts the file does not place. Default 1. */
+  copies?: number[];
+  /** Units for files without units; overrides the setting (built-in samples are always millimetres). */
+  unitless?: 'mm' | 'in';
+  /** Ignore placements stored in the files and put every copy in a free spot (adding to a build that already has parts). */
+  placeFree?: boolean;
+}
 export interface ImportReport { file: string; ok: boolean; message: string }
 /** Last import's per-file outcome, for the panel. */
 export let lastImportReport: ImportReport[] = [];
@@ -25,13 +33,13 @@ export const importParts: Command<ImportParams> = registerCommand({
   announce: true,
   describe: (_p, before, after) => `Import ${count(Object.keys(after.parts).length - Object.keys(before.parts).length, 'part')}`,
   isAvailable: () => true,
-  async apply(ctx, { files }) {
+  async apply(ctx, { files, copies, unitless, placeFree }) {
     const report: ImportReport[] = [];
     const newParts: Part[] = [];
     const newInstances: Instance[] = [];
     const unplaced: Id[] = [];
     let done = 0;
-    for (const file of files) {
+    for (const [fileIndex, file] of files.entries()) {
       if (ctx.signal.aborted) return [];
       ctx.progress(done / files.length, `Reading ${file.name}`);
       try {
@@ -40,7 +48,7 @@ export const importParts: Command<ImportParams> = registerCommand({
         for (const p of r.parts) {
           // a file without units is read in the units chosen in Settings (the model stays in millimetres)
           const units = p.source?.units ?? r.units;
-          const inches = units === 'unknown' && settings.getState().unitlessFiles === 'in';
+          const inches = units === 'unknown' && (unitless ?? settings.getState().unitlessFiles) === 'in';
           let { meshId, analysis } = p;
           if (inches) {
             const s = await abortable(scaleMesh(meshId, [MM_PER_IN, MM_PER_IN, MM_PER_IN]), ctx.signal);
@@ -48,15 +56,17 @@ export const importParts: Command<ImportParams> = registerCommand({
             ({ meshId } = s);
             analysis = s.analysis ?? analysis;
           }
-          const part: Part = { id: newId('part'), name: p.name, source: { fileName: p.source?.fileName ?? r.fileName, format: p.source?.format ?? r.format }, unitsDetected: units, meshId, quantity: Math.max(1, p.placements.length),
+          const placements = placeFree ? [] : p.placements;
+          const n = placements.length || Math.max(1, Math.round(copies?.[fileIndex] ?? 1));
+          const part: Part = { id: newId('part'), name: p.name, source: { fileName: p.source?.fileName ?? r.fileName, format: p.source?.format ?? r.format }, unitsDetected: units, meshId, quantity: n,
             analysis, ...(units === 'unknown' ? { unitsAssumed: inches ? 'in' : 'mm' } : {}) };
           newParts.push(part);
-          for (const m of p.placements) {
+          for (const m of placements) {
             const t = new Float32Array(m);
             if (inches) for (const k of [12, 13, 14]) t[k] *= MM_PER_IN; // placement offsets were in file units too
             newInstances.push({ id: newId('inst'), partId: part.id, transform: t, locked: false });
           }
-          if (!p.placements.length) { const inst: Instance = { id: newId('inst'), partId: part.id, transform: translation([0, 0, 0]), locked: false }; newInstances.push(inst); unplaced.push(inst.id); }
+          if (!placements.length) for (let k = 0; k < n; k++) { const inst: Instance = { id: newId('inst'), partId: part.id, transform: translation([0, 0, 0]), locked: false }; newInstances.push(inst); unplaced.push(inst.id); }
         }
         const tris = r.parts.reduce((s, p) => s + p.analysis.triangles, 0);
         report.push({ file: file.name, ok: true, message: `${r.parts.length} part${r.parts.length === 1 ? '' : 's'}, ${tris.toLocaleString()} triangles, ${Math.round(r.ms)} ms${r.warnings.length ? ` · ${r.warnings.join(' ')}` : ''}` });

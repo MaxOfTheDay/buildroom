@@ -4,26 +4,30 @@
  */
 import type { Id } from '../core/model/types';
 
-export type SampleIcon = 'bauble' | 'star' | 'tree' | 'snowflake' | 'gingerbread' | 'bell' | 'candy-cane' | 'gift';
-
 export interface SampleEntry {
   id: Id;
   file: string;                       // relative to samples/
   name: string;
-  icon: SampleIcon;
+  format: string;                     // shown on the card: STL, 3MF, OBJ
   group: 'clean' | 'issues';
   /** Issue kind the part is built to raise (see core/issues). */
   issue?: string;
+  /** Severity the planted issue is raised with. */
+  severity?: 'error' | 'warning';
   description: string;                // one sentence
+  thumb: string;                      // PNG, relative to samples/
+  size: [number, number, number];     // mm as stored in the file
   bytes: number;
 }
 
 export interface SampleManifest {
-  version: 1;
+  version: 2;
   samples: SampleEntry[];
-  sets: { starter: Id[]; issues: Id[] };
+  /** The sample build: which samples, how many copies of each. */
+  build: { name: string; parts: { id: Id; copies: number }[] };
 }
 
+export const sampleUrl = (path: string) => `${base()}${path.split('/').map(encodeURIComponent).join('/')}`;
 const base = () => `${import.meta.env.BASE_URL ?? './'}samples/`;
 let manifest: Promise<SampleManifest> | undefined;
 
@@ -41,7 +45,7 @@ export async function fetchSampleFiles(ids: Id[], signal?: AbortSignal): Promise
   const m = await loadSampleManifest();
   const entries = ids.map((id) => m.samples.find((s) => s.id === id)).filter((s): s is SampleEntry => !!s);
   return Promise.all(entries.map(async (s) => {
-    const r = await fetch(`${base()}${s.file}`, { signal });
+    const r = await fetch(sampleUrl(s.file), { signal });
     if (!r.ok) throw new Error(`Could not load sample ${s.name} (HTTP ${r.status}).`);
     return new File([await r.arrayBuffer()], s.file);
   }));

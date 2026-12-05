@@ -27,7 +27,8 @@ import { Button } from '../ui/components/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { Scan } from 'lucide-react';
 import { isEditStage } from '../core/stages/stages';
-import { loadSamples } from './samples';
+import { addSampleBuild } from './samples';
+import { openAddMenu } from './AddMenu';
 import { Hint } from '../ui/components/hint';
 import { FORMAT_LIST } from '../io/formats';
 
@@ -141,8 +142,8 @@ export function ViewportHost() {
           <div>
             <b>Drop 3D or CAD files here<Hint label="Supported files">{FORMAT_LIST}</Hint></b>or start with a sample
             <div className="vp-empty-actions">
-              <Button size="sm" onClick={() => void loadSamples('starter')}>Load sample build</Button>
-              <Button size="sm" variant="outline" onClick={() => void loadSamples('issues', 'inspect')}>Samples with problems</Button>
+              <Button size="sm" onClick={() => void addSampleBuild()}>Add sample build</Button>
+              <Button size="sm" variant="outline" onClick={() => openAddMenu('samples')}>Browse sample parts…</Button>
             </div>
           </div>
         </div>

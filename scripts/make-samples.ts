@@ -1,24 +1,49 @@
 /**
- * Writes the built-in sample library to public/samples/ (served with the app):
- * clean Christmas parts, one 3MF tray with placed copies, and parts with planted issues
- * for the Inspect stage. Run with `npm run samples`; the output is committed.
+ * Writes the built-in sample library to public/samples/ (served with the app): Christmas-themed
+ * parts in several formats, some with one planted issue each, a thumbnail per sample, and
+ * manifest.json with the "Christmas workshop" sample build. Run with `npm run samples`; the output is committed.
  */
 import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { zipSync, strToU8 } from 'fflate';
 import { shapes, toMesh } from './samples/shapes';
+import { renderThumb } from './samples/thumb';
 import { writeStl } from '../src/io/importers/stl';
 import { write3mfXml, CONTENT_TYPES, ROOT_RELS } from '../src/io/writers/3mf';
-import type { Mesh } from '../src/geometry/mesh';
+import { bounds, type Mesh } from '../src/geometry/mesh';
 import type { SampleManifest, SampleEntry } from '../src/io/samples';
 
 const dir = 'public/samples';
 rmSync(dir, { recursive: true, force: true });
-mkdirSync(dir, { recursive: true });
+mkdirSync(`${dir}/thumbs`, { recursive: true });
 
 const s = await shapes();
 const entries: SampleEntry[] = [];
+
+// --- writers ---
 const stl = (file: string, mesh: Mesh) => writeFileSync(`${dir}/${file}`, Buffer.from(writeStl(mesh)));
-const add = (e: Omit<SampleEntry, 'bytes'>) => entries.push({ ...e, bytes: statSync(`${dir}/${e.file}`).size });
+const obj = (file: string, mesh: Mesh) => {
+  const out: string[] = ['# Buildroom sample (generated)'];
+  const p = mesh.positions, ix = mesh.indices;
+  for (let v = 0; v < p.length; v += 3) out.push(`v ${+p[v].toFixed(5)} ${+p[v + 1].toFixed(5)} ${+p[v + 2].toFixed(5)}`);
+  for (let t = 0; t < ix.length; t += 3) out.push(`f ${ix[t] + 1} ${ix[t + 1] + 1} ${ix[t + 2] + 1}`);
+  writeFileSync(`${dir}/${file}`, out.join('\n') + '\n');
+};
+const T = (x: number, y: number, z = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+const threeMf = (file: string, objects: { name: string; mesh: Mesh; at: [number, number] }[]) =>
+  writeFileSync(`${dir}/${file}`, Buffer.from(zipSync({
+    '[Content_Types].xml': strToU8(CONTENT_TYPES), '_rels/.rels': strToU8(ROOT_RELS),
+    '3D/3dmodel.model': strToU8(write3mfXml(objects.map((o, k) => ({ id: k + 1, name: o.name, mesh: o.mesh })), objects.map((o, k) => ({ objectId: k + 1, transform: T(...o.at) })))),
+  }, { level: 9 })));
+
+/** Record a sample: thumbnail from its meshes (as they sit in the file), size and bytes from disk. */
+const SEVERITY: Record<string, 'error' | 'warning'> = { 'open-edges': 'error', 'flipped-normals': 'error', 'non-manifold': 'error', 'out-of-volume': 'error', 'thin-wall': 'warning', units: 'warning' };
+const add = (e: Omit<SampleEntry, 'bytes' | 'thumb' | 'size' | 'severity'>, meshes: Mesh[], offsets?: [number, number, number][]) => {
+  const thumb = `thumbs/${e.id}.png`;
+  writeFileSync(`${dir}/${thumb}`, renderThumb(meshes.map((mesh, k) => ({ mesh, offset: offsets?.[k] }))));
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  meshes.forEach((m, k) => { const b = bounds(m), o = offsets?.[k] ?? [0, 0, 0]; for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], b.min[a] + o[a]); hi[a] = Math.max(hi[a], b.max[a] + o[a]); } });
+  entries.push({ ...e, ...(e.issue ? { severity: SEVERITY[e.issue] } : {}), thumb, size: hi.map((v, a) => Math.round((v - lo[a]) * 10) / 10) as [number, number, number], bytes: statSync(`${dir}/${e.file}`).size });
+};
 
 // --- helpers that break a clean mesh in one known way ---
 const centroid = (m: Mesh, t: number): [number, number, number] => {
@@ -46,67 +71,60 @@ const merge = (ms: Mesh[]): Mesh => {
 const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 // --- clean parts ---
-const clean = {
-  bauble: toMesh(s.bauble()),
-  star: toMesh(s.star()),
-  tree: toMesh(s.tree()),
-  snowflake: toMesh(s.snowflake()),
-  gingerbread: toMesh(s.gingerbread()),
-  bell: toMesh(s.bell()),
-  candyCane: toMesh(s.candyCane()),
-};
-const cleanList: [keyof typeof clean, string, string, SampleEntry['icon'], string][] = [
-  ['bauble', 'Bauble.stl', 'Bauble', 'bauble', 'Sphere with a cap and a hanging loop.'],
-  ['star', 'Star.stl', 'Star', 'star', 'Flat five-point star with a hanging hole.'],
-  ['tree', 'Christmas_tree.stl', 'Christmas tree', 'tree', 'Three stacked cones on a trunk, star on top.'],
-  ['snowflake', 'Snowflake.stl', 'Snowflake', 'snowflake', 'Six-armed flake, 3 mm arms, lying flat.'],
-  ['gingerbread', 'Gingerbread.stl', 'Gingerbread figure', 'gingerbread', 'Flat figure with raised buttons and eyes.'],
-  ['bell', 'Bell.stl', 'Bell', 'bell', 'Open bell with a clapper and a hanging loop.'],
-  ['candyCane', 'Candy_cane.stl', 'Candy cane', 'candy-cane', 'Round tube bent into a hook.'],
-];
-for (const [key, file, name, icon, description] of cleanList) { stl(file, clean[key]); add({ id: key, file, name, icon, group: 'clean', description }); }
-
-// 3MF tray: a tree with stars, baubles and snowflakes placed around it.
-const T = (x: number, y: number, z = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
-const RZ = (deg: number, x: number, y: number) => { const c = Math.cos((deg * Math.PI) / 180), s2 = Math.sin((deg * Math.PI) / 180); return [c, s2, 0, 0, -s2, c, 0, 0, 0, 0, 1, 0, x, y, 0, 1]; };
-writeFileSync(`${dir}/Advent_tray.3mf`, Buffer.from(zipSync({
-  '[Content_Types].xml': strToU8(CONTENT_TYPES), '_rels/.rels': strToU8(ROOT_RELS),
-  '3D/3dmodel.model': strToU8(write3mfXml(
-    [{ id: 1, name: 'Christmas tree', mesh: clean.tree }, { id: 2, name: 'Star', mesh: clean.star }, { id: 3, name: 'Bauble', mesh: clean.bauble }, { id: 4, name: 'Snowflake', mesh: clean.snowflake }],
-    [{ objectId: 1, transform: T(0, 0) },
-     { objectId: 2, transform: T(-90, 70) }, { objectId: 2, transform: RZ(36, 0, 90) }, { objectId: 2, transform: T(90, 70) },
-     { objectId: 3, transform: T(-80, -40) }, { objectId: 3, transform: T(80, -40) },
-     { objectId: 4, transform: T(-60, -110) }, { objectId: 4, transform: RZ(30, 30, -110) }, { objectId: 4, transform: T(110, -120) }],
-  )),
-}, { level: 9 })));
-add({ id: 'adventTray', file: 'Advent_tray.3mf', name: 'Advent tray', icon: 'gift', group: 'clean', description: '3MF with nine placed copies of four parts; keeps its own layout.' });
+const tree = toMesh(s.tree()), topper = toMesh(s.starTopper()), hook = toMesh(s.hook()), snowflake = toMesh(s.snowflake()), cane = toMesh(s.candyCane());
+stl('Christmas tree.stl', tree);
+add({ id: 'tree', file: 'Christmas tree.stl', name: 'Christmas tree', format: 'STL', group: 'clean', description: 'Three tiers on a trunk, 85 mm tall.' }, [tree]);
+stl('Star topper.stl', topper);
+add({ id: 'starTopper', file: 'Star topper.stl', name: 'Star topper', format: 'STL', group: 'clean', description: 'Upright star with a socket that slides onto a tree.' }, [topper]);
+stl('Ornament hook.stl', hook);
+add({ id: 'hook', file: 'Ornament hook.stl', name: 'Ornament hook', format: 'STL', group: 'clean', description: 'Small S-hook. Add a dozen and auto-nest them.' }, [hook]);
+stl('Snowflake.stl', snowflake);
+add({ id: 'snowflake', file: 'Snowflake.stl', name: 'Snowflake', format: 'STL', group: 'clean', description: 'Flat flake with 3 mm arms.' }, [snowflake]);
+stl('Candy cane.stl', cane);
+add({ id: 'candyCane', file: 'Candy cane.stl', name: 'Candy cane', format: 'STL', group: 'clean', description: 'Round tube bent into a hook.' }, [cane]);
+const box = toMesh(s.giftBox()), lid = toMesh(s.giftLid());
+threeMf('Gift box.3mf', [{ name: 'Gift box', mesh: box, at: [-35, 0] }, { name: 'Gift box lid', mesh: lid, at: [35, 0] }]);
+add({ id: 'giftBox', file: 'Gift box.3mf', name: 'Gift box', format: '3MF', group: 'clean', description: 'Box and lid in one 3MF, placed side by side.' }, [box, lid], [[-35, 0, 0], [35, 0, 0]]);
 
 // --- parts with planted issues ---
-const crack: [number, number, number] = [30, 0, 30];
-stl('Cracked_bauble.stl', keepTriangles(clean.bauble, (t) => dist(centroid(clean.bauble, t), crack) > 7));
-add({ id: 'crackedBauble', file: 'Cracked_bauble.stl', name: 'Cracked bauble', icon: 'bauble', group: 'issues', issue: 'open-edges', description: 'A hole in the side of the sphere. Repair fills it.' });
+const bauble = toMesh(s.bauble());
+const cracked = keepTriangles(bauble, (t) => dist(centroid(bauble, t), [30, 0, 30]) > 7);
+stl('Cracked bauble.stl', cracked);
+add({ id: 'crackedBauble', file: 'Cracked bauble.stl', name: 'Cracked bauble', format: 'STL', group: 'issues', issue: 'open-edges', description: 'A hole in its side. Repair closes it in one click.' }, [cracked]);
 
-stl('Inside_out_star.stl', flipTriangles(clean.star, (t) => { const c = centroid(clean.star, t); return c[1] > 30; }));
-add({ id: 'insideOutStar', file: 'Inside_out_star.stl', name: 'Inside-out star', icon: 'star', group: 'issues', issue: 'flipped-normals', description: 'The top point faces inwards. Repair turns it back.' });
+const star = toMesh(s.star());
+const insideOut = flipTriangles(star, (t) => centroid(star, t)[1] > 30);
+stl('Inside-out star.stl', insideOut);
+add({ id: 'insideOutStar', file: 'Inside-out star.stl', name: 'Inside-out star', format: 'STL', group: 'issues', issue: 'flipped-normals', description: 'One point faces inwards. Repair turns it back.' }, [insideOut]);
 
-stl('Fragile_snowflake.stl', toMesh(s.snowflake(0.5, 2)));
-add({ id: 'fragileSnowflake', file: 'Fragile_snowflake.stl', name: 'Fragile snowflake', icon: 'snowflake', group: 'issues', issue: 'thin-wall', description: '0.5 mm arms, below the 0.8 mm minimum wall. Shows in the wall-thickness view.' });
+const fragile = toMesh(s.snowflake(0.5, 2));
+stl('Fragile snowflake.stl', fragile);
+add({ id: 'fragileSnowflake', file: 'Fragile snowflake.stl', name: 'Fragile snowflake', format: 'STL', group: 'issues', issue: 'thin-wall', description: '0.5 mm arms, thinner than the minimum wall. Colour by wall thickness shows where.' }, [fragile]);
 
-stl('Gingerbread_pair.stl', merge(s.gingerbreadPair()));
-add({ id: 'gingerbreadPair', file: 'Gingerbread_pair.stl', name: 'Gingerbread pair', icon: 'gingerbread', group: 'issues', issue: 'non-manifold', description: 'Two figures touching along one edge only. Needs a fix in CAD.' });
+const pair = merge(s.gingerbreadPair());
+stl('Gingerbread pair.stl', pair);
+add({ id: 'gingerbreadPair', file: 'Gingerbread pair.stl', name: 'Gingerbread pair', format: 'STL', group: 'issues', issue: 'non-manifold', description: 'Two figures touching along a single edge. Fix it in CAD.' }, [pair]);
 
-stl('Bell_in_inches.stl', scaled(clean.bell, 1 / 25.4));
-add({ id: 'bellInches', file: 'Bell_in_inches.stl', name: 'Bell in inches', icon: 'bell', group: 'issues', issue: 'units', description: 'Modelled in inches, so it imports about 2 mm across. Scale it by 25.4.' });
+const bellInches = scaled(toMesh(s.bell()), 1 / 25.4);
+obj('Bell in inches.obj', bellInches);
+add({ id: 'bellInches', file: 'Bell in inches.obj', name: 'Bell in inches', format: 'OBJ', group: 'issues', issue: 'units', description: 'Modelled in inches, so it arrives 2 mm wide. Scale part from inches.' }, [bellInches]);
+
+const giant = scaled(tree, 8);
+stl('Giant tree.stl', giant);
+add({ id: 'giantTree', file: 'Giant tree.stl', name: 'Giant tree', format: 'STL', group: 'issues', issue: 'out-of-volume', description: '680 mm tall, taller than most machines. Scale it down or pick a bigger machine.' }, [giant]);
 
 const manifest: SampleManifest = {
-  version: 1,
+  version: 2,
   samples: entries,
-  sets: {
-    starter: ['tree', 'star', 'bauble', 'snowflake', 'gingerbread', 'bell', 'candyCane'],
-    issues: entries.filter((e) => e.group === 'issues').map((e) => e.id),
+  build: {
+    name: 'Christmas workshop',
+    parts: [
+      { id: 'tree', copies: 1 }, { id: 'starTopper', copies: 2 }, { id: 'hook', copies: 12 }, { id: 'candyCane', copies: 4 },
+      { id: 'crackedBauble', copies: 2 }, { id: 'bellInches', copies: 1 }, { id: 'fragileSnowflake', copies: 2 },
+    ],
   },
 };
 writeFileSync(`${dir}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n');
 const total = entries.reduce((a, e) => a + e.bytes, 0);
-for (const e of entries) console.log(`  ${e.file.padEnd(24)} ${(e.bytes / 1024).toFixed(1).padStart(6)} KB`);
+for (const e of entries) console.log(`  ${e.file.padEnd(24)} ${(e.bytes / 1024).toFixed(1).padStart(6)} KB  thumb ${(statSync(`${dir}/${e.thumb}`).size / 1024).toFixed(1)} KB`);
 console.log(`${entries.length} samples, ${(total / 1024).toFixed(0)} KB`);
