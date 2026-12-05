@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, FileCheck, FileClock, FilePlus, FolderOpen, History, MonitorCheck, Redo2, Save, SaveAll, Search, TriangleAlert, Undo2 } from 'lucide-react';
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
 import { Icon } from '../ui/icons';
 import { useScene, undo, redo, setStage, goToHistory, run } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
@@ -72,32 +72,29 @@ function HistoryMenu() {
   const labels = useScene((s) => s.historyLabels);
   const done = labels.filter((l) => !l.undone).length;
   const list = labels.map((l, i) => ({ ...l, i })).reverse().slice(0, 40);
+  const current = String(done);
   return (
-    <Popover>
+    <DropdownMenu modal={false}>
       <Tooltip>
         <TooltipTrigger asChild>
           <span tabIndex={labels.length ? -1 : 0} className="inline-flex rounded-md">
-            <PopoverTrigger asChild>
+            <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="History" disabled={!labels.length}><History /></Button>
-            </PopoverTrigger>
+            </DropdownMenuTrigger>
           </span>
         </TooltipTrigger>
         <TooltipContent>{labels.length ? 'History: go back to a step' : 'No history yet'}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" className="w-64 p-1.5">
-        <ol className="history-menu" aria-label="History, newest first">
+      <DropdownMenuContent align="end" className="history-menu w-64" aria-label="History, newest first">
+        {/* Each entry is the state just after that step; the current one is checked, undone steps are struck through. */}
+        <DropdownMenuRadioGroup value={current} onValueChange={(v) => goToHistory(Number(v))}>
           {list.map((l) => (
-            <li key={l.i}>
-              <button className={`${l.undone ? 'undone' : ''} ${l.i === done - 1 ? 'current' : ''}`} aria-current={l.i === done - 1 ? 'step' : undefined}
-                onClick={() => goToHistory(l.i + 1)}>{l.label}</button>
-            </li>
+            <DropdownMenuRadioItem key={l.i} value={String(l.i + 1)} className={l.undone ? 'undone' : undefined}>{l.label}</DropdownMenuRadioItem>
           ))}
-          <li>
-            <button className={done === 0 ? 'current' : ''} aria-current={done === 0 ? 'step' : undefined} onClick={() => goToHistory(0)}>Start of the build</button>
-          </li>
-        </ol>
-      </PopoverContent>
-    </Popover>
+          <DropdownMenuRadioItem value="0">Start of the build</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -149,31 +146,29 @@ function BuildMenu() {
   const act = (f: () => unknown) => () => { setOpen(false); void f(); };
   const canNew = useScene((s) => Object.keys(s.build.parts).length > 0);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
+          <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label={`Build file menu. ${browser}. ${inFile}.`} className="buildmenu-trigger">
               {problem ? <span className="unsaved" aria-hidden="true" /> : <ChevronDown />}
             </Button>
-          </PopoverTrigger>
+          </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent>{problem ? browser : 'New, open, save'}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="start" className="w-72 p-1.5">
-        <div className="menu" role="menu" aria-label="Build file">
-          <button role="menuitem" onClick={act(() => run('build.new'))} disabled={!canNew}><FilePlus />New build</button>
-          <button role="menuitem" onClick={act(pickProject)}><FolderOpen />Open build…</button>
-          <div className="menu-sep" />
-          <button role="menuitem" onClick={act(() => saveBuild())}><Save />Save<Kbd className="ml-auto">{MOD}S</Kbd></button>
-          <button role="menuitem" onClick={act(() => saveBuild({ as: true }))}><SaveAll />Save as…</button>
-          <div className="menu-sep" />
-          <div className="save-state" role="status">
-            <p className={problem ? 'warn' : ''}>{problem ? <TriangleAlert /> : <MonitorCheck />}{browser}</p>
-            <p>{fileCurrent ? <FileCheck /> : <FileClock />}{inFile}</p>
-          </div>
+      <DropdownMenuContent align="start" className="w-72" aria-label="Build file">
+        <DropdownMenuItem onSelect={act(() => run('build.new'))} disabled={!canNew}><FilePlus />New build</DropdownMenuItem>
+        <DropdownMenuItem onSelect={act(pickProject)}><FolderOpen />Open build…</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={act(() => saveBuild())}><Save />Save<DropdownMenuShortcut>{MOD}S</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem onSelect={act(() => saveBuild({ as: true }))}><SaveAll />Save as…</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <div className="save-state" role="status">
+          <p className={problem ? 'warn' : ''}>{problem ? <TriangleAlert /> : <MonitorCheck />}{browser}</p>
+          <p>{fileCurrent ? <FileCheck /> : <FileClock />}{inFile}</p>
         </div>
-      </PopoverContent>
-    </Popover>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

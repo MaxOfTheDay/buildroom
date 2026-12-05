@@ -52,8 +52,20 @@
   --color-vp-ink: var(--vp-ink);
   --color-vp-muted: var(--vp-muted);
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: var(--radius);
-  --radius-xl: var(--radius-lg);
+  /* Shape and type come from tokens.css; Tailwind's names point at them so shadcn components follow. */
+  --radius-sm: var(--corner-sm);
+  --radius-md: var(--corner-md);
+  --radius-lg: var(--corner-lg);
+  --radius-xl: var(--corner-lg);
+  --text-2xs: var(--type-xs);
+  --text-xs: var(--type-sm);
+  --text-sm: var(--type-md);
+  --text-base: var(--type-md);
+  --text-lg: var(--type-lg);
+  --shadow-overlay: var(--elevation-overlay);
+}
+
+/* A tooltip that lets the pointer through (see tooltip.tsx) must not be caught by Radix's positioning wrapper either. */
+[data-radix-popper-content-wrapper]:has(> [data-slot="tooltip-content"].pointer-events-none) {
+  pointer-events: none;
 }

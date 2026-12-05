@@ -8,11 +8,11 @@ export const VP = {
   /** Neutral part shades, by part order. No hue: hue is for state. */
   parts: ['#a9b0bc', '#bec4cd', '#959dab', '#cdd1d8', '#8b93a0'],
   selected: '#7fa0ff',
-  error: '#f08a5d',
+  error: '#f0646d',
   warning: '#e0b65a',
   ok: '#9aa3b2',
   /** Triangles of the focused issue. */
-  problem: '#ff2d55',
+  affected: '#ff1f3d',
   /** Geometry a preview adds or changes (repair). */
   added: '#34d399',
   label: '#ffd166',

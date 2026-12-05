@@ -22,15 +22,17 @@ import { useIssues } from '../core/issues/store';
 import { STAGES, EDIT_STAGES } from '../core/stages/stages';
 import { useDrawerRequest, closeTool, startRename, useRename, type Tool } from './drawer';
 import { RenameField } from './RenameField';
-import { TOOL_INFO, PartActions } from './PartStrip';
+import { toolLabel, toolApplies, PartActions } from './PartStrip';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
 import { ValidateSection, useRelease } from './ValidateSection';
+import { PartCopies } from './PartCopies';
 import { ExportSection } from './ExportSection';
 import { ScaleSection } from './ScaleSection';
 import { CutSection } from './CutSection';
 import { Hint } from '../ui/components/hint';
 import { LabelSection } from './LabelSection';
+import { NextStepButton } from './NextStepButton';
 
 /**
  * The context panel shows one thing at a time: the stage (header with status and Continue, its sections,
@@ -44,7 +46,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
   const [size, setSize] = usePanelSize();
   const { tool } = useDrawerRequest();
   const hasSelection = useScene((s) => s.selection.some((id) => s.build.instances[id]));
-  const toolOpen = !!tool && hasSelection && EDIT_STAGES.includes(stage) && TOOL_INFO[tool].stages.includes(stage);
+  const toolOpen = !!tool && hasSelection && EDIT_STAGES.includes(stage) && toolApplies(tool);
   if (size.collapsed) return <PanelReopen onOpen={() => setSize({ ...size, collapsed: false })} />;
   return (
     <aside className="panel" aria-label={`${label} panel`} style={{ flexBasis: size.width }}>
@@ -82,7 +84,8 @@ function StageHeader({ stage, label, onHide }: { stage: StageId; label: string; 
         <h2>{label}</h2>
         <p className="status" role="status">{status.severity && <SeverityIcon severity={status.severity} className="size-3.5" />}<span>{status.text}</span></p>
       </div>
-      {next && <Button size="sm" variant={primary ? 'default' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>}
+      {stage === 'machine' ? next && <Button size="sm" variant={primary ? 'default' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>
+        : <NextStepButton stage={stage} />}
       <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
     </header>
   );
@@ -138,7 +141,7 @@ function ToolView({ tool, stage, onHide }: { tool: Tool; stage: StageId; onHide(
     <header className="panel-head">
       <Button ref={back} variant="ghost" size="icon-xs" aria-label={`Back to ${STAGES.find((s) => s.id === stage)?.label ?? 'the stage'}`} title="Back (Esc)" onClick={closeTool}><ChevronLeft /></Button>
       <div className="min-w-0 flex-1">
-        <h2 className="truncate"><span className="crumb">{STAGES.find((s) => s.id === stage)?.label} ›</span> {TOOL_INFO[tool].label}</h2>
+        <h2 className="truncate"><span className="crumb">{STAGES.find((s) => s.id === stage)?.label} ›</span> {toolLabel(tool)}</h2>
         <p className="status truncate" title={sum ? [sum.size, ...sum.facts, sum.units?.text].filter(Boolean).join(' · ') : undefined}>{sum ? `${sum.title} · ${sum.size}` : ''}</p>
       </div>
       <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
@@ -168,9 +171,9 @@ function PartCard({ stage }: { stage: StageId }) {
         </>}
         {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
-      <p className="muted">{sum.size}</p>
+      <div className="part-card-meta"><p className="muted">{sum.size}</p><PartCopies stage={stage} /></div>
       {sum.units && <Badge variant="outline" className="part-card-units" title={sum.units.text}>{sum.units.chip}</Badge>}
-      <PartActions stage={stage} />
+      <PartActions />
     </section>
     {hasIssues && <PartIssues />}
     {EDIT_STAGES.includes(stage) && mode !== 'select' && <TransformSection lockable={stage === 'place'} />}
@@ -194,9 +197,9 @@ function ArrangeSection() {
   return (
     <section aria-label="Placement">
       <h2>Placement</h2>
-      {/* The whole build is always the primary action; a selection only adds a narrower, secondary option. */}
+      {/* The stage header holds the one primary (the build's next step); a selection only adds a narrower option. */}
       <div className="toolrow">
-        <Action size="sm" disabled={!canNest || busy} tip={`Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply.${vol}`}
+        <Action variant="outline" size="sm" disabled={!canNest || busy} tip={`Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply.${vol}`}
           onClick={() => void startPreview('build.autoNest', {})}><Boxes />Auto-nest build</Action>
         {n > 0 && <Action variant="outline" size="sm" disabled={!canNest || busy} tip="Pack only the selected copies around the rest"
           onClick={() => void startPreview('build.autoNest', { selectionOnly: true })}>Only {n} selected</Action>}

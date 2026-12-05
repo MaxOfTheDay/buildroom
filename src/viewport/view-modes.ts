@@ -27,7 +27,7 @@ export const HEIGHT_RAMP = ['#2b4a8a', '#6fb3c8', '#f0e08a'] as const;
 
 export const COLOUR_SOURCES: ColourSourceDef[] = [
   { id: 'plain', label: 'Plain', hint: 'Neutral parts; colour only for selection and problems', swatch: '#9aa1ac', render: 'plain' },
-  { id: 'issues', label: 'Issues', hint: 'Parts by status, problem areas highlighted', swatch: 'linear-gradient(135deg,#f08a5d 50%,#e0b65a 50%)', render: 'issues' },
+  { id: 'issues', label: 'Issues', hint: 'Parts by status, affected areas highlighted', swatch: 'linear-gradient(135deg,#f0646d 50%,#e0b65a 50%)', render: 'issues' },
   { id: 'thickness', label: 'Wall thickness', hint: 'Thin walls in red, measured against the minimum wall', swatch: 'linear-gradient(90deg,#e5534b,#f0c04a,#3a8a6a)', render: 'heatmap' },
   { id: 'height', label: 'Height', hint: 'Colour by height in the build: where the tall parts are', swatch: `linear-gradient(90deg,${HEIGHT_RAMP.join(',')})`, render: 'height' },
 ];

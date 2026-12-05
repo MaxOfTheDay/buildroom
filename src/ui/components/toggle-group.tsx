@@ -67,8 +67,12 @@ function ToggleGroupItem({
           variant: context.variant || variant,
           size: context.size || size,
         }),
-        "w-auto min-w-0 shrink-0 px-3 focus:z-10 focus-visible:z-10",
-        "data-[spacing=0]:rounded-none data-[spacing=0]:shadow-none data-[spacing=0]:first:rounded-l-md data-[spacing=0]:last:rounded-r-md data-[spacing=0]:data-[variant=outline]:border-l-0 data-[spacing=0]:data-[variant=outline]:first:border-l",
+        "relative w-auto min-w-0 shrink-0 px-3 focus:z-10 focus-visible:z-10",
+        // Joined (spacing 0): every item keeps all four borders and overlaps its left
+        // neighbour by 1px, so each shared edge is one line. The pressed item is raised
+        // above its neighbours, so its accent frame is whole on all four sides. (Removing
+        // the left border instead left the pressed middle item with a grey left side.)
+        "data-[spacing=0]:rounded-none data-[spacing=0]:shadow-none data-[spacing=0]:first:rounded-l-md data-[spacing=0]:last:rounded-r-md data-[spacing=0]:data-[variant=outline]:not-first:-ml-px data-[spacing=0]:data-[state=on]:z-1",
         className
       )}
       {...props}
