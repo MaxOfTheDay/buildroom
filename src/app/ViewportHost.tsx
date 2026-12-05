@@ -97,7 +97,8 @@ export function ViewportHost() {
       cleanup.push(drawerStore.subscribe((d) => { if (d.mode !== inter.mode) inter.setMode(d.mode); }));
       cleanup.push(() => inter.dispose(), installViewportShortcuts(vp, inter));
       // app settings the viewport follows (Settings menu)
-      const applySettings = (a: AppSettings) => { vp.navigation = a.navigation; };
+      let quality: AppSettings['viewportQuality'] | undefined;
+      const applySettings = (a: AppSettings) => { vp.navigation = a.navigation; if (a.viewportQuality !== quality) vp.setQuality(quality = a.viewportQuality); };
       applySettings(settings.getState());
       cleanup.push(settings.subscribe(applySettings));
       let last = 0;

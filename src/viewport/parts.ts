@@ -283,6 +283,8 @@ export class PartLayer {
   heatmap = false;
   /** Solid, wireframe or X-ray. */
   look: PartLook = 'solid';
+  /** LOD bias from the quality setting: > 1 keeps full detail for smaller parts on screen. */
+  detail = 1;
   private colorSeq = 0;
 
   constructor(private invalidate: () => void) {}
@@ -326,7 +328,7 @@ export class PartLayer {
   }
 
   update(camera: THREE.PerspectiveCamera, heightPx: number, interacting: boolean) {
-    const pxPerUnit = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    const pxPerUnit = this.detail * heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     let tris = 0;
     for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel, this.heatmap, this.look, !!this.section);
     this.drawnTriangles = tris;

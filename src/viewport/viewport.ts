@@ -9,7 +9,8 @@ import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { EffectiveVolume } from '../machines';
 import { PartLayer, setShaderVolume } from './parts';
-import { QualityGovernor } from './quality';
+import { QualityGovernor, qualityProfile } from './quality';
+import type { ViewportQuality } from '../core/settings';
 import { orbitButtons, leftOrbits } from './navigation';
 import type { Navigation } from '../core/settings';
 import { VP } from './colors';
@@ -43,7 +44,8 @@ export class Viewport {
   private volumeGroup = new THREE.Group();
   private scheduled = 0;
   private restTimer = 0;
-  readonly basePixelRatio = Math.min(devicePixelRatio || 1, 2);
+  /** Pixel ratio at rest; set by the quality setting (`setQuality`). */
+  basePixelRatio = qualityProfile('auto', devicePixelRatio).pixelRatio;
   private quality = new QualityGovernor(this.basePixelRatio);
   private recent: number[] = [];
   private lastFrameAt = 0;
@@ -262,6 +264,17 @@ export class Viewport {
     this.controls.target.copy(c);
     this.camera.position.copy(c).addScaledVector(dir, dist);
     this.controls.update();
+    this.invalidate();
+  }
+
+  /** Viewport quality setting: resolution at rest, adaptive drops while moving, LOD bias. */
+  setQuality(q: ViewportQuality) {
+    const p = qualityProfile(q, devicePixelRatio);
+    this.basePixelRatio = p.pixelRatio;
+    this.quality = new QualityGovernor(p.pixelRatio);
+    this.adaptive = p.adaptive;
+    this.parts.detail = p.detail;
+    this.setPixelRatio(p.pixelRatio);
     this.invalidate();
   }
 
