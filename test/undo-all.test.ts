@@ -43,6 +43,8 @@ const cases: Record<string, (() => unknown) | { covered: string }> = {
   'parts.repair': { covered: 'test/repair.test.ts' },
   'instances.label': { covered: 'test/label.test.ts' },
   'build.autoNest': { covered: 'test/nest.test.ts' },
+  'build.open': { covered: 'test/project.test.ts (reads a project file through its reader)' },
+  'build.new': () => undefined,
 };
 
 describe('every command undoes to the build it started from', () => {
