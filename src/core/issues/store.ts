@@ -7,6 +7,7 @@ import { meshIssues, severityRank } from './mesh-issues';
 import { queueThickness, remeasureAll, dropThickness, setThicknessFilter } from './thickness';
 import { getTechnology } from '../../tech';
 import { startPlacementChecks } from './placement';
+import { keepOutIssues } from './keep-out';
 
 /** How parts are drawn: shaded, see-through (wireframe, X-ray) or coloured by a check (issues, wall thickness). */
 export type ViewMode = 'shaded' | 'wireframe' | 'xray' | 'issues' | 'thickness';
@@ -60,6 +61,7 @@ function recompute() {
   const tech = getTechnology(s.build.technology);
   const ctx = { info: (id: Id) => meshes.info(id) };
   const placement = tech ? tech.validators.flatMap((v) => v(s.build, s.machine, ctx)) : [];
+  placement.push(...keepOutIssues(s.build, s.machine, ctx.info, tech?.placement.autoPlaceCommandId));
   // overlap/spacing results may lag one edit behind: drop the ones whose copies are gone
   placement.push(...placementFound.filter((i) => i.instanceId && s.build.instances[i.instanceId] && i.id.split(':').slice(0, 2).every((id) => s.build.instances[id])));
   const issues = [...meshIssues(s.build, (id) => inspections.get(id), (id) => meshes.info(id)), ...placement]
