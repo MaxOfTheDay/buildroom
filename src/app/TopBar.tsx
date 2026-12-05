@@ -37,9 +37,11 @@ export function TopBar() {
   const lastDone = [...labels].reverse().find((l) => !l.undone)?.label;
   const nextRedo = labels.find((l) => l.undone)?.label;
   const hasParts = useScene((s) => Object.keys(s.build.instances).length > 0);
+  const buildName = useScene((s) => s.build.name);
   const release = useRelease();
   return (
     <header className="topbar">
+      <h1 className="sr-only">Buildroom: {buildName}</h1>
       <div className="brand"><Icon name="logo" size={22} color="var(--accent-text)" />Buildroom</div>
       <div className="divider" />
       <BuildName />
@@ -105,7 +107,7 @@ function BuildName() {
   const commit = () => { if (value.trim() && value.trim() !== name) void run('build.rename', { name: value }); else setValue(name); };
   return (
     <div className="buildname">
-      <input aria-label="Build name" value={value} maxLength={80} spellCheck={false} size={Math.max(8, value.length)}
+      <input id="build-name" aria-label="Build name" value={value} maxLength={80} spellCheck={false} size={Math.max(8, value.length)}
         onChange={(e) => setValue(e.target.value)} onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur();

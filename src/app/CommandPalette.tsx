@@ -11,7 +11,8 @@ import { invokeFromPalette, paletteCommands, type PaletteMode } from '../core/co
 import { redo, scene, select, setStage, undo, useScene, run } from '../core/model/store';
 import { STAGES } from '../core/stages/stages';
 import { getTechnology } from '../tech';
-import { setViewMode, useIssues, type ViewMode } from '../core/issues/store';
+import { issuesStore, setViewMode, useIssues, type ViewMode } from '../core/issues/store';
+import { useRelease } from './ValidateSection';
 import { MACHINES, machineName, volumeLabel } from '../machines';
 import { useTheme } from '../ui/theme';
 import { activeInteraction, activeViewport } from './ViewportHost';
@@ -50,7 +51,14 @@ export function CommandPalette() {
   useEffect(() => { if (!open) setSearch(''); }, [open]);
 
   // recomputed on open so availability follows the current build and selection
-  const commands = useMemo(() => (open ? paletteCommands(undefined, scene.getState().stage).filter((c) => c.available) : []), [open]);
+  // Repair is available whenever there are parts (it is also the fix for issues), but in the palette it only
+  // shows while some part has something to repair
+  const commands = useMemo(() => {
+    if (!open) return [];
+    const repairable = issuesStore.getState().issues.some((i) => i.fixCommandId === 'parts.repair');
+    return paletteCommands(undefined, scene.getState().stage).filter((c) => c.available && (c.id !== 'parts.repair' || repairable));
+  }, [open]);
+  const release = useRelease();
   const stages = getTechnology(technology)?.stages ?? STAGES.map((s) => s.id);
 
   const choose = (action: () => unknown) => () => { setOpen(false); void action(); };
@@ -68,6 +76,12 @@ export function CommandPalette() {
               <CommandShortcut>{c.shortcut ? formatShortcut(c.shortcut) : MODE_HINT[c.mode]}</CommandShortcut>
             </CommandItem>
           ))}
+          {hasParts && (
+            <CommandItem value="Export build" keywords={['download', '3mf', 'job summary', 'files']} onSelect={choose(() => setStage('export'))}>
+              Export build<CommandShortcut>{release.ready ? 'Ready' : release.errors ? `${release.errors} ${release.errors === 1 ? 'error blocks' : 'errors block'}` : 'Open panel'}</CommandShortcut>
+            </CommandItem>
+          )}
+          <CommandItem value="Rename build" keywords={['name', 'title']} onSelect={choose(() => setTimeout(() => { const el = document.getElementById('build-name') as HTMLInputElement | null; el?.focus(); el?.select(); }, 50))}>Rename build</CommandItem>
           {canUndo && <CommandItem value="Undo" onSelect={choose(undo)}>Undo<CommandShortcut>{formatShortcut('Mod+Z')}</CommandShortcut></CommandItem>}
           {canRedo && <CommandItem value="Redo" onSelect={choose(redo)}>Redo<CommandShortcut>{formatShortcut('Mod+Shift+Z')}</CommandShortcut></CommandItem>}
         </CommandGroup>
