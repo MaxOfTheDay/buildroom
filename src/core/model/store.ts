@@ -56,11 +56,14 @@ export function context(signal = new AbortController().signal, onProgress?: (f: 
 /** Run a registered command: apply → patches → history entry. Returns false when unavailable or cancelled. */
 export function run<P>(cmdOrId: Command<P> | string, params?: P): Promise<boolean> {
   // commands run one after another, so each one sees the build its predecessor left
-  const next = queue.then(() => runNow(cmdOrId, params));
+  running++;
+  const next = queue.then(() => runNow(cmdOrId, params)).finally(() => { running--; });
   queue = next.catch(() => false);
   return next;
 }
 let queue: Promise<unknown> = Promise.resolve();
+/** Commands queued or running. Undo and redo wait behind them (see undo()). */
+let running = 0;
 
 async function runNow<P>(cmdOrId: Command<P> | string, params?: P): Promise<boolean> {
   const cmd = typeof cmdOrId === 'string' ? getCommand(cmdOrId) : cmdOrId;
@@ -78,6 +81,8 @@ async function runNow<P>(cmdOrId: Command<P> | string, params?: P): Promise<bool
   try {
     const forward = await cmd.apply(ctx, p);
     if (abort.signal.aborted || forward.length === 0) return false;
+    // the queue makes every build change wait its turn, so the build is still the one apply saw
+    if (scene.getState().build !== ctx.build) throw new Error('The build changed while it ran. Try again.');
     const { build, inverse } = applyWithInverse(scene.getState().build, forward);
     history.push({ commandId: cmd.id, label: cmd.label, forward, inverse });
     const sel = cmd.selectAfter?.(ctx, p, forward);
@@ -91,8 +96,14 @@ async function runNow<P>(cmdOrId: Command<P> | string, params?: P): Promise<bool
   }
 }
 
-export function undo() { const b = history.undo(scene.getState().build); if (b) setBuild(b); }
-export function redo() { const b = history.redo(scene.getState().build); if (b) setBuild(b); }
+const undoNow = () => { const b = history.undo(scene.getState().build); if (b) setBuild(b); };
+const redoNow = () => { const b = history.redo(scene.getState().build); if (b) setBuild(b); };
+/**
+ * Undo and redo take their turn behind queued commands, so a command never applies patches
+ * computed against a build that an undo changed underneath it. Immediate when nothing runs.
+ */
+export function undo() { if (running) queue = queue.then(undoNow); else undoNow(); }
+export function redo() { if (running) queue = queue.then(redoNow); else redoNow(); }
 
 export const select = (ids: Id[]) => scene.setState({ selection: ids });
 export const setStage = (stage: StageId) => scene.setState({ stage });
