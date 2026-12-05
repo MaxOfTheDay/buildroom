@@ -6,7 +6,7 @@ export default async function (page: Page) {
   await page.waitForTimeout(800);
   return page.evaluate(() => ({
     rows: [...document.querySelectorAll('.tray-list tbody tr')].map((tr) => tr.textContent),
-    viewMode: document.querySelector('[role=radiogroup][aria-label="View mode"] [aria-checked="true"]')?.getAttribute('aria-label'),
+    viewMode: document.querySelector('[aria-label^="Colour by:"]')?.getAttribute('aria-label'),
     selected: (window as any).__buildroom.scene.getState().selection.length,
   }));
 }

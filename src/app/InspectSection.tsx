@@ -1,6 +1,6 @@
 import { Eye, Layers, Wrench } from 'lucide-react';
 import { useScene, run } from '../core/model/store';
-import { useIssues, focusIssue, setMinWall, setViewMode } from '../core/issues/store';
+import { useIssues, focusIssue, setMinWall, setColour } from '../core/issues/store';
 import { NumberField } from '../ui/components/number-field';
 import { Button } from '../ui/components/button';
 import { IssueNote } from '../ui/components/severity';
@@ -56,7 +56,7 @@ export function InspectSection() {
           <NumberField id="minwall" label="Minimum wall in millimetres" unit="mm" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} size="sm" />
         </div>
         {measuring > 0 && <p className="muted" role="status">Measuring walls…</p>}
-        <div className="toolrow"><Button variant="outline" size="sm" onClick={() => setViewMode('thickness')}><Layers />Show heatmap</Button></div>
+        <div className="toolrow"><Button variant="outline" size="sm" onClick={() => setColour('thickness')}><Layers />Show heatmap</Button></div>
       </section>
     </>
   );

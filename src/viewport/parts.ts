@@ -4,7 +4,8 @@
  * instance goes to the level that fits its size on screen (coarser only while interacting with slow frames).
  */
 import * as THREE from 'three/webgpu';
-import { uniform, positionWorld, vec3, float, mix, step, max, fract, length, select } from 'three/tsl';
+import { uniform, positionWorld, vec3, float, mix, step, max, fract, length, select, clamp } from 'three/tsl';
+import { HEIGHT_RAMP } from './view-modes';
 import type { Id } from '../core/model/types';
 import { heatGeometry } from './heatmap';
 
@@ -13,6 +14,7 @@ import { VP } from './colors';
 const PALETTE = VP.parts;
 const SELECTED = new THREE.Color(VP.selected);
 const OUTSIDE = new THREE.Color(VP.error);
+const WHITE = new THREE.Color('#ffffff');
 /** A copy that sticks out is tinted this much towards the error colour as a whole; the part outside is hatched in full. */
 const OUTSIDE_TINT = 0.22;
 
@@ -36,14 +38,24 @@ function outsideNode() {
   const cylOut = max(step(EPS, length(p.xy.sub(centre)).sub(r)), max(step(EPS, vol.min.z.sub(p.z)), step(EPS, p.z.sub(vol.max.z))));
   return select(vol.cylinder.greaterThan(0.5), cylOut, boxOut).mul(vol.on);
 }
+/** Colour by height (view-mode registry): a ramp on world Z from the plate to the top of the build. 0 = off. */
+const heightTop = uniform(0);
+const rampColor = (hex: string) => { const c = new THREE.Color(hex); return vec3(c.r, c.g, c.b); };
+function heightNode() {
+  const t = clamp(positionWorld.z.div(max(heightTop, float(1))), 0, 1);
+  const [a, b, c] = HEIGHT_RAMP.map(rampColor);
+  const ramp = mix(mix(a, b, clamp(t.mul(2), 0, 1)), c, clamp(t.mul(2).sub(1), 0, 1));
+  return mix(vec3(1), ramp, step(0.5, heightTop));
+}
 function outsideMaterial() {
   const m = new THREE.MeshStandardNodeMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0, flatShading: true });
   const out = outsideNode();
+  const base = heightNode();
   // diagonal hatching in world millimetres: reads as "not allowed" at any zoom and in grey-scale
   const stripe = step(0.5, fract(positionWorld.x.add(positionWorld.y).add(positionWorld.z).div(6)));
   const err = vec3(OUTSIDE.r, OUTSIDE.g, OUTSIDE.b);
   // the instance colour multiplies colorNode; emissive keeps the error colour visible on dark or shaded faces
-  m.colorNode = mix(vec3(1), err, out.mul(0.6));
+  m.colorNode = mix(base, err, out.mul(0.6));
   m.emissiveNode = err.mul(out.mul(mix(float(0.18), float(0.55), stripe)));
   return m;
 }
@@ -183,7 +195,7 @@ class PartDraw {
       const m = this.levels[level];
       const i = counts[level]++;
       m.setMatrixAt(i, inst.matrix);
-      tmp.copy(inst.selected ? SELECTED : this.tints[k] ?? this.color);
+      tmp.copy(inst.selected ? SELECTED : this.tints[k] ?? (heightTop.value > 0 ? WHITE : this.color));
       if (inst.outside) tmp.lerp(OUTSIDE, OUTSIDE_TINT);
       m.setColorAt(i, tmp);
       this.ids[level].push(inst.id);
@@ -330,6 +342,12 @@ export class PartLayer {
     let tris = 0;
     for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel, this.heatmap, this.look, !!this.section);
     this.drawnTriangles = tris;
+  }
+
+  /** Colour by height up to `top` mm (undefined turns it off). */
+  setHeightColour(top: number | undefined) {
+    const v = top ?? 0;
+    if (heightTop.value !== v) { heightTop.value = v; this.invalidate(); }
   }
 
   /** Section view: clip every part by these planes and fill the cuts (undefined turns it off). */

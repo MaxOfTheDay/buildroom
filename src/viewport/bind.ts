@@ -6,6 +6,7 @@ import { meshes } from '../geometry/client';
 import { instanceBounds } from '../core/model/bounds';
 import type { Viewport } from './viewport';
 import type { InstanceDraw, PartGpu } from './parts';
+import { colourSource } from './view-modes';
 import { issuesStore, type IssuesState } from '../core/issues/store';
 import { setPreviewHost, type MeshSwap } from '../core/commands/preview';
 import { initHeatmaps } from './heatmap';
@@ -52,9 +53,11 @@ export function bindViewport(vp: Viewport) {
 
   const sync = (s: SceneState) => {
     const is = issuesStore.getState();
-    const issuesMode = is.viewMode === 'issues';
-    vp.parts.heatmap = is.viewMode === 'thickness';
-    vp.parts.look = is.viewMode === 'wireframe' || is.viewMode === 'xray' ? is.viewMode : 'solid';
+    const render = colourSource(is.colour).render;
+    const issuesMode = render === 'issues';
+    vp.parts.heatmap = render === 'heatmap';
+    vp.parts.look = is.draw;
+    let topZ = 0;
     const worst = new Map<Id, 'warning' | 'error'>();
     const highlights = new Map<Id, Uint32Array | undefined>();
     if (issuesMode) {
@@ -77,6 +80,7 @@ export function bindViewport(vp: Viewport) {
       if (!part) continue;
       const matrix = previews.get(inst.id) ?? moved.get(inst.id) ?? new THREE.Matrix4().fromArray(inst.transform);
       const b = instanceBounds(meshes.info(part.meshId), new Float32Array(matrix.elements));
+      if (b) topZ = Math.max(topZ, b.max[2]);
       const list = byPart.get(part.id) ?? [];
       list.push({ id: inst.id, matrix, selected: sel.has(inst.id), outside: !!(vol.known && b && outsideVolume(b, vol)),
         tint: flash.has(inst.id) ? VP.added : issuesMode ? STATUS[worst.get(part.id) ?? 'ok'] : undefined });
@@ -84,6 +88,7 @@ export function bindViewport(vp: Viewport) {
     }
     const colors = new Map<Id, string>();
     for (const [pid, sw] of swaps) { highlights.set(pid, sw.highlight); colors.set(pid, ADDED); }
+    vp.parts.setHeightColour(render === 'height' ? Math.max(topZ, 1) : undefined);
     vp.parts.sync(Object.values(s.build.parts).map((p) => ({ key: p.id, meshId: swaps.get(p.id)?.meshId ?? p.meshId, instances: byPart.get(p.id) ?? [] })), gpuFor);
     vp.parts.setHighlights(highlights, colors);
     const labelled = [];
@@ -116,7 +121,7 @@ export function bindViewport(vp: Viewport) {
   const unMesh = meshes.onChange(() => sync(scene.getState()));
   let prevIs: IssuesState | undefined;
   const unIssues = issuesStore.subscribe((is) => {
-    if (prevIs && is.viewMode === prevIs.viewMode && is.version === prevIs.version && is.focused === prevIs.focused) return;
+    if (prevIs && is.draw === prevIs.draw && is.colour === prevIs.colour && is.version === prevIs.version && is.focused === prevIs.focused) return;
     prevIs = is;
     sync(scene.getState());
   });
