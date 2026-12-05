@@ -70,6 +70,11 @@
 .partlist li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line-soft); }
 .partlist li:first-child { border-top: 0; }
 .partlist .q { color: var(--muted); }
+.partlist li { align-items: center; }
+.partlist li.picked .name { color: var(--accent); font-weight: 600; }
+.partlist .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; padding: 0; text-align: left; }
+.partlist .qty { display: inline-flex; align-items: center; gap: 4px; }
+.partlist .qty .num { width: 52px; text-align: center; }
 .history { list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
 .history li.undone { text-decoration: line-through; opacity: 0.6; }
 .progress { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }

@@ -5,13 +5,14 @@ import { ImportSection } from './ImportSection';
 import { InspectSection } from './InspectSection';
 import { TransformSection } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
+import { NumberField } from '../ui/NumberField';
 
 const EMPTY: Record<StageId, string> = {
   machine: 'Pick the machine you are preparing this build for.',
   import: 'Drop STL or 3MF files on the viewport to add parts.',
   inspect: 'Select a part to see its size and mesh checks.',
   support: 'Supports are not needed for this technology.',
-  place: 'Select a part in the viewport or the list to move, rotate or scale it.',
+  place: 'Import parts first, then set how many copies of each you need.',
   validate: 'Validation checks arrive in a later milestone.',
   export: '3MF export arrives in a later milestone.',
 };
@@ -25,7 +26,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
         {stage === 'inspect' && <InspectSection />}
         <TransformSection />
         {stage === 'place' && <ArrangeSection />}
-        <PartsSection empty={EMPTY[stage]} />
+        <PartsSection empty={EMPTY[stage]} stage={stage} />
       </>}
       <HistorySection />
     </aside>
@@ -45,21 +46,39 @@ function ArrangeSection() {
   );
 }
 
-function PartsSection({ empty }: { empty: string }) {
+function PartsSection({ empty, stage }: { empty: string; stage: StageId }) {
   const parts = useScene((s) => s.build.parts);
   const instances = useScene((s) => s.build.instances);
+  const selection = useScene((s) => s.selection);
   const list = Object.values(parts);
-  const count = (pid: string) => Object.values(instances).filter((i) => i.partId === pid).length;
+  const copies = (pid: string) => Object.values(instances).filter((i) => i.partId === pid);
+  const editable = stage === 'place';
+  const selLocked = selection.length > 0 && selection.every((id) => instances[id]?.locked);
   return (
     <section>
       <h2>Parts</h2>
       {list.length === 0 ? <p className="empty">{empty}</p> : (
-        <ul className="partlist">{list.map((p) => (
-          <li key={p.id}>
-            <button style={{ border: 0, background: 'none', padding: 0, textAlign: 'left' }} onClick={() => select(Object.values(instances).filter((i) => i.partId === p.id).map((i) => i.id))}>{p.name}</button>
-            <span className="q">×{count(p.id)}</span>
-          </li>
-        ))}</ul>
+        <ul className="partlist">{list.map((p) => {
+          const own = copies(p.id);
+          const locked = own.filter((i) => i.locked).length;
+          const picked = own.length > 0 && own.every((i) => selection.includes(i.id));
+          return (
+            <li key={p.id} className={picked ? 'picked' : ''}>
+              <button className="name" title={p.name} onClick={() => select(own.map((i) => i.id))}>{p.name}</button>
+              {locked > 0 && <span className="q" title={`${locked} locked`}>{locked} locked</span>}
+              {editable ? (
+                <span className="qty">
+                  <button className="btn small" aria-label={`Fewer ${p.name}`} disabled={own.length <= 1} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length - 1 })}>−</button>
+                  <NumberField label={`Quantity of ${p.name}`} value={own.length} digits={0} min={1} onCommit={(v) => run('parts.setQuantity', { partId: p.id, quantity: Math.round(v) })} />
+                  <button className="btn small" aria-label={`More ${p.name}`} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length + 1 })}>+</button>
+                </span>
+              ) : <span className="q">×{own.length}</span>}
+            </li>
+          );
+        })}</ul>
+      )}
+      {editable && selection.length > 0 && (
+        <div className="toolrow"><button className="btn" onClick={() => run('instances.setLocked', { ids: selection, locked: !selLocked })}>{selLocked ? 'Unlock selected' : 'Lock selected'} (L)</button></div>
       )}
       {import.meta.env.DEV && <div className="toolrow"><button className="btn" onClick={() => run('debug.addTestBox')}>Add test box</button></div>}
     </section>

@@ -54,7 +54,15 @@ export function context(signal = new AbortController().signal, onProgress?: (f: 
 }
 
 /** Run a registered command: apply → patches → history entry. Returns false when unavailable or cancelled. */
-export async function run<P>(cmdOrId: Command<P> | string, params?: P): Promise<boolean> {
+export function run<P>(cmdOrId: Command<P> | string, params?: P): Promise<boolean> {
+  // commands run one after another, so each one sees the build its predecessor left
+  const next = queue.then(() => runNow(cmdOrId, params));
+  queue = next.catch(() => false);
+  return next;
+}
+let queue: Promise<unknown> = Promise.resolve();
+
+async function runNow<P>(cmdOrId: Command<P> | string, params?: P): Promise<boolean> {
   const cmd = typeof cmdOrId === 'string' ? getCommand(cmdOrId) : cmdOrId;
   if (!cmd) throw new Error(`Unknown command ${String(cmdOrId)}`);
   const abort = new AbortController();

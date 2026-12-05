@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * Numeric input that commits on Enter or blur (one command per edit, not per keystroke).
@@ -10,6 +10,7 @@ export function NumberField({ value, onCommit, step = 1, digits = 2, label, disa
   const shown = Number.isFinite(value) ? String(+value.toFixed(digits)) : '';
   const [text, setText] = useState(shown);
   const [focused, setFocused] = useState(false);
+  const done = useRef(false); // Enter already committed: the blur that follows must not commit again
   useEffect(() => { if (!focused) setText(shown); }, [shown, focused]);
   const commit = (t: string) => {
     const v = Number(t.replace(',', '.'));
@@ -18,12 +19,12 @@ export function NumberField({ value, onCommit, step = 1, digits = 2, label, disa
   };
   return (
     <input className="num" aria-label={label} inputMode="decimal" value={text} disabled={disabled}
-      onFocus={(e) => { setFocused(true); e.currentTarget.select(); }}
-      onBlur={() => { setFocused(false); commit(text); }}
+      onFocus={(e) => { setFocused(true); done.current = false; e.currentTarget.select(); }}
+      onBlur={() => { setFocused(false); if (!done.current) commit(text); done.current = false; }}
       onChange={(e) => setText(e.target.value)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') { commit(text); e.currentTarget.blur(); }
-        else if (e.key === 'Escape') { setText(shown); e.currentTarget.blur(); }
+        if (e.key === 'Enter') { commit(text); done.current = true; e.currentTarget.blur(); }
+        else if (e.key === 'Escape') { setText(shown); done.current = true; e.currentTarget.blur(); }
         else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
           const v = (Number(text) || 0) + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1);
