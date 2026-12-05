@@ -13,7 +13,7 @@ const unlocked = (ctx: Parameters<Command['isAvailable']>[0]) => ctx.selection.f
 
 function setTransforms(id: string, label: string, shortcut?: string): Command<TransformParams> {
   return registerCommand<TransformParams>({
-    id, label, shortcut,
+    id, label, shortcut, palette: 'hidden',
     stages: ['place', 'inspect', 'import'],
     isAvailable: (ctx) => unlocked(ctx).length > 0,
     async apply(ctx, { transforms }) {

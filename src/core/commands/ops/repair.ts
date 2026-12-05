@@ -28,10 +28,15 @@ function repaired(meshId: Id) {
 
 export const repairParts: Command<RepairParams> = registerCommand<RepairParams>({
   id: 'parts.repair',
+  palette: 'preview',
   label: 'Repair',
   stages: ['inspect'],
   isAvailable: (ctx) => Object.keys(ctx.build.parts).length > 0,
-  defaultParams: (ctx) => ({ partIds: [...new Set(ctx.selection.map((i) => ctx.build.instances[i]?.partId).filter(Boolean))] as Id[] }),
+  // selected parts, or every part when nothing is selected (the palette)
+  defaultParams: (ctx) => {
+    const sel = [...new Set(ctx.selection.map((i) => ctx.build.instances[i]?.partId).filter(Boolean))] as Id[];
+    return { partIds: sel.length ? sel : Object.keys(ctx.build.parts) };
+  },
   async preview(ctx, { partIds }) {
     const swaps = new Map<Id, MeshSwap>();
     for (const pid of partIds) {

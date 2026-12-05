@@ -13,6 +13,7 @@ export let lastImportReport: ImportReport[] = [];
 
 export const importParts: Command<ImportParams> = registerCommand({
   id: 'parts.import',
+  palette: 'panel',
   label: 'Import parts',
   stages: ['import'],
   isAvailable: () => true,

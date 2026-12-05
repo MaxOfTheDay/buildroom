@@ -5,6 +5,7 @@ import { getMachine } from '../../../machines';
 
 export const selectMachine: Command<{ machineId: string }> = registerCommand({
   id: 'machine.select',
+  palette: 'hidden',
   label: 'Change machine',
   stages: ['machine'],
   isAvailable: () => true,
@@ -22,6 +23,7 @@ export const selectMachine: Command<{ machineId: string }> = registerCommand({
 /** Sets the build volume for a profile whose volume is unknown (0). User-entered, never written to the profile. */
 export const setBuildVolume: Command<{ x: number; y: number; z: number } | undefined> = registerCommand({
   id: 'machine.setBuildVolume',
+  palette: 'panel',
   label: 'Set build volume',
   stages: ['machine'],
   isAvailable: (ctx) => ctx.machine.buildVolume.x <= 0 || ctx.machine.buildVolume.y <= 0 || ctx.machine.buildVolume.z <= 0,

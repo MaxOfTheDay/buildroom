@@ -68,6 +68,7 @@ const settingsKey = (ctx: CommandContext, p: NestParams) => JSON.stringify([plac
 
 export const autoNest: Command<NestParams> = registerCommand<NestParams>({
   id: 'build.autoNest',
+  palette: 'preview',
   label: 'Auto-nest',
   stages: ['place'],
   isAvailable: (ctx) => effectiveVolume(ctx.machine, ctx.build.machineOverrides.buildVolume).known && Object.values(ctx.build.instances).some((i) => !i.locked),

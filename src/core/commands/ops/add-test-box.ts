@@ -6,6 +6,7 @@ import { boxMesh, meshes } from '../../../geometry/client';
 /** Adds a 40 × 30 × 20 mm box. Development aid for checking commands and the viewport. */
 export const addTestBox: Command<{ at: [number, number, number] }> = registerCommand({
   id: 'debug.addTestBox',
+  palette: 'hidden',
   label: 'Add test box',
   stages: ['import', 'place'],
   isAvailable: () => true,
