@@ -32,7 +32,7 @@ export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => 
     if (mi && part.unitsDetected === 'unknown') {
       const ext = Math.max(...mi.bounds.max.map((v, k) => v - mi.bounds.min[k]));
       if (ext < 3) out.push({ ...base, id: `${part.id}:units`, severity: 'warning', kind: 'units', location: {},
-        message: `Only ${ext.toFixed(2)} mm across. If the file was in inches or centimetres, scale it up.` });
+        message: `Only ${ext.toFixed(2)} mm across. If the file was in inches or centimetres, scale it up.`, fixCommandId: 'parts.scale' });
     }
   }
   return out;

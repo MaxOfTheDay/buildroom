@@ -15,6 +15,7 @@ import { useIssues } from '../core/issues/store';
 import { BuildSection } from './CrossSectionChart';
 import { ValidateSection } from './ValidateSection';
 import { ExportSection } from './ExportSection';
+import { ScaleSection } from './ScaleSection';
 
 const EMPTY: Record<StageId, string> = {
   machine: 'Pick the machine you are preparing this build for.',
@@ -33,6 +34,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
       {stage === 'machine' ? <MachinePanel /> : <>
         {stage === 'import' && <ImportSection />}
         {stage === 'inspect' && <InspectSection />}
+        {stage === 'inspect' && <ScaleSection />}
         <TransformSection />
         {stage === 'place' && <ArrangeSection />}
         {stage === 'place' && <BuildSection />}

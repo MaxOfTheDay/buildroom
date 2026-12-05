@@ -183,6 +183,14 @@ const api = {
     const r = crossSections(items, step, (id) => store.get(id));
     return transfer(r, [r.areas.buffer as ArrayBuffer]);
   },
+  /** A scaled copy of a stored mesh as a new stored mesh (about its own origin: bottom centre after import). */
+  async scale(meshId: string, f: [number, number, number]): Promise<{ part: WorkerPart; inspection: MeshInspection } | undefined> {
+    const mesh = store.get(meshId);
+    if (!mesh) return undefined;
+    const positions = mesh.positions.slice();
+    for (let k = 0; k < positions.length; k += 3) { positions[k] *= f[0]; positions[k + 1] *= f[1]; positions[k + 2] *= f[2]; }
+    return storeDerived({ positions, indices: mesh.indices.slice() });
+  },
   /** Zipped 3MF build package of stored meshes (transferred). */
   export3mf(req: Build3mfRequest): Uint8Array {
     const bytes = build3mf(req, (id) => store.get(id));
@@ -194,4 +202,16 @@ const api = {
 };
 
 export type GeometryApi = typeof api;
+/** Keep a derived mesh (scale, cut, label) and return GPU copies plus its inspection, like repair does. */
+async function storeDerived(mesh: Mesh): Promise<{ part: WorkerPart; inspection: MeshInspection }> {
+  const newId = `mesh_w${(seq++).toString(36)}_${Date.now().toString(36)}`;
+  store.set(newId, mesh);
+  const b = bounds(mesh);
+  const lods = (await buildLods(mesh)).map((l, i) => (i === 0 ? l.slice() : l));
+  const positions = mesh.positions.slice();
+  const inspection = inspectMesh(newId, mesh);
+  const part: WorkerPart = { name: '', meshId: newId, positions, lods, bounds: { min: b.min, max: b.max }, analysis: summarize(mesh), placements: [] };
+  return transfer({ part, inspection }, [positions.buffer as ArrayBuffer, ...lods.map((l) => l.buffer as ArrayBuffer), inspection.edgeProblemTriangles.buffer as ArrayBuffer, inspection.flipped.buffer as ArrayBuffer]);
+}
+
 expose(api);

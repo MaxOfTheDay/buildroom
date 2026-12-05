@@ -6,7 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { SeverityIcon } from '../ui/components/severity';
 import { cn } from '../ui/cn';
 import { useIssues, focusIssue } from '../core/issues/store';
-import { useScene, run, select } from '../core/model/store';
+import { setStage, useScene, run, select } from '../core/model/store';
 import { getCommand } from '../core/commands/registry';
 import { startPreview } from '../core/commands/preview';
 import type { Issue } from '../core/model/types';
@@ -25,6 +25,8 @@ export function showIssue(issue: Issue) {
 /** Run an issue's fix: repair takes the part, placement fixes act on the selected instance. */
 export function fix(i: Issue) {
   if (i.fixCommandId === 'parts.repair') return run('parts.repair', { partIds: [i.partId!] });
+  // scaling needs a factor: select the part and let the Scale section offer it
+  if (i.fixCommandId === 'parts.scale') { if (i.instanceId) select([i.instanceId]); setStage('inspect'); return; }
   // commands with a preview open it (preview before commit); the rest run directly
   if (getCommand(i.fixCommandId!)?.preview) return startPreview(i.fixCommandId!, {});
   if (i.instanceId) select([i.instanceId]);
