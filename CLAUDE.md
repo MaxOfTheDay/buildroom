@@ -275,7 +275,7 @@ interface OutputAdapter {
 7. Status colour = status only: error red, warning yellow, info blue, success green.
 8. New component or state = a gallery case in both themes; run `npm run test:visual` and include before/after screenshots in the PR.
 9. If a rule blocks you, change the system (token, component, registry) in its own commit and say so in the PR; never work around it locally.
-10. Panes: every docked pane is a `usePane` + `PaneHandle` (resizable, hideable, remembered, size independent of content). Resizing or toggling a pane never moves or rescales the viewport scene; only explicit framing does (`Viewport.reanchor`).
+10. Panes: every docked pane is a `usePane` + `PaneHandle` (resizable, hideable, remembered, size independent of content). Resizing or toggling a pane never moves or rescales the viewport scene; only explicit framing does (`Viewport.reanchor`). Folding uses `PaneToggle` (same size and screen spot open and folded) and `PaneRail` for a folded side pane.
 
 `npm run lint` checks rules 1 and part of 7 (raw colours, controls, `title=`, Tailwind arbitrary values, inline styles other than positions and CSS variables, font size/radius/shadow/z-index from tokens). The baseline only covers code that existed before; never raise it to let a new problem in. Pieces not built yet (ToolPanel, ViewportOverlay, glossary, `test:visual`) arrive with the consistency foundation; until then follow the nearest existing pattern.
 

@@ -2,9 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useSettings } from '../core/settings';
 import { fmtLength } from '../core/units';
 import { LengthField } from './LengthField';
-import { ArrowRight, Boxes, ChevronLeft, LayoutGrid, PanelRightClose, Pencil } from 'lucide-react';
-import { PanelReopen } from './PanelResizer';
-import { PaneHandle, usePane, type PaneSpec } from './Pane';
+import { ArrowRight, Boxes, ChevronLeft, LayoutGrid, Pencil } from 'lucide-react';
+import { PaneHandle, PaneRail, PaneToggle, usePane, type PaneSpec } from './Pane';
 
 const PANE: PaneSpec = { id: 'panel', min: 300, max: 560, initial: 360, label: 'panel' };
 import { Action } from './Action';
@@ -50,12 +49,13 @@ export function ContextPanel({ stage }: { stage: StageId }) {
   const { tool } = useDrawerRequest();
   const hasSelection = useScene((s) => s.selection.some((id) => s.build.instances[id]));
   const toolOpen = !!tool && hasSelection && EDIT_STAGES.includes(stage) && toolApplies(tool);
-  if (size.hidden) return <PanelReopen onOpen={() => setSize({ ...size, hidden: false })} />;
+  if (size.hidden) return <PaneRail spec={PANE} side="right" state={size} set={setSize} />;
   return (
     <aside className="panel" aria-label={`${label} panel`} style={{ flexBasis: size.size }}>
       <PaneHandle spec={PANE} edge="left" state={size} set={setSize} />
-      {toolOpen ? <ToolView tool={tool} stage={stage} onHide={() => setSize({ ...size, hidden: true })} /> : <>
-      <StageHeader stage={stage} label={label} onHide={() => setSize({ ...size, hidden: true })} />
+      <PaneToggle spec={PANE} side="right" state={size} set={setSize} />
+      {toolOpen ? <ToolView tool={tool} stage={stage} /> : <>
+      <StageHeader stage={stage} label={label} />
       <div className="panel-body" ref={body}>
         {benchMode() && <BenchSection />}
         {stage === 'machine' ? <MachinePanel /> : <>
@@ -73,7 +73,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
 }
 
 /** Stage name, what state it is in, and the way on to the next stage. */
-function StageHeader({ stage, label, onHide }: { stage: StageId; label: string; onHide(): void }) {
+function StageHeader({ stage, label }: { stage: StageId; label: string }) {
   const technology = useScene((s) => s.build.technology);
   const shown = getTechnology(technology)?.stages ?? STAGES.map((s) => s.id);
   const order = STAGES.filter((s) => shown.includes(s.id) && s.id !== 'machine');
@@ -89,7 +89,6 @@ function StageHeader({ stage, label, onHide }: { stage: StageId; label: string; 
       </div>
       {stage === 'machine' ? next && <Button size="sm" variant={primary ? 'default' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>
         : <NextStepButton stage={stage} />}
-      <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
     </header>
   );
 }
@@ -135,7 +134,7 @@ function useStageStatus(stage: StageId): { text: string; severity?: Issue['sever
 }
 
 /** The panel as one tool for the selection: back to the stage, the tool's title and size, then its settings. */
-function ToolView({ tool, stage, onHide }: { tool: Tool; stage: StageId; onHide(): void }) {
+function ToolView({ tool, stage }: { tool: Tool; stage: StageId }) {
   const sum = useSelectionSummary();
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => { back.current?.focus({ preventScroll: true }); }, [tool]);
@@ -147,7 +146,6 @@ function ToolView({ tool, stage, onHide }: { tool: Tool; stage: StageId; onHide(
         <h2 className="truncate"><span className="crumb">{STAGES.find((s) => s.id === stage)?.label} ›</span> {toolLabel(tool)}</h2>
         <p className="status truncate" title={sum ? [sum.size, ...sum.facts, sum.units?.text].filter(Boolean).join(' · ') : undefined}>{sum ? `${sum.title} · ${sum.size}` : ''}</p>
       </div>
-      <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
     </header>
     <div className="panel-body tool-body" onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) { e.stopPropagation(); closeTool(); } }}>{body}</div>
   </>;
