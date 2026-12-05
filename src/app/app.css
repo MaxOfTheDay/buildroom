@@ -251,7 +251,7 @@
 .part-card-meta { flex-wrap: wrap; row-gap: 4px; }
 .part-card-meta p { margin: 0; white-space: nowrap; }
 .part-copies { display: flex; align-items: center; gap: 6px; }
-.part-card-units { justify-self: start; margin-top: 4px; color: var(--muted); }
+.part-card-units { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .part-actions { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
 .part-actions > :first-child:not([data-size]) { margin-right: auto; }
 :is(.panel-head, .inspector-head) h2 .crumb { color: var(--muted); font-weight: 500; }

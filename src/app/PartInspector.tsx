@@ -4,12 +4,15 @@ import { useScene } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
 import { EDIT_STAGES } from '../core/stages/stages';
 import type { StageId } from '../core/model/types';
-import { Badge } from '../ui/components/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/components/select';
 import { Button } from '../ui/components/button';
 import { Hint } from '../ui/components/hint';
 import { TruncatedTooltip } from '../ui/components/tooltip';
 import { PartCopies } from './PartCopies';
 import { useDrawerRequest, closeTool, startRename, useRename, type Tool } from './drawer';
+import { run } from '../core/model/store';
+import { FILE_UNITS, FILE_UNIT_LABEL, fileUnits } from '../core/commands/ops/units';
+import type { FileUnits } from '../core/model/types';
 import { RenameField } from './RenameField';
 import { toolLabel, toolApplies, PartActions } from './PartStrip';
 import { PartIssues } from './InspectSection';
@@ -77,10 +80,39 @@ function PartCard({ stage }: { stage: StageId }) {
         {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
       <div className="part-card-meta"><p className="muted">{sum.size}</p><PartCopies stage={stage} /></div>
-      {sum.units && <Badge variant="outline" className="part-card-units" title={sum.units.text}>{sum.units.chip}</Badge>}
+      {single && <FileUnitsField partId={partIds} stage={stage} />}
       <PartActions />
     </div>
     {hasIssues && <PartIssues />}
     {EDIT_STAGES.includes(stage) && mode !== 'select' && <TransformSection lockable={stage === 'place'} />}
   </>;
+}
+
+/**
+ * File units, only for a file that had none: what it was modelled in. Choosing rescales the part once from how it is
+ * read now (parts.setUnits, undoable), so it never compounds. Issue fixes and the next step focus it (askFileUnits).
+ */
+let handledAsk = 0;
+function FileUnitsField({ partId, stage }: { partId: string; stage: StageId }) {
+  const part = useScene((s) => s.build.parts[partId]);
+  const { unitsAsk } = useDrawerRequest();
+  const trigger = useRef<HTMLButtonElement>(null);
+  // the ask may come before this field exists (it mounts with the selection the fix makes): answer each ask once
+  useEffect(() => {
+    if (unitsAsk === handledAsk) return;
+    handledAsk = unitsAsk;
+    requestAnimationFrame(() => { trigger.current?.scrollIntoView({ block: 'nearest' }); trigger.current?.focus(); });
+  }, [unitsAsk]);
+  const units = part && fileUnits(part);
+  if (!part || !units) return null;
+  const editable = EDIT_STAGES.includes(stage);
+  return (
+    <div className="part-card-units">
+      <span id="file-units-label" className="muted inline-flex items-center gap-1">File units<Hint>The file has no units. Choose what it was modelled in: the part is rescaled once, every copy follows, and undo puts it back.</Hint></span>
+      <Select value={units} disabled={!editable} onValueChange={(v) => void run('parts.setUnits', { partIds: [partId], units: v as FileUnits })}>
+        <SelectTrigger ref={trigger} size="sm" className="w-24" aria-labelledby="file-units-label"><SelectValue /></SelectTrigger>
+        <SelectContent>{FILE_UNITS.map((u) => <SelectItem key={u} value={u}>{FILE_UNIT_LABEL[u]}</SelectItem>)}</SelectContent>
+      </Select>
+    </div>
+  );
 }

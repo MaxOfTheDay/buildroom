@@ -105,7 +105,7 @@ function Row({ label, unit, values, onSet, step = 1, min }: { label: string; uni
 
 /** What is selected: one part's name, file and key numbers, or the size of a multi-selection. */
 /** Name, size and mesh facts of the selection, for tool headers, tooltips and the status line. */
-export function useSelectionSummary(): { title: string; size: string; facts: string[]; units?: { chip: string; text: string } } | undefined {
+export function useSelectionSummary(): { title: string; size: string; facts: string[] } | undefined {
   const selection = useScene((s) => s.selection);
   useSettings((s) => s.displayUnits);
   const build = useScene((s) => s.build);
@@ -124,7 +124,6 @@ export function useSelectionSummary(): { title: string; size: string; facts: str
     a && `${a.triangles.toLocaleString()} triangles`,
     a && (a.watertight ? 'closed' : `${a.openEdges} open edges`),
   ].filter((f): f is string => !!f);
-  const inches = part?.unitsAssumed === 'in';
-  return { title, size: fmtLengths(size), facts, units: part && part.unitsDetected === 'unknown' ? { chip: inches ? 'in assumed' : 'mm assumed', text: `No units in the file: read as ${inches ? 'inches' : 'millimetres'} (Settings)` } : undefined };
+  return { title, size: fmtLengths(size), facts };
 }
 
