@@ -4,7 +4,7 @@ import { Button } from '../ui/components/button';
 import { Hint } from '../ui/components/hint';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
-import { useTheme } from '../ui/theme';
+import { useThemeChoice } from '../ui/theme';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../ui/components/select';
 import { NAVIGATION, setSetting, useSettings } from '../core/settings';
 import { NAV_HELP } from '../viewport/navigation';
@@ -35,7 +35,7 @@ const QUALITY_HELP = 'Auto stays sharp and lowers resolution only while moving i
 
 /** Settings that are not part of the build: they stay on this device (src/core/settings.ts; theme in src/ui/theme.ts). */
 export function SettingsMenu() {
-  const [theme, setTheme] = useTheme();
+  const [theme, setTheme] = useThemeChoice();
   const s = useSettings((a) => a);
   return (
     <Popover>
@@ -49,7 +49,7 @@ export function SettingsMenu() {
       </Tooltip>
       <PopoverContent align="end" className="settings-menu w-[22rem] p-3" aria-label="Settings">
         <Row label="Theme">
-          <Choice label="Theme" value={theme} options={[{ id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }]} onChange={setTheme} />
+          <Choice label="Theme" value={theme} options={[{ id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }, { id: 'system', label: 'System' }]} onChange={setTheme} />
         </Row>
         <Row label="Mouse" hint={NAV_HELP[s.navigation].help}>
           <Select value={s.navigation} onValueChange={(v) => setSetting('navigation', v as typeof s.navigation)}>

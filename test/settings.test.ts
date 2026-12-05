@@ -20,3 +20,13 @@ describe('app settings', () => {
     expect(settings.getState().viewportQuality).toBe('auto');
   });
 });
+
+import { resolveTheme } from '../src/ui/theme';
+describe('theme', () => {
+  it('System follows the OS; Light and Dark are fixed', () => {
+    expect(resolveTheme('system', true)).toBe('light');
+    expect(resolveTheme('system', false)).toBe('dark');
+    expect(resolveTheme('dark', true)).toBe('dark');
+    expect(resolveTheme('light', false)).toBe('light');
+  });
+});
