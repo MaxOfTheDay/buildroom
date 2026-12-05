@@ -4,6 +4,7 @@ import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
 import { PartToolbar } from './PartToolbar';
 import { BuildMetrics } from './BuildMetrics';
+import { SectionHandles, SectionStrip, SectionToggle, useSectionBinding } from './SectionView';
 import { StatusLine } from './StatusLine';
 import { LockBadges } from './LockBadges';
 import { bindViewport } from '../viewport/bind';
@@ -63,6 +64,7 @@ export function ViewportHost() {
   const stage = useScene((s) => s.stage);
   const [vpReady, setVpReady] = useState<Viewport>();
   const [interReady, setInterReady] = useState<Interaction>();
+  useSectionBinding(vpReady, interReady);
   /** A standard view of the selection, or of the whole volume when nothing is selected. */
   // the first parts in an empty build: frame the plate and the parts, not the whole volume
   useEffect(() => {
@@ -126,7 +128,11 @@ export function ViewportHost() {
               </Tip>
             ))}
           </ToggleGroup>
+          <span className="vp-sep" aria-hidden="true" />
+          <SectionToggle inter={interReady} className={`${TB} aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary`} />
         </div>
+        <SectionStrip />
+        {vpReady && interReady && <SectionHandles vp={vpReady} inter={interReady} />}
         <div className="vp-cluster vp-camera" role="toolbar" aria-label="Camera">
           <Tip text={hasSelection ? 'Frame selection' : 'Frame all'} k="F" side="top">
             <Button size="sm" variant="ghost" aria-label={hasSelection ? 'Frame selection' : 'Frame all'} aria-keyshortcuts="F" className={TB}

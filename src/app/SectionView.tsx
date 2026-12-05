@@ -1,0 +1,195 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three/webgpu';
+import { ArrowLeftRight, X } from 'lucide-react';
+import { useScene } from '../core/model/store';
+import { Button } from '../ui/components/button';
+import { Kbd } from '../ui/components/kbd';
+import { NumberField } from '../ui/components/number-field';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
+import { AXIS_COLOR, SECTION_AXES, SectionPlanes, sectionClip, type SectionAxis } from '../viewport/section';
+import type { Viewport } from '../viewport/viewport';
+import type { Interaction } from '../viewport/interaction';
+import { sectionStore, setPlane, setSectionMode, toggleSection, useSection } from './section';
+import { addShortcut } from './shortcuts';
+
+const K = { x: 0, y: 1, z: 2 } as const;
+const fmt = (v: number) => v.toFixed(1);
+
+/** Keeps the viewport's clipping and plane quads in step with the section state. */
+export function useSectionBinding(vp?: Viewport, inter?: Interaction) {
+  const build = useScene((s) => s.build);
+  useEffect(() => {
+    if (!vp || !inter) return;
+    const planes = new SectionPlanes();
+    vp.scene.add(planes.root);
+    const apply = () => {
+      const s = sectionStore.getState();
+      vp.parts.setSection(s.open ? sectionClip(s) : undefined);
+      planes.update(s.open ? s : undefined, inter.allBox());
+      vp.invalidate();
+    };
+    apply();
+    const off = sectionStore.subscribe(apply);
+    const offKey = addShortcut((e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== 's') return false;
+      const b = inter.allBox();
+      toggleSection(b.isEmpty() ? undefined : b.getCenter(new THREE.Vector3()).toArray() as [number, number, number]);
+      return true;
+    });
+    return () => { off(); offKey(); vp.scene.remove(planes.root); planes.dispose(); vp.parts.setSection(undefined); };
+  }, [vp, inter]);
+  // the plane quads are sized to the parts
+  useEffect(() => { if (vp && inter) { const s = sectionStore.getState(); if (s.open) sectionStore.setState({}); } }, [build, vp, inter]);
+}
+
+/** Toggle for the view cluster: opens the section with the planes through the middle of the parts. */
+export function SectionToggle({ inter, className }: { inter?: Interaction; className: string }) {
+  const open = useSection((s) => s.open);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button size="sm" variant="ghost" aria-label="Section view" aria-pressed={open} aria-keyshortcuts="S" className={className}
+          onClick={() => { const b = inter?.allBox(); toggleSection(b && !b.isEmpty() ? b.getCenter(new THREE.Vector3()).toArray() as [number, number, number] : undefined); }}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 2 21 7v5l-9 5-9-5V7z" /><path d="M3 12l9 5 9-5" /><path d="M2 14.5 12 20l10-5.5" strokeDasharray="2 2" />
+          </svg>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">Section view<Kbd>S</Kbd></TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** The slim strip under the view cluster while the section is on: axis chips, cut away or slice, close. */
+export function SectionStrip() {
+  const s = useSection((st) => st);
+  if (!s.open) return null;
+  return (
+    <div className="vp-cluster vp-section" role="toolbar" aria-label="Section">
+      {SECTION_AXES.map((a) => {
+        const p = s.axes[a];
+        return (
+          <span key={a} className={`vp-axis-chip${p.on ? ' on' : ''}`} style={{ '--axis': AXIS_COLOR[a] } as React.CSSProperties}>
+            <Tip text={p.on ? `Turn off the ${a.toUpperCase()} plane` : s.mode === 'slice' ? `Slice across ${a.toUpperCase()}` : `Cut along ${a.toUpperCase()}`}>
+              <button aria-pressed={p.on} aria-label={`${a.toUpperCase()} plane`} onClick={() => setPlane(a, { on: !p.on })}>{a.toUpperCase()}</button>
+            </Tip>
+            {p.on && s.mode === 'cut' && (
+              <Tip text="Hide the other side">
+                <button aria-label={`Flip the ${a.toUpperCase()} plane`} aria-pressed={p.flip} onClick={() => setPlane(a, { flip: !p.flip })}><ArrowLeftRight /></button>
+              </Tip>
+            )}
+          </span>
+        );
+      })}
+      <span className="vp-sep" aria-hidden="true" />
+      <div role="radiogroup" aria-label="Section mode" className="flex gap-0.5">
+        <Tip text="Cut away one side">
+          <button role="radio" aria-checked={s.mode === 'cut'} aria-label="Cut away" className="vp-icon-btn" onClick={() => setSectionMode('cut')}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 12h8v8" fill="currentColor" fillOpacity=".5" /></svg>
+          </button>
+        </Tip>
+        <Tip text="Show only a thin slice">
+          <button role="radio" aria-checked={s.mode === 'slice'} aria-label="Slice" className="vp-icon-btn" onClick={() => setSectionMode('slice')}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" strokeDasharray="2.5 2" /><rect x="4" y="10" width="16" height="4" fill="currentColor" fillOpacity=".6" /></svg>
+          </button>
+        </Tip>
+      </div>
+      {s.mode === 'slice' && <NumberField label="Slice thickness" unit="mm" size="sm" className="w-20" value={s.thickness} digits={1} step={0.5} min={0.1} max={100} onCommit={(v) => sectionStore.setState({ thickness: v })} />}
+      <span className="vp-sep" aria-hidden="true" />
+      <Tip text="Section off" k="S">
+        <button aria-label="Section off" className="vp-icon-btn" onClick={() => sectionStore.setState({ open: false })}><X /></button>
+      </Tip>
+    </div>
+  );
+}
+
+/**
+ * A round handle in the axis colour on each active plane, with its position. Drag along the axis as it runs on
+ * screen; click the number to type one.
+ */
+export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction }) {
+  const s = useSection((st) => st);
+  const build = useScene((st) => st.build);
+  const [spots, setSpots] = useState<{ a: SectionAxis; x: number; y: number; dir: [number, number] }[]>([]);
+  const [editing, setEditing] = useState<SectionAxis>();
+  const drag = useRef<{ a: SectionAxis; x0: number; y0: number; p0: number; dir: [number, number] } | undefined>(undefined);
+
+  useEffect(() => {
+    if (!s.open) { setSpots([]); return; }
+    const box = inter.allBox();
+    if (box.isEmpty()) { setSpots([]); return; }
+    const update = () => {
+      const w = vp.container.clientWidth, h = vp.container.clientHeight;
+      const c = box.getCenter(new THREE.Vector3());
+      const toScreen = (p: THREE.Vector3) => { const v = p.clone().project(vp.camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h] as const; };
+      setSpots(SECTION_AXES.filter((a) => s.axes[a].on).map((a) => {
+        // the handle sits on the plane's edge: past the parts on the next axis
+        const p = c.clone();
+        p.setComponent(K[a], s.axes[a].pos);
+        const side = a === 'z' ? 0 : 2;
+        p.setComponent(side, box.max.getComponent(side) + 10);
+        const [x, y] = toScreen(p);
+        const q = p.clone(); q.setComponent(K[a], s.axes[a].pos + 10);
+        const [x2, y2] = toScreen(q);
+        return { a, x, y, dir: [(x2 - x) / 10, (y2 - y) / 10] as [number, number] }; // screen pixels per mm
+      }));
+    };
+    update();
+    const off = vp.onCamera(update);
+    return () => { off(); };
+  }, [s, build, vp, inter]);
+
+  const onDown = (e: React.PointerEvent, spot: (typeof spots)[number]) => {
+    e.preventDefault();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    drag.current = { a: spot.a, x0: e.clientX, y0: e.clientY, p0: s.axes[spot.a].pos, dir: spot.dir };
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const len2 = d.dir[0] ** 2 + d.dir[1] ** 2;
+    if (len2 < 1e-6) return;
+    const mm = ((e.clientX - d.x0) * d.dir[0] + (e.clientY - d.y0) * d.dir[1]) / len2;
+    setPlane(d.a, { pos: Math.round((d.p0 + mm) * 10) / 10 });
+  };
+  const onUp = () => { drag.current = undefined; };
+
+  return <>{spots.map((sp) => (
+    <div key={sp.a} className="vp-plane-handle" style={{ left: sp.x, top: sp.y, '--axis': AXIS_COLOR[sp.a] } as React.CSSProperties}>
+      <span role="slider" tabIndex={0} aria-label={`${sp.a.toUpperCase()} plane position`} aria-valuenow={s.axes[sp.a].pos} className="knob"
+        onPointerDown={(e) => onDown(e, sp)} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+        onKeyDown={(e) => {
+          const step = e.shiftKey ? 10 : 1;
+          if (e.key === 'ArrowUp' || e.key === 'ArrowRight') setPlane(sp.a, { pos: s.axes[sp.a].pos + step });
+          else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') setPlane(sp.a, { pos: s.axes[sp.a].pos - step });
+          else return;
+          e.preventDefault(); e.stopPropagation();
+        }} />
+      {editing === sp.a
+        ? <EditPos a={sp.a} value={s.axes[sp.a].pos} done={() => setEditing(undefined)} />
+        : <button className="tag" title="Type a position" onClick={() => setEditing(sp.a)}>{sp.a.toUpperCase()} {fmt(s.axes[sp.a].pos)}</button>}
+    </div>
+  ))}</>;
+}
+
+/** The typed position: focused on open, closes on commit or when focus leaves. */
+function EditPos({ a, value, done }: { a: SectionAxis; value: number; done(): void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => { const i = ref.current?.querySelector('input'); i?.focus(); i?.select(); }, []);
+  return (
+    <span ref={ref} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) done(); }}
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); done(); } }}>
+      <NumberField label={`${a.toUpperCase()} plane position`} unit="mm" size="sm" className="w-24" value={value} digits={1}
+        onCommit={(v) => { setPlane(a, { pos: v }); done(); }} />
+    </span>
+  );
+}
+
+function Tip({ text, k, children }: { text: string; k?: string; children: React.ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="bottom">{text}{k && <Kbd>{k}</Kbd>}</TooltipContent>
+    </Tooltip>
+  );
+}
