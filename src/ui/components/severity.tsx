@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cva } from 'class-variance-authority';
-import { Info, OctagonAlert, TriangleAlert, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { cn } from '@/ui/cn';
 
 /**
@@ -10,7 +10,29 @@ import { cn } from '@/ui/cn';
 export type Severity = 'error' | 'warning' | 'info';
 
 const LABEL: Record<Severity, string> = { error: 'Error', warning: 'Warning', info: 'Info' };
-const ICON = { error: OctagonAlert, warning: TriangleAlert, info: Info } as const;
+/*
+ * Filled status shapes with a knocked-out glyph (Carbon), drawn on lucide's 24 grid so they sit with its icons.
+ * Filled, so the shape still reads at 12–14 px where outlines blur into circles: octagon = error,
+ * triangle = warning, circle = info. The glyph takes the surface colour (--on-status).
+ */
+type ShapeProps = React.SVGProps<SVGSVGElement>;
+const svg = (props: ShapeProps, body: React.ReactNode) => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" stroke="none" {...props}>{body}</svg>
+);
+const GLYPH = 'var(--on-status)';
+const ErrorShape = (p: ShapeProps) => svg(p, <>
+  <path d="M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86z" />
+  <path d="M12 7v6" stroke={GLYPH} strokeWidth="2.4" strokeLinecap="round" /><circle cx="12" cy="16.8" r="1.4" fill={GLYPH} />
+</>);
+const WarningShape = (p: ShapeProps) => svg(p, <>
+  <path d="M10.27 3.4a2 2 0 0 1 3.46 0l8.5 14.73A2 2 0 0 1 20.5 21h-17a2 2 0 0 1-1.73-2.87z" />
+  <path d="M12 9v5" stroke={GLYPH} strokeWidth="2.4" strokeLinecap="round" /><circle cx="12" cy="17.4" r="1.4" fill={GLYPH} />
+</>);
+const InfoShape = (p: ShapeProps) => svg(p, <>
+  <circle cx="12" cy="12" r="10" />
+  <path d="M12 11v6" stroke={GLYPH} strokeWidth="2.4" strokeLinecap="round" /><circle cx="12" cy="7.6" r="1.4" fill={GLYPH} />
+</>);
+const ICON = { error: ErrorShape, warning: WarningShape, info: InfoShape } as const;
 const TEXT: Record<Severity, string> = { error: 'text-bad', warning: 'text-warn', info: 'text-info' };
 
 /** Shape + colour marker for one severity. Has an accessible label unless `decorative`. */
@@ -34,7 +56,7 @@ export function SeverityCount({ severity, count, showZero, className }: { severi
   );
 }
 
-const noteVariants = cva('flex items-start gap-2 rounded-md border-l-[3px] px-3 py-2 text-[13px] text-foreground', {
+const noteVariants = cva('flex items-start gap-2 rounded-md border-l-[3px] px-3 py-2 text-sm text-foreground', {
   variants: { severity: { error: 'border-bad bg-bad-soft', warning: 'border-warn bg-warn-bg', info: 'border-info bg-info-bg' } },
 });
 

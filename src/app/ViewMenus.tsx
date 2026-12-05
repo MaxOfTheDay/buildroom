@@ -10,7 +10,7 @@ import { HEAT_LEGEND } from '../viewport/heatmap';
 import { useSettings } from '../core/settings';
 import { fmtLen, fmtLength } from '../core/units';
 
-const TRIGGER = 'h-7 gap-1.5 rounded-md px-2 text-[12px] font-medium text-vp-ink hover:bg-vp-line hover:text-white data-[state=open]:bg-vp-line';
+const TRIGGER = 'h-7 gap-1.5 rounded-md px-2 text-xs font-medium text-vp-ink hover:bg-vp-line hover:text-white data-[state=open]:bg-vp-line';
 
 /** Display (draw style) and Colour by (colour source), each showing its current choice. Both read the view-mode registry. */
 export function ViewMenus() {
@@ -64,7 +64,7 @@ export function ColourLegend() {
   const minWall = useIssues((s) => s.minWall);
   const measuring = useIssues((s) => s.measuring);
   useSettings((s) => s.displayUnits); // lengths follow the mm/inch setting
-  if (colour === 'issues') return <div className="vp-legend"><span><i style={{ background: 'var(--vp-error)' }} />Error</span><span><i style={{ background: 'var(--vp-warning)' }} />Warning</span><span><i style={{ background: 'var(--vp-problem)' }} />Problem area</span><span><i style={{ background: 'var(--vp-selected)' }} />Selected</span></div>;
+  if (colour === 'issues') return <div className="vp-legend"><span><i style={{ background: 'var(--vp-error)' }} />Error</span><span><i style={{ background: 'var(--vp-warning)' }} />Warning</span><span><i style={{ background: 'var(--vp-affected)' }} />Affected area</span><span><i style={{ background: 'var(--vp-selected)' }} />Selected</span></div>;
   if (colour === 'thickness') return (
     <div className="vp-legend">
       <span><i style={{ background: HEAT_LEGEND.thin }} />Below {fmtLength(minWall, 2)}</span>
