@@ -10,6 +10,7 @@ import { analyzeMesh } from './analysis';
 import { wallThickness } from './thickness';
 import type { Mesh } from './mesh';
 import { importBuffer } from '../io/import';
+import { buildLods } from './lod';
 import type { AnalysisSummary, SourceFormat, Units, Vec3 } from '../core/model/types';
 
 const store = new Map<string, Mesh>();
@@ -37,8 +38,8 @@ const api = {
       const meshId = `mesh_w${(seq++).toString(36)}_${Date.now().toString(36)}`;
       store.set(meshId, p.mesh);
       const positions = p.mesh.positions.slice();
-      const lods = [p.mesh.indices.slice()];
-      buffers.push(positions.buffer, ...lods.map((l) => l.buffer));
+      const lods = (await buildLods(p.mesh)).map((l, i) => (i === 0 ? l.slice() : l)); // level 0 is the canonical index buffer: copy it
+      buffers.push(positions.buffer, ...lods.map((l) => l.buffer as ArrayBuffer));
       parts.push({ name: p.name, meshId, positions, lods, bounds: p.bounds, analysis: p.analysis, placements: p.placements });
     }
     return transfer({ fileName: r.fileName, format: r.format, units: r.units, parts, warnings: r.warnings, ms: performance.now() - t0 }, buffers);
@@ -50,6 +51,11 @@ const api = {
   thickness(mesh: Mesh, minWall: number) {
     const r = wallThickness(mesh, minWall);
     return transfer(r, [r.perTriangle.buffer]);
+  },
+  /** Build LOD levels for a mesh sent from the main thread (benchmark scenes). Returns the levels, transferred. */
+  async lods(positions: Float32Array, indices: Uint32Array) {
+    const levels = await buildLods({ positions, indices });
+    return transfer({ positions, levels }, [positions.buffer as ArrayBuffer, ...levels.map((l) => l.buffer as ArrayBuffer)]);
   },
   meshCount: () => store.size,
 };

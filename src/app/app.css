@@ -38,7 +38,7 @@
 .vp-toolbar { position: absolute; top: 16px; left: 16px; display: flex; background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: var(--radius); padding: 3px; gap: 2px; font-size: 13px; }
 .vp-toolbar button { padding: 6px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--vp-ink); }
 .vp-toolbar button[aria-pressed='true'] { background: var(--accent); color: #fff; font-weight: 600; }
-.vp-stats { position: absolute; top: 16px; right: 16px; padding: 8px 12px; border-radius: var(--radius); background: rgba(31, 36, 44, 0.9); color: var(--vp-ink); font-size: 12px; display: grid; grid-template-columns: auto auto; gap: 2px 12px; }
+.vp-stats { pointer-events: auto; position: absolute; top: 16px; right: 16px; padding: 8px 12px; border-radius: var(--radius); background: rgba(31, 36, 44, 0.9); color: var(--vp-ink); font-size: 12px; display: grid; grid-template-columns: auto auto; gap: 2px 12px; }
 .vp-stats b { color: #fff; text-align: right; }
 .vp-warning { position: absolute; top: 64px; left: 16px; max-width: 420px; padding: 8px 12px; border-radius: var(--radius); background: rgba(224, 182, 90, 0.15); border: 1px solid var(--warn-soft); color: #f2d999; font-size: 12px; }
 

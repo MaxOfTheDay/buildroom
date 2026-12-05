@@ -72,6 +72,7 @@ test/
 - Machine profiles: `src/machines/schema.ts` (zod), `src/machines/profiles/*.json` (generic SLS, EOS P 396; both unverified, unknown values 0), loaded by `src/machines/index.ts`. Picker in the top bar and the Machine stage; `machine.select` and `machine.setBuildVolume` are commands.
 - Viewport (`src/viewport/`): `viewport.ts` (WebGPU/WebGL2 renderer, render on demand via `invalidate()`, adaptive pixel ratio while interacting, `?stats` overlay), `parts.ts` (instanced parts per LOD level), `bind.ts` (store → viewport sync). Hosted by `src/app/ViewportHost.tsx`. `?debug` exposes `window.__buildroom` for smoke tests.
 - Import: `src/io/import.ts` (format detection, re-centring, analysis summary; runs in the worker), `src/geometry/worker.ts` keeps canonical meshes and transfers GPU copies, `src/geometry/client.ts` (main-thread mesh registry + worker proxy). Command `parts.import`; new parts are laid out in shelf rows (`src/core/model/arrange.ts`).
+- LOD: `src/geometry/lod.ts` (meshoptimizer, levels share the vertex buffer; ≥2,000-triangle parts get up to 2 coarser levels at 25% and 6%), built in the worker at import. The viewport picks a level per instance from its size on screen, one level coarser while interacting; selected parts stay at full detail. `?stats` overlay has a Detail override.
 - Headless smoke check of the built app: `npx vite build && npx tsx scripts/smoke.ts /tmp/shot.png`.
 
 ## 4. Scene model

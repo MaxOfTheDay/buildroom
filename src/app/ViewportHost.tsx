@@ -52,6 +52,11 @@ export function ViewportHost() {
           <span>FPS moving</span><b>{stats.interactiveFps ? stats.interactiveFps.toFixed(0) : '–'}</b>
           <span>Pixel ratio</span><b>{stats.pixelRatio.toFixed(2)}</b>
           <span>Triangles</span><b>{stats.triangles.toLocaleString()}</b>
+          <label htmlFor="lod">Detail</label>
+          <select id="lod" defaultValue="auto" style={{ background: 'transparent', color: '#fff', border: 0, textAlign: 'right' }}
+            onChange={(e) => { const vp = activeViewport; if (!vp) return; vp.parts.forceLevel = e.target.value === 'auto' ? undefined : Number(e.target.value); vp.invalidate(); }}>
+            <option value="auto">Auto (LOD)</option><option value="0">Full</option><option value="1">Medium</option><option value="2">Low</option>
+          </select>
         </div>
       )}
       <div className="vp-hint">Drag to orbit · right-drag to pan · scroll to zoom</div>
