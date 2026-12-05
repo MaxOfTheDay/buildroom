@@ -51,6 +51,8 @@
   --color-vp-line: var(--vp-line);
   --color-vp-ink: var(--vp-ink);
   --color-vp-muted: var(--vp-muted);
+  --color-vp-selected: var(--vp-selected);
+  --color-vp-strong: var(--vp-strong);
 
   /* Shape and type come from tokens.css; Tailwind's names point at them so shadcn components follow. */
   --radius-sm: var(--corner-sm);

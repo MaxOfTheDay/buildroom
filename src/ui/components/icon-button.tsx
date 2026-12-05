@@ -10,7 +10,9 @@ import { formatShortcut } from '@/ui/shortcut';
  * screen readers and shown in the tooltip with its key), shows why when it does not apply (`disabledReason`, still
  * hoverable), and looks the same everywhere on its surface.
  *
- * - `surface="viewport"`: over the 3D view (viewport tokens); pressed = filled accent, so it reads on the scene.
+ * - `surface="viewport"`: over the 3D view (viewport tokens). The active tool (`checked`, one per radio group)
+ *   is filled accent so it reads on the scene; an independent on/off view state (`pressed`, e.g. Section) is a
+ *   soft accent with an accent ring, so a view toggle never looks like a second active tool.
  * - `surface="panel"`: in panels and on the part card; pressed = soft accent with an accent border (one primary rule).
  *
  * `pressed` is a toggle (aria-pressed); `checked` is one choice in a radio group (role=radio, aria-checked).
@@ -20,7 +22,7 @@ const iconButton = cva(
   {
     variants: {
       surface: {
-        viewport: 'size-(--size-control-vp) text-vp-ink hover:bg-vp-line hover:text-vp-strong aria-disabled:hover:bg-transparent aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary aria-checked:bg-primary aria-checked:text-primary-foreground aria-checked:hover:bg-primary [&_svg]:size-4',
+        viewport: 'size-(--size-control-vp) text-vp-ink hover:bg-vp-line hover:text-vp-strong aria-disabled:hover:bg-transparent aria-pressed:bg-vp-selected/20 aria-pressed:text-vp-strong aria-pressed:inset-ring aria-pressed:inset-ring-vp-selected aria-checked:bg-primary aria-checked:text-primary-foreground aria-checked:hover:bg-primary [&_svg]:size-4',
         panel: 'size-(--size-control-vp) border border-border bg-transparent text-foreground hover:bg-accent aria-disabled:hover:bg-transparent aria-pressed:border-primary aria-pressed:bg-selected aria-pressed:text-selected-foreground aria-checked:border-primary aria-checked:bg-selected aria-checked:text-selected-foreground [&_svg]:size-4',
         ghost: 'size-(--size-control-vp) text-muted-foreground hover:bg-accent hover:text-foreground aria-disabled:hover:bg-transparent aria-pressed:bg-selected aria-pressed:text-selected-foreground [&_svg]:size-4',
       },
