@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewport';
 import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
+import { StatusLine } from './StatusLine';
 import { LockBadges } from './LockBadges';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { bindViewport } from '../viewport/bind';
@@ -173,7 +174,7 @@ export function ViewportHost() {
       <JobStrip />
       <ResultToast />
       <PreviewBar />
-      <div className="vp-hint">Click to select · Shift+drag to box-select · drag to orbit · right-drag to pan · F to frame</div>
+      {!empty && <StatusLine vp={vpReady} inter={interReady} />}
     </div>
   );
 }

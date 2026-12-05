@@ -1,0 +1,60 @@
+import { useEffect, useState } from 'react';
+import { useScene } from '../core/model/store';
+import { isEditStage } from '../core/stages/stages';
+import { partLabel } from '../core/model/diff';
+import type { Viewport } from '../viewport/viewport';
+import type { Interaction } from '../viewport/interaction';
+
+/**
+ * The line under the viewport says what applies now: what the pointer is over, what is selected and the keys
+ * for it. The full how-to only shows while nothing is selected. Also makes the canvas keyboard-operable:
+ * arrows turn the view, + and − zoom.
+ */
+export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }) {
+  const build = useScene((s) => s.build);
+  const selection = useScene((s) => s.selection);
+  const editing = useScene((s) => isEditStage(s.stage));
+  const [hover, setHover] = useState<string>();
+
+  useEffect(() => {
+    if (!vp || !inter) return;
+    const el = vp.renderer.domElement;
+    let last = 0, timer = 0;
+    const onMove = (e: PointerEvent) => {
+      if (e.buttons) return; // dragging: orbit, pan or gizmo
+      const now = performance.now();
+      clearTimeout(timer);
+      const go = () => { last = performance.now(); setHover(inter.pick(e.clientX, e.clientY)); };
+      if (now - last > 120) go(); else timer = window.setTimeout(go, 120);
+    };
+    const onLeave = () => { clearTimeout(timer); setHover(undefined); };
+    const onKey = (e: KeyboardEvent) => {
+      const step = e.shiftKey ? 45 : 15;
+      const k = e.key;
+      if (k === 'ArrowLeft') vp.orbitBy(-step, 0);
+      else if (k === 'ArrowRight') vp.orbitBy(step, 0);
+      else if (k === 'ArrowUp') vp.orbitBy(0, -step);
+      else if (k === 'ArrowDown') vp.orbitBy(0, step);
+      else if (k === '+' || k === '=') vp.zoomBy(0.8);
+      else if (k === '-' || k === '_') vp.zoomBy(1.25);
+      else return;
+      e.preventDefault();
+    };
+    el.tabIndex = 0;
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerleave', onLeave);
+    el.addEventListener('keydown', onKey);
+    return () => { clearTimeout(timer); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointerleave', onLeave); el.removeEventListener('keydown', onKey); };
+  }, [vp, inter]);
+
+  const ids = selection.filter((id) => build.instances[id]);
+  const nameOf = (id: string) => partLabel(build.parts[build.instances[id]?.partId]?.name ?? '');
+  const what = ids.length === 1 ? `${nameOf(ids[0])} selected` : ids.length ? `${ids.length} copies selected` : 'Nothing selected';
+  const keys = ids.length ? (editing ? 'W move · E rotate · R scale part · F frame · Del remove · right-click for more' : 'F frame · right-click for more') : 'Click to select · Shift+drag to box-select · drag to orbit · right-drag to pan · right-click a part for actions';
+  const hovering = hover && build.instances[hover] && !ids.includes(hover) ? nameOf(hover) : undefined;
+
+  // the canvas is announced with what it shows
+  useEffect(() => { vp?.renderer.domElement.setAttribute('aria-label', `3D view. ${what}. Arrow keys turn the view, plus and minus zoom.`); }, [vp, what]);
+
+  return <div className="vp-hint">{hovering ? <><b>{hovering}</b> · click to select</> : <>{ids.length > 0 && <b>{what}</b>}{ids.length > 0 && ' · '}{keys}</>}</div>;
+}

@@ -88,13 +88,24 @@ export function MachinePanel() {
   return (
     <>
       <section>
-        <h2>Machine</h2>
+        <h2 id="machine-list-label">Machine</h2>
+        {/* one radio group: Tab lands on the chosen machine, arrows move between machines, Space or Enter chooses */}
+        <div role="radiogroup" aria-labelledby="machine-list-label" onKeyDown={(e) => {
+          const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'];
+          if (!keys.includes(e.key)) return;
+          e.preventDefault();
+          const list = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=radio]')];
+          const i = list.indexOf(document.activeElement as HTMLButtonElement);
+          const next = list[(i + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
+          next?.focus(); // Space or Enter chooses: choosing is a command (history, resets an entered volume)
+        }}>
         {machinesByVendor().map((g) => (
           <div key={g.vendor} className="machine-group">
             <h3>{g.vendor}</h3>
             <div className="machine-list">
               {g.machines.map((m) => (
-                <button key={m.id} className="machine-card" aria-pressed={m.id === machine.id} onClick={() => run('machine.select', { machineId: m.id })}>
+                <button key={m.id} className="machine-card" role="radio" aria-checked={m.id === machine.id} data-checked={m.id === machine.id} tabIndex={m.id === machine.id ? 0 : -1}
+                  onClick={() => run('machine.select', { machineId: m.id })}>
                   <b>{m.model}</b>
                   <span>{known(m) ? profileDims(m) : 'Build volume not in the profile'}{m.process ? ` · ${m.process}` : ''}</span>
                   {m.sourceStatus === 'unconfirmed' && <span><Unconfirmed /> · {m.sourceLabel ?? 'third-party source'}</span>}
@@ -103,6 +114,7 @@ export function MachinePanel() {
             </div>
           </div>
         ))}
+        </div>
       </section>
       <section>
         <h2>Build volume</h2>

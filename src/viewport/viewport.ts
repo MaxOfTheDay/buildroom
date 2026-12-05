@@ -218,6 +218,24 @@ export class Viewport {
     this.invalidate();
   }
 
+  /** Keyboard camera: turn around the target (degrees) and zoom (factor < 1 = closer). */
+  orbitBy(azimuthDeg: number, polarDeg: number) {
+    const off = this.camera.position.clone().sub(this.controls.target);
+    const sph = new THREE.Spherical().setFromCartesianCoords(off.x, off.z, -off.y); // Z-up → Y-up spherical
+    sph.theta += THREE.MathUtils.degToRad(azimuthDeg);
+    sph.phi = THREE.MathUtils.clamp(sph.phi + THREE.MathUtils.degToRad(polarDeg), 0.01, Math.PI - 0.01);
+    const v = new THREE.Vector3().setFromSpherical(sph);
+    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(v.x, -v.z, v.y));
+    this.controls.update();
+    this.invalidate();
+  }
+  zoomBy(f: number) {
+    const off = this.camera.position.clone().sub(this.controls.target).multiplyScalar(f);
+    this.camera.position.copy(this.controls.target).add(off);
+    this.controls.update();
+    this.invalidate();
+  }
+
   /** After the first import: the plate and the parts on it, instead of the whole (often tall) volume. */
   framePlate(parts: THREE.Box3) {
     const b = new THREE.Box3(this.volumeBox.min.clone(), new THREE.Vector3(this.volumeBox.max.x, this.volumeBox.max.y, 0)).union(parts);

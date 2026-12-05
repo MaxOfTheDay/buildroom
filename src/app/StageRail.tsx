@@ -7,6 +7,10 @@ import { useScene } from '../core/model/store';
 import { getTechnology } from '../tech';
 import { useRelease } from './ValidateSection';
 import { effectiveVolume } from '../machines';
+import { useEffect, useRef } from 'react';
+import { addShortcut } from './shortcuts';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
+import { Kbd } from '../ui/components/kbd';
 
 type Mark = { severity?: 'error' | 'warning'; count?: number; ok?: boolean; text: string };
 
@@ -39,18 +43,35 @@ export function StageRail({ stage, onStage }: { stage: StageId; onStage(s: Stage
     if (id === 'validate') return release.ready ? { ok: true, text: 'Ready to export' } : release.running ? undefined : { severity: 'error', count: release.errors, text: `${plural(release.errors, 'error')} block release` };
     return undefined;
   };
+  const visible = STAGES.filter((s) => shown.includes(s.id));
+  // Alt+1…Alt+n go to the stages in rail order
+  const order = useRef(visible);
+  order.current = visible;
+  useEffect(() => addShortcut((e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey) return false;
+    const n = Number(e.code.startsWith('Digit') ? e.code.slice(5) : NaN);
+    const target = order.current[n - 1];
+    if (!target) return false;
+    onStage(target.id);
+    return true;
+  }), [onStage]);
   return (
     <nav className="rail" aria-label="Workflow stages">
-      {STAGES.filter((s) => shown.includes(s.id)).map((s) => {
+      {visible.map((s, i) => {
         const m = mark(s.id);
         return (
-          <button key={s.id} aria-current={s.id === stage ? 'page' : undefined} onClick={() => onStage(s.id)} title={m?.text}>
+          <Tooltip key={s.id}>
+          <TooltipTrigger asChild>
+          <button aria-current={s.id === stage ? 'page' : undefined} onClick={() => onStage(s.id)} aria-keyshortcuts={`Alt+${i + 1}`}>
             <Icon name={s.id} size={22} />
             {s.label}
             {m?.severity && <SeverityCount severity={m.severity} count={m.count ?? 0} className="rail-mark" />}
             {m?.ok && <span className="rail-mark ok" role="img" aria-label={m.text}><Check className="size-3" strokeWidth={3} /></span>}
             {m && !m.severity && !m.ok && m.count !== undefined && <span className="rail-mark n" aria-label={m.text}>{m.count}</span>}
           </button>
+          </TooltipTrigger>
+          <TooltipContent side="right">{s.label}{m ? `: ${m.text}` : ''}<Kbd>Alt+{i + 1}</Kbd></TooltipContent>
+          </Tooltip>
         );
       })}
     </nav>
