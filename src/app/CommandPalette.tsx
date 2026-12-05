@@ -144,7 +144,7 @@ export function CommandPalette() {
         </CommandGroup>
         <CommandGroup heading="Samples">
           <CommandItem value="Load sample parts" keywords={['example', 'demo']} onSelect={choose(() => loadSamples('starter'))}>Load sample parts</CommandItem>
-          <CommandItem value="Load sample parts with problems" keywords={['example', 'demo', 'broken', 'issues']} onSelect={choose(() => loadSamples('issues', 'inspect'))}>Load sample parts with problems</CommandItem>
+          <CommandItem value="Load sample parts with issues" keywords={['example', 'demo', 'broken', 'issues']} onSelect={choose(() => loadSamples('issues', 'inspect'))}>Load sample parts with problems</CommandItem>
         </CommandGroup>
         <CommandGroup heading="Settings">
           <CommandItem value={`Switch to ${other} theme`} keywords={['theme', 'dark', 'light']} onSelect={choose(() => setTheme(other))}>Switch to {other} theme</CommandItem>

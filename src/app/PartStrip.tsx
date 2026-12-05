@@ -4,9 +4,7 @@ import { useIssues } from '../core/issues/store';
 import { startPreview } from '../core/commands/preview';
 import type { StageId } from '../core/model/types';
 import { Button } from '../ui/components/button';
-import { Kbd } from '../ui/components/kbd';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
-import { formatShortcut } from './palette-format';
+import { IconButton, Toolbar } from '../ui/components/icon-button';
 import { openTool, closeTool, useDrawerRequest, setEditMode, type Tool } from './drawer';
 import type { GizmoMode } from '../viewport/interaction';
 
@@ -32,15 +30,15 @@ export function PartStrip({ stage }: { stage: StageId }) {
   const none = ids.length === 0;
 
   return (
-    <div className="vp-cluster vp-tools" role="toolbar" aria-label="Part tools" aria-orientation="vertical">
+    <Toolbar surface="viewport" orientation="vertical" label="Part tools" className="vp-tools">
       {MODES.map(([m, label, key, Icon]) => (
-        <Btn key={m} label={label} keys={key} on={mode === m} onClick={() => setEditMode(m)}><Icon /></Btn>
+        <IconButton key={m} surface="viewport" tooltipSide="right" label={label} keys={key} pressed={mode === m} icon={<Icon />} onClick={() => setEditMode(m)} />
       ))}
       {!none && TOOLS.filter((t) => TOOL_INFO[t].stages.includes(stage)).map((t) => {
         const info = TOOL_INFO[t];
-        return <Btn key={t} label={info.label} keys={info.keys} on={tool === t} onClick={() => (tool === t ? closeTool() : openTool(t))}><info.icon /></Btn>;
+        return <IconButton key={t} surface="viewport" tooltipSide="right" label={info.label} keys={info.keys} pressed={tool === t} icon={<info.icon />} onClick={() => (tool === t ? closeTool() : openTool(t))} />;
       })}
-    </div>
+    </Toolbar>
   );
 }
 
@@ -57,32 +55,9 @@ export function PartActions({ stage }: { stage: StageId }) {
   return (
     <div className="part-actions" role="toolbar" aria-label="Part actions">
       {repairable && <Button size="xs" onClick={() => void startPreview('parts.repair', { partIds })}><Wrench />Repair…</Button>}
-      <Act label="Duplicate" keys="Mod+D" onClick={() => void run('instances.duplicate')}><Copy /></Act>
-      <Act label={allLocked ? 'Unlock' : 'Lock in place'} keys="L" on={allLocked} onClick={() => void run('instances.setLocked', { ids, locked: !allLocked })}>{allLocked ? <Lock /> : <LockOpen />}</Act>
-      <Act label="Remove" keys="Delete" onClick={() => void run('instances.delete')}><Trash2 /></Act>
+      <IconButton label="Duplicate" keys="Mod+D" icon={<Copy />} onClick={() => void run('instances.duplicate')} />
+      <IconButton label={allLocked ? 'Unlock' : 'Lock'} keys="L" pressed={allLocked} icon={allLocked ? <Lock /> : <LockOpen />} onClick={() => void run('instances.setLocked', { ids, locked: !allLocked })} />
+      <IconButton label="Remove" keys="Delete" icon={<Trash2 />} onClick={() => void run('instances.delete')} />
     </div>
-  );
-}
-
-function Act({ label, keys, on, onClick, children }: { label: string; keys?: string; on?: boolean; onClick(): void; children: React.ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild><Button variant="outline" size="icon-xs" aria-label={label} aria-pressed={on} onClick={onClick}>{children}</Button></TooltipTrigger>
-      <TooltipContent side="bottom">{label}{keys && <Kbd>{formatShortcut(keys)}</Kbd>}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-function Btn({ label, keys, on, disabledWhy, onClick, children }: { label: string; keys?: string; on?: boolean; disabledWhy?: string; onClick(): void; children: React.ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        {/* aria-disabled keeps the tooltip working (a disabled button gets no pointer events) */}
-        <Button size="icon-sm" variant="ghost" aria-label={label} aria-pressed={on} aria-keyshortcuts={keys} aria-disabled={!!disabledWhy || undefined}
-          onClick={() => { if (!disabledWhy) onClick(); }}
-          className="relative text-vp-ink hover:bg-vp-line hover:text-white aria-disabled:opacity-35 aria-disabled:hover:bg-transparent aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary aria-pressed:hover:text-primary-foreground">{children}</Button>
-      </TooltipTrigger>
-      <TooltipContent side="right">{disabledWhy ? `${label}: ${disabledWhy}` : label}{keys && !disabledWhy && <Kbd>{formatShortcut(keys)}</Kbd>}</TooltipContent>
-    </Tooltip>
   );
 }
