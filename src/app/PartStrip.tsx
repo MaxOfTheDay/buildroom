@@ -18,48 +18,58 @@ export const TOOL_INFO: Record<Tool, { label: string; keys?: string; icon: Lucid
 };
 export const TOOLS: Tool[] = ['scale', 'cut', 'label'];
 const MODES: [GizmoMode, string, string, LucideIcon][] = [['select', 'Select', 'V', MousePointer2], ['translate', 'Move', 'W', Move], ['rotate', 'Rotate', 'E', Rotate3d]];
-const STAGE_NAME: Partial<Record<StageId, string>> = { inspect: 'Inspect', place: 'Place' };
 
 /**
- * Everything you do to the selection, in one strip anchored at the viewport's left edge, the same buttons
- * in the same order in every edit stage: modes (what a drag does), part tools (open in the panel), actions.
- * Buttons that do not apply stay in place, dimmed, and say why.
+ * Modes only, anchored at the viewport's left edge: what a drag does (Select, Move, Rotate) and the part tools
+ * that open in the panel with a live preview (Scale, Cut, Label in Place). Tools that do not apply are hidden,
+ * not greyed. Instant actions live on the part card (`PartActions`) and in the right-click menu.
  */
 export function PartStrip({ stage }: { stage: StageId }) {
   const build = useScene((s) => s.build);
   const selection = useScene((s) => s.selection);
-  const issues = useIssues((s) => s.issues);
   const { tool, mode } = useDrawerRequest();
   const ids = selection.filter((id) => build.instances[id]);
   const none = ids.length === 0;
-  const partIds = [...new Set(ids.map((id) => build.instances[id].partId))];
-  const repairable = issues.some((i) => i.fixCommandId === 'parts.repair' && i.partId && partIds.includes(i.partId));
-  const allLocked = !none && ids.every((id) => build.instances[id].locked);
-  const why = none ? 'select a part first' : undefined;
 
   return (
     <div className="vp-cluster vp-tools" role="toolbar" aria-label="Part tools" aria-orientation="vertical">
       {MODES.map(([m, label, key, Icon]) => (
         <Btn key={m} label={label} keys={key} on={mode === m} onClick={() => setEditMode(m)}><Icon /></Btn>
       ))}
-      <span className="vp-sep-h" aria-hidden="true" />
-      {TOOLS.map((t) => {
+      {!none && TOOLS.filter((t) => TOOL_INFO[t].stages.includes(stage)).map((t) => {
         const info = TOOL_INFO[t];
-        const here = info.stages.includes(stage);
-        const reason = why ?? (here ? undefined : `in ${info.stages.map((s) => STAGE_NAME[s]).join(' and ')}`);
-        return (
-          <Btn key={t} label={info.label} keys={info.keys} on={tool === t} disabledWhy={reason}
-            onClick={() => (tool === t ? closeTool() : openTool(t))}><info.icon /></Btn>
-        );
+        return <Btn key={t} label={info.label} keys={info.keys} on={tool === t} onClick={() => (tool === t ? closeTool() : openTool(t))}><info.icon /></Btn>;
       })}
-      <Btn label="Repair" disabledWhy={why ?? (repairable ? undefined : 'nothing to repair')}
-        onClick={() => void startPreview('parts.repair', { partIds })}><Wrench /></Btn>
-      <span className="vp-sep-h" aria-hidden="true" />
-      <Btn label="Duplicate" keys="Mod+D" disabledWhy={why} onClick={() => void run('instances.duplicate')}><Copy /></Btn>
-      <Btn label={allLocked ? 'Unlock' : 'Lock in place'} keys="L" on={allLocked} disabledWhy={why}
-        onClick={() => void run('instances.setLocked', { ids, locked: !allLocked })}>{allLocked ? <Lock /> : <LockOpen />}</Btn>
-      <Btn label="Remove" keys="Delete" disabledWhy={why} onClick={() => void run('instances.delete')}><Trash2 /></Btn>
     </div>
+  );
+}
+
+/** Things done to the selection at once (with undo), on the part card: Repair when there is something to repair, Duplicate, Lock, Remove. */
+export function PartActions({ stage }: { stage: StageId }) {
+  const build = useScene((s) => s.build);
+  const selection = useScene((s) => s.selection);
+  const issues = useIssues((s) => s.issues);
+  const ids = selection.filter((id) => build.instances[id]);
+  if (!ids.length || !(['inspect', 'place'] as StageId[]).includes(stage)) return null;
+  const partIds = [...new Set(ids.map((id) => build.instances[id].partId))];
+  const repairable = issues.some((i) => i.fixCommandId === 'parts.repair' && i.partId && partIds.includes(i.partId));
+  const allLocked = ids.every((id) => build.instances[id].locked);
+  return (
+    <div className="part-actions" role="toolbar" aria-label="Part actions">
+      {repairable && <Button size="xs" onClick={() => void startPreview('parts.repair', { partIds })}><Wrench />Repair…</Button>}
+      <Act label="Duplicate" keys="Mod+D" onClick={() => void run('instances.duplicate')}><Copy /></Act>
+      <Act label={allLocked ? 'Unlock' : 'Lock in place'} keys="L" on={allLocked} onClick={() => void run('instances.setLocked', { ids, locked: !allLocked })}>{allLocked ? <Lock /> : <LockOpen />}</Act>
+      <Act label="Remove" keys="Delete" onClick={() => void run('instances.delete')}><Trash2 /></Act>
+    </div>
+  );
+}
+
+function Act({ label, keys, on, onClick, children }: { label: string; keys?: string; on?: boolean; onClick(): void; children: React.ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild><Button variant="outline" size="icon-xs" aria-label={label} aria-pressed={on} onClick={onClick}>{children}</Button></TooltipTrigger>
+      <TooltipContent side="bottom">{label}{keys && <Kbd>{formatShortcut(keys)}</Kbd>}</TooltipContent>
+    </Tooltip>
   );
 }
 
