@@ -26,7 +26,8 @@ Individual geometry operations are replaceable; the shell, scene model and comma
 | Build / language | Vite + TypeScript (strict) | No `any` in core types |
 | UI chrome | React + Radix UI primitives + CSS variables (design tokens) | React for panels only, not the viewport |
 | Command palette | `cmdk` | Every command is registered and searchable |
-| Viewport | Three.js, imperative (not React Three Fiber) | `WebGPURenderer` with WebGL2 fallback; `InstancedMesh` for instances |
+| Viewport | Three.js, imperative (not React Three Fiber) | `WebGPURenderer` with WebGL2 fallback; `InstancedMesh` for instances; render on demand; per-part LOD |
+| Mesh simplification (LOD) | `meshoptimizer` (MIT, WASM) | LOD levels built in the geometry worker |
 | Spatial queries | `three-mesh-bvh` | Picking, raycast wall thickness, collision, distances |
 | Worker RPC | `comlink` | Transfer `ArrayBuffer`s, never copy meshes |
 | Robust booleans / cut | `manifold-3d` (WASM) | Requires manifold input → repair first |
@@ -257,7 +258,8 @@ interface OutputAdapter {
 | 2026-12-05 | Own half-edge analysis/repair, manifold-3d for booleans | Permissive licences; kernel stays replaceable |
 | 2026-12-05 | Spike: geometry stack confirmed | Import + topology < 0.5 s per 1M triangles; manifold cut/boolean ~1 s per 1M (worker). Wall thickness ~3.6 s per 1M → worker pool + progressive results |
 | 2026-12-05 | Spike: heightmap nesting as v1 baseline, client-side | 186 instances in 1 s, 744 in 3.3 s, 15–16% density, 0 overlaps. Next: full voxel occupancy (under overhangs, cavities), multi-start |
-| 2026-12-05 | Spike: viewport pending real-GPU numbers | Works with WebGPU → WebGL 2 fallback. Rule: ≥ 55 fps at 10M triangles → plain instancing for M1, else add LOD/culling |
+| 2026-12-05 | Spike: viewport fails 10M target on integrated GPU → M1 adds render-on-demand, per-part LOD (`meshoptimizer`, MIT), adaptive pixel ratio | Intel Gen-9 laptop, WebGPU: 39 fps at 2.5M, 21.6 fps at 10M triangles. Whole build usually in view, so culling helps little. Re-measure after M1, target ≥ 55 fps orbiting 10M |
+| 2026-12-05 | Spike: geometry worker confirmed in the browser | 517k-triangle analysis + wall thickness: 3,250 ms UI freeze on the main thread vs 85 ms in a worker. Transfer buffers, don't copy |
 
 ## 12. Working agreements for Claude Code
 

@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { wrap, type Remote } from 'comlink';
+import { transfer, wrap, type Remote } from 'comlink';
 import type { Mesh } from '../../src/geometry/mesh';
 import { analyzeMesh } from '../../src/geometry/analysis';
 import { wallThickness } from '../../src/geometry/thickness';
@@ -260,10 +260,11 @@ async function main() {
     addRow(`Main thread (${fmt(tris)} tris)`, work, maxGap);
     await sleep(800);
     // worker
+    const m1 = copy(), m2 = copy(); // copies made before timing; buffers are transferred, not cloned
     maxGap = 0;
     t0 = performance.now();
-    await api.analyze(copy());
-    await api.thickness(copy(), 0.8);
+    await api.analyze(transfer(m1, [m1.positions.buffer, m1.indices.buffer]));
+    await api.thickness(transfer(m2, [m2.positions.buffer, m2.indices.buffer]), 0.8);
     work = performance.now() - t0;
     await sleep(300);
     addRow(`Worker (${fmt(tris)} tris)`, work, maxGap);
