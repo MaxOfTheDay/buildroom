@@ -1,7 +1,7 @@
 /**
  * Draws parts as instanced meshes with per-part level of detail (SPIKES.md §1).
  * Each part has one InstancedMesh per LOD level; every frame that is drawn, each
- * instance goes to the level that fits its size on screen (coarser while interacting).
+ * instance goes to the level that fits its size on screen (coarser only while interacting with slow frames).
  */
 import * as THREE from 'three/webgpu';
 import type { Id } from '../core/model/types';
@@ -13,7 +13,7 @@ const OUTSIDE = new THREE.Color('#f08a5d');
 
 /** Projected radius in pixels above which a level is used at rest; index = level. */
 const REST_PX = [90, 25];
-/** While interacting, detail is reduced: full detail only for very large parts. */
+/** While interacting with slow frames (quality.ts), detail is reduced: full detail only for very large parts. */
 const MOVE_PX = [600, 140];
 
 export interface PartGpu { positions: Float32Array; lods: Uint32Array[]; center: THREE.Vector3; radius: number }
