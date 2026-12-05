@@ -50,6 +50,7 @@ export class Interaction {
     dom.addEventListener('pointerdown', this.onDown);
     dom.addEventListener('pointermove', this.onMove);
     dom.addEventListener('pointerup', this.onUp);
+    dom.addEventListener('dblclick', this.onDoubleClick);
 
     let prevSel: Id[] | undefined, prevBuild: unknown, prevStage: unknown;
     this.unsub = scene.subscribe((s) => {
@@ -75,6 +76,7 @@ export class Interaction {
     dom.removeEventListener('pointerdown', this.onDown);
     dom.removeEventListener('pointermove', this.onMove);
     dom.removeEventListener('pointerup', this.onUp);
+    dom.removeEventListener('dblclick', this.onDoubleClick);
     this.gizmo.detach();
     this.gizmo.dispose();
     this.boxEl.remove();
@@ -176,6 +178,14 @@ export class Interaction {
     const sel = scene.getState().selection;
     if (d.shift) select(hit ? (sel.includes(hit) ? sel.filter((s) => s !== hit) : [...sel, hit]) : sel);
     else select(hit ? [hit] : []);
+  };
+
+  /** Double-click focuses: on a copy, select it and frame it; on empty space, frame every copy. */
+  private onDoubleClick = (e: MouseEvent) => {
+    if (e.button !== 0 || e.shiftKey || this.gizmo.dragging) return;
+    const hit = this.pick(e.clientX, e.clientY);
+    if (hit) { select([hit]); this.vp.frameBox(this.boxOf([hit])); }
+    else this.vp.frameBox(this.allBox());
   };
 
   pick(clientX: number, clientY: number): Id | undefined {

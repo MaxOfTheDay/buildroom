@@ -104,10 +104,6 @@
   "src/app/ViewMenus.tsx": {
     "br(style-positions-only)": 10
   },
-  "src/app/ViewTriad.tsx": {
-    "br(no-raw-colour)": 1,
-    "jsx-a11y(prefer-tag-over-role)": 2
-  },
   "src/app/ViewportHost.tsx": {
     "br(no-raw-colour)": 1,
     "br(no-raw-control)": 1,
@@ -149,7 +145,7 @@
     "react(set-state-in-effect)": 1
   },
   "src/viewport/heatmap.ts": {
-    "br(no-raw-colour)": 8
+    "br(no-raw-colour)": 4
   },
   "src/viewport/parts.ts": {
     "br(no-raw-colour)": 2,
