@@ -71,6 +71,7 @@
 .viewport canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .vp-hint { position: absolute; bottom: 14px; left: 16px; right: 160px; font-size: var(--type-sm); color: var(--vp-muted); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vp-hint b { color: var(--vp-ink); font-weight: 600; }
+.vp-activity { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; color: var(--vp-ink); }
 .viewport canvas { outline: none; }
 .viewport canvas[data-kbd-focus]:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
 .vp-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
