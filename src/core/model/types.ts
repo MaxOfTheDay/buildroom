@@ -65,6 +65,25 @@ export interface AnalysisSummary {
   flippedTriangles: number;
 }
 
+/** Located mesh-quality findings for one mesh (computed in the geometry worker). */
+export interface MeshInspection {
+  meshId: Id;
+  triangles: number;
+  openEdges: number;
+  holes: number;
+  nonManifoldEdges: number;
+  flippedTriangles: number;
+  degenerateTriangles: number;
+  shells: number;
+  volume: number;
+  /** triangles touching an open or non-manifold edge */
+  edgeProblemTriangles: Uint32Array;
+  /** triangles whose winding disagrees with their shell */
+  flipped: Uint32Array;
+  /** per-triangle wall thickness (mm, Infinity = none found); filled in progressively */
+  thickness?: { minWall: number; perTriangle: Float32Array; done: number; thin: Uint32Array };
+}
+
 /** Local-space facts about a mesh, known on the main thread without the mesh itself. */
 export interface MeshInfo {
   id: Id;

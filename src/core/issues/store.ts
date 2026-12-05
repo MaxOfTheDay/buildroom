@@ -1,0 +1,78 @@
+import { createStore } from 'zustand/vanilla';
+import { useStore } from 'zustand';
+import type { Id, Issue, MeshInspection } from '../model/types';
+import { scene } from '../model/store';
+import { meshes, geometryWorker } from '../../geometry/client';
+import { meshIssues, severityRank } from './mesh-issues';
+
+export type ViewMode = 'shaded' | 'issues' | 'thickness';
+
+export interface IssuesState {
+  issues: Issue[];
+  counts: { error: number; warning: number; info: number };
+  pending: number;                 // inspections running
+  focused?: Id;                    // issue id shown in the viewport
+  viewMode: ViewMode;
+  minWall: number;                 // mm; user setting (default from the spike tests, not machine data)
+  version: number;                 // bumps when inspections change (viewport overlays listen)
+}
+
+const inspections = new Map<Id, MeshInspection>();
+const requested = new Set<Id>();
+
+export const issuesStore = createStore<IssuesState>()(() => ({ issues: [], counts: { error: 0, warning: 0, info: 0 }, pending: 0, viewMode: 'shaded', minWall: 0.8, version: 0 }));
+export const useIssues = <T>(sel: (s: IssuesState) => T): T => useStore(issuesStore, sel);
+export const getInspection = (meshId: Id) => inspections.get(meshId);
+
+export function setInspection(r: MeshInspection) {
+  inspections.set(r.meshId, r);
+  requested.add(r.meshId);
+  recompute();
+}
+
+/** Thickness results arrive in chunks; merge them into the mesh's inspection. */
+export function setThickness(meshId: Id, t: NonNullable<MeshInspection['thickness']>) {
+  const r = inspections.get(meshId);
+  if (!r) return;
+  r.thickness = t;
+  recompute();
+}
+
+function recompute() {
+  const s = scene.getState();
+  const issues = meshIssues(s.build, (id) => inspections.get(id), (id) => meshes.info(id))
+    .sort((a, b) => severityRank[a.severity] - severityRank[b.severity]);
+  const counts = { error: 0, warning: 0, info: 0 };
+  for (const i of issues) counts[i.severity]++;
+  const st = issuesStore.getState();
+  issuesStore.setState({ issues, counts, version: st.version + 1, focused: issues.some((i) => i.id === st.focused) ? st.focused : undefined });
+}
+
+/** Inspect every mesh in the build that has not been inspected yet (worker meshes only). */
+function ensureInspected() {
+  const s = scene.getState();
+  for (const p of Object.values(s.build.parts)) {
+    const id = p.meshId;
+    if (requested.has(id) || !id.startsWith('mesh_w')) continue;
+    requested.add(id);
+    issuesStore.setState({ pending: issuesStore.getState().pending + 1 });
+    void geometryWorker().inspect(id).then((r) => { if (r) inspections.set(id, r); }).finally(() => {
+      issuesStore.setState({ pending: issuesStore.getState().pending - 1 });
+      recompute();
+    });
+  }
+}
+
+let started = false;
+export function startIssues() {
+  if (started) return;
+  started = true;
+  let prev: unknown;
+  scene.subscribe((s) => { if (s.build === prev) return; prev = s.build; ensureInspected(); recompute(); });
+  ensureInspected();
+  recompute();
+}
+
+export const setViewMode = (viewMode: ViewMode) => issuesStore.setState({ viewMode });
+export const focusIssue = (id: Id | undefined) => issuesStore.setState({ focused: id, viewMode: id && issuesStore.getState().viewMode === 'shaded' ? 'issues' : issuesStore.getState().viewMode });
+export const setMinWall = (minWall: number) => issuesStore.setState({ minWall });

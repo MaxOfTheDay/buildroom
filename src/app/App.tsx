@@ -6,11 +6,13 @@ import { StageRail } from './StageRail';
 import { ContextPanel } from './ContextPanel';
 import { IssuesTray } from './IssuesTray';
 import { installShortcuts } from './shortcuts';
+import { startIssues } from '../core/issues/store';
 import { ViewportHost } from './ViewportHost';
 
 export function App() {
   const stage = useScene((s) => s.stage);
   useEffect(installShortcuts, []);
+  useEffect(startIssues, []);
   return (
     <div className="app">
       <TopBar />

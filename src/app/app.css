@@ -74,3 +74,18 @@
 .history li.undone { text-decoration: line-through; opacity: 0.6; }
 .progress { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .progress div { height: 100%; background: var(--accent); }
+
+/* issues tray */
+.chip { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: 12px; }
+.chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.small-primary { padding: 7px 14px; font-size: 13px; }
+.tray-list { max-height: 200px; overflow-y: auto; margin-top: 10px; }
+.tray-list table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tray-list td { padding: 7px 8px; border-top: 1px solid var(--line-soft); vertical-align: top; }
+.tray-list tr:first-child td { border-top: 0; }
+.tray-list tr.focused { background: var(--accent-soft); }
+.tray-list .sev { width: 96px; font-weight: 600; white-space: nowrap; }
+.tray-list .name { font-weight: 600; white-space: nowrap; }
+.tray-list .q { color: var(--muted); font-weight: 400; }
+.tray-list .act { text-align: right; width: 1%; white-space: nowrap; }
+button.link { border: 0; background: none; padding: 0; color: var(--accent); }

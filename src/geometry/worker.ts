@@ -9,10 +9,12 @@ import { expose, transfer } from 'comlink';
 import { analyzeMesh } from './analysis';
 import { wallThickness } from './thickness';
 import { bounds, transformMesh, type Mesh } from './mesh';
-import { importBuffer } from '../io/import';
+import { importBuffer, summarize } from '../io/import';
+import { inspectMesh } from './inspect';
+import { repairMesh, type RepairReport } from './repair';
 import { buildLods } from './lod';
 import { subdivide } from './subdivide';
-import type { AnalysisSummary, SourceFormat, Units, Vec3 } from '../core/model/types';
+import type { AnalysisSummary, MeshInspection, SourceFormat, Units, Vec3 } from '../core/model/types';
 
 const store = new Map<string, Mesh>();
 let seq = 0;
@@ -75,6 +77,29 @@ const api = {
     const b = bounds(transformMesh(mesh, m));
     return { min: b.min, max: b.max };
   },
+  /** Located topology issues of a stored mesh. */
+  inspect(meshId: string): MeshInspection | undefined {
+    const mesh = store.get(meshId);
+    if (!mesh) return undefined;
+    const r = inspectMesh(meshId, mesh);
+    return transfer(r, [r.edgeProblemTriangles.buffer as ArrayBuffer, r.flipped.buffer as ArrayBuffer]);
+  },
+  /** Repair a stored mesh into a new stored mesh; returns GPU copies, the report and the new inspection. */
+  async repair(meshId: string): Promise<{ part: WorkerPart; report: RepairReport; inspection: MeshInspection } | undefined> {
+    const mesh = store.get(meshId);
+    if (!mesh) return undefined;
+    const { mesh: fixed, report } = repairMesh(mesh);
+    const newId = `mesh_w${(seq++).toString(36)}_${Date.now().toString(36)}`;
+    store.set(newId, fixed);
+    const b = bounds(fixed);
+    const lods = (await buildLods(fixed)).map((l, i) => (i === 0 ? l.slice() : l));
+    const positions = fixed.positions.slice();
+    const inspection = inspectMesh(newId, fixed);
+    const part: WorkerPart = { name: '', meshId: newId, positions, lods, bounds: { min: b.min, max: b.max }, analysis: summarize(fixed), placements: [] };
+    return transfer({ part, report, inspection }, [positions.buffer as ArrayBuffer, ...lods.map((l) => l.buffer as ArrayBuffer), report.added.buffer as ArrayBuffer, inspection.edgeProblemTriangles.buffer as ArrayBuffer, inspection.flipped.buffer as ArrayBuffer]);
+  },
+  /** Forget a mesh (history entry dropped). */
+  release(meshId: string) { store.delete(meshId); },
   meshCount: () => store.size,
 };
 
