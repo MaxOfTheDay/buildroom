@@ -71,3 +71,27 @@
 [data-radix-popper-content-wrapper]:has(> [data-slot="tooltip-content"].pointer-events-none) {
   pointer-events: none;
 }
+
+/*
+ * View cube (view-cube.tsx). The body's frame is the scene's with y mirrored for CSS (x right, y toward the
+ * front, z up); --view-cube-rotation turns it to the camera. Each face is turned into place, text upright from
+ * its own view.
+ */
+.view-cube { --cube: 56px; margin: 0; padding: 0; border: 0; min-width: 0; width: var(--cube); height: var(--cube); perspective: none; cursor: grab; touch-action: none; }
+.view-cube:active { cursor: grabbing; }
+.view-cube-body { position: relative; pointer-events: none; width: 100%; height: 100%; transform-style: preserve-3d; transform: var(--view-cube-rotation); }
+.view-cube-face {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  backface-visibility: hidden; border: 1px solid var(--vp-line); border-radius: var(--corner-sm);
+  background: color-mix(in srgb, var(--vp-panel) 92%, transparent); color: var(--vp-muted);
+  font-size: var(--type-xs); font-weight: 600; letter-spacing: 0.02em; cursor: pointer; outline: none; pointer-events: auto;
+  transition: background-color var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
+}
+.view-cube-face:hover, .view-cube-face:focus-visible { background: color-mix(in srgb, var(--vp-selected) 35%, var(--vp-panel)); color: var(--vp-strong); }
+.view-cube-face:focus-visible { border-color: var(--vp-selected); }
+.view-cube-face[data-face="top"] { transform: translateZ(calc(var(--cube) / 2)); }
+.view-cube-face[data-face="bottom"] { transform: rotateX(180deg) translateZ(calc(var(--cube) / 2)); }
+.view-cube-face[data-face="front"] { transform: rotateX(-90deg) translateZ(calc(var(--cube) / 2)); }
+.view-cube-face[data-face="back"] { transform: rotateZ(180deg) rotateX(-90deg) translateZ(calc(var(--cube) / 2)); }
+.view-cube-face[data-face="right"] { transform: rotateZ(-90deg) rotateX(-90deg) translateZ(calc(var(--cube) / 2)); }
+.view-cube-face[data-face="left"] { transform: rotateZ(90deg) rotateX(-90deg) translateZ(calc(var(--cube) / 2)); }
