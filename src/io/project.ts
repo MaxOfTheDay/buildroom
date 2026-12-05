@@ -24,6 +24,7 @@ export const PROJECT_VERSION = 1;
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="json" ContentType="application/json"/><Default Extension="bin" ContentType="application/octet-stream"/></Types>\n`;
 
+export interface BuildSettings { minWall?: number; spacing?: number; rotations?: 'all' | 'z-only' | 'none'; voxel?: number }
 export interface ProjectPart extends Omit<Part, 'meshId'> { mesh: number }
 export interface ProjectInstance extends Omit<Instance, 'transform'> { transform: number[] }
 export interface ProjectManifest {
@@ -31,6 +32,8 @@ export interface ProjectManifest {
   version: number;
   savedAt: string;
   build: Omit<Build, 'parts' | 'instances'> & { parts: ProjectPart[]; instances: ProjectInstance[] };
+  /** Check settings kept with the build (minimum wall, spacing, auto-nest options); missing = keep the current ones. */
+  settings?: BuildSettings;
   /** One entry per mesh file, in order: `mesh` in a part is an index into this list. */
   meshes: { file: string; vertices: number; triangles: number }[];
 }

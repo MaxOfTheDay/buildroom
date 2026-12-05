@@ -3,11 +3,13 @@ import { edit } from '../../model/build';
 import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
 import { openProjectFile } from '../../../geometry/client';
-import { fromManifest } from '../../../io/project';
+import { fromManifest, type BuildSettings } from '../../../io/project';
 import { MACHINES } from '../../../machines';
 import { count } from '../../model/diff';
 
 export interface OpenParams { file: File }
+/** Settings saved with the last opened build, for the app to apply (they live outside the build). */
+export let lastOpenedSettings: BuildSettings | undefined;
 type Reader = typeof openProjectFile;
 let reader: Reader = openProjectFile;
 /** Tests: read without a worker. */
@@ -33,6 +35,7 @@ export const openBuild: Command<OpenParams> = registerCommand({
       throw new Error(`${file.name} is not a saved Buildroom build`);
     }
     const next: Build = fromManifest(r.manifest, r.meshIds);
+    lastOpenedSettings = r.manifest.settings;
     for (const p of Object.values(next.parts)) {
       const k = r.manifest.build.parts.find((x) => x.id === p.id)!.mesh;
       p.analysis ??= r.analyses[k];
