@@ -272,7 +272,7 @@ interface OutputAdapter {
 4. New viewport overlay = ViewportOverlay with a zone; never absolute pixel offsets.
 5. One primary button in view. Selected = soft accent; filled accent only for primary and the pressed tool on the viewport.
 6. Words come from docs/glossary.md. Labels, numbers and verbs; explanations go in Hint.
-7. Status colour = status only: error red, warning yellow, info blue, success green.
+7. Colour budget: at rest a view shows one primary fill, the selection, and status colour only on status icons and problem geometry (affected triangles, out-of-volume hatch; whole copies get the muted `VP.*Tint`). Labels, badges, notes, links and counts stay neutral; success colour only in transient results. Show a fact once, where it is acted on (issue counts: rail badge + Issues tray; legends list only colours on screen). Error red, warning yellow, info blue, success green.
 8. New component or state = a gallery case in both themes; run `npm run test:visual` and include before/after screenshots in the PR.
 9. If a rule blocks you, change the system (token, component, registry) in its own commit and say so in the PR; never work around it locally.
 
