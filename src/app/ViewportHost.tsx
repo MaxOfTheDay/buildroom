@@ -5,6 +5,7 @@ import { Interaction, type GizmoMode } from '../viewport/interaction';
 import { installViewportShortcuts } from './shortcuts';
 import { useScene, run } from '../core/model/store';
 import { useVolume } from './MachinePicker';
+import { useIssues, setViewMode } from '../core/issues/store';
 
 export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
@@ -20,6 +21,7 @@ export function ViewportHost() {
   const [dragging, setDragging] = useState(false);
   const [mode, setMode] = useState<GizmoMode>('translate');
   const hasSelection = useScene((s) => s.selection.length > 0);
+  const viewMode = useIssues((s) => s.viewMode);
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
@@ -53,7 +55,15 @@ export function ViewportHost() {
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
       {dragging && <div className="vp-drop">Drop to import</div>}
       {!empty && (
-        <div className="vp-toolbar" role="group" aria-label="Transform tool">
+        <div className="vp-toolbar" role="group" aria-label="View mode">
+          {([['shaded', 'Shaded'], ['issues', 'Issues'], ['thickness', 'Wall thickness']] as const).map(([m, label]) => (
+            <button key={m} aria-pressed={viewMode === m} onClick={() => setViewMode(m)}>{label}</button>
+          ))}
+        </div>
+      )}
+      {viewMode === 'issues' && <div className="vp-legend"><span><i style={{ background: '#f08a5d' }} />Error</span><span><i style={{ background: '#e0b65a' }} />Warning</span><span><i style={{ background: '#ff2d55' }} />Problem area</span><span><i style={{ background: '#7fa0ff' }} />Selected</span></div>}
+      {!empty && (
+        <div className="vp-toolbar tools" role="group" aria-label="Transform tool">
           {(['translate', 'rotate', 'scale'] as const).map((m, i) => (
             <button key={m} aria-pressed={mode === m} disabled={!hasSelection} title={`${['W', 'E', 'R'][i]}`} onClick={() => activeInteraction?.setMode(m)}>{['Move', 'Rotate', 'Scale'][i]}</button>
           ))}

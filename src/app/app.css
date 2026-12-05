@@ -40,7 +40,7 @@
 .vp-toolbar button[aria-pressed='true'] { background: var(--accent); color: #fff; font-weight: 600; }
 .vp-stats { pointer-events: auto; position: absolute; top: 16px; right: 16px; padding: 8px 12px; border-radius: var(--radius); background: rgba(31, 36, 44, 0.9); color: var(--vp-ink); font-size: 12px; display: grid; grid-template-columns: auto auto; gap: 2px 12px; }
 .vp-stats b { color: #fff; text-align: right; }
-.vp-warning { position: absolute; top: 64px; left: 16px; max-width: 420px; padding: 8px 12px; border-radius: var(--radius); background: rgba(224, 182, 90, 0.15); border: 1px solid var(--warn-soft); color: #f2d999; font-size: 12px; }
+.vp-warning { position: absolute; top: 108px; left: 16px; max-width: 420px; padding: 8px 12px; border-radius: var(--radius); background: rgba(224, 182, 90, 0.15); border: 1px solid var(--warn-soft); color: #f2d999; font-size: 12px; }
 
 .tray { background: var(--panel); border-top: 1px solid var(--line); padding: 10px 20px 12px; }
 .tray-head { display: flex; align-items: center; gap: 8px; }
@@ -89,3 +89,7 @@
 .tray-list .q { color: var(--muted); font-weight: 400; }
 .tray-list .act { text-align: right; width: 1%; white-space: nowrap; }
 button.link { border: 0; background: none; padding: 0; color: var(--accent); }
+.vp-toolbar.tools { top: 60px; }
+.vp-legend { position: absolute; bottom: 40px; left: 16px; display: flex; gap: 16px; font-size: 12px; color: var(--vp-ink); pointer-events: none; }
+.vp-legend span { display: flex; align-items: center; gap: 6px; }
+.vp-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }

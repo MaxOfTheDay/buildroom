@@ -16,7 +16,8 @@ const REST_PX = [90, 25];
 const MOVE_PX = [600, 140];
 
 export interface PartGpu { positions: Float32Array; lods: Uint32Array[]; center: THREE.Vector3; radius: number }
-export interface InstanceDraw { id: Id; matrix: THREE.Matrix4; selected: boolean; outside: boolean; hidden?: boolean }
+export interface InstanceDraw { id: Id; matrix: THREE.Matrix4; selected: boolean; outside: boolean; hidden?: boolean; tint?: string }
+const HIGHLIGHT = '#ff2d55';
 
 class PartDraw {
   readonly levels: THREE.InstancedMesh[] = [];
@@ -27,6 +28,8 @@ class PartDraw {
   private geoms: THREE.BufferGeometry[] = [];
   private material: THREE.MeshStandardMaterial;
   private scales: number[] = [];
+  private highlight?: THREE.InstancedMesh;
+  private tints: (THREE.Color | undefined)[] = [];
 
   constructor(readonly root: THREE.Group, readonly gpu: PartGpu, colorIndex: number) {
     this.color = new THREE.Color(PALETTE[colorIndex % PALETTE.length]);
@@ -44,6 +47,7 @@ class PartDraw {
   setInstances(list: InstanceDraw[]) {
     this.instances = list;
     this.scales = list.map((i) => i.matrix.getMaxScaleOnAxis());
+    this.tints = list.map((i) => (i.tint ? new THREE.Color(i.tint) : undefined));
     if (list.length > this.capacity) this.grow(Math.max(list.length, this.capacity * 2, 4));
   }
 
@@ -85,10 +89,17 @@ class PartDraw {
       const m = this.levels[level];
       const i = counts[level]++;
       m.setMatrixAt(i, inst.matrix);
-      tmp.copy(inst.outside ? OUTSIDE : inst.selected ? SELECTED : this.color);
+      tmp.copy(inst.outside ? OUTSIDE : inst.selected ? SELECTED : this.tints[k] ?? this.color);
       m.setColorAt(i, tmp);
       this.ids[level].push(inst.id);
     });
+    if (this.highlight) {
+      const h = this.highlight;
+      let n = 0;
+      for (const inst of this.instances) if (!inst.hidden && n < h.instanceMatrix.count) h.setMatrixAt(n++, inst.matrix);
+      h.count = n;
+      h.instanceMatrix.needsUpdate = true;
+    }
     let tris = 0;
     this.levels.forEach((m, l) => {
       m.count = counts[l];
@@ -101,7 +112,31 @@ class PartDraw {
     return tris;
   }
 
+  /** Overlay triangles (issue locations) on every instance of this part, drawn on top. */
+  private highlightSrc?: Uint32Array;
+  setHighlight(triangles: Uint32Array | undefined) {
+    if (triangles === this.highlightSrc && (!this.highlight || this.highlight.instanceMatrix.count >= this.instances.length)) return;
+    this.highlightSrc = triangles;
+    if (this.highlight) { this.root.remove(this.highlight); this.highlight.geometry.dispose(); (this.highlight.material as THREE.Material).dispose(); this.highlight.dispose(); this.highlight = undefined; }
+    if (!triangles || !triangles.length) return;
+    const src = this.gpu.lods[0];
+    const idx = new Uint32Array(triangles.length * 3);
+    for (let k = 0; k < triangles.length; k++) { const t = triangles[k] * 3; idx[k * 3] = src[t]; idx[k * 3 + 1] = src[t + 1]; idx[k * 3 + 2] = src[t + 2]; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', this.geoms[0].getAttribute('position'));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.boundingSphere = new THREE.Sphere(this.gpu.center.clone(), this.gpu.radius);
+    const mat = new THREE.MeshBasicMaterial({ color: HIGHLIGHT, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.9 });
+    const h = new THREE.InstancedMesh(g, mat, Math.max(1, this.instances.length));
+    h.frustumCulled = false;
+    h.renderOrder = 10;
+    h.raycast = () => {}; // overlays are not pickable
+    this.root.add(h);
+    this.highlight = h;
+  }
+
   dispose() {
+    this.setHighlight(undefined);
     for (const m of this.levels) { this.root.remove(m); m.dispose(); }
     for (const g of this.geoms) g.dispose();
     this.material.dispose();
@@ -138,6 +173,12 @@ export class PartLayer {
     }
     for (const [k, d] of this.draws) if (!seen.has(k)) { d.dispose(); this.draws.delete(k); }
     this.instanceCount = n;
+    this.invalidate();
+  }
+
+  /** Per part key: triangles to highlight (undefined clears). */
+  setHighlights(byKey: Map<Id, Uint32Array | undefined>) {
+    for (const [k, d] of this.draws) d.setHighlight(byKey.get(k.slice(0, k.indexOf(':'))));
     this.invalidate();
   }
 
