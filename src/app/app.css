@@ -234,7 +234,8 @@
 .part-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .part-card-head h2 { margin: 0; }
 .part-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
-.part-card-meta p { margin: 0; }
+.part-card-meta { flex-wrap: wrap; row-gap: 4px; }
+.part-card-meta p { margin: 0; white-space: nowrap; }
 .part-copies { display: flex; align-items: center; gap: 6px; }
 .part-card-units { justify-self: start; margin-top: 4px; color: var(--warn); border-color: var(--warn-border); }
 .part-actions { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
