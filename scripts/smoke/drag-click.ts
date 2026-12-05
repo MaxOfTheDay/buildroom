@@ -93,10 +93,10 @@ export default async function (page: Page) {
   }
 
   // 7. pane edge: drag, Esc puts the width back; drag and release keeps it; no text selected on the way
-  const handle = page.locator('.panel-handle');
+  const handle = page.locator('.pane-handle[data-edge=left]');
   const hb = await handle.boundingBox();
   if (hb) {
-    const w0 = await q<number>(`document.querySelector('.panel-handle').getAttribute('aria-valuenow') * 1`);
+    const w0 = await q<number>(`document.querySelector('.pane-handle[data-edge=left]').getAttribute('aria-valuenow') * 1`);
     const hx = hb.x + hb.width / 2, hy = hb.y + 200;
     await page.mouse.move(hx, hy);
     await page.mouse.down();
@@ -104,12 +104,12 @@ export default async function (page: Page) {
     out.cursorWhileDragging = await q(`getComputedStyle(document.querySelector('.topbar')).cursor`);
     await page.keyboard.press('Escape');
     await page.mouse.up();
-    out.paneEscPutBack = await q<number>(`document.querySelector('.panel-handle').getAttribute('aria-valuenow') * 1`) === w0;
+    out.paneEscPutBack = await q<number>(`document.querySelector('.pane-handle[data-edge=left]').getAttribute('aria-valuenow') * 1`) === w0;
     await page.mouse.move(hx, hy);
     await page.mouse.down();
     await page.mouse.move(hx - 400, hy + 100, { steps: 8 }); // across the viewport and the parts list
     await page.mouse.up();
-    out.paneResized = await q<number>(`document.querySelector('.panel-handle').getAttribute('aria-valuenow') * 1`) !== w0;
+    out.paneResized = await q<number>(`document.querySelector('.pane-handle[data-edge=left]').getAttribute('aria-valuenow') * 1`) !== w0;
     out.noTextSelected = await q(`window.getSelection().toString() === ''`);
     out.notStuckAfterPane = !(await stuck());
   }
