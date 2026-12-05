@@ -10,6 +10,8 @@ import { meshes } from '../geometry/client';
 import { instanceBounds, unionBox } from '../core/model/bounds';
 import type { Viewport } from './viewport';
 import type { bindViewport } from './bind';
+import { VP } from './colors';
+import { isEditStage } from '../core/stages/stages';
 
 export type GizmoMode = 'translate' | 'rotate' | 'scale';
 const COMMAND: Record<GizmoMode, string> = { translate: 'instances.move', rotate: 'instances.rotate', scale: 'instances.scale' };
@@ -39,16 +41,16 @@ export class Interaction {
     this.gizmo.addEventListener('mouseUp', () => void this.commit());
 
     this.boxEl = document.createElement('div');
-    Object.assign(this.boxEl.style, { position: 'absolute', border: '1px solid #7fa0ff', background: 'rgba(127,160,255,0.12)', pointerEvents: 'none', display: 'none' });
+    Object.assign(this.boxEl.style, { position: 'absolute', border: `1px solid ${VP.selected}`, background: `${VP.selected}1f`, pointerEvents: 'none', display: 'none' });
     vp.container.append(this.boxEl);
     dom.addEventListener('pointerdown', this.onDown);
     dom.addEventListener('pointermove', this.onMove);
     dom.addEventListener('pointerup', this.onUp);
 
-    let prevSel: Id[] | undefined, prevBuild: unknown;
+    let prevSel: Id[] | undefined, prevBuild: unknown, prevStage: unknown;
     this.unsub = scene.subscribe((s) => {
-      if (s.selection === prevSel && s.build === prevBuild) return;
-      prevSel = s.selection; prevBuild = s.build;
+      if (s.selection === prevSel && s.build === prevBuild && s.stage === prevStage) return;
+      prevSel = s.selection; prevBuild = s.build; prevStage = s.stage;
       if (!this.start) this.placePivot();
     });
     this.placePivot();
@@ -86,7 +88,8 @@ export class Interaction {
   /** Pivot: the single instance's own origin (part bottom-centre), else the selection box's bottom-centre. */
   private placePivot() {
     const s = scene.getState();
-    const ids = s.selection.filter((id) => s.build.instances[id] && !s.build.instances[id].locked);
+    // review stages show the selection but offer no gizmo
+    const ids = isEditStage(s.stage) ? s.selection.filter((id) => s.build.instances[id] && !s.build.instances[id].locked) : [];
     if (!ids.length) { this.gizmo.detach(); this.vp.invalidate(); return; }
     if (ids.length === 1) {
       new THREE.Matrix4().fromArray(Array.from(s.build.instances[ids[0]].transform)).decompose(this.pivot.position, this.pivot.quaternion, this.pivot.scale);

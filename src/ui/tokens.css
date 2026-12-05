@@ -15,6 +15,12 @@
   --vp-line: #2e3440;
   --vp-ink: #c9cfd8;
   --vp-muted: #9aa3b2;
+  /* Viewport state colours: the same values as src/viewport/colors.ts (test/ui/vp-colors.test.ts). */
+  --vp-selected: #7fa0ff;
+  --vp-error: #f08a5d;
+  --vp-warning: #e0b65a;
+  --vp-problem: #ff2d55;
+  --vp-added: #34d399;
 }
 
 :root, [data-theme='dark'] {

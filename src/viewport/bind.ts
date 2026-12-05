@@ -10,10 +10,11 @@ import { issuesStore, type IssuesState } from '../core/issues/store';
 import { setPreviewHost, type MeshSwap } from '../core/commands/preview';
 import { initHeatmaps } from './heatmap';
 import { LabelLayer } from './labels';
+import { VP } from './colors';
 import { geometryWorker } from '../geometry/client';
 import type { LabelPlacement } from '../core/model/types';
 
-const STATUS = { ok: '#9aa3b2', warning: '#e0b65a', error: '#f08a5d' };
+const STATUS = { ok: VP.ok, warning: VP.warning, error: VP.error };
 
 const gpuCache = new Map<Id, PartGpu>();
 meshes.onRelease((id) => gpuCache.delete(id));
@@ -42,7 +43,7 @@ export function bindViewport(vp: Viewport) {
   let previewLabels: Map<Id, { text: string; placement: LabelPlacement } | undefined> | undefined;
   const labels = new LabelLayer((spec) => geometryWorker().labelMesh(spec), () => vp.invalidate());
   vp.scene.add(labels.root);
-  const ADDED = '#34d399';
+  const ADDED = VP.added;
 
   const sync = (s: SceneState) => {
     const is = issuesStore.getState();

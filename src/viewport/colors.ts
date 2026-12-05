@@ -1,0 +1,19 @@
+/**
+ * Viewport colours. Colour in the viewport carries meaning only (state), parts are neutral greys that differ
+ * slightly in lightness so neighbouring parts stay apart. The same values are the --vp-* tokens in
+ * src/ui/tokens.css (legends read those); test/ui/vp-colors.test.ts keeps the two in step.
+ */
+export const VP = {
+  bg: '#14171c',
+  /** Neutral part shades, by part order. No hue: hue is for state. */
+  parts: ['#a9b0bc', '#bec4cd', '#959dab', '#cdd1d8', '#8b93a0'],
+  selected: '#7fa0ff',
+  error: '#f08a5d',
+  warning: '#e0b65a',
+  ok: '#9aa3b2',
+  /** Triangles of the focused issue. */
+  problem: '#ff2d55',
+  /** Geometry a preview adds or changes (repair). */
+  added: '#34d399',
+  label: '#ffd166',
+} as const;

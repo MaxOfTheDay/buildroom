@@ -4,12 +4,13 @@
  */
 import * as THREE from 'three/webgpu';
 import type { Id, LabelPlacement } from '../core/model/types';
+import { VP } from './colors';
 
 export type LabelFetcher = (spec: { text: string } & LabelPlacement) => Promise<{ positions: Float32Array; indices: Uint32Array } | undefined>;
 
 export class LabelLayer {
   readonly root = new THREE.Group();
-  private material = new THREE.MeshStandardMaterial({ color: '#ffd166', roughness: 0.6, metalness: 0, flatShading: true });
+  private material = new THREE.MeshStandardMaterial({ color: VP.label, roughness: 0.6, metalness: 0, flatShading: true });
   private geoms = new Map<string, Promise<THREE.BufferGeometry | undefined>>();
   private drawn = new Map<Id, { key: string; mesh?: THREE.Mesh; pending?: THREE.Matrix4 }>();
 

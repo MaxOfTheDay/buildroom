@@ -18,7 +18,7 @@ import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { startPreview } from '../core/commands/preview';
 import { getCommand } from '../core/commands/registry';
 import { useIssues } from '../core/issues/store';
-import { STAGES } from '../core/stages/stages';
+import { STAGES, EDIT_STAGES } from '../core/stages/stages';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
 import { ValidateSection, useRelease } from './ValidateSection';
@@ -45,7 +45,6 @@ const SELECT_HINT: Partial<Record<StageId, string>> = {
 };
 
 /** Stages where the selection can be edited; Validate and Export review the build. */
-const EDIT_STAGES: StageId[] = ['import', 'inspect', 'place'];
 
 /** Tools offered for a selection, per stage; the first one opens. */
 type Tool = 'repair' | 'move' | 'scale' | 'cut' | 'label';

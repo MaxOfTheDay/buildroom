@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronDown, Redo2, Settings, Undo2 } from 'lucide-react';
+import { Check, ChevronDown, Redo2, Search, Settings, Undo2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Icon } from '../ui/icons';
 import { useScene, undo, redo, setStage, goToHistory, run } from '../core/model/store';
@@ -46,7 +46,7 @@ export function TopBar() {
       <MachineButton />
       <BuildMetrics />
       <div className="spacer" />
-      <Button variant="secondary" className="min-w-[200px] justify-between text-muted-foreground" onClick={openPalette} aria-keyshortcuts="Control+K Meta+K">Search commands<Kbd>{MOD}K</Kbd></Button>
+      <Button variant="secondary" className="min-w-[150px] justify-between text-muted-foreground" onClick={openPalette} aria-label="Search commands" aria-keyshortcuts="Control+K Meta+K"><span className="inline-flex items-center gap-2"><Search />Search</span><Kbd>{MOD}K</Kbd></Button>
       <IconAction label="Undo" tip={lastDone ? `Undo ${lastDone}` : 'Nothing to undo'} keys={canUndo ? `${MOD}Z` : undefined} disabled={!canUndo} onClick={undo}><Undo2 /></IconAction>
       <IconAction label="Redo" tip={nextRedo ? `Redo ${nextRedo}` : 'Nothing to redo'} keys={canRedo ? `${MOD}Shift+Z` : undefined} disabled={!canRedo} onClick={redo}><Redo2 /></IconAction>
       <HistoryMenu />

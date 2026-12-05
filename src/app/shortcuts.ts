@@ -2,6 +2,7 @@ import { redo, undo, run, select, scene } from '../core/model/store';
 import type { Viewport } from '../viewport/viewport';
 import { cancelPreview } from '../core/commands/preview';
 import type { Interaction } from '../viewport/interaction';
+import { isEditStage } from '../core/stages/stages';
 
 export type ShortcutHandler = (e: KeyboardEvent) => boolean;
 const handlers: ShortcutHandler[] = [];
@@ -28,15 +29,16 @@ export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
   return addShortcut((e) => {
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
-    if (mod && k === 'd') { void run('instances.duplicate'); return true; }
+    const editing = isEditStage(scene.getState().stage);
+    if (mod && k === 'd') { if (editing) void run('instances.duplicate'); return true; }
     if (mod && k === 'a') { select(Object.keys(scene.getState().build.instances)); return true; }
     if (mod || e.altKey) return false;
     if (k === 'w') { inter.setMode('translate'); return true; }
     if (k === 'e') { inter.setMode('rotate'); return true; }
     if (k === 'r') { inter.setMode('scale'); return true; }
-    if (k === 'l' && scene.getState().selection.length) { void run('instances.setLocked'); return true; }
+    if (k === 'l' && editing && scene.getState().selection.length) { void run('instances.setLocked'); return true; }
     if (k === 'f') { vp.frameBox(inter.selectionBox()); return true; }
-    if (e.key === 'Delete' || e.key === 'Backspace') { void run('instances.delete'); return true; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { if (editing) void run('instances.delete'); return true; }
     if (e.key === 'Escape') { if (scene.getState().preview) cancelPreview(); else select([]); return true; }
     return false;
   });

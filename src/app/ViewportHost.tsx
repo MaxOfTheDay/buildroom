@@ -12,10 +12,17 @@ import { useIssues, setViewMode } from '../core/issues/store';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { Kbd } from '../ui/components/kbd';
 import { Button } from '../ui/components/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
+import { Move, Rotate3d, Scale3d, Scan, type LucideIcon } from 'lucide-react';
+import { isEditStage } from '../core/stages/stages';
 import { loadSamples } from './samples';
 
 export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
+
+/** Toolbar button look on the dark viewport. */
+const TB = 'rounded-md text-vp-ink hover:bg-vp-line hover:text-white data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[spacing=0]:rounded-md';
+const TOOLS: [GizmoMode, string, string, LucideIcon][] = [['translate', 'Move', 'W', Move], ['rotate', 'Rotate', 'E', Rotate3d], ['scale', 'Scale', 'R', Scale3d]];
 
 const showStats = () => /[?&]stats\b/.test(location.search) || import.meta.env.DEV;
 
@@ -29,6 +36,7 @@ export function ViewportHost() {
   const [mode, setMode] = useState<GizmoMode>('translate');
   const hasSelection = useScene((s) => s.selection.length > 0);
   const viewMode = useIssues((s) => s.viewMode);
+  const editing = useScene((s) => isEditStage(s.stage));
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
@@ -62,29 +70,38 @@ export function ViewportHost() {
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
       {dragging && <div className="vp-drop">Drop to import</div>}
       {!empty && (
-        <ToggleGroup type="single" size="sm" aria-label="View mode" className="vp-toolbar" value={viewMode}
-          onValueChange={(m) => { if (m) setViewMode(m as typeof viewMode); }}>
-          {([['shaded', 'Shaded'], ['issues', 'Issues'], ['thickness', 'Wall thickness']] as const).map(([m, label]) => (
-            <ToggleGroupItem key={m} value={m}
-              className="rounded-md text-vp-ink hover:bg-vp-line hover:text-white data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[spacing=0]:rounded-md">
-              {label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <div className="vp-toolbar" role="toolbar" aria-label="Viewport">
+          <ToggleGroup type="single" size="sm" aria-label="View mode" value={viewMode} onValueChange={(m) => { if (m) setViewMode(m as typeof viewMode); }}>
+            {([['shaded', 'Shaded'], ['issues', 'Issues'], ['thickness', 'Wall thickness']] as const).map(([m, label]) => (
+              <ToggleGroupItem key={m} value={m} className={TB}>{label}</ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          {editing && <>
+            <span className="vp-sep" aria-hidden="true" />
+            <ToggleGroup type="single" size="sm" aria-label="Transform tool" value={mode} disabled={!hasSelection}
+              onValueChange={(m) => { if (m) activeInteraction?.setMode(m as GizmoMode); }}>
+              {TOOLS.map(([m, label, key, Icon]) => (
+                <Tooltip key={m}>
+                  <TooltipTrigger asChild>
+                    <ToggleGroupItem value={m} aria-label={label} aria-keyshortcuts={key} className={TB}><Icon /><span className="vp-tool-label">{label}</span></ToggleGroupItem>
+                  </TooltipTrigger>
+                  <TooltipContent>{hasSelection ? label : `${label}: select a part first`}<Kbd>{key}</Kbd></TooltipContent>
+                </Tooltip>
+              ))}
+            </ToggleGroup>
+          </>}
+          <span className="vp-sep" aria-hidden="true" />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button size="sm" variant="ghost" aria-label={hasSelection ? 'Frame selection' : 'Frame all'} aria-keyshortcuts="F" className={TB}
+                onClick={() => activeInteraction && activeViewport?.frameBox(activeInteraction.selectionBox())}><Scan /></Button>
+            </TooltipTrigger>
+            <TooltipContent>{hasSelection ? 'Frame selection' : 'Frame all'}<Kbd>F</Kbd></TooltipContent>
+          </Tooltip>
+        </div>
       )}
-      {viewMode === 'issues' && <div className="vp-legend"><span><i style={{ background: '#f08a5d' }} />Error</span><span><i style={{ background: '#e0b65a' }} />Warning</span><span><i style={{ background: '#ff2d55' }} />Problem area</span><span><i style={{ background: '#7fa0ff' }} />Selected</span></div>}
+      {viewMode === 'issues' && <div className="vp-legend"><span><i style={{ background: 'var(--vp-error)' }} />Error</span><span><i style={{ background: 'var(--vp-warning)' }} />Warning</span><span><i style={{ background: 'var(--vp-problem)' }} />Problem area</span><span><i style={{ background: 'var(--vp-selected)' }} />Selected</span></div>}
       {viewMode === 'thickness' && <ThicknessLegend />}
-      {!empty && (
-        <ToggleGroup type="single" size="sm" aria-label="Transform tool" className="vp-toolbar tools" value={mode} disabled={!hasSelection}
-          onValueChange={(m) => { if (m) activeInteraction?.setMode(m as GizmoMode); }}>
-          {(['translate', 'rotate', 'scale'] as const).map((m, i) => (
-            <ToggleGroupItem key={m} value={m} title={['W', 'E', 'R'][i]}
-              className="rounded-md text-vp-ink hover:bg-vp-line hover:text-white data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[spacing=0]:rounded-md">
-              {['Move', 'Rotate', 'Scale'][i]}<Kbd className="bg-transparent text-current opacity-60">{['W', 'E', 'R'][i]}</Kbd>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      )}
       {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
       {!error && empty && (
         <div className="vp-empty">
