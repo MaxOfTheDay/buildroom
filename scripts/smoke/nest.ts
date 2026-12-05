@@ -26,7 +26,7 @@ export default async function (page: Page) {
   await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.6);
   await page.waitForTimeout(300);
   await page.screenshot({ path: '/tmp/m3-nest-applied.png' });
-  const metrics = await page.locator('.metric-list').textContent();
+  const metrics = await page.locator('#build-section').textContent();
   const caption = await page.locator('.xsection figcaption').textContent();
   return { metrics, caption, beforeIssues, total, firstMs, first, later, placementIssues: issues, history: await br(`window.__buildroom.scene.getState().historyLabels.map((h) => h.label).slice(-2)`) };
 }

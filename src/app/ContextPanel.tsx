@@ -25,7 +25,7 @@ import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
 import { ValidateSection, useRelease } from './ValidateSection';
 import { ExportSection } from './ExportSection';
-import { Hint } from '../ui/components/hint';
+import { Actions, Field, Note, Section } from '../ui/components/panel';
 import { NextStepButton } from './NextStepButton';
 
 /**
@@ -134,43 +134,38 @@ function ArrangeSection() {
   const machine = useScene((s) => s.machine);
   const settings = usePlaceSettings((s) => s);
   const spacing = effectiveSpacing(machine, settings);
-  const checking = useIssues((s) => s.checkingPlacement);
   const rotations = usePlaceSettings((s) => s.rotations);
   const blocker = useScene(() => autoNestBlocker(context()));
   const canNest = blocker === null;
   const busy = useScene((s) => !!s.preview);
-  const found = useIssues((s) => s.issues.filter((i) => i.kind === 'collision' || i.kind === 'spacing').length);
   if (!any) return null;
   const why = blocker ? NEST_BLOCKED[blocker] : '';
   return (
-    <section aria-label="Placement">
-      <h2>Placement</h2>
-      {/* The stage header holds the one primary (the build's next step); a selection only adds a narrower option. */}
-      <div className="toolrow">
+    <Section title="Placement">
+      {/* The stage header holds the one primary (the build's next step) and the overlap status; a selection only adds a narrower option. */}
+      <Actions>
         <Action variant="outline" size="sm" disabled={!canNest || busy} tip={`Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply.${why ? ` ${why}` : ''}`}
           onClick={() => void startPreview('build.autoNest', {})}><Boxes />Auto-nest build</Action>
         {n > 0 && <Action variant="outline" size="sm" disabled={!canNest || busy} tip="Pack only the selected copies around the rest"
           onClick={() => void startPreview('build.autoNest', { selectionOnly: true })}>Only {n} selected</Action>}
         <Action variant="outline" size="sm" tip={n ? 'Lay the selected copies out side by side on the plate, one layer' : 'Lay every unlocked copy out side by side on the plate, one layer'}
           onClick={() => void startPreview('instances.arrange', undefined)}><LayoutGrid />{n ? `Arrange ${n}` : 'Arrange on plate'}</Action>
-      </div>
-      {why && <p className="muted">{why}</p>}
-      <p className="muted" role="status">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'problem' : 'problems'}` : 'No overlaps, spacing kept.'}</p>
-      <div className="field-row">
-        <label htmlFor="min-spacing" className="inline-flex items-center gap-1">Minimum spacing{spacing.source === 'user' && <Hint>A starting point: the machine profile has no spacing yet ({fmtLength(DEFAULT_SPACING)} default). Use your material's guidance.</Hint>}</label>
+      </Actions>
+      {why && <Note>{why}</Note>}
+      <Field label="Minimum spacing" htmlFor={spacing.source === 'machine' ? undefined : 'min-spacing'} wide={spacing.source === 'machine'}
+        hint={spacing.source === 'user' ? `A starting point: the machine profile has no spacing yet (${fmtLength(DEFAULT_SPACING)} default). Use your material's guidance.` : undefined}>
         {spacing.source === 'machine'
-          ? <span>{fmtLength(spacing.value)} <span className="muted">(machine profile)</span></span>
+          ? <>{fmtLength(spacing.value)} <Note>machine profile</Note></>
           : <LengthField id="min-spacing" label="Minimum spacing" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => void setPlaceSettings({ spacing: v })} />}
-      </div>
-      <div className="field-row auto">
-        <span id="nest-turns" className="text-muted-foreground">Turn parts</span>
+      </Field>
+      <Field label="Turn parts" labelId="nest-turns" wide>
         <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="nest-turns" value={rotations}
           onValueChange={(v) => { if (v) void setPlaceSettings({ rotations: v as Rotations }); }}>
           <ToggleGroupItem value="all" title="Auto-nest may try all 12 axis-aligned orientations">Any</ToggleGroupItem>
           <ToggleGroupItem value="z-only" title="Turn around Z only (0° and 90°)">On Z</ToggleGroupItem>
           <ToggleGroupItem value="none" title="Keep each part as it is">Keep</ToggleGroupItem>
         </ToggleGroup>
-      </div>
-    </section>
+      </Field>
+    </Section>
   );
 }
