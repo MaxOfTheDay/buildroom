@@ -15,6 +15,7 @@ import { SeverityIcon } from '../ui/components/severity';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { formatShortcut } from './palette-format';
+import { ACCEPT } from '../io/formats';
 
 const KEY = 'buildroom.parts';
 const ICONS: Record<SampleIcon, LucideIcon> = { bauble: CircleDot, star: Star, tree: TreePine, snowflake: Snowflake, gingerbread: Cookie, bell: Bell, 'candy-cane': CandyCane, gift: Gift };
@@ -24,7 +25,7 @@ export function openFiles() {
   const input = document.createElement('input');
   input.type = 'file';
   input.multiple = true;
-  input.accept = '.stl,.3mf';
+  input.accept = ACCEPT;
   input.onchange = () => { const files = [...(input.files ?? [])]; if (files.length) void addFiles(files); };
   input.click();
 }

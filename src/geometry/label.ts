@@ -4,8 +4,8 @@
  *
  * Coordinates: the label frame has u along the text, v up the text, w out of the face.
  */
-import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three';
-import { MeshBVH } from 'three-mesh-bvh';
+import { Box3, DoubleSide, Ray, Vector3 } from 'three';
+import { bvhOf } from './bvh';
 import { manifold } from './cut';
 import type { Mesh } from './mesh';
 import type { Vec3 } from '../core/model/types';
@@ -65,12 +65,8 @@ function frame(n: Vec3): { u: Vec3; v: Vec3 } {
  * towards the face's centre, then nearby points if the centre is a hole. Undefined if nothing is hit.
  */
 export function findLabelPoint(mesh: Mesh, face: LabelFace): { point: Vec3; normal: Vec3 } | undefined {
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-  g.setIndex(new BufferAttribute(mesh.indices, 1));
-  const bvh = new MeshBVH(g, { indirect: true });
-  g.computeBoundingBox();
-  const bb = g.boundingBox!;
+  const bvh = bvhOf(mesh); // shared with wall thickness: not rebuilt per label
+  const bb = bvh.getBoundingBox(new Box3());
   const axis = { x: 0, y: 1, z: 2 }[face[1] as 'x' | 'y' | 'z'], sign = face[0] === '+' ? 1 : -1;
   const n: Vec3 = [0, 0, 0]; n[axis] = sign;
   const c = bb.getCenter(new Vector3()).toArray() as Vec3, size = bb.getSize(new Vector3()).toArray() as Vec3;
