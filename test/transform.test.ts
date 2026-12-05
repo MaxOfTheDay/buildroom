@@ -102,4 +102,22 @@ describe('transform commands', () => {
     expect(Array.from(st().build.instances[a].transform)).toEqual(Array.from(shown.get(a)!));
     setPreviewHost(undefined);
   });
+
+  it('ends an open preview when the build changes under it (review N2)', async () => {
+    await twoBoxes();
+    const [a, b] = ids();
+    await run('instances.move', { transforms: { [a]: Array.from(compose({ position: [400, 0, 0], rotationDeg: [0, 0, 0], scale: [1, 1, 1] })) } });
+    let cleared = false;
+    setPreviewHost({ swapMeshes: () => () => {}, showLabels: () => () => {}, moveInstances: () => () => { cleared = true; } });
+    await startPreview('instances.arrange', undefined);
+    expect(st().preview).toBeDefined();
+    select([b]);
+    expect(st().preview).toBeDefined(); // selecting is not an edit
+    await run('instances.delete');
+    expect(st().preview).toBeUndefined();
+    expect(cleared).toBe(true);
+    await applyPreview(); // nothing left to apply
+    expect(st().build.instances[a]).toBeDefined();
+    setPreviewHost(undefined);
+  });
 });
