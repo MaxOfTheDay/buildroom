@@ -215,6 +215,9 @@
 .part-card { display: grid; gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .part-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .part-card-head h2 { margin: 0; }
+.part-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.part-card-meta p { margin: 0; }
+.part-copies { display: flex; align-items: center; gap: 6px; }
 .part-card-units { justify-self: start; margin-top: 4px; color: var(--warn); border-color: var(--warn-border); }
 .part-actions { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
 .part-actions > :first-child:not([data-size]) { margin-right: auto; }

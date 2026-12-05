@@ -26,6 +26,7 @@ import { TOOL_INFO, PartActions } from './PartStrip';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
 import { ValidateSection, useRelease } from './ValidateSection';
+import { PartCopies } from './PartCopies';
 import { ExportSection } from './ExportSection';
 import { ScaleSection } from './ScaleSection';
 import { CutSection } from './CutSection';
@@ -168,7 +169,7 @@ function PartCard({ stage }: { stage: StageId }) {
         </>}
         {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
-      <p className="muted">{sum.size}</p>
+      <div className="part-card-meta"><p className="muted">{sum.size}</p><PartCopies stage={stage} /></div>
       {sum.units && <Badge variant="outline" className="part-card-units" title={sum.units.text}>{sum.units.chip}</Badge>}
       <PartActions stage={stage} />
     </section>
