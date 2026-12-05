@@ -1,0 +1,29 @@
+{
+  "id": "eos-m-290",
+  "vendor": "EOS",
+  "model": "M 290",
+  "technology": "metal-pbf",
+  "process": "LPBF (1 × 400 W fiber laser)",
+  "buildVolume": {
+    "x": 250,
+    "y": 250,
+    "z": 325
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.eos.info/metal-solutions/metal-printers/eos-m-290",
+  "sourceLabel": "eos.info product page",
+  "sourceStatus": "manufacturer",
+  "note": "Height includes build platform"
+}

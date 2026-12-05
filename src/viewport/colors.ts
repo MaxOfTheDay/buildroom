@@ -24,3 +24,16 @@ export const VP = {
   /** Faces cut open by the section view: pale sand, so a cut wall reads as solid material, not as a state. */
   cap: '#e6d3ad',
 } as const;
+
+/**
+ * Colours that depend on the viewport background (Settings: Match theme, Dark or Light). Part shades are a
+ * step darker on the light background so their outlines and shading keep contrast; selection is deeper.
+ * The CSS side is the --vp-* tokens per data-theme in src/ui/tokens.css.
+ */
+export type VpScheme = 'dark' | 'light';
+export interface SceneColors { bg: string; plate: string; gridMinor: string; gridMajor: string; edges: string; front: string; parts: readonly string[]; selected: string }
+export const VP_SCENE: Record<VpScheme, SceneColors> = {
+  dark: { bg: VP.bg, plate: '#1a1e25', gridMinor: '#242a33', gridMajor: '#2e3440', edges: '#5a6475', front: VP.front, parts: VP.parts, selected: VP.selected },
+  light: { bg: '#e3e6eb', plate: '#d7dbe1', gridMinor: '#c9ced6', gridMajor: '#b3bac5', edges: '#6d7787', front: '#4a5361',
+    parts: ['#959daa', '#a8afba', '#868e9c', '#b5bbc4', '#7c8492'], selected: '#3a66f0' },
+};

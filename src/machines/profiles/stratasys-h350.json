@@ -1,0 +1,28 @@
+{
+  "id": "stratasys-h350",
+  "vendor": "Stratasys",
+  "model": "H350",
+  "technology": "polymer-pbf",
+  "process": "SAF (Selective Absorption Fusion)",
+  "buildVolume": {
+    "x": 315,
+    "y": 208,
+    "z": 293
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.stratasys.com/en/3d-printers/printer-catalog/saf/h350/",
+  "sourceLabel": "stratasys.com product page",
+  "sourceStatus": "manufacturer"
+}

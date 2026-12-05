@@ -24,7 +24,7 @@ export class Interaction {
   readonly gizmo: TransformControls;
   private pivot = new THREE.Object3D();
   private start?: { pivot: THREE.Matrix4; inst: Map<Id, THREE.Matrix4> };
-  private down?: { x: number; y: number; shift: boolean };
+  private down?: { x: number; y: number; shift: boolean; box: boolean };
   private boxEl: HTMLDivElement;
   private raycaster = new THREE.Raycaster();
   private unsub: () => void;
@@ -151,12 +151,13 @@ export class Interaction {
   // ---------------------------------------------------------------- picking
   private onDown = (e: PointerEvent) => {
     if (e.button !== 0 || this.gizmo.dragging || (this.gizmo as unknown as { axis: string | null }).axis) return;
-    this.down = { x: e.clientX, y: e.clientY, shift: e.shiftKey };
-    if (e.shiftKey) this.vp.controls.enabled = false; // Shift+drag draws a selection box
+    // Shift+drag draws a selection box that adds; with a CAD mouse preset a plain left drag draws one too
+    this.down = { x: e.clientX, y: e.clientY, shift: e.shiftKey, box: e.shiftKey || !this.vp.leftOrbits };
+    if (this.down.box) this.vp.controls.enabled = false;
   };
 
   private onMove = (e: PointerEvent) => {
-    if (!this.down?.shift) return;
+    if (!this.down?.box) return;
     const r = this.vp.container.getBoundingClientRect();
     const x0 = Math.min(this.down.x, e.clientX) - r.left, y0 = Math.min(this.down.y, e.clientY) - r.top;
     Object.assign(this.boxEl.style, { display: 'block', left: `${x0}px`, top: `${y0}px`, width: `${Math.abs(e.clientX - this.down.x)}px`, height: `${Math.abs(e.clientY - this.down.y)}px` });
@@ -167,9 +168,9 @@ export class Interaction {
     this.down = undefined;
     this.boxEl.style.display = 'none';
     if (!d) return;
-    if (d.shift) this.vp.controls.enabled = true;
+    if (d.box) this.vp.controls.enabled = true;
     const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y);
-    if (d.shift && moved > 4) { this.boxSelect(d.x, d.y, e.clientX, e.clientY); return; }
+    if (d.box && moved > 4) { this.boxSelect(d.x, d.y, e.clientX, e.clientY, d.shift); return; }
     if (moved > 4) return; // that was an orbit
     const hit = this.pick(e.clientX, e.clientY);
     const sel = scene.getState().selection;
@@ -191,7 +192,7 @@ export class Interaction {
     return undefined;
   }
 
-  private boxSelect(x0: number, y0: number, x1: number, y1: number) {
+  private boxSelect(x0: number, y0: number, x1: number, y1: number, add: boolean) {
     const r = this.vp.renderer.domElement.getBoundingClientRect();
     const [ax, bx] = [Math.min(x0, x1) - r.left, Math.max(x0, x1) - r.left], [ay, by] = [Math.min(y0, y1) - r.top, Math.max(y0, y1) - r.top];
     const s = scene.getState();
@@ -203,6 +204,6 @@ export class Interaction {
       const sx = (v.x + 1) / 2 * r.width, sy = (1 - v.y) / 2 * r.height;
       return v.z < 1 && sx >= ax && sx <= bx && sy >= ay && sy <= by;
     }).map((i) => i.id);
-    select([...new Set([...s.selection, ...ids])]);
+    select(add ? [...new Set([...s.selection, ...ids])] : ids);
   }
 }

@@ -1,4 +1,5 @@
 import type { Build, Id, Issue, MeshInspection } from '../model/types';
+import { fmtLength } from '../units';
 import type { MeshInfo } from '../model/types';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -26,13 +27,13 @@ export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => 
       if (r.degenerateTriangles > 0) out.push({ ...base, id: `${part.id}:degenerate`, severity: 'warning', kind: 'degenerate', location: {},
         message: `${plural(r.degenerateTriangles, 'triangle')} with no area. Harmless for most slicers; repair removes them.`, fixCommandId: 'parts.repair' });
       if (r.thickness && r.thickness.thin.length > 0) out.push({ ...base, id: `${part.id}:thin`, severity: 'warning', kind: 'thin-wall', location: { triangles: r.thickness.thin },
-        message: `Walls down to ${minOf(r.thickness.perTriangle).toFixed(2)} mm, below the ${r.thickness.minWall} mm minimum${r.thickness.done < 1 ? ' (still measuring)' : ''}.` });
+        message: `Walls down to ${fmtLength(minOf(r.thickness.perTriangle), 2)}, below the ${fmtLength(r.thickness.minWall, 2)} minimum${r.thickness.done < 1 ? ' (still measuring)' : ''}.` });
     }
     const mi = info(part.meshId);
-    if (mi && part.unitsDetected === 'unknown') {
+    if (mi && part.unitsDetected === 'unknown' && part.unitsAssumed !== 'in') {
       const ext = Math.max(...mi.bounds.max.map((v, k) => v - mi.bounds.min[k]));
       if (ext < 3) out.push({ ...base, id: `${part.id}:units`, severity: 'warning', kind: 'units', location: {},
-        message: `Only ${ext.toFixed(2)} mm across. If the file was in inches or centimetres, scale it up.`, fixCommandId: 'parts.scale' });
+        message: `Only ${fmtLength(ext, 2)} across. If the file was in inches or centimetres, scale it up.`, fixCommandId: 'parts.scale' });
     }
   }
   return out;

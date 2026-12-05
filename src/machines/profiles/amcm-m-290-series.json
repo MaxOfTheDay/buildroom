@@ -1,0 +1,28 @@
+{
+  "id": "amcm-m-290-series",
+  "vendor": "AMCM",
+  "model": "M 290 series",
+  "technology": "metal-pbf",
+  "process": "LPBF (EOS M 290 platform)",
+  "buildVolume": {
+    "x": 250,
+    "y": 250,
+    "z": 300
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.eos.info/metal-solutions/metal-printers/amcm",
+  "sourceLabel": "eos.info AMCM page",
+  "sourceStatus": "manufacturer"
+}

@@ -1,0 +1,28 @@
+{
+  "id": "farsoon-fs812m-u",
+  "vendor": "Farsoon",
+  "model": "FS812M-U",
+  "technology": "metal-pbf",
+  "process": "LPBF (fiber lasers)",
+  "buildVolume": {
+    "x": 840,
+    "y": 840,
+    "z": 1700
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/products/fs812m/",
+  "sourceLabel": "farsoon-gl.com product page",
+  "sourceStatus": "manufacturer"
+}

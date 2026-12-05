@@ -3,6 +3,7 @@
  * new parts. Every copy of the part becomes one copy of each piece, in the same place. The
  * preview shows both pieces, the far side highlighted. Undo restores the original part.
  */
+import { fmtLength } from '../../units';
 import type { AnalysisSummary, Command, Id } from '../../model/types';
 import { edit, newId } from '../../model/build';
 import { abortable } from '../abortable';
@@ -48,7 +49,7 @@ export const cutPart: Command<CutParams> = registerCommand<CutParams>({
   palette: 'panel',
   label: 'Cut part',
   announce: true,
-  describe: ({ partId, axis, offset }, before) => `Cut ${whatParts(before, [partId])} at ${String(axis).toUpperCase()} ${+offset.toFixed(2)} mm`,
+  describe: ({ partId, axis, offset }, before) => `Cut ${whatParts(before, [partId])} at ${String(axis).toUpperCase()} ${fmtLength(offset, 2)}`,
   stages: ['inspect', 'place'],
   isAvailable: (ctx) => ctx.selection.some((i) => ctx.build.instances[i]),
   async preview(ctx, { partId, axis, offset }) {
@@ -56,7 +57,7 @@ export const cutPart: Command<CutParams> = registerCommand<CutParams>({
     if (!part) throw new Error('Select a part to cut');
     const r = await cutOf(part.meshId, axis, offset);
     if (!r?.preview || r.pieces.length < 2) throw new Error('The plane does not cross the part');
-    setPreviewMessage(`Cutting ${part.name} at ${axis.toUpperCase()} = ${+offset.toFixed(2)} mm into ${SIDE[axis].below} and ${SIDE[axis].above} (highlighted). Every copy is cut.`);
+    setPreviewMessage(`Cutting ${part.name} at ${axis.toUpperCase()} = ${fmtLength(offset, 2)} into ${SIDE[axis].below} and ${SIDE[axis].above} (highlighted). Every copy is cut.`);
     return { dispose: previewHost().swapMeshes(new Map([[partId, { meshId: r.preview.meshId, highlight: r.preview.highlight }]])) };
   },
   async apply(ctx, { partId, axis, offset }) {

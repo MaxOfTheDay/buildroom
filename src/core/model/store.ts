@@ -5,7 +5,8 @@ import { emptyBuild } from './build';
 import { History, applyWithInverse } from '../commands/history';
 import { getCommand } from '../commands/registry';
 import { diffBuilds } from './diff';
-import { DEFAULT_MACHINE_ID, getMachine } from '../../machines';
+import { getMachine, startMachineId } from '../../machines';
+import { settings } from '../settings';
 
 export interface Job { id: number; label: string; fraction: number; message?: string; abort: AbortController; started: number }
 
@@ -32,7 +33,7 @@ export const setGeometryClient = (g: GeometryClient) => { geometry = g; };
 export const getGeometryClient = () => geometry;
 
 const initial = (): SceneState => {
-  const machine = getMachine(DEFAULT_MACHINE_ID);
+  const machine = getMachine(startMachineId(settings.getState().defaultMachineId));
   return { build: emptyBuild(machine.id, machine.technology), machine, selection: [], stage: 'inspect', historyLabels: [], canUndo: false, canRedo: false, jobs: [] };
 };
 

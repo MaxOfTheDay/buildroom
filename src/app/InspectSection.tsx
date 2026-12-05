@@ -1,7 +1,7 @@
 import { Eye, Layers, Wrench } from 'lucide-react';
+import { LengthField } from './LengthField';
 import { useScene, run } from '../core/model/store';
 import { useIssues, focusIssue, setMinWall, setViewMode } from '../core/issues/store';
-import { NumberField } from '../ui/components/number-field';
 import { Button } from '../ui/components/button';
 import { IssueNote } from '../ui/components/severity';
 import { startPreview } from '../core/commands/preview';
@@ -53,7 +53,7 @@ export function InspectSection() {
         <h2>Wall thickness</h2>
         <div className="xyz" style={{ gridTemplateColumns: '1fr 90px' }}>
           <label htmlFor="minwall" className="muted inline-flex items-center gap-1">Minimum wall<Hint>Walls thinner than this are flagged. Check the value for your material and machine; 0.8 mm is only a starting point.</Hint></label>
-          <NumberField id="minwall" label="Minimum wall in millimetres" unit="mm" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} size="sm" />
+          <LengthField id="minwall" label="Minimum wall" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} size="sm" />
         </div>
         {measuring > 0 && <p className="muted" role="status">Measuring walls…</p>}
         <div className="toolrow"><Button variant="outline" size="sm" onClick={() => setViewMode('thickness')}><Layers />Show heatmap</Button></div>

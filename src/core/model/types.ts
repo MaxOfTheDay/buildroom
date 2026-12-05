@@ -50,6 +50,8 @@ export interface Part {              // one source geometry
   name: string;
   source: { fileName: string; format: SourceFormat };
   unitsDetected: Units;
+  /** How a file without units was read, from Settings at import ('unknown' files only; unset = millimetres). */
+  unitsAssumed?: 'mm' | 'in';
   meshId: Id;                        // geometry lives in the geometry store, not in React state
   analysis?: AnalysisSummary;
   quantity: number;                  // requested copies

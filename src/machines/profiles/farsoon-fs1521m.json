@@ -1,0 +1,29 @@
+{
+  "id": "farsoon-fs1521m",
+  "vendor": "Farsoon",
+  "model": "FS1521M",
+  "technology": "metal-pbf",
+  "process": "LPBF (up to 32 fiber lasers)",
+  "buildVolume": {
+    "x": 1530,
+    "y": 1530,
+    "z": 1650
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/products/fs1521m/",
+  "sourceLabel": "farsoon-gl.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Largest (square cartridge) configuration; circular cartridges also offered"
+}

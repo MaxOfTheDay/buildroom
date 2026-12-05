@@ -1,0 +1,29 @@
+{
+  "id": "renishaw-renam-500-ultra",
+  "vendor": "Renishaw",
+  "model": "RenAM 500 Ultra",
+  "technology": "metal-pbf",
+  "process": "LPBF (4 × 500 W laser)",
+  "buildVolume": {
+    "x": 250,
+    "y": 250,
+    "z": 350
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.renishaw.com/en/renam-500-metal-additive-manufacturing-3d-printing-systems--37011",
+  "sourceLabel": "renishaw.com RenAM 500 series page",
+  "sourceStatus": "manufacturer",
+  "note": "Series figure (wall to wall)"
+}

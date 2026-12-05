@@ -1,0 +1,29 @@
+{
+  "id": "eplus3d-ep-m1250",
+  "vendor": "Eplus3D",
+  "model": "EP-M1250",
+  "technology": "metal-pbf",
+  "process": "LPBF (9/16 × fiber laser)",
+  "buildVolume": {
+    "x": 1250,
+    "y": 1250,
+    "z": 1350
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.eplus3d.com/products/ep-m1250-metal-3d-printer/",
+  "sourceLabel": "eplus3d.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Height incl. build plate"
+}
