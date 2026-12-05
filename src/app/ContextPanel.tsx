@@ -19,6 +19,7 @@ import { startPreview } from '../core/commands/preview';
 import { getCommand } from '../core/commands/registry';
 import { useIssues } from '../core/issues/store';
 import { STAGES, EDIT_STAGES } from '../core/stages/stages';
+import { useDrawerRequest, type Tool } from './drawer';
 import { partLabel } from '../core/model/diff';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
@@ -48,9 +49,8 @@ const SELECT_HINT: Partial<Record<StageId, string>> = {
 /** Stages where the selection can be edited; Validate and Export review the build. */
 
 /** Tools offered for a selection, per stage; the first one opens. */
-type Tool = 'repair' | 'move' | 'scale' | 'cut' | 'label';
 const TOOLS: Partial<Record<StageId, Tool[]>> = {
-  import: ['move'],
+  import: ['move', 'scale'],
   inspect: ['repair', 'scale', 'cut', 'move'],
   place: ['move', 'label', 'scale', 'cut'],
 };
@@ -154,6 +154,9 @@ function SelectionDrawer({ stage }: { stage: StageId }) {
   const instances = useScene((s) => s.build.instances);
   const tools = TOOLS[stage] ?? ['move'];
   const [tool, setTool] = useState<Tool>(tools[0]);
+  const request = useDrawerRequest();
+  // a shortcut or the palette asked for a tab (R = Scale part)
+  useEffect(() => { if (request.tool && tools.includes(request.tool)) setTool(request.tool); }, [request.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const ids = selection.filter((id) => instances[id]);
   if (!ids.length) return null;
   const body = (t: Tool) => t === 'repair' ? <PartIssues /> : t === 'move' ? <TransformSection lockable={stage === 'place'} />

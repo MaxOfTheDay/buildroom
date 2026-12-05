@@ -13,6 +13,7 @@ import { STAGES } from '../core/stages/stages';
 import { getTechnology } from '../tech';
 import { issuesStore, setViewMode, useIssues, type ViewMode } from '../core/issues/store';
 import { useRelease } from './ValidateSection';
+import { openTool } from './drawer';
 import { MACHINES, machineName, volumeLabel } from '../machines';
 import { useTheme } from '../ui/theme';
 import { activeInteraction, activeViewport } from './ViewportHost';
@@ -99,7 +100,7 @@ export function CommandPalette() {
             ))}
             <CommandItem value="Move tool" keywords={['translate', 'gizmo']} onSelect={choose(() => activeInteraction?.setMode('translate'))}>Move tool<CommandShortcut>W</CommandShortcut></CommandItem>
             <CommandItem value="Rotate tool" keywords={['gizmo']} onSelect={choose(() => activeInteraction?.setMode('rotate'))}>Rotate tool<CommandShortcut>E</CommandShortcut></CommandItem>
-            <CommandItem value="Scale tool" keywords={['gizmo']} onSelect={choose(() => activeInteraction?.setMode('scale'))}>Scale tool<CommandShortcut>R</CommandShortcut></CommandItem>
+            {hasSelection && <CommandItem value="Scale part" keywords={['size', 'resize', 'units']} onSelect={choose(() => openTool('scale'))}>Scale part<CommandShortcut>R</CommandShortcut></CommandItem>}
           </CommandGroup>
         )}
         <CommandGroup heading="Go to stage">

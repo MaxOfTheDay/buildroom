@@ -13,8 +13,9 @@ import type { bindViewport } from './bind';
 import { VP } from './colors';
 import { isEditStage } from '../core/stages/stages';
 
-export type GizmoMode = 'translate' | 'rotate' | 'scale';
-const COMMAND: Record<GizmoMode, string> = { translate: 'instances.move', rotate: 'instances.rotate', scale: 'instances.scale' };
+/** Scale is not a gizmo mode: scaling means the part (Scale part), per-copy scale is numeric only. */
+export type GizmoMode = 'translate' | 'rotate';
+const COMMAND: Record<GizmoMode, string> = { translate: 'instances.move', rotate: 'instances.rotate' };
 
 export class Interaction {
   readonly gizmo: TransformControls;

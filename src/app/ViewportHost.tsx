@@ -17,7 +17,7 @@ import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { Kbd } from '../ui/components/kbd';
 import { Button } from '../ui/components/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
-import { Box, Move, Rotate3d, Scale3d, Scan, type LucideIcon } from 'lucide-react';
+import { Box, Move, Rotate3d, Scan, type LucideIcon } from 'lucide-react';
 import { isEditStage } from '../core/stages/stages';
 import { loadSamples } from './samples';
 
@@ -27,7 +27,7 @@ export let activeInteraction: Interaction | undefined;
 /** Toolbar button look on the dark viewport. */
 const TB = 'rounded-md text-vp-ink hover:bg-vp-line hover:text-white data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[spacing=0]:rounded-md';
 const CAMERA: [CameraView, string, string][] = [['iso', 'Iso', '0'], ['top', 'Top', '7'], ['front', 'Front', '1'], ['right', 'Right', '3']];
-const TOOLS: [GizmoMode, string, string, LucideIcon][] = [['translate', 'Move', 'W', Move], ['rotate', 'Rotate', 'E', Rotate3d], ['scale', 'Scale', 'R', Scale3d]];
+const TOOLS: [GizmoMode, string, string, LucideIcon][] = [['translate', 'Move', 'W', Move], ['rotate', 'Rotate', 'E', Rotate3d]];
 
 const showStats = () => /[?&]stats\b/.test(location.search) || import.meta.env.DEV;
 
