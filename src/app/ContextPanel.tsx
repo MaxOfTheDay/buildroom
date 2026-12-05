@@ -3,7 +3,10 @@ import { useSettings } from '../core/settings';
 import { fmtLength } from '../core/units';
 import { LengthField } from './LengthField';
 import { ArrowRight, Boxes, ChevronLeft, LayoutGrid, PanelRightClose, Pencil } from 'lucide-react';
-import { PanelHandle, PanelReopen, usePanelSize } from './PanelResizer';
+import { PanelReopen } from './PanelResizer';
+import { PaneHandle, usePane, type PaneSpec } from './Pane';
+
+const PANE: PaneSpec = { id: 'panel', min: 300, max: 560, initial: 360, label: 'panel' };
 import { Action } from './Action';
 import type { Issue, StageId } from '../core/model/types';
 import { useScene, context, setStage } from '../core/model/store';
@@ -41,16 +44,16 @@ export function ContextPanel({ stage }: { stage: StageId }) {
   // each stage opens at its own top, not at the previous stage's scroll position
   useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [stage]);
   const label = STAGES.find((s) => s.id === stage)?.label ?? stage;
-  const [size, setSize] = usePanelSize();
+  const [size, setSize] = usePane(PANE);
   const { tool } = useDrawerRequest();
   const hasSelection = useScene((s) => s.selection.some((id) => s.build.instances[id]));
   const toolOpen = !!tool && hasSelection && EDIT_STAGES.includes(stage) && TOOL_INFO[tool].stages.includes(stage);
-  if (size.collapsed) return <PanelReopen onOpen={() => setSize({ ...size, collapsed: false })} />;
+  if (size.hidden) return <PanelReopen onOpen={() => setSize({ ...size, hidden: false })} />;
   return (
-    <aside className="panel" aria-label={`${label} panel`} style={{ flexBasis: size.width }}>
-      <PanelHandle state={size} set={setSize} />
-      {toolOpen ? <ToolView tool={tool} stage={stage} onHide={() => setSize({ ...size, collapsed: true })} /> : <>
-      <StageHeader stage={stage} label={label} onHide={() => setSize({ ...size, collapsed: true })} />
+    <aside className="panel" aria-label={`${label} panel`} style={{ flexBasis: size.size }}>
+      <PaneHandle spec={PANE} edge="left" state={size} set={setSize} />
+      {toolOpen ? <ToolView tool={tool} stage={stage} onHide={() => setSize({ ...size, hidden: true })} /> : <>
+      <StageHeader stage={stage} label={label} onHide={() => setSize({ ...size, hidden: true })} />
       <div className="panel-body" ref={body}>
         {benchMode() && <BenchSection />}
         {stage === 'machine' ? <MachinePanel /> : <>

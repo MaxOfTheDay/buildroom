@@ -12,6 +12,7 @@ import { getCommand } from '../core/commands/registry';
 import { startPreview } from '../core/commands/preview';
 import type { Issue } from '../core/model/types';
 import { activeInteraction, activeViewport } from './ViewportHost';
+import { PaneHandle, usePane, type PaneSpec } from './Pane';
 
 type Filter = 'all' | 'error' | 'warning';
 const SEV_LABEL = { error: 'Error', warning: 'Warning', info: 'Info' } as const;
@@ -37,8 +38,8 @@ export function fix(i: Issue) {
 /** Rows drawn at once; a 200-copy build can raise hundreds of spacing warnings. */
 const MAX_ROWS = 100;
 
-const OPEN_KEY = 'buildroom.trayOpen';
-const storedOpen = () => { try { return localStorage.getItem(OPEN_KEY) !== '0'; } catch { return true; } };
+/** Open height is the user's (handle on the top edge), never the content's: the list scrolls. */
+const PANE: PaneSpec = { id: 'tray', min: 120, max: 520, initial: 220, label: 'issues list' };
 
 /**
  * Issues tray. With nothing to report it is a one-line strip; it opens by itself when a new error appears
@@ -46,8 +47,9 @@ const storedOpen = () => { try { return localStorage.getItem(OPEN_KEY) !== '0'; 
  * parts to check and Validate lists the same issues in its pre-flight.
  */
 export function IssuesTray() {
-  const [open, setOpenState] = useState(storedOpen);
-  const setOpen = (o: boolean) => { setOpenState(o); try { localStorage.setItem(OPEN_KEY, o ? '1' : '0'); } catch { /* private mode */ } };
+  const [pane, setPane] = usePane(PANE);
+  const open = !pane.hidden;
+  const setOpen = (o: boolean) => setPane({ ...pane, hidden: !o });
   const stage = useScene((s) => s.stage);
   const [filter, setFilter] = useState<Filter>('all');
   const issues = useIssues((s) => s.issues);
@@ -68,7 +70,7 @@ export function IssuesTray() {
   const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
   // a new error opens the tray, whatever the user chose before
   const lastErrors = useRef(counts.error);
-  useEffect(() => { if (counts.error > lastErrors.current) setOpenState(true); lastErrors.current = counts.error; }, [counts.error]);
+  useEffect(() => { if (counts.error > lastErrors.current) setPane((p) => ({ ...p, hidden: false })); lastErrors.current = counts.error; }, [counts.error, setPane]);
 
   if (stage === 'machine' || stage === 'validate') return null;
   if (issues.length === 0) {
@@ -86,7 +88,8 @@ export function IssuesTray() {
 
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen}>
-      <section className="tray" aria-label="Issues">
+      <section className={cn('tray', open && 'open')} aria-label="Issues" style={open ? { height: pane.size } : undefined}>
+        {open && <PaneHandle spec={PANE} edge="top" state={pane} set={setPane} />}
         <div className="tray-head">
           <CollapsibleTrigger className="flex items-center gap-2 rounded-sm">
             <h2>Issues</h2><ChevronDown className={cn('size-3.5 text-muted-foreground transition-transform', !open && 'rotate-180')} />
