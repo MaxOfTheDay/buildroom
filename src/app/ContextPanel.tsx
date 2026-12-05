@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ArrowRight, Boxes, ChevronLeft, LayoutGrid, PanelRightClose } from 'lucide-react';
+import { ArrowRight, Boxes, ChevronLeft, LayoutGrid, PanelRightClose, Pencil } from 'lucide-react';
 import { PanelHandle, PanelReopen, usePanelSize } from './PanelResizer';
 import { Action } from './Action';
 import type { Issue, StageId } from '../core/model/types';
@@ -18,7 +18,8 @@ import { startPreview } from '../core/commands/preview';
 import { getCommand } from '../core/commands/registry';
 import { useIssues } from '../core/issues/store';
 import { STAGES, EDIT_STAGES } from '../core/stages/stages';
-import { useDrawerRequest, closeTool, type Tool } from './drawer';
+import { useDrawerRequest, closeTool, startRename, useRename, type Tool } from './drawer';
+import { RenameField } from './RenameField';
 import { TOOL_INFO } from './PartStrip';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
@@ -152,12 +153,17 @@ function PartCard({ stage }: { stage: StageId }) {
   const sum = useSelectionSummary();
   const { mode } = useDrawerRequest();
   const partIds = useScene((s) => [...new Set(s.selection.map((id) => s.build.instances[id]?.partId).filter(Boolean))].join(','));
-  const hasIssues = useIssues((s) => !!partIds && !partIds.includes(',') && s.issues.some((i) => i.partId === partIds));
+  const single = !!partIds && !partIds.includes(',');
+  const hasIssues = useIssues((s) => single && s.issues.some((i) => i.partId === partIds));
+  const rename = useRename();
   if (!sum) return null;
   return <>
     <section className="part-card" aria-label="Selected part">
       <div className="part-card-head">
-        <h2 className="truncate" title={sum.title}>{sum.title}</h2>
+        {rename.partId && rename.partId === partIds && rename.where === 'card' ? <RenameField partId={partIds} className="flex-1" /> : <>
+          <h2 className="truncate" title={sum.title} onDoubleClick={() => { if (single) startRename(partIds, 'card'); }}>{sum.title}</h2>
+          {single && <Button variant="ghost" size="icon-xs" aria-label="Rename part" title="Rename (F2)" onClick={() => startRename(partIds, 'card')}><Pencil /></Button>}
+        </>}
         {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
       <p className="muted">{sum.size}</p>
