@@ -2,14 +2,22 @@ import * as React from "react"
 import { cn } from "@/ui/cn"
 import { Tooltip as TooltipPrimitive } from "radix-ui"
 
+/**
+ * Tooltips name or complete what is under the pointer; they never hold controls. So by default the content is not
+ * hoverable and lets the pointer through (`pointer-events-none`): moving from a trigger to its neighbour never lands
+ * on the tooltip, keeps it open, or takes :hover away from the row underneath. Hint opts back in (longer text the
+ * reader may want to keep open).
+ */
 function TooltipProvider({
   delayDuration = 300,
+  disableHoverableContent = true,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
   return (
     <TooltipPrimitive.Provider
       data-slot="tooltip-provider"
       delayDuration={delayDuration}
+      disableHoverableContent={disableHoverableContent}
       {...props}
     />
   )
@@ -39,7 +47,7 @@ function TooltipContent({
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          "pointer-events-none z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           className
         )}
         {...props}
@@ -51,4 +59,33 @@ function TooltipContent({
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+/** True when text inside `el` is cut off (an ellipsis is showing). */
+function isTruncated(el: Element | null): boolean {
+  if (!el) return false
+  return [el, ...el.querySelectorAll("*")].some((e) => e instanceof HTMLElement && e.scrollWidth > e.clientWidth + 1)
+}
+
+/**
+ * A tooltip that only repeats text when that text is cut off: the full name of a truncated label. `children` is the
+ * trigger (one element); nothing shows while the whole text is visible.
+ */
+function TruncatedTooltip({
+  content,
+  side = "right",
+  children,
+}: {
+  content: React.ReactNode
+  side?: "top" | "right" | "bottom" | "left"
+  children: React.ReactElement
+}) {
+  const [open, setOpen] = React.useState(false)
+  const ref = React.useRef<HTMLButtonElement>(null)
+  return (
+    <TooltipPrimitive.Root open={open} onOpenChange={(o) => setOpen(o && isTruncated(ref.current))}>
+      <TooltipPrimitive.Trigger asChild ref={ref}>{children}</TooltipPrimitive.Trigger>
+      <TooltipContent side={side}>{content}</TooltipContent>
+    </TooltipPrimitive.Root>
+  )
+}
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, TruncatedTooltip, isTruncated }
