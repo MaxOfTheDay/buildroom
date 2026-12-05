@@ -1,6 +1,7 @@
 /**
  * Headless smoke check of the built app (software GPU: frame rates mean nothing here).
  * Usage: npx vite build && npx tsx scripts/smoke.ts [out.png] [--drop file ...]
+ * SMOKE_HASH=?ui opens the gallery; SMOKE_FULL=1 captures the whole page; SMOKE_PRE runs JS after load.
  */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -43,7 +44,7 @@ if (drop.length) {
 if (process.env.SMOKE_EVAL) console.log('eval:', await page.evaluate(process.env.SMOKE_EVAL));
 // SMOKE_STEPS=path/to/steps.ts exporting `default async (page) => result` for real mouse/keyboard input
 if (process.env.SMOKE_STEPS) console.log('steps:', await (await import(process.env.SMOKE_STEPS)).default(page));
-await page.screenshot({ path: out });
+await page.screenshot({ path: out, fullPage: !!process.env.SMOKE_FULL });
 console.log('screenshot:', out);
 console.log('errors:', errors.length ? errors : 'none');
 await browser.close();

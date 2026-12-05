@@ -7,11 +7,13 @@ import { ContextPanel } from './ContextPanel';
 import { IssuesTray } from './IssuesTray';
 import { installShortcuts } from './shortcuts';
 import { ViewportHost } from './ViewportHost';
+import { TooltipProvider } from '../ui/components/tooltip';
 
 export function App() {
   const stage = useScene((s) => s.stage);
   useEffect(installShortcuts, []);
   return (
+    <TooltipProvider>
     <div className="app">
       <TopBar />
       <div className="body">
@@ -23,5 +25,6 @@ export function App() {
         <ContextPanel stage={stage} />
       </div>
     </div>
+    </TooltipProvider>
   );
 }
