@@ -5,6 +5,7 @@ import { meshes } from '../geometry/client';
 import type { CutAxis } from '../core/commands/ops/cut';
 import { Button } from '../ui/components/button';
 import { NumberField } from '../ui/components/number-field';
+import { Hint } from '../ui/components/hint';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 
 const K: Record<CutAxis, number> = { x: 0, y: 1, z: 2 };
@@ -33,7 +34,7 @@ export function CutSection() {
   return (
     <section>
       <h2>Cut part</h2>
-      <p className="muted">Splits {part.name} into two parts along a plane, for parts that do not fit or need separate orientations. Every copy is cut.</p>
+      <Hint corner>Splits {part.name} into two parts along a plane, for parts that do not fit or need separate orientations. Every copy is cut.</Hint>
       <ToggleGroup type="single" variant="outline" size="sm" aria-label="Cut across" value={axis} onValueChange={(v) => { if (v) show(v as CutAxis, mid(v as CutAxis)); }}>
         {(['x', 'y', 'z'] as const).map((a) => <ToggleGroupItem key={a} value={a}>{a.toUpperCase()}</ToggleGroupItem>)}
       </ToggleGroup>

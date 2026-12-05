@@ -54,6 +54,7 @@ export function bindViewport(vp: Viewport) {
     const is = issuesStore.getState();
     const issuesMode = is.viewMode === 'issues';
     vp.parts.heatmap = is.viewMode === 'thickness';
+    vp.parts.look = is.viewMode === 'wireframe' || is.viewMode === 'xray' ? is.viewMode : 'solid';
     const worst = new Map<Id, 'warning' | 'error'>();
     const highlights = new Map<Id, Uint32Array | undefined>();
     if (issuesMode) {

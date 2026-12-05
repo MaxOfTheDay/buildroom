@@ -77,7 +77,7 @@ export function IssuesTray() {
         <div className="tray-head">
           <h2>Issues</h2>
           <span className="text-xs text-muted-foreground" role="status">
-            {pending > 0 ? `Checking ${pending} part${pending === 1 ? '' : 's'}…` : !hasParts ? 'Parts are checked as soon as you import them.' : 'None. Every part is closed and consistently oriented.'}
+            {pending > 0 ? `Checking ${pending} part${pending === 1 ? '' : 's'}…` : !hasParts ? 'None yet' : 'None'}
           </span>
         </div>
       </section>
@@ -125,7 +125,7 @@ export function IssuesTray() {
                   ))}
                 </tbody>
               </table>
-              {shown.length > MAX_ROWS && <p className="muted">{shown.length - MAX_ROWS} more. Fix the ones above, or run auto-nest to clear placement issues in one go.</p>}
+              {shown.length > MAX_ROWS && <p className="muted">{shown.length - MAX_ROWS} more.</p>}
             </div>
           )}
         </CollapsibleContent>

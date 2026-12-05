@@ -33,7 +33,7 @@ export const getGeometryClient = () => geometry;
 
 const initial = (): SceneState => {
   const machine = getMachine(DEFAULT_MACHINE_ID);
-  return { build: emptyBuild(machine.id, machine.technology), machine, selection: [], stage: 'import', historyLabels: [], canUndo: false, canRedo: false, jobs: [] };
+  return { build: emptyBuild(machine.id, machine.technology), machine, selection: [], stage: 'inspect', historyLabels: [], canUndo: false, canRedo: false, jobs: [] };
 };
 
 /** The scene store. Only the command runner and undo/redo change `build`. */

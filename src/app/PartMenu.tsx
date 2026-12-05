@@ -21,8 +21,11 @@ export function PartMenu({ vp, inter }: { vp: Viewport; inter: Interaction }) {
   const down = useRef<{ x: number; y: number } | undefined>(undefined);
   useEffect(() => {
     const el = vp.renderer.domElement;
+    const box = vp.container;
     const onDown = (e: PointerEvent) => { if (e.button === 2) down.current = { x: e.clientX, y: e.clientY }; };
-    // the browser menu never shows over the viewport; ours opens on release, so a right-drag stays a pan
+    // The browser menu never shows over the viewport. Ours opens on release, so a right-drag stays a pan.
+    // Listen on the whole viewport, not the canvas: on Windows the contextmenu event comes after pointerup,
+    // when our menu's anchor already sits under the pointer, so its target is not the canvas.
     const onContext = (e: MouseEvent) => e.preventDefault();
     const onUp = (e: PointerEvent) => {
       const d = down.current;
@@ -35,17 +38,17 @@ export function PartMenu({ vp, inter }: { vp: Viewport; inter: Interaction }) {
       setAt({ x: e.clientX - r.left, y: e.clientY - r.top });
     };
     el.addEventListener('pointerdown', onDown);
-    el.addEventListener('contextmenu', onContext);
+    box.addEventListener('contextmenu', onContext, true);
     el.addEventListener('pointerup', onUp);
-    return () => { el.removeEventListener('pointerdown', onDown); el.removeEventListener('contextmenu', onContext); el.removeEventListener('pointerup', onUp); };
+    return () => { el.removeEventListener('pointerdown', onDown); box.removeEventListener('contextmenu', onContext, true); el.removeEventListener('pointerup', onUp); };
   }, [vp, inter]);
 
   const close = () => setAt(undefined);
   const items = at ? menuItems(vp, inter) : [];
   return (
     <Popover open={!!at} onOpenChange={(o) => { if (!o) close(); }}>
-      <PopoverAnchor asChild><span style={{ position: 'absolute', left: at?.x ?? 0, top: at?.y ?? 0, width: 1, height: 1 }} /></PopoverAnchor>
-      <PopoverContent align="start" side="right" sideOffset={4} className="w-56 p-1.5" onCloseAutoFocus={(e) => e.preventDefault()}>
+      <PopoverAnchor asChild><span style={{ position: 'absolute', left: at?.x ?? 0, top: at?.y ?? 0, width: 1, height: 1, pointerEvents: 'none' }} /></PopoverAnchor>
+      <PopoverContent align="start" side="right" sideOffset={4} className="w-56 p-1.5" onContextMenu={(e) => e.preventDefault()} onCloseAutoFocus={(e) => e.preventDefault()}>
         <div className="menu" role="menu" aria-label="Actions for the selection"
           onKeyDown={(e) => {
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;

@@ -3,7 +3,7 @@ import type { Viewport } from '../viewport/viewport';
 import { cancelPreview } from '../core/commands/preview';
 import type { Interaction } from '../viewport/interaction';
 import { isEditStage } from '../core/stages/stages';
-import { openTool } from './drawer';
+import { openTool, closeTool, drawerStore, setEditMode } from './drawer';
 
 export type ShortcutHandler = (e: KeyboardEvent) => boolean;
 const handlers: ShortcutHandler[] = [];
@@ -34,8 +34,11 @@ export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
     if (mod && k === 'd') { if (editing) void run('instances.duplicate'); return true; }
     if (mod && k === 'a') { select(Object.keys(scene.getState().build.instances)); return true; }
     if (mod || e.altKey) return false;
-    if (k === 'w') { inter.setMode('translate'); return true; }
-    if (k === 'e') { inter.setMode('rotate'); return true; }
+    if (k === 'v') { setEditMode('select'); return true; }
+    if (k === 'w') { setEditMode('translate'); return true; }
+    if (k === 'e') { setEditMode('rotate'); return true; }
+    if (k === 'c' && editing && scene.getState().selection.length) { openTool('cut'); return true; }
+    if (k === 't' && scene.getState().stage === 'place' && scene.getState().selection.length) { openTool('label'); return true; }
     if (k === 'r' && editing && scene.getState().selection.length) { openTool('scale'); return true; } // Scale part
     if (k === 'l' && editing && scene.getState().selection.length) { void run('instances.setLocked'); return true; }
     if (k === 'f') { vp.frameBox(inter.selectionBox()); return true; }
@@ -43,7 +46,7 @@ export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
     const view = ({ '0': 'iso', '7': 'top', '1': 'front', '3': 'right' } as const)[e.key as '0' | '7' | '1' | '3'];
     if (view) { vp.view(view, scene.getState().selection.length ? inter.selectionBox() : undefined); return true; }
     if (e.key === 'Delete' || e.key === 'Backspace') { if (editing) void run('instances.delete'); return true; }
-    if (e.key === 'Escape') { if (scene.getState().preview) cancelPreview(); else select([]); return true; }
+    if (e.key === 'Escape') { if (scene.getState().preview) cancelPreview(); else if (drawerStore.getState().tool) closeTool(); else select([]); return true; }
     return false;
   });
 }
