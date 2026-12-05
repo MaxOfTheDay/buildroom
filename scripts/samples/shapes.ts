@@ -46,12 +46,12 @@ export async function shapes() {
     .add(loop(5, 1.6).translate([0, 0, 68]));
 
   const star = (): M => CrossSection.ofPolygons([starOutline(40, 17)]).extrude(6)
-    .subtract(cyl(6, 2.5, 2.5, 24).translate([0, 31, 0]));
+    .subtract(cyl(6, 2.2, 2.2, 24).translate([0, 26, 0]));
 
   const tree = (): M => {
-    let m = cyl(10, 7).add(cyl(28, 34, 10).translate([0, 0, 10]))
-      .add(cyl(26, 27, 7).translate([0, 0, 30]))
-      .add(cyl(24, 19, 2).translate([0, 0, 48]));
+    // each tier: a 3 mm vertical skirt under a cone, so the rim is not a knife edge
+    const tier = (z: number, h: number, r: number, top: number) => cyl(3, r).add(cyl(h - 3, r, top).translate([0, 0, 3])).translate([0, 0, z]);
+    let m = cyl(10, 7).add(tier(10, 28, 34, 10)).add(tier(30, 26, 27, 7)).add(tier(48, 24, 19, 3));
     // topper star, upright
     m = m.add(CrossSection.ofPolygons([starOutline(10, 4.2)]).extrude(4).translate([0, 0, -2]).rotate([90, 0, 0]).translate([0, 0, 75]));
     return m;

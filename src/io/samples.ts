@@ -23,3 +23,26 @@ export interface SampleManifest {
   samples: SampleEntry[];
   sets: { starter: Id[]; issues: Id[] };
 }
+
+const base = () => `${import.meta.env.BASE_URL ?? './'}samples/`;
+let manifest: Promise<SampleManifest> | undefined;
+
+/** The sample manifest, fetched once. */
+export function loadSampleManifest(): Promise<SampleManifest> {
+  manifest ??= fetch(`${base()}manifest.json`).then((r) => {
+    if (!r.ok) throw new Error(`Could not load the sample list (HTTP ${r.status}).`);
+    return r.json() as Promise<SampleManifest>;
+  }).catch((e) => { manifest = undefined; throw e; });
+  return manifest;
+}
+
+/** Fetch sample files as `File`s, ready for the normal import command. */
+export async function fetchSampleFiles(ids: Id[], signal?: AbortSignal): Promise<File[]> {
+  const m = await loadSampleManifest();
+  const entries = ids.map((id) => m.samples.find((s) => s.id === id)).filter((s): s is SampleEntry => !!s);
+  return Promise.all(entries.map(async (s) => {
+    const r = await fetch(`${base()}${s.file}`, { signal });
+    if (!r.ok) throw new Error(`Could not load sample ${s.name} (HTTP ${r.status}).`);
+    return new File([await r.arrayBuffer()], s.file);
+  }));
+}

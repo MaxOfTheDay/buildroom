@@ -86,7 +86,7 @@ const crack: [number, number, number] = [30, 0, 30];
 stl('Cracked_bauble.stl', keepTriangles(clean.bauble, (t) => dist(centroid(clean.bauble, t), crack) > 7));
 add({ id: 'crackedBauble', file: 'Cracked_bauble.stl', name: 'Cracked bauble', icon: 'bauble', group: 'issues', issue: 'open-edges', description: 'A hole in the side of the sphere. Repair fills it.' });
 
-stl('Inside_out_star.stl', flipTriangles(clean.star, (t) => { const c = centroid(clean.star, t); return c[1] > 34; }));
+stl('Inside_out_star.stl', flipTriangles(clean.star, (t) => { const c = centroid(clean.star, t); return c[1] > 30; }));
 add({ id: 'insideOutStar', file: 'Inside_out_star.stl', name: 'Inside-out star', icon: 'star', group: 'issues', issue: 'flipped-normals', description: 'The top point faces inwards. Repair turns it back.' });
 
 stl('Fragile_snowflake.stl', toMesh(s.snowflake(0.5, 2)));

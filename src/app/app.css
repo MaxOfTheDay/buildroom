@@ -25,6 +25,7 @@
 .vp-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .vp-empty div { text-align: center; color: var(--vp-ink); max-width: 360px; }
 .vp-empty b { display: block; font-size: 16px; color: #fff; margin-bottom: 4px; }
+.vp-empty-actions { display: flex; gap: 8px; justify-content: center; margin-top: 14px; pointer-events: auto; }
 .vp-drop { position: absolute; inset: 12px; border: 2px dashed var(--accent); border-radius: 12px; background: rgba(47, 91, 234, 0.12); display: grid; place-items: center; color: #fff; font-weight: 600; pointer-events: none; }
 .vp-toolbar { position: absolute; top: 16px; left: 16px; display: flex; background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: var(--radius); padding: 3px; gap: 2px; }
 .vp-stats { pointer-events: auto; position: absolute; top: 16px; right: 16px; padding: 8px 12px; border-radius: var(--radius); background: rgba(31, 36, 44, 0.9); color: var(--vp-ink); font-size: 12px; display: grid; grid-template-columns: auto auto; gap: 2px 12px; }

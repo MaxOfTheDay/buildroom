@@ -26,7 +26,7 @@
       "icon": "tree",
       "group": "clean",
       "description": "Three stacked cones on a trunk, star on top.",
-      "bytes": 30884
+      "bytes": 41684
     },
     {
       "id": "snowflake",
@@ -71,7 +71,7 @@
       "icon": "gift",
       "group": "clean",
       "description": "3MF with nine placed copies of four parts; keeps its own layout.",
-      "bytes": 29659
+      "bytes": 31280
     },
     {
       "id": "crackedBauble",
