@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { settings, type AppSettings } from '../core/settings';
 import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewport';
 import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
@@ -94,6 +95,10 @@ export function ViewportHost() {
       inter.setMode(drawerStore.getState().mode);
       cleanup.push(drawerStore.subscribe((d) => { if (d.mode !== inter.mode) inter.setMode(d.mode); }));
       cleanup.push(() => inter.dispose(), installViewportShortcuts(vp, inter));
+      // app settings the viewport follows (Settings menu)
+      const applySettings = (a: AppSettings) => { vp.navigation = a.navigation; };
+      applySettings(settings.getState());
+      cleanup.push(settings.subscribe(applySettings));
       let last = 0;
       vp.onStats((s) => { const now = performance.now(); if (now - last > 250 || !s.interacting) { last = now; setStats({ ...s }); } });
       vp.invalidate();

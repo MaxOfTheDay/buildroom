@@ -10,6 +10,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { EffectiveVolume } from '../machines';
 import { PartLayer, setShaderVolume } from './parts';
 import { QualityGovernor } from './quality';
+import { orbitButtons, leftOrbits } from './navigation';
+import type { Navigation } from '../core/settings';
 import { VP } from './colors';
 
 export interface ViewportStats {
@@ -57,6 +59,10 @@ export class Viewport {
   /** Benchmark hook: false keeps the pixel ratio fixed (no adaptive resolution). */
   adaptive = true;
   private ready = false;
+  /** Mouse preset (Settings); see navigation.ts. */
+  navigation: Navigation = 'buildroom';
+  /** True when a plain left drag orbits; otherwise it draws a selection box (interaction.ts). */
+  get leftOrbits() { return leftOrbits(this.navigation); }
 
   constructor(readonly container: HTMLElement) {
     const forceWebGL = location.hash.includes('webgl');
@@ -84,6 +90,9 @@ export class Viewport {
     this.controls.addEventListener('start', () => this.beginInteraction());
     this.controls.addEventListener('end', () => this.endInteraction());
     this.renderer.domElement.addEventListener('wheel', () => { this.beginInteraction(); this.endInteraction(); }, { passive: true });
+    // Mouse preset: the buttons are mapped for each press (modifiers decide), before OrbitControls reads them.
+    container.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') this.controls.mouseButtons = orbitButtons(this.navigation, e); }, { capture: true });
+    container.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // no middle-click autoscroll
 
     this.resizeObs = new ResizeObserver(() => this.resize());
     this.resizeObs.observe(container);
