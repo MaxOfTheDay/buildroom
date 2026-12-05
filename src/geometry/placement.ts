@@ -11,6 +11,7 @@
  */
 import { Box3, BufferGeometry, DoubleSide, Matrix4, Ray, Triangle, Vector3 } from 'three';
 import type { MeshBVH, ExtendedTriangle } from 'three-mesh-bvh';
+import { onForgetMesh } from './mesh-resources';
 import type { Mesh } from './mesh';
 import { bvhOf } from './bvh';
 import type { Vec3 } from '../core/model/types';
@@ -30,6 +31,12 @@ interface Shared { mesh: Mesh; geom: BufferGeometry; bvh: MeshBVH }
 interface Placed { key: string; shared: Shared; m: Matrix4; inv: Matrix4; minScale: number; min: Vec3; max: Vec3; probe: Vec3 }
 const shared = new Map<string, Shared>();   // by meshId
 const placed = new Map<string, Placed>();   // by instance id
+onForgetMesh((meshId) => {
+  const sh = shared.get(meshId);
+  if (!sh) return;
+  shared.delete(meshId);
+  for (const [id, p] of placed) if (p.shared === sh) placed.delete(id);
+});
 /** Gaps within 1 µm of the spacing count as kept (float32 world positions). */
 const TOLERANCE = 1e-3;
 

@@ -1,6 +1,7 @@
 import type { GeometryClient, Id, MeshInfo, Vec3 } from '../core/model/types';
 import type { Mesh } from './mesh';
 import { bounds } from './mesh';
+import { isWorkerMesh } from './mesh-resources';
 import { wrap, transfer, type Remote } from 'comlink';
 import type { GeometryApi, WorkerImport } from './worker';
 import type { ImportOptions } from '../io/formats';
@@ -73,7 +74,7 @@ export async function importFile(file: File, options?: ImportOptions): Promise<W
 
 /** Exact world bounds of a mesh under a transform, computed in the worker from the canonical mesh. */
 export async function exactWorldBounds(meshId: Id, m: ArrayLike<number>): Promise<{ min: Vec3; max: Vec3 }> {
-  const r = meshId.startsWith('mesh_w') ? await geometryWorker().worldBounds(meshId, Array.from(m)) : undefined;
+  const r = isWorkerMesh(meshId) ? await geometryWorker().worldBounds(meshId, Array.from(m)) : undefined;
   if (r) return r;
   // meshes made on the main thread (test boxes) are not in the worker: use the local bounds
   const info = meshes.info(meshId);
@@ -93,7 +94,7 @@ export function releaseMesh(meshId: Id) {
 /** Make sure the worker holds every mesh in `meshIds` (main-thread meshes are sent once, as copies). */
 export async function ensureInWorker(meshIds: Iterable<Id>) {
   for (const id of meshIds) {
-    if (id.startsWith('mesh_w') || adopted.has(id)) continue;
+    if (isWorkerMesh(id) || adopted.has(id)) continue;
     const b = meshes.buffers(id);
     if (!b) continue;
     adopted.add(id);

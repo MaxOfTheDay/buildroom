@@ -9,6 +9,7 @@ import { edit } from '../../model/build';
 import { registerCommand } from '../registry';
 import { previewHost, setPreviewMessage } from '../preview';
 import { whatCopies } from '../../model/diff';
+import { meshes } from '../../../geometry/client';
 
 export type LabelFace = '+z' | '-z' | '+x' | '-x' | '+y' | '-y';
 export interface LabelParams { ids: Id[]; text: string; face: LabelFace; height: number; depth: number; start?: number }
@@ -22,6 +23,7 @@ let placer: Placer = async (meshId, face) => {
 /** Tests: place without a worker. */
 export const setLabelPlacer = (p: Placer) => { placer = p; spots.clear(); };
 const spots = new Map<string, Promise<{ point: Vec3; normal: Vec3 } | undefined>>();
+meshes.onRelease((meshId) => { for (const k of spots.keys()) if (k.startsWith(`${meshId}|`)) spots.delete(k); });
 const spot = (meshId: Id, face: LabelFace) => {
   const k = `${meshId}|${face}`;
   let p = spots.get(k);

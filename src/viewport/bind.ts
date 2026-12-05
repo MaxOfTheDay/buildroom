@@ -66,6 +66,7 @@ export function bindViewport(vp: Viewport) {
         if (t?.length && (!is.focused || is.focused === i.id)) tris.set(i.partId, [...(tris.get(i.partId) ?? []), t]);
       }
       for (const [pid, list] of tris) highlights.set(pid, list.length === 1 ? list[0] : mergeCached(pid, list));
+      for (const pid of mergeCache.keys()) if (!tris.has(pid)) mergeCache.delete(pid);
     }
     const vol = effectiveVolume(s.machine, s.build.machineOverrides.buildVolume);
     const key = JSON.stringify([vol.min, vol.max, vol.known, vol.shape]);
@@ -150,7 +151,7 @@ export function bindViewport(vp: Viewport) {
   };
 }
 
-/** Concatenated triangle lists, cached by identity so overlays are not rebuilt on every sync. */
+/** Concatenated triangle lists, cached by identity so overlays are not rebuilt on every sync; parts without highlights drop out. */
 const mergeCache = new Map<Id, { parts: Uint32Array[]; merged: Uint32Array }>();
 function mergeCached(key: Id, list: Uint32Array[]) {
   const c = mergeCache.get(key);

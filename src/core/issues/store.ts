@@ -2,8 +2,9 @@ import { createStore } from 'zustand/vanilla';
 import { settings } from '../settings';
 import { useStore } from 'zustand';
 import type { Id, Issue, MeshInspection } from '../model/types';
-import { scene, run } from '../model/store';
+import { scene, run, onNewSession } from '../model/store';
 import { meshes, geometryWorker } from '../../geometry/client';
+import { isWorkerMesh } from '../../geometry/mesh-resources';
 import { meshIssues, severityRank } from './mesh-issues';
 import { queueThickness, rethreshold, dropThickness, setThicknessFilter } from './thickness';
 import { getTechnology } from '../../tech';
@@ -79,7 +80,7 @@ function ensureInspected() {
   for (const p of Object.values(s.build.parts)) {
     const id = p.meshId;
     if (requested.has(id)) { if (inspections.has(id)) queueThickness(id); continue; } // inspected as a preview: measure now that it is used
-    if (!id.startsWith('mesh_w')) continue;
+    if (!isWorkerMesh(id)) continue;
     requested.add(id);
     issuesStore.setState({ pending: issuesStore.getState().pending + 1 });
     void geometryWorker().inspect(id).then((r) => { if (r) { inspections.set(id, r); queueThickness(id); } }).finally(() => {
@@ -90,13 +91,14 @@ function ensureInspected() {
 }
 
 let started = false;
-export function startIssues() {
-  if (started) return;
+/** Follow the build: inspect new meshes, measure walls, check placement. Returns a stop function (React effect). */
+export function startIssues(): () => void {
+  if (started) return () => {};
   started = true;
   setThicknessFilter(inBuild);
   let prev: unknown;
   let prevMachine: unknown;
-  scene.subscribe((s) => {
+  const unsub = scene.subscribe((s) => {
     if (s.build === prev && s.machine === prevMachine) return;
     prev = s.build; prevMachine = s.machine;
     // the minimum wall is build data (undo, open, restore change it): re-threshold, never re-measure
@@ -107,12 +109,15 @@ export function startIssues() {
   settings.subscribe((a, b) => { if (a.displayUnits !== b.displayUnits) recompute(); }); // messages quote lengths
   ensureInspected();
   recompute();
-  startPlacementChecks((found, checking) => {
+  const stopChecks = startPlacementChecks((found, checking) => {
     if (found) placementFound = found;
     issuesStore.setState({ checkingPlacement: checking });
     if (found) recompute();
   });
+  return () => { unsub(); stopChecks(); started = false; };
 }
+// a new session: overlap results and the focused issue belong to the old build
+onNewSession(() => { placementFound = []; issuesStore.setState({ focused: undefined }); });
 
 export const setViewMode = (viewMode: ViewMode) => issuesStore.setState({ viewMode });
 export const focusIssue = (id: Id | undefined) => issuesStore.setState({ focused: id, viewMode: id && !['issues', 'thickness'].includes(issuesStore.getState().viewMode) ? 'issues' : issuesStore.getState().viewMode });
