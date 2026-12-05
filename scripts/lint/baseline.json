@@ -147,7 +147,7 @@
     "react(set-state-in-effect)": 1
   },
   "src/viewport/heatmap.ts": {
-    "br(no-raw-colour)": 8
+    "br(no-raw-colour)": 4
   },
   "src/viewport/parts.ts": {
     "br(no-raw-colour)": 2,
