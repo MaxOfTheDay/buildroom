@@ -92,7 +92,7 @@ export function PartsColumn() {
       </header>
       {error && (
         <div className="parts-col-error" role="alert">
-          <SeverityIcon severity="error" className="size-3.5" /><span>{error}</span>
+          <SeverityIcon severity="error" className="size-3.5" /><span className="selectable">{error}</span>
           <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={() => scene.setState({ error: undefined })}><X /></Button>
         </div>
       )}

@@ -122,7 +122,7 @@ export function IssuesTray() {
                     <tr key={i.id} className={i.id === focused ? 'focused' : ''}>
                       <td className={cn('sev', SEV_TEXT[i.severity])}><span className="inline-flex items-center gap-1.5"><SeverityIcon severity={i.severity} decorative />{SEV_LABEL[i.severity]}</span></td>
                       <td className="name">{partLabel(build.parts[i.partId!]?.name ?? '')}{copies(i.partId) > 1 && <span className="q"> ×{copies(i.partId)}</span>}</td>
-                      <td>{i.message}</td>
+                      <td className="selectable">{i.message}</td>
                       <td className="act"><Button variant="ghost" size="xs" className="text-accent-text" onClick={() => showIssue(i)}>Show</Button></td>
                       <td className="act">{i.fixCommandId && getCommand(i.fixCommandId) && <Button variant="outline" size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)!.label}</Button>}</td>
                     </tr>
