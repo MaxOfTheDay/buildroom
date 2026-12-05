@@ -35,7 +35,7 @@ export function LabelSection() {
       <div className="field-row"><label htmlFor="label-text">Text</label>
         <Input id="label-text" className="h-7" value={p.text} onChange={(e) => update({ text: e.target.value })} /></div>
       <p className="muted mt-1">{ids.length > 1 ? `${labelText(p.text, p.start ?? 1)} … ${labelText(p.text, (p.start ?? 1) + ids.length - 1)}` : labelText(p.text, p.start ?? 1)}</p>
-      <ToggleGroup type="single" variant="outline" size="sm" aria-label="Side of the part" value={p.face} className="mt-2 flex-wrap" onValueChange={(v) => { if (v) update({ face: v as LabelFace }); }}>
+      <ToggleGroup type="single" variant="outline" size="sm" spacing={1} aria-label="Side of the part" value={p.face} className="mt-2 flex-wrap" onValueChange={(v) => { if (v) update({ face: v as LabelFace }); }}>
         {FACES.map(([f, l]) => <ToggleGroupItem key={f} value={f}>{l}</ToggleGroupItem>)}
       </ToggleGroup>
       <div className="field-row mt-2"><label>Text height</label><LengthField size="sm" label="Label text height" value={p.height} digits={1} step={0.5} min={1} max={100} onCommit={(v) => update({ height: v })} /></div>
