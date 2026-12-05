@@ -76,7 +76,7 @@ export function IssueNote({ severity, title, children, action, onDismiss, classN
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {title && <div className="font-semibold">{title}</div>}
         {children && <div className="text-muted-foreground">{children}</div>}
-        {action && <div className="mt-1 flex gap-2">{action}</div>}
+        {action && <div className="mt-1 flex flex-wrap gap-2">{action}</div>}
       </div>
       {onDismiss && (
         <button type="button" aria-label="Dismiss" onClick={onDismiss} className="-mr-1 rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground">
