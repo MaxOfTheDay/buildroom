@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "samples": [
+    {
+      "id": "bauble",
+      "file": "Bauble.stl",
+      "name": "Bauble",
+      "icon": "bauble",
+      "group": "clean",
+      "description": "Sphere with a cap and a hanging loop.",
+      "bytes": 87484
+    },
+    {
+      "id": "star",
+      "file": "Star.stl",
+      "name": "Star",
+      "icon": "star",
+      "group": "clean",
+      "description": "Flat five-point star with a hanging hole.",
+      "bytes": 6884
+    },
+    {
+      "id": "tree",
+      "file": "Christmas_tree.stl",
+      "name": "Christmas tree",
+      "icon": "tree",
+      "group": "clean",
+      "description": "Three stacked cones on a trunk, star on top.",
+      "bytes": 41684
+    },
+    {
+      "id": "snowflake",
+      "file": "Snowflake.stl",
+      "name": "Snowflake",
+      "icon": "snowflake",
+      "group": "clean",
+      "description": "Six-armed flake, 3 mm arms, lying flat.",
+      "bytes": 37084
+    },
+    {
+      "id": "gingerbread",
+      "file": "Gingerbread.stl",
+      "name": "Gingerbread figure",
+      "icon": "gingerbread",
+      "group": "clean",
+      "description": "Flat figure with raised buttons and eyes.",
+      "bytes": 40284
+    },
+    {
+      "id": "bell",
+      "file": "Bell.stl",
+      "name": "Bell",
+      "icon": "bell",
+      "group": "clean",
+      "description": "Open bell with a clapper and a hanging loop.",
+      "bytes": 99084
+    },
+    {
+      "id": "candyCane",
+      "file": "Candy_cane.stl",
+      "name": "Candy cane",
+      "icon": "candy-cane",
+      "group": "clean",
+      "description": "Round tube bent into a hook.",
+      "bytes": 47884
+    },
+    {
+      "id": "adventTray",
+      "file": "Advent_tray.3mf",
+      "name": "Advent tray",
+      "icon": "gift",
+      "group": "clean",
+      "description": "3MF with nine placed copies of four parts; keeps its own layout.",
+      "bytes": 31280
+    },
+    {
+      "id": "crackedBauble",
+      "file": "Cracked_bauble.stl",
+      "name": "Cracked bauble",
+      "icon": "bauble",
+      "group": "issues",
+      "issue": "open-edges",
+      "description": "A hole in the side of the sphere. Repair fills it.",
+      "bytes": 87084
+    },
+    {
+      "id": "insideOutStar",
+      "file": "Inside_out_star.stl",
+      "name": "Inside-out star",
+      "icon": "star",
+      "group": "issues",
+      "issue": "flipped-normals",
+      "description": "The top point faces inwards. Repair turns it back.",
+      "bytes": 6884
+    },
+    {
+      "id": "fragileSnowflake",
+      "file": "Fragile_snowflake.stl",
+      "name": "Fragile snowflake",
+      "icon": "snowflake",
+      "group": "issues",
+      "issue": "thin-wall",
+      "description": "0.5 mm arms, below the 0.8 mm minimum wall. Shows in the wall-thickness view.",
+      "bytes": 37084
+    },
+    {
+      "id": "gingerbreadPair",
+      "file": "Gingerbread_pair.stl",
+      "name": "Gingerbread pair",
+      "icon": "gingerbread",
+      "group": "issues",
+      "issue": "non-manifold",
+      "description": "Two figures touching along one edge only. Needs a fix in CAD.",
+      "bytes": 40484
+    },
+    {
+      "id": "bellInches",
+      "file": "Bell_in_inches.stl",
+      "name": "Bell in inches",
+      "icon": "bell",
+      "group": "issues",
+      "issue": "units",
+      "description": "Modelled in inches, so it imports about 2 mm across. Scale it by 25.4.",
+      "bytes": 99084
+    }
+  ],
+  "sets": {
+    "starter": [
+      "tree",
+      "star",
+      "bauble",
+      "snowflake",
+      "gingerbread",
+      "bell",
+      "candyCane"
+    ],
+    "issues": [
+      "crackedBauble",
+      "insideOutStar",
+      "fragileSnowflake",
+      "gingerbreadPair",
+      "bellInches"
+    ]
+  }
+}

@@ -10,6 +10,8 @@ import { useVolume } from './MachinePicker';
 import { useIssues, setViewMode } from '../core/issues/store';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { Kbd } from '../ui/components/kbd';
+import { Button } from '../ui/components/button';
+import { loadSamples } from './samples';
 
 export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
@@ -83,7 +85,17 @@ export function ViewportHost() {
         </ToggleGroup>
       )}
       {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
-      {!error && empty && <div className="vp-empty"><div><b>Drop STL or 3MF files here</b>Parts land on the build plate of the selected machine.</div></div>}
+      {!error && empty && (
+        <div className="vp-empty">
+          <div>
+            <b>Drop STL or 3MF files here</b>Parts land on the build plate of the selected machine. No files at hand? Start with a sample.
+            <div className="vp-empty-actions">
+              <Button size="sm" onClick={() => void loadSamples('starter')}>Load sample build</Button>
+              <Button size="sm" variant="outline" onClick={() => void loadSamples('issues', 'inspect')}>Try Inspect with broken parts</Button>
+            </div>
+          </div>
+        </div>
+      )}
       {!vol.known && <div className="vp-warning">Build volume unknown for this machine. Set it in the Machine stage to check parts against it.</div>}
       {stats && showStats() && (
         <div className="vp-stats" aria-live="off">
