@@ -1,5 +1,6 @@
 /**
- * Samples: empty viewport → "Add sample build" (one undo step, planted issues listed), then Add → Browse sample parts…
+ * Samples: empty viewport → "Add sample build" (one undo step, planted issues listed).
+ * Then scale the bell up from inches (no out-of-volume or spacing issue may follow), undo it, and Add → Browse sample parts…
  * (gallery screenshot at SMOKE_SHOT), pick two cards and add them next to the build: no overlaps with what was there.
  */
 import type { Page } from 'playwright-core';
@@ -12,6 +13,12 @@ export default async function (page: Page) {
   const build = await st();
   const buildIssues = await rows();
   if (process.env.SMOKE_SHOT_BUILD) await page.screenshot({ path: process.env.SMOKE_SHOT_BUILD });
+  // follow the units warning's advice: scaling the bell up from inches must not push it off the plate or into a neighbour
+  await page.evaluate(() => { const b = (window as any).__buildroom; const bell = Object.values(b.scene.getState().build.parts).find((p: any) => p.name === 'Bell in inches') as any; const st = b.scene.getState(); b.select(Object.values(st.build.instances).filter((i: any) => i.partId === bell.id).map((i: any) => i.id)); return b.run('parts.scale', { partIds: [bell.id], factors: [25.4, 25.4, 25.4] }); });
+  await page.waitForTimeout(6000);
+  const afterScale = await rows();
+  await page.evaluate(() => (window as any).__buildroom.undo()); await page.evaluate(() => (window as any).__buildroom.select([]));
+  await page.waitForTimeout(1000);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Browse sample parts…' }).click();
   await page.waitForSelector('.sample-card img');
@@ -22,5 +29,5 @@ export default async function (page: Page) {
   await page.getByRole('button', { name: 'Add 2 parts' }).click();
   await page.waitForFunction((n) => Object.keys((window as any).__buildroom.scene.getState().build.instances).length > n, build.copies, { timeout: 30000 });
   await page.waitForTimeout(5000);
-  return { build, buildIssues, after: await st(), afterIssues: await rows() };
+  return { build, buildIssues, afterScale, after: await st(), afterIssues: await rows() };
 }

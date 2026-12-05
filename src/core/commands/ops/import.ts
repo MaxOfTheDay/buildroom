@@ -9,6 +9,7 @@ import { importFile } from '../../../geometry/client';
 import { effectiveVolume } from '../../../machines';
 import { instanceBounds, type Box } from '../../model/bounds';
 import { placeOnPlate } from '../../model/arrange';
+import { TINY_MM } from '../../issues/mesh-issues';
 import { count } from '../../model/diff';
 import { importOptions } from '../../../io/import-settings';
 
@@ -88,7 +89,16 @@ export const importParts: Command<ImportParams> = registerCommand({
     for (const i of newInstances) if (!unplaced.includes(i.id)) { const b = instanceBounds(ctx.geometry.info(partOf.get(i.partId)!.meshId), i.transform); if (b) existing.push(b); }
     const toPlace = newInstances.filter((i) => unplaced.includes(i.id));
     const infos = toPlace.map((i) => ctx.geometry.info(partOf.get(i.partId)!.meshId)!);
-    const centres = placeOnPlate(infos.map((b) => ({ x: b.bounds.max[0] - b.bounds.min[0], y: b.bounds.max[1] - b.bounds.min[1] })), area, existing);
+    // A tiny unitless part gets the units warning, whose fix scales it up from inches about its spot:
+    // keep room for that size now, so following the app's advice does not push it into its neighbours.
+    const footprint = (inst: Instance, b: NonNullable<(typeof infos)[number]>) => {
+      const part = partOf.get(inst.partId)!;
+      const x = b.bounds.max[0] - b.bounds.min[0], y = b.bounds.max[1] - b.bounds.min[1];
+      const ext = Math.max(x, y, b.bounds.max[2] - b.bounds.min[2]);
+      const f = part.unitsDetected === 'unknown' && part.unitsAssumed !== 'in' && ext < TINY_MM ? MM_PER_IN : 1;
+      return { x: x * f, y: y * f };
+    };
+    const centres = placeOnPlate(toPlace.map((inst, k) => footprint(inst, infos[k])), area, existing);
     toPlace.forEach((inst, k) => { inst.transform = translation(centres[k]); });
 
     const wasEmpty = Object.keys(ctx.build.parts).length === 0;
