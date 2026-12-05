@@ -123,7 +123,7 @@ const ACTIONS: Action[] = [
   { id: 'mode.rotate', group: 'mode', label: 'Rotate', icon: Rotate3d, keys: 'E', keywords: ['turn', 'gizmo'], pressed: (c) => activeTool(c) === 'rotate', run: pickMode('rotate') },
 
   // part tools: open in the panel with a live preview
-  { id: 'tool.scale', group: 'tool', label: 'Scale part', icon: Scaling, keys: 'R', keywords: ['size', 'resize', 'units', 'inches'],
+  { id: 'tool.scale', group: 'tool', label: 'Scale part', icon: Scaling, keys: 'R', keywords: ['size', 'resize', 'shrinkage', 'percent'],
     visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'scale', run: toggleTool('scale') },
   { id: 'tool.cut', group: 'tool', label: 'Cut', icon: Scissors, keys: 'C', keywords: ['split', 'plane'],
     visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'cut', run: toggleTool('cut') },
@@ -147,10 +147,13 @@ const ACTIONS: Action[] = [
   // looking
   { id: 'view.frame', group: 'view', label: (c) => (c.ids.length ? 'Frame selection' : 'Frame all'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
     visible: (c) => c.hasParts, run: frameSelection },
-  { id: 'view.iso', group: 'view', label: 'Iso view', icon: 'viewIso', keys: '0', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('iso') },
+  { id: 'view.iso', group: 'view', label: 'Iso view', icon: 'viewIso', keys: '0', keywords: ['camera', 'home', 'reset'], visible: (c) => c.hasParts, run: goView('iso') },
   { id: 'view.top', group: 'view', label: 'Top view', icon: 'viewTop', keys: '7', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('top') },
   { id: 'view.front', group: 'view', label: 'Front view', icon: 'viewFront', keys: '1', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('front') },
   { id: 'view.right', group: 'view', label: 'Right view', icon: 'viewRight', keys: '3', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('right') },
+  { id: 'view.bottom', group: 'view', label: 'Bottom view', icon: 'viewTop', keywords: ['camera', 'underside'], visible: (c) => c.hasParts, run: goView('bottom') },
+  { id: 'view.back', group: 'view', label: 'Back view', icon: 'viewFront', keywords: ['camera', 'rear'], visible: (c) => c.hasParts, run: goView('back') },
+  { id: 'view.left', group: 'view', label: 'Left view', icon: 'viewRight', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('left') },
 
   // the build file
   { id: 'files.add', group: 'add', label: 'Import files…', icon: FileUp, keys: 'Mod+O', keywords: ['add', 'open', 'import', 'stl', '3mf', 'step', 'zip'], run: () => openFiles(),

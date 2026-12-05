@@ -1,7 +1,7 @@
 /**
  * First-run walk: start from the empty workspace the way a newcomer would, then follow the workflow to an
  * exported 3MF. Start with the sample build (default) or with dropped files (`--drop …`, SMOKE_PATH=import).
- * Fixes what the app offers (Repair, Scale from inches), auto-nests in Place, waits for a green pre-flight
+ * Fixes what the app offers (Repair, File units: inch), auto-nests in Place, waits for a green pre-flight
  * and downloads the 3MF. Screenshots go to /tmp/first-run-*.png.
  * Usage: SMOKE_HASH='?debug&noautosave' SMOKE_STEPS=$PWD/scripts/smoke/first-run.ts npx tsx scripts/smoke.ts /tmp/fr.png
  */
@@ -53,16 +53,16 @@ export default async function (page: Page) {
   }
 
   await note('repaired');
-  // 3. parts in the wrong units: the tray's fix, then From inches
+  // 3. parts in the wrong units: the tray's fix focuses the part card's File units; choose inch
   for (const u of (await issues()).filter((i) => i.kind === 'units')) {
-    await page.locator('.tray-list tr', { hasText: 'scale it up' }).first().getByRole('button').last().click();
+    await page.locator('.tray-list tr', { hasText: 'set its file units' }).first().getByRole('button').last().click();
     await page.waitForTimeout(400);
-    r.scaleToolOpenedByFix = await page.getByRole('button', { name: 'From inches' }).count() > 0;
-    if (!r.scaleToolOpenedByFix) { await page.keyboard.press('r'); await page.waitForTimeout(400); }
-    await page.getByRole('button', { name: 'From inches' }).click();
-    await apply();
+    const units = page.getByRole('combobox', { name: 'File units' });
+    r.unitsFocusedByFix = await units.evaluate((e) => e === document.activeElement).catch(() => false);
+    await units.click();
+    await page.getByRole('option', { name: 'inch' }).click();
     await settle();
-    r.scaled = !(await issues()).some((i) => i.kind === 'units' && i.part === u.part);
+    r.unitsSet = !(await issues()).some((i) => i.kind === 'units' && i.part === u.part);
   }
   await page.keyboard.press('Escape'); await br(`window.__buildroom.select([])`);
   await shot('2-inspected');

@@ -1,6 +1,6 @@
 /**
- * parts.scale: scales a part's geometry (every copy), e.g. shrinkage compensation or a unit fix
- * (inches/centimetres). Creates a new mesh id; undo restores the old one. Preview swaps the mesh.
+ * parts.scale: scales a part's geometry (every copy) by plain percentages, e.g. shrinkage compensation. A file in the
+ * wrong units is fixed with parts.setUnits (File units on the part card). Creates a new mesh id; undo restores the old one.
  */
 import type { AnalysisSummary, Command, Id } from '../../model/types';
 import { edit } from '../../model/build';
@@ -78,11 +78,6 @@ export const scaleParts: Command<ScaleParams> = registerCommand<ScaleParams>({
       for (const [pid, r] of out) {
         d.parts[pid].meshId = r.meshId;
         if (r.analysis) d.parts[pid].analysis = r.analysis;
-        // a part scaled up from tiny sizes has had its units decided
-        const p = d.parts[pid], f = factors[0], uniform = f === factors[1] && f === factors[2];
-        if (p.unitsDetected === 'unknown' && uniform && p.unitsAssumed !== 'in' && (f === 25.4 || f === 10)) p.unitsDetected = f === 10 ? 'cm' : 'in';
-        // read as inches, scaled back down: it was millimetres after all
-        if (p.unitsDetected === 'unknown' && uniform && p.unitsAssumed === 'in' && Math.abs(f * 25.4 - 1) < 1e-4) p.unitsDetected = 'mm';
       }
     });
   },

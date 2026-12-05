@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { settings, type AppSettings } from '../core/settings';
 import { useViewportScheme } from './viewport-scheme';
-import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewport';
-import { ViewTriad } from './ViewTriad';
+import { Viewport, type ViewportStats } from '../viewport/viewport';
+import { ViewCube } from './ViewCube';
 import { PartMenu } from './PartMenu';
 import { PartStrip, ActionButton } from './PartStrip';
 import { getAction, useActionContext } from './actions';
@@ -19,7 +19,7 @@ import { JobStrip } from './JobStrip';
 import { ResultToast } from './ResultToast';
 import { Interaction } from '../viewport/interaction';
 import { installViewportShortcuts } from './shortcuts';
-import { useScene, scene } from '../core/model/store';
+import { useScene } from '../core/model/store';
 import { useVolume } from './MachinePicker';
 import { volumeLabel } from '../machines';
 import { ViewMenus, ColourLegend } from './ViewMenus';
@@ -33,7 +33,6 @@ import { FORMAT_LIST } from '../io/formats';
 export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
 
-const CAMERA = ['view.iso', 'view.top', 'view.front', 'view.right'];
 
 const showStats = () => /[?&]stats\b/.test(location.search) || import.meta.env.DEV;
 
@@ -54,14 +53,12 @@ export function ViewportHost() {
   useEffect(() => { vpReady?.setScheme(scheme); }, [vpReady, scheme]);
   const [interReady, setInterReady] = useState<Interaction>();
   useSectionBinding(vpReady, interReady);
-  /** A standard view of the selection, or of the whole volume when nothing is selected. */
   // the first parts in an empty build: frame the plate and the parts, not the whole volume
   useEffect(() => {
     if (empty || !vpReady) return;
     const t = setTimeout(() => { if (activeInteraction) vpReady.framePlate(activeInteraction.allBox()); }, 50);
     return () => clearTimeout(t);
   }, [empty, vpReady]);
-  const goView = (v: CameraView) => { const i = activeInteraction; activeViewport?.view(v, i && scene.getState().selection.length ? i.selectionBox() : undefined); };
   useEffect(() => {
     const vp = new Viewport(ref.current!);
     let binding: ReturnType<typeof bindViewport> | undefined;
@@ -107,14 +104,13 @@ export function ViewportHost() {
         {vpReady && interReady && <SectionHandles vp={vpReady} inter={interReady} />}
         <Toolbar surface="viewport" label="Camera" className="vp-camera">
           <ActionButton action={getAction('view.frame')} c={actions} surface="viewport" tooltipSide="top" />
-          <span className="vp-sep" aria-hidden="true" />
-          {CAMERA.map((id) => <ActionButton key={id} action={getAction(id)} c={actions} surface="viewport" tooltipSide="top" />)}
+          <ActionButton action={getAction('view.iso')} c={actions} surface="viewport" tooltipSide="top" />
         </Toolbar>
       </>}
       {vpReady && interReady && <PartMenu vp={vpReady} inter={interReady} />}
       {vpReady && <LockBadges vp={vpReady} />}
       {vpReady && <IssueMarkers vp={vpReady} />}
-      {vpReady && !empty && <ViewTriad vp={vpReady} onView={goView} />}
+      {vpReady && !empty && <ViewCube vp={vpReady} />}
       {!empty && (stage === 'place' || !editing ? <BuildMetrics suffix={vol.known ? volumeLabel(vol.size, vol.shape) : undefined} />
         : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}
       <ColourLegend />

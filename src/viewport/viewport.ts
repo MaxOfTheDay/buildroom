@@ -30,11 +30,14 @@ export interface ViewportStats {
 
 const REST_DELAY_MS = 120;           // idle time after the last camera change before full quality
 
-export type CameraView = 'iso' | 'top' | 'front' | 'right';
-// top is a hair off vertical: OrbitControls cannot look exactly along its up axis (Z)
+export type CameraView = 'iso' | 'top' | 'front' | 'right' | 'bottom' | 'back' | 'left';
+// top and bottom are a hair off vertical: OrbitControls cannot look exactly along its up axis (Z)
 const VIEWS: Record<CameraView, THREE.Vector3> = {
   iso: new THREE.Vector3(0.55, -0.75, 0.5), top: new THREE.Vector3(0, -0.001, 1), front: new THREE.Vector3(0, -1, 0.0001), right: new THREE.Vector3(1, 0, 0.0001),
+  bottom: new THREE.Vector3(0, -0.001, -1), back: new THREE.Vector3(0, 1, 0.0001), left: new THREE.Vector3(-1, 0, 0.0001),
 };
+/** Free space around a framed box, as a fraction of the view (each side). */
+const FRAME_MARGIN = 0.06;
 
 export class Viewport {
   readonly renderer: THREE.WebGPURenderer;
@@ -103,6 +106,7 @@ export class Viewport {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = false; // damping needs a continuous loop
     this.controls.screenSpacePanning = true;
+    this.controls.zoomToCursor = true; // the wheel zooms toward what is under the pointer, not the screen centre
     this.controls.addEventListener('change', () => this.invalidate());
     this.controls.addEventListener('start', () => this.beginInteraction());
     this.controls.addEventListener('end', () => this.endInteraction());
@@ -146,11 +150,18 @@ export class Viewport {
     const plate = new THREE.Box3(this.volumeBox.min.clone(), new THREE.Vector3(this.volumeBox.max.x, this.volumeBox.max.y, 0));
     // from above, the plate is what matters; a tall volume would shrink it to a small square
     const target = box && !box.isEmpty() ? box : name === 'top' ? plate : this.volumeBox;
-    const dir = VIEWS[name].clone().normalize();
-    const c = target.getCenter(new THREE.Vector3());
-    const r = Math.max(10, target.getSize(new THREE.Vector3()).length() / 2);
-    this.reanchor();
-    const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.15;
+    this.lookAtBox(target, VIEWS[name].clone().normalize());
+  }
+
+  /**
+   * Puts the camera on `dir` from the box's centre at the distance where the box just fits the view (both the
+   * vertical and the horizontal field of view), with FRAME_MARGIN free around it. Exact for the box's corners,
+   * so a flat plate or a tall part fill the view instead of a bounding sphere's worth of empty space.
+   */
+  private lookAtBox(box: THREE.Box3, dir: THREE.Vector3) {
+    const c = box.getCenter(new THREE.Vector3());
+    this.reanchor();                                                 // explicit framing re-fits to the canvas (lens.ts)
+    const dist = this.fitDistance(box, dir);
     this.controls.target.copy(c);
     this.camera.position.copy(c).addScaledVector(dir, dist);
     this.camera.near = Math.max(0.5, dist / 1000);
@@ -158,6 +169,25 @@ export class Viewport {
     this.camera.updateProjectionMatrix();
     this.controls.update();
     this.invalidate();
+  }
+
+  /** Distance from the box centre along `dir` at which every corner is inside the view, with the margin. */
+  fitDistance(box: THREE.Box3, dir: THREE.Vector3): number {
+    const c = box.getCenter(new THREE.Vector3());
+    const f = dir.clone().negate().normalize();                     // looking direction
+    const r = new THREE.Vector3().crossVectors(f, this.camera.up).normalize();
+    if (r.lengthSq() < 1e-6) r.set(1, 0, 0);
+    const u = new THREE.Vector3().crossVectors(r, f).normalize();
+    const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * (1 - 2 * FRAME_MARGIN);
+    const tanH = tanV * Math.max(0.1, this.camera.aspect);
+    let d = 10;
+    const p = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(c);
+      const z = p.dot(f);                                             // depth relative to the centre
+      d = Math.max(d, Math.abs(p.dot(r)) / tanH - z, Math.abs(p.dot(u)) / tanV - z);
+    }
+    return d;
   }
   addBeforeRender(fn: () => void) { this.beforeRender.push(fn); }
 
@@ -269,18 +299,8 @@ export class Viewport {
   }
 
   private frameVolume(size: { x: number; y: number; z: number }, c: [number, number]) {
-    const r = Math.hypot(size.x, size.y, size.z) / 2;
-    this.reanchor();
-    const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.3;
-    const target = new THREE.Vector3(c[0], c[1], size.z * 0.35);
-    const dir = new THREE.Vector3(0.55, -0.75, 0.5).normalize();
-    this.controls.target.copy(target);
-    this.camera.position.copy(target).addScaledVector(dir, dist);
-    this.camera.near = Math.max(0.5, dist / 1000);
-    this.camera.far = dist * 20;
-    this.camera.updateProjectionMatrix();
-    this.controls.update();
-    this.invalidate();
+    const box = new THREE.Box3(new THREE.Vector3(c[0] - size.x / 2, c[1] - size.y / 2, 0), new THREE.Vector3(c[0] + size.x / 2, c[1] + size.y / 2, size.z));
+    this.lookAtBox(box, VIEWS.iso.clone().normalize());
   }
 
   /** Keyboard camera: turn around the target (degrees) and zoom (factor < 1 = closer). */
@@ -310,15 +330,7 @@ export class Viewport {
   /** Frame a world-space box (used for F = frame selection). */
   frameBox(box: THREE.Box3) {
     if (box.isEmpty()) return;
-    const c = box.getCenter(new THREE.Vector3());
-    const r = Math.max(10, box.getSize(new THREE.Vector3()).length() / 2);
-    this.reanchor();
-    const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.1;
-    const dir = this.camera.position.clone().sub(this.controls.target).normalize();
-    this.controls.target.copy(c);
-    this.camera.position.copy(c).addScaledVector(dir, dist);
-    this.controls.update();
-    this.invalidate();
+    this.lookAtBox(box, this.camera.position.clone().sub(this.controls.target).normalize());
   }
 
   /** Viewport quality setting: resolution at rest, adaptive drops while moving, LOD bias. */
