@@ -29,6 +29,7 @@ export async function prepare(onProgress: (msg: string) => void) {
       onProgress(`Preparing ×${4 ** d} meshes: ${p.id}`);
       const r = await geometryWorker().addBenchMesh(p.id, Float32Array.from(p.positions), Uint32Array.from(p.indices), d);
       meshes.add(r.meshId, r.positions, r.lods, r.bounds);
+      meshes.pin(r.meshId); // every density stays ready while another is loaded
       meshIds[d][p.id] = r.meshId;
     }
   }

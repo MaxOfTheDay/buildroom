@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Download } from 'lucide-react';
-import { useScene, setStage } from '../core/model/store';
+import { useScene, setStage, startJob } from '../core/model/store';
 import { meshes } from '../geometry/client';
 import { adaptersFor } from '../io/adapters';
 import type { OutputAdapter } from '../core/model/types';
@@ -11,6 +11,7 @@ import { IssueNote } from '../ui/components/severity';
 import { useRelease } from './ValidateSection';
 import { useBuildMetrics } from './BuildMetrics';
 import { useIssues } from '../core/issues/store';
+import { abortable } from '../core/commands/abortable';
 
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -39,14 +40,17 @@ export function ExportSection() {
     setError(undefined);
     for (const a of list) {
       setBusy(a.id);
+      // a job: the strip shows progress and Cancel (engraving labels can take seconds)
+      const job = startJob(`Exporting ${a.label}`);
       try {
-        const files = await a.export(build, { machine, signal: new AbortController().signal, progress: () => {}, info: (id) => meshes.info(id), issues, metrics });
+        const files = await abortable(a.export(build, { machine, signal: job.signal, progress: job.progress, info: (id) => meshes.info(id), issues, metrics }), job.signal);
+        if (!files) break; // cancelled: download nothing
         for (const f of files) download(f.blob, f.fileName);
         setDone((d) => [...d, ...files.map((f) => f.fileName)]);
       } catch (e) {
-        setError(`${a.label} failed: ${e instanceof Error ? e.message : String(e)}`);
+        if (!job.signal.aborted) setError(`${a.label} failed: ${e instanceof Error ? e.message : String(e)}`);
         break;
-      } finally { setBusy(undefined); }
+      } finally { job.end(); setBusy(undefined); }
     }
   };
 

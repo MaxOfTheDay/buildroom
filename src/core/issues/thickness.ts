@@ -14,10 +14,19 @@ export const onThicknessChunk = (fn: ChunkListener) => { listeners.add(fn); retu
 const queue: Id[] = [];
 const queued = new Set<Id>();
 let running = false;
+let current: Id | undefined;
+/** Only meshes this accepts are measured when their turn comes (the issues store: meshes in the build). */
+let wanted: (meshId: Id) => boolean = () => true;
+export const setThicknessFilter = (fn: (meshId: Id) => boolean) => { wanted = fn; };
+/** A released mesh leaves the queue. */
+export function dropThickness(meshId: Id) {
+  if (!queued.delete(meshId)) return;
+  queue.splice(queue.indexOf(meshId), 1);
+}
 let generation = 0;
 
 export function queueThickness(meshId: Id) {
-  if (queued.has(meshId) || !meshId.startsWith('mesh_w')) return;
+  if (queued.has(meshId) || current === meshId || !meshId.startsWith('mesh_w')) return;
   const r = getInspection(meshId);
   if (r?.thickness && r.thickness.minWall === issuesStore.getState().minWall && r.thickness.done >= 1) return;
   queued.add(meshId);
@@ -39,10 +48,12 @@ async function pump() {
     while (queue.length) {
       const meshId = queue.shift()!;
       queued.delete(meshId);
+      if (!wanted(meshId)) continue; // left the build (undo, cancelled preview) while it waited
       const gen = generation;
       const minWall = issuesStore.getState().minWall;
       const T = meshes.info(meshId)?.triangles ?? 0;
       if (!T) continue;
+      current = meshId;
       const perTriangle = new Float32Array(T).fill(NaN);
       const thin: number[] = [];
       let measured = 0, lastPush = 0;
@@ -64,6 +75,7 @@ async function pump() {
         }));
         if (gen === generation) push(true);
       } finally {
+        current = undefined;
         issuesStore.setState({ measuring: issuesStore.getState().measuring - 1 });
       }
     }

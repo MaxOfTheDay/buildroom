@@ -6,7 +6,7 @@ import { History, applyWithInverse } from '../commands/history';
 import { getCommand } from '../commands/registry';
 import { DEFAULT_MACHINE_ID, getMachine } from '../../machines';
 
-export interface Job { id: number; label: string; fraction: number; message?: string; abort: AbortController }
+export interface Job { id: number; label: string; fraction: number; message?: string; abort: AbortController; started: number }
 
 export interface SceneState {
   build: Build;
@@ -48,6 +48,23 @@ function setBuild(build: Build, extra: Partial<SceneState> = {}) {
 }
 
 let jobSeq = 0;
+/**
+ * Show a long-running piece of work in the job strip, with progress and Cancel (CLAUDE.md §1.1).
+ * Commands get one from run(); other work (export) calls it directly and must call end().
+ */
+export function startJob(label: string): { signal: AbortSignal; progress(fraction: number, message?: string): void; end(): void } {
+  const abort = new AbortController();
+  const job: Job = { id: ++jobSeq, label, fraction: 0, abort, started: Date.now() };
+  scene.setState({ jobs: [...scene.getState().jobs, job] });
+  return {
+    signal: abort.signal,
+    progress(fraction, message) {
+      job.fraction = fraction; job.message = message;
+      if (scene.getState().jobs.some((j) => j.id === job.id)) scene.setState({ jobs: scene.getState().jobs.map((j) => (j.id === job.id ? { ...job } : j)) });
+    },
+    end() { scene.setState({ jobs: scene.getState().jobs.filter((j) => j.id !== job.id) }); },
+  };
+}
 export function context(signal = new AbortController().signal, onProgress?: (f: number, m?: string) => void): CommandContext {
   const s = scene.getState();
   return { build: s.build, selection: s.selection, machine: s.machine, geometry, signal, progress: onProgress ?? (() => {}) };
@@ -56,49 +73,69 @@ export function context(signal = new AbortController().signal, onProgress?: (f: 
 /** Run a registered command: apply → patches → history entry. Returns false when unavailable or cancelled. */
 export function run<P>(cmdOrId: Command<P> | string, params?: P): Promise<boolean> {
   // commands run one after another, so each one sees the build its predecessor left
-  const next = queue.then(() => runNow(cmdOrId, params));
+  running++;
+  const next = queue.then(() => runNow(cmdOrId, params)).finally(() => { running--; });
   queue = next.catch(() => false);
   return next;
 }
 let queue: Promise<unknown> = Promise.resolve();
+/** Commands queued or running. Undo and redo wait behind them (see undo()). */
+let running = 0;
 
 async function runNow<P>(cmdOrId: Command<P> | string, params?: P): Promise<boolean> {
   const cmd = typeof cmdOrId === 'string' ? getCommand(cmdOrId) : cmdOrId;
   if (!cmd) throw new Error(`Unknown command ${String(cmdOrId)}`);
-  const abort = new AbortController();
-  const job: Job = { id: ++jobSeq, label: cmd.label, fraction: 0, abort };
-  const progress = (fraction: number, message?: string) => {
-    job.fraction = fraction; job.message = message;
-    scene.setState({ jobs: scene.getState().jobs.map((j) => (j.id === job.id ? { ...job } : j)) });
-  };
-  const ctx = context(abort.signal, progress);
-  if (!cmd.isAvailable(ctx)) return false;
+  if (!cmd.isAvailable(context())) return false;
+  const job = startJob(cmd.label);
+  const ctx = context(job.signal, job.progress);
   const p = (params ?? cmd.defaultParams?.(ctx)) as P;
-  scene.setState({ jobs: [...scene.getState().jobs, job], error: undefined });
+  scene.setState({ error: undefined });
   try {
     const forward = await cmd.apply(ctx, p);
-    if (abort.signal.aborted || forward.length === 0) return false;
+    if (job.signal.aborted || forward.length === 0) return false;
+    // the queue makes every build change wait its turn, so the build is still the one apply saw
+    if (scene.getState().build !== ctx.build) throw new Error('The build changed while it ran. Try again.');
     const { build, inverse } = applyWithInverse(scene.getState().build, forward);
     history.push({ commandId: cmd.id, label: cmd.label, forward, inverse });
     const sel = cmd.selectAfter?.(ctx, p, forward);
     setBuild(build, sel ? { selection: sel } : {});
     return true;
   } catch (e) {
-    if (!abort.signal.aborted) scene.setState({ error: `${cmd.label} failed: ${e instanceof Error ? e.message : String(e)}` });
+    if (!job.signal.aborted) scene.setState({ error: `${cmd.label} failed: ${e instanceof Error ? e.message : String(e)}` });
     return false;
   } finally {
-    scene.setState({ jobs: scene.getState().jobs.filter((j) => j.id !== job.id) });
+    job.end();
   }
 }
 
-export function undo() { const b = history.undo(scene.getState().build); if (b) setBuild(b); }
-export function redo() { const b = history.redo(scene.getState().build); if (b) setBuild(b); }
-/** Undo or redo until `done` entries are applied (the history list's "go back to this step"). */
-export function goToHistory(done: number) {
-  const target = Math.max(0, Math.min(done, history.entries.length));
-  while (history.index > target) undo();
-  while (history.index < target) redo();
+const undoNow = () => { const b = history.undo(scene.getState().build); if (b) setBuild(b); };
+const redoNow = () => { const b = history.redo(scene.getState().build); if (b) setBuild(b); };
+/**
+ * Undo and redo take their turn behind queued commands, so a command never applies patches
+ * computed against a build that an undo changed underneath it. Immediate when nothing runs.
+ */
+export function undo() { if (running) queue = queue.then(undoNow); else undoNow(); }
+export function redo() { if (running) queue = queue.then(redoNow); else redoNow(); }
+
+/** True while a command is queued or running (its new meshes are not in the build yet). */
+export const commandsRunning = () => running > 0;
+/** Every value in the history's patches (forward and inverse), for finding meshes undo or redo may bring back. */
+export const historyPatches = () => history.entries.flatMap((e) => [e.forward, e.inverse]);
+
+/** Cancel a job from the job strip; it shows as cancelling until its work returns. */
+export function cancelJob(id: number) {
+  const j = scene.getState().jobs.find((x) => x.id === id);
+  if (!j || j.abort.signal.aborted) return;
+  j.abort.abort();
+  scene.setState({ jobs: scene.getState().jobs.map((x) => (x.id === id ? { ...x, message: 'Cancelling…' } : x)) });
 }
+/** Undo or redo until `done` entries are applied (the history menu's "go back to this step"); queued like undo. */
+const goNow = (done: number) => {
+  const target = Math.max(0, Math.min(done, history.entries.length));
+  while (history.index > target) undoNow();
+  while (history.index < target) redoNow();
+};
+export function goToHistory(done: number) { if (running) queue = queue.then(() => goNow(done)); else goNow(done); }
 
 export const select = (ids: Id[]) => scene.setState({ selection: ids });
 export const setStage = (stage: StageId) => scene.setState({ stage });

@@ -4,8 +4,10 @@
  */
 import type { AnalysisSummary, Command, Id } from '../../model/types';
 import { edit } from '../../model/build';
+import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
 import { previewHost, setPreviewMessage, type MeshSwap } from '../preview';
+import { meshes } from '../../../geometry/client';
 
 export interface ScaleParams { partIds: Id[]; factors: [number, number, number] }
 type Scaled = { meshId: Id; analysis?: AnalysisSummary };
@@ -26,6 +28,8 @@ export const setScaler = (s: Scaler) => { scaler = s; cache.clear(); };
 
 /** Results computed for a preview are reused by apply (keyed by source mesh and factors). */
 const cache = new Map<string, Promise<Scaled | undefined>>();
+// results may name released meshes; released only when no preview or command runs, so start over
+meshes.onRelease(() => cache.clear());
 const scaled = (meshId: Id, f: [number, number, number]) => {
   const key = `${meshId}|${f.join(',')}`;
   let p = cache.get(key);
@@ -61,7 +65,7 @@ export const scaleParts: Command<ScaleParams> = registerCommand<ScaleParams>({
     for (const pid of partIds) {
       const part = ctx.build.parts[pid];
       if (!part) continue;
-      const r = await scaled(part.meshId, factors);
+      const r = await abortable(scaled(part.meshId, factors), ctx.signal);
       if (ctx.signal.aborted) return [];
       if (r) out.push([pid, r]);
     }
