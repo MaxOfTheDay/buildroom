@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { StageId } from '../core/model/types';
 import { useScene, run, select, context } from '../core/model/store';
 import { MachinePanel } from './MachinePicker';
@@ -38,16 +39,21 @@ const SELECT_HINT: Partial<Record<StageId, string>> = {
 };
 
 export function ContextPanel({ stage }: { stage: StageId }) {
+  const ref = useRef<HTMLElement>(null);
+  // each stage opens at its own top, not at the previous stage's scroll position
+  useEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [stage]);
   return (
-    <aside className="panel" aria-label="Context panel">
+    <aside className="panel" aria-label="Context panel" ref={ref}>
       {benchMode() && <BenchSection />}
       {stage === 'machine' ? <MachinePanel /> : <>
+        {/* The stage's own section comes first; the selection's details follow it. Validate and Export review
+            the build, so they leave the transform out. */}
         {stage === 'import' && <ImportSection />}
         {stage === 'inspect' && <InspectSection />}
         {stage === 'inspect' && <ScaleSection />}
         {stage === 'inspect' && <CutSection />}
-        <TransformSection />
         {stage === 'place' && <ArrangeSection />}
+        {stage !== 'validate' && stage !== 'export' && <TransformSection />}
         {stage === 'place' && <LabelSection />}
         {stage === 'place' && <BuildSection />}
         {stage === 'validate' && <ValidateSection />}
@@ -91,8 +97,10 @@ function ArrangeSection() {
         <ToggleGroupItem value="none" title="Keep each part as it is">Keep</ToggleGroupItem>
       </ToggleGroup>
       <p className="muted">{canNest ? 'Auto-nest packs every unlocked copy into the build volume and keeps improving while you look at the preview.' : 'Set a build volume in the Machine stage to pack the build automatically.'}</p>
+      {/* The whole build is always the primary action; a selection only adds a narrower, secondary option. */}
       <div className="toolrow">
-        <Button size="sm" disabled={!canNest || busy} onClick={() => void startPreview('build.autoNest', n ? { selectionOnly: true } : {})}>{n ? `Auto-nest ${n} selected` : 'Auto-nest build'}</Button>
+        <Button size="sm" disabled={!canNest || busy} onClick={() => void startPreview('build.autoNest', {})}>Auto-nest build</Button>
+        {n > 0 && <Button variant="outline" size="sm" disabled={!canNest || busy} onClick={() => void startPreview('build.autoNest', { selectionOnly: true })}>Only {n} selected</Button>}
         <Button variant="outline" size="sm" onClick={() => void startPreview('instances.arrange', undefined)}>{n ? `Arrange ${n} on plate` : 'Arrange on plate'}</Button>
       </div>
     </section>
