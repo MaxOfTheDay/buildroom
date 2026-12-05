@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useScene, run } from '../core/model/store';
 import { MACHINES, effectiveVolume } from '../machines';
-import { Icon } from '../ui/icons';
-import { NumberField } from '../ui/NumberField';
+import { NumberField } from '../ui/components/number-field';
+import { Button } from '../ui/components/button';
+import { IssueNote } from '../ui/components/severity';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '../ui/components/select';
 import type { MachineProfile } from '../core/model/types';
 
 const name = (m: MachineProfile) => (m.vendor === 'Generic' ? `Generic ${m.model}` : `${m.vendor} ${m.model}`);
@@ -14,18 +16,19 @@ export function useVolume() {
   return { machine, vol: effectiveVolume(machine, override) };
 }
 
-/** Compact picker for the top bar: a button with a native select over it. */
+/** Compact picker for the top bar: machine name and effective build volume. */
 export function MachineButton() {
   const { machine, vol } = useVolume();
   return (
-    <label className="btn machine-btn">
-      <b>{name(machine)}</b>
-      <span className="dims">{vol.known ? dims(vol.size) + (vol.userEntered ? ' (entered)' : '') : 'volume unknown'}</span>
-      <Icon name="chevron" size={14} color="var(--muted)" />
-      <select aria-label="Machine" value={machine.id} onChange={(e) => run('machine.select', { machineId: e.target.value })}>
-        {MACHINES.map((m) => <option key={m.id} value={m.id}>{name(m)}</option>)}
-      </select>
-    </label>
+    <Select value={machine.id} onValueChange={(id) => run('machine.select', { machineId: id })}>
+      <SelectTrigger aria-label="Machine" className="h-9 gap-2 bg-card">
+        <b className="font-semibold">{name(machine)}</b>
+        <span className="text-muted-foreground">{vol.known ? dims(vol.size) + (vol.userEntered ? ' (entered)' : '') : 'volume unknown'}</span>
+      </SelectTrigger>
+      <SelectContent position="popper" align="start">
+        {MACHINES.map((m) => <SelectItem key={m.id} value={m.id}>{name(m)}</SelectItem>)}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -59,9 +62,9 @@ export function MachinePanel() {
           <p className="muted">{dims(machine.buildVolume)} from the profile{machine.verified ? '' : ', not yet checked against the datasheet'}.</p>
         ) : (
           <>
-            <div className="note">This profile has no verified build volume yet. Enter the size from your machine's datasheet to place parts against it. It is stored with this build only.</div>
+            <IssueNote severity="warning">This profile has no verified build volume yet. Enter the size from your machine's datasheet to place parts against it. It is stored with this build only.</IssueNote>
             <VolumeFields size={size} onSet={set} />
-            {vol.userEntered && <button className="btn small" onClick={() => run('machine.setBuildVolume', undefined)}>Clear entered volume</button>}
+            {vol.userEntered && <Button variant="outline" size="sm" className="self-start" onClick={() => run('machine.setBuildVolume', undefined)}>Clear entered volume</Button>}
           </>
         )}
       </section>
@@ -71,11 +74,14 @@ export function MachinePanel() {
 
 function VolumeFields({ size, onSet }: { size: { x: number; y: number; z: number }; onSet(k: 'x' | 'y' | 'z', v: number): void }) {
   return (
-    <div className="xyz">
-      <span>mm</span>
-      {(['x', 'y', 'z'] as const).map((k) => (
-        <div className="field" key={k}><label>{k.toUpperCase()}</label><NumberField label={`Build volume ${k.toUpperCase()}`} value={size[k]} digits={1} min={0} onCommit={(v) => onSet(k, v)} /></div>
-      ))}
-    </div>
+    <>
+      <div className="xyz" aria-hidden="true"><span /><span>X</span><span>Y</span><span>Z</span></div>
+      <div className="xyz">
+        <span>Size</span>
+        {(['x', 'y', 'z'] as const).map((k) => (
+          <NumberField key={k} label={`Build volume ${k.toUpperCase()}`} unit="mm" value={size[k]} digits={1} min={0} onCommit={(v) => onSet(k, v)} />
+        ))}
+      </div>
+    </>
   );
 }

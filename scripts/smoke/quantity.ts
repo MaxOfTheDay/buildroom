@@ -8,7 +8,7 @@ export default async function (page: Page) {
   await page.locator('.partlist li').first().getByRole('button', { name: /^More/ }).click();
   await page.waitForTimeout(300);
   const plus = await br();
-  const field = page.locator('.partlist li').first().locator('input.num');
+  const field = page.locator('.partlist li').first().locator('input');
   await field.fill('6'); await field.press('Enter');
   await page.waitForTimeout(400);
   const six = await br();

@@ -1,6 +1,8 @@
 import { useScene, run } from '../core/model/store';
 import { useIssues, focusIssue, setMinWall, setViewMode } from '../core/issues/store';
-import { NumberField } from '../ui/NumberField';
+import { NumberField } from '../ui/components/number-field';
+import { Button } from '../ui/components/button';
+import { IssueNote } from '../ui/components/severity';
 import { startPreview } from '../core/commands/preview';
 import { lastRepairReports } from '../core/commands/ops/repair';
 import type { Issue } from '../core/model/types';
@@ -43,8 +45,8 @@ export function InspectSection() {
         </div>
         {fixable.length > 0 && (
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn primary" style={{ flex: 1, justifyContent: 'center' }} onClick={() => run('parts.repair', { partIds: fixable })}>Auto-fix {fixable.length} part{fixable.length === 1 ? '' : 's'}</button>
-            <button className="btn" onClick={() => startPreview('parts.repair', { partIds: fixable })}>Preview</button>
+            <Button className="flex-1" onClick={() => run('parts.repair', { partIds: fixable })}>Auto-fix {fixable.length} part{fixable.length === 1 ? '' : 's'}</Button>
+            <Button variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}>Preview</Button>
           </div>
         )}
         <p className="muted">Repairs run in the background. Keep working; undo any fix.</p>
@@ -52,24 +54,21 @@ export function InspectSection() {
       <section>
         <h2>Wall thickness</h2>
         <div className="xyz" style={{ gridTemplateColumns: '1fr 90px' }}>
-          <label htmlFor="minwall" className="muted">Minimum wall (mm)</label>
-          <NumberField label="Minimum wall in millimetres" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} />
+          <label htmlFor="minwall" className="muted">Minimum wall</label>
+          <NumberField id="minwall" label="Minimum wall in millimetres" unit="mm" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} size="sm" />
         </div>
         <p className="muted">{measuring ? 'Measuring walls in the background…' : 'Walls thinner than this are flagged. Check the value for your material and machine; 0.8 mm is only a starting point.'}</p>
-        <div className="toolrow"><button className="btn" onClick={() => setViewMode('thickness')}>Show heatmap</button></div>
+        <div className="toolrow"><Button variant="outline" size="sm" onClick={() => setViewMode('thickness')}>Show heatmap</Button></div>
       </section>
       {selPart && (
         <section>
           <h2>{selPart.name}</h2>
           {selIssues.length === 0 ? <p className="muted">{report ? `Repaired: ${describe(report)}.` : 'No mesh problems found.'}</p> : selIssues.map((i) => (
-            <div key={i.id} className={`issue-card ${i.severity}`}>
-              <div>{i.message}</div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {i.fixCommandId && <button className="btn primary small-primary" onClick={() => fix(i)}>{getCommand(i.fixCommandId)?.label}</button>}
-                {i.fixCommandId === 'parts.repair' && <button className="btn small" onClick={() => startPreview(i.fixCommandId!, { partIds: [selPart.id] })}>Preview</button>}
-                <button className="btn small" onClick={() => { showIssue(i); focusIssue(i.id); }}>Show on part</button>
-              </div>
-            </div>
+            <IssueNote key={i.id} severity={i.severity} title={i.message} action={<>
+              {i.fixCommandId && <Button size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)?.label}</Button>}
+              {i.fixCommandId === 'parts.repair' && <Button size="xs" variant="outline" onClick={() => startPreview(i.fixCommandId!, { partIds: [selPart.id] })}>Preview</Button>}
+              <Button size="xs" variant="outline" onClick={() => { showIssue(i); focusIssue(i.id); }}>Show on part</Button>
+            </>} />
           ))}
         </section>
       )}

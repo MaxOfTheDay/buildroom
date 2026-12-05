@@ -24,7 +24,7 @@ Individual geometry operations are replaceable; the shell, scene model and comma
 | Concern | Choice | Notes |
 |---|---|---|
 | Build / language | Vite + TypeScript (strict) | No `any` in core types |
-| UI chrome | React + Radix UI primitives + CSS variables (design tokens) | React for panels only, not the viewport |
+| UI chrome | React + shadcn/ui (Radix UI primitives, Tailwind v4) + design tokens (CSS variables) | React for panels only, not the viewport. IBM Carbon as the reference for dense panels, numeric input, issue states. Rules: `docs/design-system.md` |
 | Command palette | `cmdk` | Every command is registered and searchable |
 | Viewport | Three.js, imperative (not React Three Fiber) | `WebGPURenderer` with WebGL2 fallback; `InstancedMesh` for instances; render on demand; per-part LOD |
 | Mesh simplification (LOD) | `meshoptimizer` (MIT, WASM) | LOD levels built in the geometry worker |
@@ -43,7 +43,8 @@ Individual geometry operations are replaceable; the shell, scene model and comma
 ```
 src/
   app/            shell: layout, stage rail, context panel, issues tray, routing
-  ui/             design-system components and tokens
+  ui/             design system: tokens.css (values, dark + light), theme.css (Tailwind/shadcn mapping),
+                  components/ (shadcn + NumberField + severity), Gallery.tsx (?ui)
   viewport/       Three.js scene, camera, gizmo, picking, overlays (heatmaps, issues)
   core/
     model/        scene model types + store
@@ -61,6 +62,7 @@ src/
   machines/
     schema.ts     machine + material profile schema (zod)
     profiles/     one JSON file per machine
+docs/             design-system.md (tokens, components, usage rules)
 spikes/           de-risking spikes (geometry, nesting, viewport); results in SPIKES.md
 test/
   fixtures/       test meshes, including broken ones (generated: npm run fixtures)
@@ -80,6 +82,7 @@ test/
 - Wall thickness: pool of nested workers inside the geometry worker (`src/geometry/thickness-worker.ts`), results streamed in 8k-triangle chunks; BVH built `indirect` so triangle ids stay valid.
 - Technology modules: `src/tech/polymer-pbf` (out-of-volume validator, metrics: parts, height, density), `src/tech/metal-pbf` (stub with a support stage, not wired in). The stage rail shows the module's stages; the top bar shows its metrics.
 - Viewport benchmark: open the app with `?bench` (`src/app/bench.ts`, `src/app/BenchSection.tsx`; scene data in `public/bench/`, copied from `spikes/viewport/public/`).
+- Design system (`docs/design-system.md`): shadcn/ui components in `src/ui/components/`, tokens in `src/ui/tokens.css` (dark default, light = mockups; toggle in the top bar), gallery at `?ui`. `app.css` holds layout only. Token contrast is tested (`test/ui/contrast.test.ts`).
 - Headless smoke check of the built app: `npx vite build && npx tsx scripts/smoke.ts /tmp/shot.png [--drop files…]`; `SMOKE_STEPS=scripts/smoke/transform.ts` drives real mouse/keyboard input (select, gizmo drag, undo, duplicate, delete).
 
 ## 4. Scene model
@@ -274,6 +277,7 @@ interface OutputAdapter {
 | 2026-12-05 | Spike: heightmap nesting as v1 baseline, client-side | 186 instances in 1 s, 744 in 3.3 s, 15–16% density, 0 overlaps. Next: full voxel occupancy (under overhangs, cavities), multi-start |
 | 2026-12-05 | Spike: viewport fails 10M target on integrated GPU → M1 adds render-on-demand, per-part LOD (`meshoptimizer`, MIT), adaptive pixel ratio | Intel Gen-9 laptop, WebGPU: 39 fps at 2.5M, 21.6 fps at 10M triangles. Whole build usually in view, so culling helps little. Re-measure after M1, target ≥ 55 fps orbiting 10M |
 | 2026-12-05 | Spike: geometry worker confirmed in the browser | 517k-triangle analysis + wall thickness: 3,250 ms UI freeze on the main thread vs 85 ms in a worker. Transfer buffers, don't copy |
+| 2026-12-05 | Design system: shadcn/ui (Radix + Tailwind v4) with our tokens as the theme; IBM Carbon as the pattern reference for dense panels, numeric input and issue states; dark theme by default, light (mockup) theme as an option. Guide in `docs/design-system.md`. Mockups stay the source of truth for layout | Owned component code (easy to change while the UX is refined), accessible Radix behaviour, one token file for both themes. Dependencies: radix-ui, tailwind-merge, clsx, tailwindcss, @tailwindcss/vite, tw-animate-css (MIT), class-variance-authority (Apache-2.0), lucide-react (ISC). Supersedes the M1 note that Radix waits for M5 |
 
 ## 12. Working agreements for Claude Code
 

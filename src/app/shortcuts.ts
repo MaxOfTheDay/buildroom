@@ -7,7 +7,8 @@ export type ShortcutHandler = (e: KeyboardEvent) => boolean;
 const handlers: ShortcutHandler[] = [];
 export const addShortcut = (h: ShortcutHandler) => { handlers.push(h); return () => { handlers.splice(handlers.indexOf(h), 1); }; };
 
-const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable
+  || !!t.closest('[role=listbox], [role=menu], [role=dialog]')); // open Radix popups own their keys (typeahead)
 
 /** Global keyboard shortcuts (CLAUDE.md §8). Ignored while typing in a field. */
 export function installShortcuts() {

@@ -5,7 +5,8 @@ import { ImportSection } from './ImportSection';
 import { InspectSection } from './InspectSection';
 import { TransformSection } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
-import { NumberField } from '../ui/NumberField';
+import { Button } from '../ui/components/button';
+import { NumberField } from '../ui/components/number-field';
 import { usePlaceSettings, placeSettings, effectiveSpacing, DEFAULT_SPACING } from '../core/place/settings';
 import { useIssues } from '../core/issues/store';
 
@@ -51,11 +52,11 @@ function ArrangeSection() {
         <label>Minimum spacing</label>
         {spacing.source === 'machine'
           ? <span>{spacing.value} mm <span className="muted">(machine profile)</span></span>
-          : <><NumberField label="Minimum spacing in mm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => placeSettings.setState({ spacing: v })} /><span className="muted">mm</span></>}
+          : <NumberField label="Minimum spacing" unit="mm" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => placeSettings.setState({ spacing: v })} />}
       </div>
       {spacing.source === 'user' && <p className="muted">The machine profile has no spacing yet. {DEFAULT_SPACING} mm is a starting point; use your material's guidance.</p>}
       <p className="muted">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'problem' : 'problems'}, listed under Issues.` : 'No overlaps; every part keeps the minimum spacing.'}</p>
-      <div className="toolrow"><button className="btn" onClick={() => run('instances.arrange')}>{n ? `Arrange ${n} selected on plate` : 'Arrange all on plate'}</button></div>
+      <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('instances.arrange')}>{n ? `Arrange ${n} selected on plate` : 'Arrange all on plate'}</Button></div>
     </section>
   );
 }
@@ -78,13 +79,13 @@ function PartsSection({ empty, stage }: { empty: string; stage: StageId }) {
           const picked = own.length > 0 && own.every((i) => selection.includes(i.id));
           return (
             <li key={p.id} className={picked ? 'picked' : ''}>
-              <button className="name" title={p.name} onClick={() => select(own.map((i) => i.id))}>{p.name}</button>
+              <button className="name rounded-sm hover:text-accent-text" title={p.name} onClick={() => select(own.map((i) => i.id))}>{p.name}</button>
               {locked > 0 && <span className="q" title={`${locked} locked`}>{locked} locked</span>}
               {editable ? (
                 <span className="qty">
-                  <button className="btn small" aria-label={`Fewer ${p.name}`} disabled={own.length <= 1} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length - 1 })}>−</button>
-                  <NumberField label={`Quantity of ${p.name}`} value={own.length} digits={0} min={1} onCommit={(v) => run('parts.setQuantity', { partId: p.id, quantity: Math.round(v) })} />
-                  <button className="btn small" aria-label={`More ${p.name}`} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length + 1 })}>+</button>
+                  <Button variant="outline" size="icon-xs" aria-label={`Fewer ${p.name}`} disabled={own.length <= 1} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length - 1 })}>−</Button>
+                  <NumberField label={`Quantity of ${p.name}`} size="sm" className="w-14" value={own.length} digits={0} min={1} max={5000} onCommit={(v) => run('parts.setQuantity', { partId: p.id, quantity: Math.round(v) })} />
+                  <Button variant="outline" size="icon-xs" aria-label={`More ${p.name}`} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length + 1 })}>+</Button>
                 </span>
               ) : <span className="q">×{own.length}</span>}
             </li>
@@ -92,9 +93,9 @@ function PartsSection({ empty, stage }: { empty: string; stage: StageId }) {
         })}</ul>
       )}
       {editable && selection.length > 0 && (
-        <div className="toolrow"><button className="btn" onClick={() => run('instances.setLocked', { ids: selection, locked: !selLocked })}>{selLocked ? 'Unlock selected' : 'Lock selected'} (L)</button></div>
+        <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('instances.setLocked', { ids: selection, locked: !selLocked })}>{selLocked ? 'Unlock selected' : 'Lock selected'} (L)</Button></div>
       )}
-      {import.meta.env.DEV && <div className="toolrow"><button className="btn" onClick={() => run('debug.addTestBox')}>Add test box</button></div>}
+      {import.meta.env.DEV && <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('debug.addTestBox')}>Add test box</Button></div>}
     </section>
   );
 }
