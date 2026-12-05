@@ -5,6 +5,7 @@
  */
 import { unzipSync, strFromU8 } from 'fflate';
 import type { Mesh } from '../../geometry/mesh';
+import { MODEL_REL } from '../writers/3mf';
 import type { Units } from '../../core/model/types';
 
 export interface ThreeMfObject { id: string; name?: string; mesh: Mesh }
@@ -12,7 +13,6 @@ export interface ThreeMfModel { unitScale: number; units: Units; objects: ThreeM
 
 const UNIT_MM: Record<string, number> = { micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000 };
 const UNIT_KIND: Record<string, Units> = { millimeter: 'mm', centimeter: 'cm', inch: 'in' };
-const MODEL_REL = 'http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel';
 
 const attrs = (tag: string): Record<string, string> => {
   const out: Record<string, string> = {};
@@ -174,34 +174,3 @@ export function read3mf(buf: ArrayBuffer): ThreeMfModel {
   if (!items.length) throw new Error('The 3MF build has no items');
   return { unitScale, units: UNIT_KIND[root.unit] ?? 'unknown', objects, items, warnings };
 }
-
-/** Minimal 3MF writer for fixtures and tests (core spec only, millimetres unless `unit` given). */
-const xmlEscape = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);
-
-export function write3mfXml(objects: { id: number; name: string; mesh?: Mesh; components?: { objectId: number; transform: number[] }[] }[], items: { objectId: number; transform?: number[] }[], unit = 'millimeter', metadata: Record<string, string> = {}): string {
-  const tf = (m: number[]) => [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10], m[12], m[13], m[14]].map((v) => +v.toFixed(6)).join(' ');
-  const out: string[] = [`<?xml version="1.0" encoding="UTF-8"?>\n<model unit="${unit}" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">`];
-  for (const [k, v] of Object.entries(metadata)) out.push(`<metadata name="${xmlEscape(k)}">${xmlEscape(v)}</metadata>`);
-  out.push('<resources>');
-  for (const o of objects) {
-    out.push(`<object id="${o.id}" name="${xmlEscape(o.name)}" type="model">`);
-    if (o.mesh) {
-      out.push('<mesh><vertices>');
-      const p = o.mesh.positions;
-      for (let i = 0; i < p.length; i += 3) out.push(`<vertex x="${+p[i].toFixed(5)}" y="${+p[i + 1].toFixed(5)}" z="${+p[i + 2].toFixed(5)}"/>`);
-      out.push('</vertices><triangles>');
-      const ix = o.mesh.indices;
-      for (let i = 0; i < ix.length; i += 3) out.push(`<triangle v1="${ix[i]}" v2="${ix[i + 1]}" v3="${ix[i + 2]}"/>`);
-      out.push('</triangles></mesh>');
-    }
-    if (o.components) { out.push('<components>'); for (const c of o.components) out.push(`<component objectid="${c.objectId}" transform="${tf(c.transform)}"/>`); out.push('</components>'); }
-    out.push('</object>');
-  }
-  out.push('</resources>\n<build>');
-  for (const it of items) out.push(`<item objectid="${it.objectId}"${it.transform ? ` transform="${tf(it.transform)}"` : ''}/>`);
-  out.push('</build>\n</model>\n');
-  return out.join('\n');
-}
-
-export const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>\n`;
-export const ROOT_RELS = `<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="${MODEL_REL}"/></Relationships>\n`;
