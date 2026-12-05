@@ -34,6 +34,7 @@
   /* Buildroom extras: selection, issue states, viewport overlays */
   --color-selected: var(--accent-soft);
   --color-selected-foreground: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
   --color-field: var(--field);
   --color-good: var(--good);
   --color-warn: var(--warn);
