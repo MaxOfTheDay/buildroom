@@ -15,6 +15,7 @@ export interface QuantityParams { partId: Id; quantity: number }
  */
 export const setQuantity: Command<QuantityParams> = registerCommand<QuantityParams>({
   id: 'parts.setQuantity',
+  palette: 'panel',
   label: 'Set quantity',
   stages: ['import', 'inspect', 'place'],
   isAvailable: (ctx) => Object.keys(ctx.build.parts).length > 0,

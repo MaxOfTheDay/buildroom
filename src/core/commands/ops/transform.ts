@@ -6,6 +6,7 @@ import { instanceBounds, type Box } from '../../model/bounds';
 import { placeOnPlate } from '../../model/arrange';
 import { effectiveVolume } from '../../../machines';
 import { exactWorldBounds } from '../../../geometry/client';
+import { previewHost, setPreviewMessage } from '../preview';
 
 export interface TransformParams { transforms: Record<Id, number[] | Mat4> }
 
@@ -13,7 +14,7 @@ const unlocked = (ctx: Parameters<Command['isAvailable']>[0]) => ctx.selection.f
 
 function setTransforms(id: string, label: string, shortcut?: string): Command<TransformParams> {
   return registerCommand<TransformParams>({
-    id, label, shortcut,
+    id, label, shortcut, palette: 'hidden',
     stages: ['place', 'inspect', 'import'],
     isAvailable: (ctx) => unlocked(ctx).length > 0,
     async apply(ctx, { transforms }) {
@@ -105,24 +106,34 @@ export const dropToFloor: Command<void> = registerCommand<void>({
   },
 });
 
-/** Lays the selected (or all) unlocked instances out on the plate again, keeping their orientation. */
+/** New transforms for arranging the selected (or all) unlocked instances on the plate, keeping their orientation. */
+function arrangement(ctx: Parameters<Command['isAvailable']>[0]): Map<Id, Float32Array> {
+  const sel = unlocked(ctx);
+  const ids = sel.length ? sel : Object.keys(ctx.build.instances).filter((id) => !ctx.build.instances[id].locked);
+  const boxes = boxesOf(ctx, ids);
+  const stay = boxesOf(ctx, Object.keys(ctx.build.instances).filter((id) => !ids.includes(id))).filter((b): b is Box => !!b);
+  const spots = placeOnPlate(boxes.map((b) => ({ x: b ? b.max[0] - b.min[0] : 10, y: b ? b.max[1] - b.min[1] : 10 })), plateArea(ctx), stay);
+  const out = new Map<Id, Float32Array>();
+  ids.forEach((id, k) => {
+    const b = boxes[k];
+    if (b) out.set(id, translate(ctx.build.instances[id].transform, [spots[k][0] - (b.min[0] + b.max[0]) / 2, spots[k][1] - (b.min[1] + b.max[1]) / 2, -b.min[2]]));
+  });
+  return out;
+}
+
+/** Lays the selected (or all) unlocked instances out on the plate again. Previewed: it can move every copy. */
 export const arrangeOnPlate: Command<void> = registerCommand<void>({
   id: 'instances.arrange',
   label: 'Arrange on plate',
   stages: ['place'],
-  isAvailable: (ctx) => Object.keys(ctx.build.instances).length > 0,
+  isAvailable: (ctx) => Object.values(ctx.build.instances).some((i) => !i.locked),
+  async preview(ctx) {
+    const moves = arrangement(ctx);
+    setPreviewMessage(`${moves.size} ${moves.size === 1 ? 'copy moves' : 'copies move'} to free spots on the plate.`);
+    return { dispose: previewHost().moveInstances(moves) };
+  },
   async apply(ctx) {
-    const sel = unlocked(ctx);
-    const ids = sel.length ? sel : Object.keys(ctx.build.instances).filter((id) => !ctx.build.instances[id].locked);
-    const boxes = boxesOf(ctx, ids);
-    const stay = boxesOf(ctx, Object.keys(ctx.build.instances).filter((id) => !ids.includes(id))).filter((b): b is Box => !!b);
-    const spots = placeOnPlate(boxes.map((b) => ({ x: b ? b.max[0] - b.min[0] : 10, y: b ? b.max[1] - b.min[1] : 10 })), plateArea(ctx), stay);
-    return edit(ctx.build, (d) => {
-      ids.forEach((id, k) => {
-        const b = boxes[k];
-        if (!b) return;
-        d.instances[id].transform = translate(d.instances[id].transform, [spots[k][0] - (b.min[0] + b.max[0]) / 2, spots[k][1] - (b.min[1] + b.max[1]) / 2, -b.min[2]]);
-      });
-    });
+    const moves = arrangement(ctx);
+    return edit(ctx.build, (d) => { for (const [id, m] of moves) d.instances[id].transform = m; });
   },
 });

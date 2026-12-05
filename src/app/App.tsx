@@ -9,6 +9,7 @@ import { installShortcuts } from './shortcuts';
 import { startIssues } from '../core/issues/store';
 import { ViewportHost } from './ViewportHost';
 import { TooltipProvider } from '../ui/components/tooltip';
+import { CommandPalette } from './CommandPalette';
 
 export function App() {
   const stage = useScene((s) => s.stage);
@@ -26,6 +27,7 @@ export function App() {
         </main>
         <ContextPanel stage={stage} />
       </div>
+      <CommandPalette />
     </div>
     </TooltipProvider>
   );

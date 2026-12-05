@@ -32,7 +32,8 @@ export function ExportSection() {
   const [done, setDone] = useState<string[]>([]);
   const [error, setError] = useState<string | undefined>();
   const adapters = adaptersFor(build, machine.outputs);
-  const allowed = release.ready || (override && Object.keys(build.instances).length > 0);
+  const hasParts = Object.keys(build.instances).length > 0;
+  const allowed = hasParts && (release.ready || override);
 
   const run = async (list: OutputAdapter[]) => {
     setError(undefined);
@@ -52,13 +53,19 @@ export function ExportSection() {
   return (
     <section>
       <h2>Export</h2>
-      {!release.ready && (
+      {!hasParts && (
+        <IssueNote severity="info" title="Nothing to export yet"
+          action={<Button size="xs" variant="outline" onClick={() => setStage('import')}>Go to Import</Button>}>
+          Import parts and place them, then download the build here.
+        </IssueNote>
+      )}
+      {hasParts && !release.ready && (
         <IssueNote severity={release.running ? 'info' : 'error'} title={release.running ? 'Checks are still running' : 'The build has errors'}
           action={<Button size="xs" variant="outline" onClick={() => setStage('validate')}>Go to Validate</Button>}>
           {release.running ? 'Wait for the pre-flight checks to finish, or export anyway.' : `${release.errors} ${release.errors === 1 ? 'error blocks' : 'errors block'} release. Fix them first, or export anyway for a test.`}
         </IssueNote>
       )}
-      {!release.ready && Object.keys(build.instances).length > 0 && (
+      {hasParts && !release.ready && (
         <div className="mt-3 flex items-center gap-2"><Checkbox id="export-anyway" checked={override} onCheckedChange={(c) => setOverride(c === true)} /><Label htmlFor="export-anyway" className="text-xs font-normal text-muted-foreground">Export anyway</Label></div>
       )}
       {adapters.length === 0 ? <p className="empty">This machine profile lists no output formats.</p> : (

@@ -158,6 +158,11 @@ export interface Command<P = void> {
   preview?(ctx: CommandContext, params: P): Promise<PreviewHandle>;
   /** Returns Immer patches against ctx.build; the history derives the inverse. */
   apply(ctx: CommandContext, params: P): Promise<Patch[]>;
+  /**
+   * How the command palette offers it: run with default params (default), open its preview,
+   * open the panel of its first stage (it needs parameters), or not at all (driven by the gizmo etc.).
+   */
+  palette?: 'run' | 'preview' | 'panel' | 'hidden';
   /** Selection to set after apply (instance ids). Optional. */
   selectAfter?(ctx: CommandContext, params: P, patches: Patch[]): Id[] | undefined;
 }

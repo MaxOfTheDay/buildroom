@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/components/collapsible';
 import { Button } from '../ui/components/button';
@@ -33,6 +33,9 @@ export function fix(i: Issue) {
   return run(i.fixCommandId!);
 }
 
+/** Rows drawn at once; a 200-copy build can raise hundreds of spacing warnings. */
+const MAX_ROWS = 100;
+
 export function IssuesTray() {
   const [open, setOpen] = useState(true);
   const [filter, setFilter] = useState<Filter>('all');
@@ -43,7 +46,13 @@ export function IssuesTray() {
   const build = useScene((s) => s.build);
   const shown = issues.filter((i) => filter === 'all' || i.severity === filter);
   const fixable = [...new Set(issues.filter((i) => i.fixCommandId === 'parts.repair').map((i) => i.partId!))];
-  const copies = (pid?: string) => (pid ? Object.values(build.instances).filter((i) => i.partId === pid).length : 0);
+  // one pass over the instances, not one per issue row (200 copies × hundreds of spacing issues)
+  const copyCount = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const i of Object.values(build.instances)) m.set(i.partId, (m.get(i.partId) ?? 0) + 1);
+    return m;
+  }, [build.instances]);
+  const copies = (pid?: string) => (pid ? copyCount.get(pid) ?? 0 : 0);
   const hasParts = Object.keys(build.parts).length > 0;
   const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
 
@@ -69,12 +78,12 @@ export function IssuesTray() {
         </div>
         <CollapsibleContent>
           {shown.length === 0 ? (
-            <p>{!hasParts ? 'No parts yet. Import files and each one is checked for problems.' : pending ? 'Checking meshes…' : 'No issues found. Every part is closed and consistently oriented.'}</p>
+            <p>{!hasParts ? 'No parts yet. Import files and each one is checked for problems.' : issues.length > 0 ? `No ${filter === 'error' ? 'errors' : filter === 'warning' ? 'warnings' : 'notes'}. Choose All to see the rest.` : pending ? 'Checking meshes…' : 'No issues found. Every part is closed and consistently oriented.'}</p>
           ) : (
             <div className="tray-list">
               <table>
                 <tbody>
-                  {shown.map((i) => (
+                  {shown.slice(0, MAX_ROWS).map((i) => (
                     <tr key={i.id} className={i.id === focused ? 'focused' : ''}>
                       <td className={cn('sev', SEV_TEXT[i.severity])}><span className="inline-flex items-center gap-1.5"><SeverityIcon severity={i.severity} decorative />{SEV_LABEL[i.severity]}</span></td>
                       <td className="name">{build.parts[i.partId!]?.name}{copies(i.partId) > 1 && <span className="q"> ×{copies(i.partId)}</span>}</td>
@@ -85,6 +94,7 @@ export function IssuesTray() {
                   ))}
                 </tbody>
               </table>
+              {shown.length > MAX_ROWS && <p className="muted">{shown.length - MAX_ROWS} more. Fix the ones above, or run auto-nest to clear placement issues in one go.</p>}
             </div>
           )}
         </CollapsibleContent>

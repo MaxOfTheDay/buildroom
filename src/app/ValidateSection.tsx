@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CircleCheck, LoaderCircle } from 'lucide-react';
+import { Circle, CircleCheck, LoaderCircle } from 'lucide-react';
 import { useScene, setStage } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
 import { releaseStatus, type ReleaseCheck, type ReleaseStatus } from '../core/stages/release';
@@ -20,6 +20,7 @@ export function useRelease(): ReleaseStatus {
 
 function StateIcon({ state }: { state: ReleaseCheck['state'] }) {
   if (state === 'ok') return <CircleCheck className="size-4 shrink-0 text-good" aria-label="Passed" role="img" />;
+  if (state === 'pending') return <Circle className="size-4 shrink-0 text-muted-foreground" aria-label="Not checked yet" role="img" />;
   if (state === 'running') return <LoaderCircle className="size-4 shrink-0 animate-spin text-muted-foreground" aria-label="Checking" role="img" />;
   return <SeverityIcon severity={state} />;
 }
@@ -30,10 +31,11 @@ const MAX_NOTES = 4;
 export function ValidateSection() {
   const r = useRelease();
   const names = useScene((s) => s.build.parts);
+  const hasParts = useScene((s) => Object.keys(s.build.instances).length > 0);
   return (
     <section>
       <h2>Pre-flight</h2>
-      <p className="muted">{r.ready ? (r.warnings ? 'Ready to export. Warnings remain; check them if you are unsure.' : 'Ready to export. Every check passed.') : r.running ? 'Checks are still running.' : 'Fix the errors below before exporting.'}</p>
+      <p className="muted">{r.ready ? (r.warnings ? 'Ready to export. Warnings remain; check them if you are unsure.' : 'Ready to export. Every check passed.') : r.running ? 'Checks are still running.' : !hasParts ? 'Import parts and these checks run on their own.' : 'Fix the errors below before exporting.'}</p>
       <ul className="preflight">
         {r.checks.map((c) => (
           <li key={c.id}>

@@ -37,6 +37,7 @@ const valid = (f: number[]) => f.length === 3 && f.every((v) => Number.isFinite(
 
 export const scaleParts: Command<ScaleParams> = registerCommand<ScaleParams>({
   id: 'parts.scale',
+  palette: 'panel',
   label: 'Scale part',
   stages: ['inspect', 'place'],
   isAvailable: (ctx) => ctx.selection.some((i) => ctx.build.instances[i]),

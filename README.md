@@ -20,6 +20,8 @@ npx tsc --noEmit
 npm run samples    # regenerate the built-in sample parts in public/samples/
 ```
 
+Press Ctrl+K (⌘K on a Mac) for the command palette: every command, stage, view and machine.
+
 No files at hand? The empty viewport offers a Christmas sample build, and a set of parts with planted issues to try Inspect.
 
 Requires Node 22+.

@@ -48,6 +48,7 @@ async function resolve(ctx: Parameters<Command['isAvailable']>[0], p: LabelParam
 
 export const labelInstances: Command<LabelParams> = registerCommand<LabelParams>({
   id: 'instances.label',
+  palette: 'panel',
   label: 'Label',
   stages: ['place', 'validate'],
   isAvailable: (ctx) => ctx.selection.some((i) => ctx.build.instances[i]),

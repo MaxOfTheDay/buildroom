@@ -3,6 +3,7 @@ import { Icon } from '../ui/icons';
 import { useScene, undo, redo, setStage } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
 import { BuildMetrics } from './BuildMetrics';
+import { openPalette } from './CommandPalette';
 import { useTheme } from '../ui/theme';
 import { Button } from '../ui/components/button';
 import { Kbd } from '../ui/components/kbd';
@@ -42,7 +43,7 @@ export function TopBar() {
       <MachineButton />
       <BuildMetrics />
       <div className="spacer" />
-      <Button variant="secondary" disabled className="min-w-[220px] justify-between text-muted-foreground">Search commands<Kbd>{MOD}K</Kbd></Button>
+      <Button variant="secondary" className="min-w-[220px] justify-between text-muted-foreground" onClick={openPalette} aria-keyshortcuts="Control+K Meta+K">Search commands<Kbd>{MOD}K</Kbd></Button>
       <IconAction label="Undo" tip={lastDone ? `Undo ${lastDone}` : 'Nothing to undo'} keys={canUndo ? `${MOD}Z` : undefined} disabled={!canUndo} onClick={undo}><Undo2 /></IconAction>
       <IconAction label="Redo" tip={nextRedo ? `Redo ${nextRedo}` : 'Nothing to redo'} keys={canRedo ? `${MOD}Shift+Z` : undefined} disabled={!canRedo} onClick={redo}><Redo2 /></IconAction>
       <IconAction label={`Switch to ${other} theme`} tip={`Switch to ${other} theme`} onClick={() => setTheme(other)}>{theme === 'dark' ? <Sun /> : <Moon />}</IconAction>

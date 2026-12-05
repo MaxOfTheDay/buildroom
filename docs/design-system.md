@@ -43,6 +43,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | ToggleGroup | `toggle-group.tsx` | Mutually exclusive modes (gizmo W/E/R, viewport overlays). Pressed = selected fill, not primary fill. |
 | Checkbox | `checkbox.tsx` | Independent on/off options (uniform scale). |
 | Tooltip, Kbd | `tooltip.tsx`, `kbd.tsx` | Icon buttons always get a tooltip naming the action and its shortcut. Wrap disabled buttons in a span so the tooltip still explains why. |
+| Command, Dialog | `command.tsx` (cmdk), `dialog.tsx` | The command palette only (`src/app/CommandPalette.tsx`). Operations never open a dialog: their parameters live in the context panel. |
 | Collapsible | `collapsible.tsx` | Issues tray, advanced parameter groups. |
 | SeverityIcon, SeverityCount, IssueNote | `severity.tsx` | Issue states (below). |
 | Badge, Separator | `badge.tsx`, `separator.tsx` | Metadata tags (format, unverified), dividers. |

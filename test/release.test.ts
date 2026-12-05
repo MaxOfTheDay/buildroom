@@ -15,6 +15,10 @@ describe('pre-flight', () => {
     expect(r.ready).toBe(false);
     expect(r.checks.find((c) => c.id === 'parts')!.state).toBe('error');
     expect(r.checks.find((c) => c.id === 'machine')!.state).toBe('error');
+    // nothing to check yet: not green, and both blocking checks count as errors
+    expect(r.checks.find((c) => c.id === 'mesh')!.state).toBe('pending');
+    expect(r.checks.find((c) => c.id === 'placement')!.state).toBe('pending');
+    expect(r.errors).toBe(2);
   });
 
   it('is ready with warnings only, blocked by errors, and waits for running checks', async () => {

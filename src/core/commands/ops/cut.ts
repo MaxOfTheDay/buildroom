@@ -40,6 +40,7 @@ const SIDE: Record<CutAxis, Record<'above' | 'below', string>> = {
 
 export const cutPart: Command<CutParams> = registerCommand<CutParams>({
   id: 'parts.cut',
+  palette: 'panel',
   label: 'Cut part',
   stages: ['inspect', 'place'],
   isAvailable: (ctx) => ctx.selection.some((i) => ctx.build.instances[i]),
