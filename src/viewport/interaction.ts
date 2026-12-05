@@ -76,10 +76,14 @@ export class Interaction {
     this.boxEl.remove();
   }
 
-  /** World box of the current selection (for F = frame). */
-  selectionBox(): THREE.Box3 {
+  /** World box of the current selection (for F = frame); every copy when nothing is selected. */
+  selectionBox(): THREE.Box3 { return this.boxOf(scene.getState().selection); }
+  /** World box of every copy in the build. */
+  allBox(): THREE.Box3 { return this.boxOf([]); }
+
+  private boxOf(sel: Id[]): THREE.Box3 {
     const s = scene.getState();
-    const ids = s.selection.length ? s.selection : Object.keys(s.build.instances);
+    const ids = sel.length ? sel : Object.keys(s.build.instances);
     const boxes = ids.map((id) => { const i = s.build.instances[id]; return i && instanceBounds(meshes.info(s.build.parts[i.partId]?.meshId), i.transform); }).filter((b) => !!b);
     const u = unionBox(boxes);
     return u ? new THREE.Box3(new THREE.Vector3(...u.min), new THREE.Vector3(...u.max)) : new THREE.Box3();

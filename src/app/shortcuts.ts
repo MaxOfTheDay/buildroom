@@ -38,6 +38,9 @@ export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
     if (k === 'r') { inter.setMode('scale'); return true; }
     if (k === 'l' && editing && scene.getState().selection.length) { void run('instances.setLocked'); return true; }
     if (k === 'f') { vp.frameBox(inter.selectionBox()); return true; }
+    // standard views, numpad style: 0 iso, 7 top, 1 front, 3 right (the selection, or the whole volume)
+    const view = ({ '0': 'iso', '7': 'top', '1': 'front', '3': 'right' } as const)[e.key as '0' | '7' | '1' | '3'];
+    if (view) { vp.view(view, scene.getState().selection.length ? inter.selectionBox() : undefined); return true; }
     if (e.key === 'Delete' || e.key === 'Backspace') { if (editing) void run('instances.delete'); return true; }
     if (e.key === 'Escape') { if (scene.getState().preview) cancelPreview(); else select([]); return true; }
     return false;

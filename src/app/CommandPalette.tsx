@@ -92,6 +92,11 @@ export function CommandPalette() {
             <CommandItem value={hasSelection ? 'Frame selection' : 'Frame build'} keywords={['zoom', 'fit']} onSelect={choose(() => activeInteraction && activeViewport?.frameBox(activeInteraction.selectionBox()))}>
               {hasSelection ? 'Frame selection' : 'Frame build'}<CommandShortcut>F</CommandShortcut>
             </CommandItem>
+            {([['iso', 'Iso view', '0'], ['top', 'Top view', '7'], ['front', 'Front view', '1'], ['right', 'Right view', '3']] as const).map(([v, label, key]) => (
+              <CommandItem key={v} value={label} keywords={['camera', 'view']} onSelect={choose(() => activeViewport?.view(v, activeInteraction && scene.getState().selection.length ? activeInteraction.selectionBox() : undefined))}>
+                {label}<CommandShortcut>{key}</CommandShortcut>
+              </CommandItem>
+            ))}
             <CommandItem value="Move tool" keywords={['translate', 'gizmo']} onSelect={choose(() => activeInteraction?.setMode('translate'))}>Move tool<CommandShortcut>W</CommandShortcut></CommandItem>
             <CommandItem value="Rotate tool" keywords={['gizmo']} onSelect={choose(() => activeInteraction?.setMode('rotate'))}>Rotate tool<CommandShortcut>E</CommandShortcut></CommandItem>
             <CommandItem value="Scale tool" keywords={['gizmo']} onSelect={choose(() => activeInteraction?.setMode('scale'))}>Scale tool<CommandShortcut>R</CommandShortcut></CommandItem>
