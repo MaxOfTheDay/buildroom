@@ -8,12 +8,12 @@
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { EffectiveVolume } from '../machines';
-import { PartLayer, setShaderVolume } from './parts';
+import { PartLayer, setPartScheme, setShaderVolume } from './parts';
 import { QualityGovernor, qualityProfile } from './quality';
 import type { ViewportQuality } from '../core/settings';
 import { orbitButtons, leftOrbits } from './navigation';
 import type { Navigation } from '../core/settings';
-import { VP } from './colors';
+import { VP_SCENE, type VpScheme } from './colors';
 
 export interface ViewportStats {
   backend: string;
@@ -61,6 +61,8 @@ export class Viewport {
   /** Benchmark hook: false keeps the pixel ratio fixed (no adaptive resolution). */
   adaptive = true;
   private ready = false;
+  private scheme: VpScheme = 'dark';
+  private lastVolume?: EffectiveVolume;
   /** Mouse preset (Settings); see navigation.ts. */
   navigation: Navigation = 'buildroom';
   /** True when a plain left drag orbits; otherwise it draws a selection box (interaction.ts). */
@@ -72,7 +74,7 @@ export class Viewport {
     this.renderer.setPixelRatio(this.basePixelRatio);
     container.prepend(this.renderer.domElement);
 
-    this.scene.background = new THREE.Color(VP.bg);
+    this.scene.background = new THREE.Color(VP_SCENE.dark.bg);
     this.camera.up.set(0, 0, 1);
     this.camera.position.set(700, -900, 650);
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#3a3f48', 1.5));
@@ -173,7 +175,24 @@ export class Viewport {
     }, REST_DELAY_MS);
   }
 
+  /** Viewport background (Settings): scene colours, plate and volume lines, part shades. */
+  setScheme(s: VpScheme) {
+    if (s === this.scheme) return;
+    this.scheme = s;
+    (this.scene.background as THREE.Color).set(VP_SCENE[s].bg);
+    setPartScheme(s);
+    if (this.lastVolume) this.drawVolume(this.lastVolume);
+    this.invalidate();
+  }
+
   setVolume(v: EffectiveVolume) {
+    this.lastVolume = v;
+    this.drawVolume(v);
+    this.frameVolume(v.known ? v.size : { x: 400, y: 400, z: 200 }, [v.known ? (v.min[0] + v.max[0]) / 2 : 0, v.known ? (v.min[1] + v.max[1]) / 2 : 0]);
+  }
+
+  private drawVolume(v: EffectiveVolume) {
+    const C = VP_SCENE[this.scheme];
     setShaderVolume(v.known ? { min: v.min, max: v.max, cylinder: v.shape === 'cylinder' } : undefined);
     for (const c of [...this.volumeGroup.children]) {
       this.volumeGroup.remove(c);
@@ -191,8 +210,8 @@ export class Viewport {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
       return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity }));
     };
-    this.volumeGroup.add(lines(minor, '#242a33', known ? 1 : 0.6), lines(major, '#2e3440', known ? 1 : 0.6));
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy), new THREE.MeshBasicMaterial({ color: '#1a1e25', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+    this.volumeGroup.add(lines(minor, C.gridMinor, known ? 1 : 0.6), lines(major, C.gridMajor, known ? 1 : 0.6));
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy), new THREE.MeshBasicMaterial({ color: C.plate, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
     plate.position.set(cx, cy, -0.05);
     this.volumeGroup.add(plate);
     if (known && v.shape === 'cylinder') {
@@ -203,17 +222,16 @@ export class Viewport {
         pts.push(cx + r * Math.cos(a0), cy + r * Math.sin(a0), z, cx + r * Math.cos(a1), cy + r * Math.sin(a1), z);
       }
       for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; pts.push(cx + r * Math.cos(a), cy + r * Math.sin(a), 0, cx + r * Math.cos(a), cy + r * Math.sin(a), v.size.z); }
-      this.volumeGroup.add(lines(pts, '#5a6475'));
+      this.volumeGroup.add(lines(pts, C.edges));
     } else if (known) {
-      const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(v.size.x, v.size.y, v.size.z)), new THREE.LineBasicMaterial({ color: '#5a6475' }));
+      const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(v.size.x, v.size.y, v.size.z)), new THREE.LineBasicMaterial({ color: C.edges }));
       box.position.set(cx, cy, v.size.z / 2);
       this.volumeGroup.add(box);
     }
     this.volumeBox.set(new THREE.Vector3(cx - sx / 2, cy - sy / 2, 0), new THREE.Vector3(cx + sx / 2, cy + sy / 2, known ? v.size.z : 200));
     // the front edge (−Y): a brighter line with a small arrow pointing out, so the plate reads like the machine
     const fy = cy - sy / 2, a = Math.min(sx, sy) * 0.04;
-    this.volumeGroup.add(lines([cx - sx / 2, fy, 0.1, cx + sx / 2, fy, 0.1, cx - a, fy - a * 0.4, 0.1, cx, fy - a * 1.4, 0.1, cx, fy - a * 1.4, 0.1, cx + a, fy - a * 0.4, 0.1], VP.front));
-    this.frameVolume(known ? v.size : { x: 400, y: 400, z: 200 }, [cx, cy]);
+    this.volumeGroup.add(lines([cx - sx / 2, fy, 0.1, cx + sx / 2, fy, 0.1, cx - a, fy - a * 0.4, 0.1, cx, fy - a * 1.4, 0.1, cx, fy - a * 1.4, 0.1, cx + a, fy - a * 0.4, 0.1], C.front));
   }
 
   private frameVolume(size: { x: number; y: number; z: number }, c: [number, number]) {

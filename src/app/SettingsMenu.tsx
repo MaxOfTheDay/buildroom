@@ -76,7 +76,10 @@ export function SettingsMenu() {
         <Row label="Files without units" hint="STL, OBJ and similar files carry no units. Parts from them are read in this unit and marked as assumed; Scale part can still change them.">
           <Choice label="Files without units" value={s.unitlessFiles} options={UNITS} onChange={(v) => setSetting('unitlessFiles', v)} />
         </Row>
-        <Row label="Viewport" hint={QUALITY_HELP}>
+        <Row label="Viewport background" hint="Match theme follows the theme above (a soft light grey in Light). Dark keeps parts and colours as bright as possible; Light suits bright rooms and printouts.">
+          <Choice label="Viewport background" value={s.viewportBackground} options={[{ id: 'theme', label: 'Match' }, { id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }]} onChange={(v) => setSetting('viewportBackground', v)} />
+        </Row>
+        <Row label="Viewport quality" hint={QUALITY_HELP}>
           <Choice label="Viewport quality" value={s.viewportQuality} options={[{ id: 'auto', label: 'Auto' }, { id: 'high', label: 'High' }, { id: 'battery', label: 'Battery' }]} onChange={(v) => setSetting('viewportQuality', v)} />
         </Row>
       </PopoverContent>

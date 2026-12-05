@@ -1,6 +1,6 @@
 /**
  * App settings: how this person likes to work, the same for every build (mouse navigation, units,
- * default machine, viewport quality). Kept in localStorage on this device, never in the build or
+ * default machine, viewport quality and background; the theme lives in src/ui/theme.ts). Kept in localStorage on this device, never in the build or
  * the project file; per-build settings belong to the Build. Each value is validated on load and on
  * change, so a stale or hand-edited entry falls back to its default instead of breaking the app.
  */
@@ -11,10 +11,12 @@ import { useStore } from 'zustand';
 export const NAVIGATION = ['buildroom', 'solidworks', 'blender', 'fusion'] as const;
 export const LENGTH_UNITS = ['mm', 'in'] as const;
 export const VIEWPORT_QUALITY = ['auto', 'high', 'battery'] as const;
+export const VIEWPORT_BACKGROUND = ['theme', 'dark', 'light'] as const;
 
 export type Navigation = (typeof NAVIGATION)[number];
 export type LengthUnit = (typeof LENGTH_UNITS)[number];
 export type ViewportQuality = (typeof VIEWPORT_QUALITY)[number];
+export type ViewportBackground = (typeof VIEWPORT_BACKGROUND)[number];
 
 const schema = z.object({
   /** Which mouse buttons orbit, pan and zoom. */
@@ -27,10 +29,12 @@ const schema = z.object({
   defaultMachineId: z.string().min(1).nullable(),
   /** Resolution and detail trade-off for the viewport. */
   viewportQuality: z.enum(VIEWPORT_QUALITY),
+  /** Viewport background: follow the app theme, or always dark or light. */
+  viewportBackground: z.enum(VIEWPORT_BACKGROUND),
 });
 export type AppSettings = z.infer<typeof schema>;
 
-export const DEFAULT_SETTINGS: AppSettings = { navigation: 'buildroom', unitlessFiles: 'mm', displayUnits: 'mm', defaultMachineId: null, viewportQuality: 'auto' };
+export const DEFAULT_SETTINGS: AppSettings = { navigation: 'buildroom', unitlessFiles: 'mm', displayUnits: 'mm', defaultMachineId: null, viewportQuality: 'auto', viewportBackground: 'theme' };
 export const SETTINGS_KEY = 'buildroom.settings';
 
 /** Every known field that validates is kept; anything else takes its default. */

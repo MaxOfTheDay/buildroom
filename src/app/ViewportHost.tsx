@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { settings, useSettings, type AppSettings } from '../core/settings';
+import { useViewportScheme } from './viewport-scheme';
 import { fmtLen, fmtLength } from '../core/units';
 import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewport';
 import { ViewTriad } from './ViewTriad';
@@ -64,6 +65,9 @@ export function ViewportHost() {
   const editing = useScene((s) => isEditStage(s.stage));
   const stage = useScene((s) => s.stage);
   const [vpReady, setVpReady] = useState<Viewport>();
+  // the viewport's own background scheme: its overlays read the --vp-* tokens of this data-theme
+  const scheme = useViewportScheme();
+  useEffect(() => { vpReady?.setScheme(scheme); }, [vpReady, scheme]);
   const [interReady, setInterReady] = useState<Interaction>();
   useSectionBinding(vpReady, interReady);
   /** A standard view of the selection, or of the whole volume when nothing is selected. */
@@ -104,7 +108,7 @@ export function ViewportHost() {
   }, []);
 
   return (
-    <div className="viewport" ref={ref} aria-label="3D viewport">
+    <div className="viewport" data-theme={scheme} ref={ref} aria-label="3D viewport">
       {dragging && <div className="vp-drop">Drop files to add parts</div>}
       {!empty && <>
         {editing && <PartStrip stage={stage} />}
