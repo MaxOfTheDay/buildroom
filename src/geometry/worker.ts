@@ -22,7 +22,7 @@ import { subdivide } from './subdivide';
 import { checkPlacement, crossSections, type CrossSections, type PlacementItem, type PlacementReport } from './placement';
 import { bakeLinear, type AutoNestOptions, type AutoNestResult, type NestGroup } from '../nesting/auto-nest';
 import type { NestWorkerApi } from '../nesting/nest-worker';
-import { build3mf, type Build3mfRequest } from '../io/adapters/threemf';
+import { build3mfChunks, type Build3mfRequest } from '../io/adapters/threemf';
 import { cutMesh, type Axis } from './cut';
 import { engrave, findLabelPoint, labelMesh, type LabelFace, type LabelSpec } from './label';
 
@@ -220,8 +220,8 @@ const api = {
     const m = await labelMesh(spec);
     return m && transfer(m, [m.positions.buffer as ArrayBuffer, m.indices.buffer as ArrayBuffer]);
   },
-  /** Zipped 3MF build package of stored meshes (transferred). */
-  async export3mf(req: Build3mfRequest): Promise<Uint8Array> {
+  /** Zipped 3MF build package of stored meshes, as compressed chunks (transferred, never joined). */
+  async export3mf(req: Build3mfRequest): Promise<Uint8Array[]> {
     const labelled = new Map<number, Mesh>();
     const engraved = new Map<string, Mesh>(); // same part + same label → engrave once
     for (const [k, item] of req.items.entries()) {
@@ -233,8 +233,9 @@ const api = {
       if (!m) { m = await engrave(mesh, item.label); engraved.set(key, m); }
       labelled.set(k, m);
     }
-    const bytes = build3mf(req, (id) => store.get(id), labelled);
-    return transfer(bytes, [bytes.buffer as ArrayBuffer]);
+    const chunks = build3mfChunks(req, (id) => store.get(id), labelled);
+    // fflate may hand out several views of one buffer: transfer each buffer once
+    return transfer(chunks, [...new Set(chunks.map((c) => c.buffer as ArrayBuffer))]);
   },
   /** Forget a mesh (history entry dropped). */
   release(meshId: string) { store.delete(meshId); },
