@@ -100,3 +100,21 @@ export async function ensureInWorker(meshIds: Iterable<Id>) {
     await geometryWorker().adopt(id, transfer(pos, [pos.buffer]), transfer(idx, [idx.buffer]) as unknown as Uint32Array);
   }
 }
+
+/**
+ * Read a Buildroom project file in the worker and register its meshes (transferred, in the manifest's
+ * mesh order). Undefined for a plain 3MF.
+ */
+export async function openProjectFile(file: File): Promise<{ manifest: import('../io/project').ProjectManifest; meshIds: Id[]; analyses: (import('../core/model/types').AnalysisSummary | undefined)[] } | undefined> {
+  const buf = await file.arrayBuffer();
+  const r = await geometryWorker().openProject(transfer(buf, [buf]));
+  if (!r) return undefined;
+  for (const m of r.meshes) meshes.add(m.meshId, m.positions, m.lods, m.bounds);
+  return { manifest: r.manifest, meshIds: r.meshes.map((m) => m.meshId), analyses: r.meshes.map((m) => m.analysis) };
+}
+/** True when the file is a Buildroom project file (the worker reads only its manifest). */
+export async function isProjectFile(file: File): Promise<boolean> {
+  if (!/\.3mf$/i.test(file.name)) return false;
+  const buf = await file.arrayBuffer();
+  return geometryWorker().isProject(transfer(buf, [buf]));
+}
