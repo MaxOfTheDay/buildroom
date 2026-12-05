@@ -53,6 +53,12 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | Result toast | `src/app/ResultToast.tsx` | Confirms an announced command with Undo; it is the polite live region for results. |
 | Badge, Separator | `badge.tsx`, `separator.tsx` | Metadata tags (format, unverified), dividers. |
 
+## Icon buttons, toolbars and menus
+
+- Every icon-only control is `IconButton` (`src/ui/components/icon-button.tsx`): `label` (name + tooltip), `icon`, `keys`, `pressed` (toggle) or `checked` (one of a radio group), `disabledReason` (shown in the tooltip; the button stays hoverable). `surface="viewport"` over the 3D view (pressed = filled accent), `"panel"` on cards and panels (pressed = soft accent with an accent border), `"ghost"` for quiet panel headers.
+- Groups of controls sit in a `Toolbar` (one tab stop, arrow keys move inside it; `surface="viewport"` gives the floating cluster).
+- Every menu is `DropdownMenu` (Radix): items with an icon on the left and the key on the right (`DropdownMenuShortcut`), one choice of several as `DropdownMenuRadioGroup` (check on the right), a menu at the pointer by anchoring the trigger there (see `ActionMenu` in `src/app/PartMenu.tsx`). Popovers are for small forms (Settings, the machine picker), not for lists of commands.
+
 ## Usage rules
 
 1. **Density (Carbon compact).** Controls are 32 px (`default`), 28 px (`sm`) in dense rows such as the transform grid, 24 px (`xs`) inline in lists. Panel padding 20 px, 8–10 px between controls, 18–22 px between sections. Don't add larger sizes for chrome.

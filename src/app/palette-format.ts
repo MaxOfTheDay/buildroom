@@ -1,8 +1,6 @@
 /** Pure helpers for the command palette (kept apart from the component so tests need no viewport). */
 
-const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-/** 'Mod+D' → '⌘D' on a Mac, 'Ctrl+D' elsewhere. */
-export const formatShortcut = (s: string, isMac = mac) => (isMac ? s.replace(/Mod\+/g, '⌘').replace(/Shift\+/g, '⇧') : s.replace(/Mod\+/g, 'Ctrl+'));
+export { formatShortcut } from '../ui/shortcut';
 
 /** Ranks label matches above keyword matches; cmdk's default fuzzy match is too loose for 40 machine names. */
 export function paletteFilter(value: string, search: string, keywords: string[] = []): number {

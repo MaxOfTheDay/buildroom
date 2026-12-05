@@ -16,7 +16,7 @@ import { Button } from '../ui/components/button';
 import { Kbd } from '../ui/components/kbd';
 import { NumberField } from '../ui/components/number-field';
 import { SeverityIcon } from '../ui/components/severity';
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { formatShortcut } from './palette-format';
 import { ACCEPT } from '../io/formats';
@@ -173,27 +173,24 @@ function AddMenu() {
   const [open, setOpen] = useState(false);
   const [samples, setSamples] = useState<SampleEntry[]>();
   useEffect(() => { if (open && !samples) loadSampleManifest().then((m) => setSamples(m.samples), () => setSamples([])); }, [open, samples]);
-  const pick = (f: () => void) => () => { setOpen(false); f(); };
   const group = (g: SampleEntry['group']) => samples?.filter((s) => s.group === g) ?? [];
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+      <DropdownMenuTrigger asChild>
         <Button size="xs" className="ml-auto"><Plus />Add</Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" side="bottom" className="w-60 p-1.5">
-        <div className="menu" role="menu" aria-label="Add parts">
-          <button role="menuitem" onClick={pick(openFiles)}><FileUp />Files…<Kbd className="ml-auto">{formatShortcut('Mod+O')}</Kbd></button>
-          <div className="menu-sep" role="separator" />
-          <button role="menuitem" onClick={pick(() => void loadSamples('starter'))}><Gift />Sample build</button>
-          <button role="menuitem" onClick={pick(() => void loadSamples('issues', 'inspect'))}><Gift />Samples with problems</button>
-          {([['clean', 'Samples'], ['issues', 'Samples with a problem']] as const).map(([g, title]) => group(g).length > 0 && (
-            <div key={g} role="group" aria-label={title}>
-              <div className="menu-label">{title}</div>
-              {group(g).map((s) => { const I = ICONS[s.icon]; return <button key={s.id} role="menuitem" title={s.description} onClick={pick(() => void loadSamples([s.id]))}><I />{s.name}</button>; })}
-            </div>
-          ))}
-        </div>
-      </PopoverContent>
-    </Popover>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side="bottom" className="w-60" aria-label="Add parts">
+        <DropdownMenuItem onSelect={openFiles}><FileUp />Files…<DropdownMenuShortcut>{formatShortcut('Mod+O')}</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => void loadSamples('starter')}><Gift />Sample build</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void loadSamples('issues', 'inspect')}><Gift />Samples with issues</DropdownMenuItem>
+        {([['clean', 'Samples'], ['issues', 'Samples with an issue']] as const).map(([g, title]) => group(g).length > 0 && (
+          <DropdownMenuGroup key={g} aria-label={title}>
+            <DropdownMenuLabel>{title}</DropdownMenuLabel>
+            {group(g).map((s) => { const I = ICONS[s.icon]; return <DropdownMenuItem key={s.id} aria-description={s.description} onSelect={() => void loadSamples([s.id])}><I />{s.name}</DropdownMenuItem>; })}
+          </DropdownMenuGroup>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

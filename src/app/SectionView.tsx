@@ -3,7 +3,7 @@ import { LengthField } from './LengthField';
 import * as THREE from 'three/webgpu';
 import { ArrowLeftRight, X } from 'lucide-react';
 import { useScene } from '../core/model/store';
-import { Button } from '../ui/components/button';
+import { IconButton, Toolbar } from '../ui/components/icon-button';
 import { Kbd } from '../ui/components/kbd';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { AXIS_COLOR, SECTION_AXES, SectionPlanes, sectionClip, type SectionAxis } from '../viewport/section';
@@ -43,20 +43,14 @@ export function useSectionBinding(vp?: Viewport, inter?: Interaction) {
 }
 
 /** Toggle for the view cluster: opens the section with the planes through the middle of the parts. */
-export function SectionToggle({ inter, className }: { inter?: Interaction; className: string }) {
+export function SectionToggle({ inter }: { inter?: Interaction }) {
   const open = useSection((s) => s.open);
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button size="sm" variant="ghost" aria-label="Section view" aria-pressed={open} aria-keyshortcuts="S" className={className}
-          onClick={() => { const b = inter?.allBox(); toggleSection(b && !b.isEmpty() ? b.getCenter(new THREE.Vector3()).toArray() as [number, number, number] : undefined); }}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 2 21 7v5l-9 5-9-5V7z" /><path d="M3 12l9 5 9-5" /><path d="M2 14.5 12 20l10-5.5" strokeDasharray="2 2" />
-          </svg>
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom">Section view<Kbd>S</Kbd></TooltipContent>
-    </Tooltip>
+    <IconButton surface="viewport" label="Section view" keys="S" pressed={open}
+      onClick={() => { const b = inter?.allBox(); toggleSection(b && !b.isEmpty() ? b.getCenter(new THREE.Vector3()).toArray() as [number, number, number] : undefined); }}
+      icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 2 21 7v5l-9 5-9-5V7z" /><path d="M3 12l9 5 9-5" /><path d="M2 14.5 12 20l10-5.5" strokeDasharray="2 2" />
+      </svg>} />
   );
 }
 
@@ -65,7 +59,7 @@ export function SectionStrip() {
   const s = useSection((st) => st);
   if (!s.open) return null;
   return (
-    <div className="vp-cluster vp-section" role="toolbar" aria-label="Section">
+    <Toolbar surface="viewport" label="Section" className="vp-section">
       {SECTION_AXES.map((a) => {
         const p = s.axes[a];
         return (
@@ -83,23 +77,15 @@ export function SectionStrip() {
       })}
       <span className="vp-sep" aria-hidden="true" />
       <div role="radiogroup" aria-label="Section mode" className="flex gap-0.5">
-        <Tip text="Cut away one side">
-          <button role="radio" aria-checked={s.mode === 'cut'} aria-label="Cut away" className="vp-icon-btn" onClick={() => setSectionMode('cut')}>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 12h8v8" fill="currentColor" fillOpacity=".5" /></svg>
-          </button>
-        </Tip>
-        <Tip text="Show only a thin slice">
-          <button role="radio" aria-checked={s.mode === 'slice'} aria-label="Slice" className="vp-icon-btn" onClick={() => setSectionMode('slice')}>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" strokeDasharray="2.5 2" /><rect x="4" y="10" width="16" height="4" fill="currentColor" fillOpacity=".6" /></svg>
-          </button>
-        </Tip>
+        <IconButton surface="viewport" checked={s.mode === 'cut'} label="Cut away" detail="one side" onClick={() => setSectionMode('cut')}
+          icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 12h8v8" fill="currentColor" fillOpacity=".5" /></svg>} />
+        <IconButton surface="viewport" checked={s.mode === 'slice'} label="Slice" detail="(show a thin slab only)" onClick={() => setSectionMode('slice')}
+          icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" strokeDasharray="2.5 2" /><rect x="4" y="10" width="16" height="4" fill="currentColor" fillOpacity=".6" /></svg>} />
       </div>
       {s.mode === 'slice' && <LengthField label="Slice thickness" size="sm" className="w-20" value={s.thickness} digits={1} step={0.5} min={0.1} max={100} onCommit={(v) => sectionStore.setState({ thickness: v })} />}
       <span className="vp-sep" aria-hidden="true" />
-      <Tip text="Section off" k="S">
-        <button aria-label="Section off" className="vp-icon-btn" onClick={() => sectionStore.setState({ open: false })}><X /></button>
-      </Tip>
-    </div>
+      <IconButton surface="viewport" label="Section off" keys="S" icon={<X />} onClick={() => sectionStore.setState({ open: false })} />
+    </Toolbar>
   );
 }
 

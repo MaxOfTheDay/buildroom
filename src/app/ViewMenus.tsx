@@ -1,10 +1,9 @@
-import { useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useIssues, setDraw, setColour } from '../core/issues/store';
 import { DRAW_STYLES, COLOUR_SOURCES, drawStyle, colourSource, HEIGHT_RAMP } from '../viewport/view-modes';
 import { Icon } from '../ui/icons';
 import { Button } from '../ui/components/button';
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { HEAT_LEGEND } from '../viewport/heatmap';
 import { useSettings } from '../core/settings';
@@ -33,28 +32,25 @@ function Menu({ label, value, icon, items, current, onPick }: {
   label: string; value: string; icon: React.ReactNode; current: string; onPick(id: string): void;
   items: { id: string; label: string; hint: string; icon: React.ReactNode }[];
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <DropdownMenu modal={false}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
+          <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="sm" aria-label={`${label}: ${value}`} className={TRIGGER}>{icon}<span>{value}</span><ChevronDown className="size-3 opacity-70" /></Button>
-          </PopoverTrigger>
+          </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom">{label}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" side="bottom" sideOffset={6} className="w-60 p-1.5">
-        <div className="menu" role="menu" aria-label={label}>
-          <div className="menu-label">{label}</div>
+      <DropdownMenuContent align="end" side="bottom" sideOffset={6} className="w-56" aria-label={label}>
+        <DropdownMenuLabel>{label}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={current} onValueChange={onPick}>
           {items.map((it) => (
-            <button key={it.id} role="menuitemradio" aria-checked={it.id === current} title={it.hint} onClick={() => { setOpen(false); onPick(it.id); }}>
-              {it.icon}{it.label}{it.id === current && <Check className="ml-auto size-3.5" />}
-            </button>
+            <DropdownMenuRadioItem key={it.id} value={it.id} aria-description={it.hint}>{it.icon}{it.label}</DropdownMenuRadioItem>
           ))}
-        </div>
-      </PopoverContent>
-    </Popover>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

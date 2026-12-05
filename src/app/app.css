@@ -10,17 +10,11 @@
 .buildname input:focus-visible { outline: none; border-color: var(--accent); background: var(--bg); }
 .buildname .unsaved { width: 7px; height: 7px; border-radius: var(--corner-sm); background: var(--warn); flex: none; }
 .buildmenu-trigger { color: var(--muted); }
-.menu button:disabled { color: var(--muted); pointer-events: none; }
 .save-state { display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 6px; font-size: var(--type-sm); color: var(--muted); }
 .save-state p { display: flex; align-items: center; gap: 8px; margin: 0; }
 .save-state p.warn { color: var(--warn); }
 .save-state svg { width: 14px; height: 14px; flex: none; }
-.menu { display: flex; flex-direction: column; }
-.menu-sep { height: 1px; margin: 4px 2px; background: var(--line-soft); }
-.menu-label { font-size: var(--type-sm); color: var(--muted); padding: 4px 8px; }
-.menu button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: var(--corner-md); background: none; color: var(--ink); text-align: left; }
-.menu button:hover, .menu button:focus-visible { background: var(--line-soft); outline: none; }
-.menu button svg { width: 16px; height: 16px; }
+.menu-anchor { width: 1px; height: 1px; pointer-events: none; }
 .spacer { flex: 1; }
 .topbar > * { flex-shrink: 0; }
 
@@ -137,11 +131,8 @@
 .field-row { display: grid; grid-template-columns: 1fr 110px; gap: 8px; align-items: center; font-size: var(--type-md); }
 .field-row > label { color: var(--muted); }
 .field-row.auto { grid-template-columns: 1fr auto; }
-.history-menu { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 360px; overflow-y: auto; font-size: var(--type-md); }
-.history-menu button { width: 100%; text-align: left; padding: 5px 8px; border: 0; border-radius: var(--corner-md); background: none; color: var(--ink); }
-.history-menu button:hover { background: var(--hover); }
-.history-menu button.undone { color: var(--muted); text-decoration: line-through; }
-.history-menu button.current { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.history-menu { max-height: 360px; }
+.history-menu .undone { color: var(--muted); text-decoration: line-through; }
 .progress { height: 4px; border-radius: var(--corner-sm); background: var(--line); overflow: hidden; }
 .progress div { height: 100%; background: var(--accent); }
 
@@ -214,10 +205,6 @@
 /* section view: strip under the view cluster, plane handles in the scene */
 .vp-section { top: 58px; right: 16px; gap: 3px; box-shadow: var(--elevation-overlay); }
 .vp-section button { display: inline-grid; place-items: center; border: 0; background: none; color: var(--vp-ink); cursor: pointer; }
-.vp-icon-btn { width: 28px; height: 28px; border-radius: var(--corner-md); }
-.vp-icon-btn:hover { background: var(--vp-line); color: var(--vp-strong); }
-.vp-icon-btn[aria-checked='true'] { background: var(--primary); color: var(--primary-foreground); }
-.vp-icon-btn svg { width: 16px; height: 16px; }
 .vp-axis-chip { display: inline-flex; align-items: center; height: 28px; border-radius: 999px; border: 1px solid var(--vp-line); color: var(--vp-muted); padding: 0 2px; }
 .vp-axis-chip button { height: 24px; min-width: 24px; padding: 0 6px; border-radius: 999px; font-weight: 700; font-size: var(--type-sm); color: inherit; }
 .vp-axis-chip button svg { width: 13px; height: 13px; }
