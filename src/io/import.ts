@@ -4,6 +4,7 @@
  * so gizmos pivot on the part. `placement` holds where the file put it (3MF build items), if anywhere.
  */
 import { parseStl } from './importers/stl';
+import { read3mf } from './importers/3mf';
 import { bounds, type Mesh } from '../geometry/mesh';
 import { analyzeMesh } from '../geometry/analysis';
 import type { AnalysisSummary, SourceFormat, Units, Vec3 } from '../core/model/types';
@@ -60,6 +61,17 @@ const readers: Partial<Record<SourceFormat, Reader>> = {
     if (raw.indices.length === 0) throw new Error('No triangles found');
     const { mesh, bounds: b } = recentre(raw);
     return { fileName, format: 'stl', units: 'unknown', warnings: [], parts: [{ name: baseName(fileName), mesh, bounds: b, analysis: summarize(mesh), placements: [] }] };
+  },
+  '3mf'(buf, fileName) {
+    const m = read3mf(buf);
+    const base = baseName(fileName);
+    const parts: ImportedPart[] = m.objects.map((o, i) => {
+      const { mesh, offset, bounds: b } = recentre(o.mesh);
+      const placements = m.items.filter((it) => it.objectId === o.id).map((it) => withOffset(it.transform, offset));
+      const name = o.name?.trim() || (m.objects.length === 1 ? base : `${base} ${i + 1}`);
+      return { name, mesh, bounds: b, analysis: summarize(mesh), placements };
+    });
+    return { fileName, format: '3mf', units: m.units, parts, warnings: m.warnings };
   },
 };
 export const registerReader = (f: SourceFormat, r: Reader) => { readers[f] = r; };

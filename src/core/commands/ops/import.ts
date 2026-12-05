@@ -4,7 +4,7 @@ import { registerCommand } from '../registry';
 import { importFile } from '../../../geometry/client';
 import { effectiveVolume } from '../../../machines';
 import { instanceBounds, type Box } from '../../model/bounds';
-import { shelfLayout } from '../../model/arrange';
+import { placeOnPlate } from '../../model/arrange';
 
 export interface ImportParams { files: File[] }
 export interface ImportReport { file: string; ok: boolean; message: string }
@@ -44,14 +44,15 @@ export const importParts: Command<ImportParams> = registerCommand({
     lastImportReport = report;
     if (!newInstances.length) { if (report.some((r) => !r.ok)) throw new Error(report.filter((r) => !r.ok).map((r) => `${r.file}: ${r.message}`).join('; ')); return []; }
 
-    // Place parts the file did not place: shelf rows on the plate, behind existing parts.
+    // Place parts the file did not place: first free spot on the plate.
     const vol = effectiveVolume(ctx.machine, ctx.build.machineOverrides.buildVolume);
     const area: Box = vol.known ? { min: vol.min, max: vol.max } : { min: [-200, -200, 0], max: [200, 200, 0] };
     const existing = Object.values(ctx.build.instances).map((i) => instanceBounds(ctx.geometry.info(ctx.build.parts[i.partId]?.meshId), i.transform)).filter((b): b is Box => !!b);
     const partOf = new Map(newParts.map((p) => [p.id, p]));
+    for (const i of newInstances) if (!unplaced.includes(i.id)) { const b = instanceBounds(ctx.geometry.info(partOf.get(i.partId)!.meshId), i.transform); if (b) existing.push(b); }
     const toPlace = newInstances.filter((i) => unplaced.includes(i.id));
     const infos = toPlace.map((i) => ctx.geometry.info(partOf.get(i.partId)!.meshId)!);
-    const centres = shelfLayout(infos.map((b) => ({ x: b.bounds.max[0] - b.bounds.min[0], y: b.bounds.max[1] - b.bounds.min[1] })), area, existing);
+    const centres = placeOnPlate(infos.map((b) => ({ x: b.bounds.max[0] - b.bounds.min[0], y: b.bounds.max[1] - b.bounds.min[1] })), area, existing);
     toPlace.forEach((inst, k) => { inst.transform = translation(centres[k]); });
 
     return edit(ctx.build, (d) => {

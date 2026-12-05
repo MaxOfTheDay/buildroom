@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { importBuffer, withOffset } from '../src/io/import';
-import { shelfLayout } from '../src/core/model/arrange';
+import { placeOnPlate } from '../src/core/model/arrange';
 
 const load = (f: string) => { const b = readFileSync(`test/fixtures/${f}`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
 
@@ -29,12 +29,23 @@ describe('import pipeline', () => {
   });
 });
 
-describe('shelf layout', () => {
-  it('fills rows across X and starts behind existing parts', () => {
-    const area = { min: [-100, -100, 0] as [number, number, number], max: [100, 100, 100] as [number, number, number] };
-    const c = shelfLayout([{ x: 80, y: 20 }, { x: 80, y: 30 }, { x: 80, y: 10 }], area, [{ min: [-50, -100, 0], max: [50, -40, 10] }]);
-    expect(c[0]).toEqual([-50, -25, 0]);
-    expect(c[1]).toEqual([35, -20, 0]);
-    expect(c[2][1]).toBeCloseTo(-35 + 30 + 5 + 5, 5);
+describe('first placement', () => {
+  const area = { min: [-100, -100, 0] as [number, number, number], max: [100, 100, 100] as [number, number, number] };
+  const overlap = (a: number[], b: number[]) => !(a[2] <= b[0] || a[0] >= b[2] || a[3] <= b[1] || a[1] >= b[3]);
+  it('puts parts in free spots that do not overlap existing parts or each other', () => {
+    const existing = [{ min: [-90, -90, 0] as [number, number, number], max: [0, 0, 10] as [number, number, number] }];
+    const fp = [{ x: 40, y: 30 }, { x: 60, y: 20 }, { x: 20, y: 20 }];
+    const c = placeOnPlate(fp, area, existing);
+    const rects = c.map((p, i) => [p[0] - fp[i].x / 2, p[1] - fp[i].y / 2, p[0] + fp[i].x / 2, p[1] + fp[i].y / 2]);
+    for (const r of rects) {
+      expect(overlap(r, [-90, -90, 0, 0])).toBe(false);
+      expect(r[0]).toBeGreaterThanOrEqual(-90); expect(r[2]).toBeLessThanOrEqual(90);
+      expect(r[1]).toBeGreaterThanOrEqual(-90); expect(r[3]).toBeLessThanOrEqual(90);
+    }
+    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) expect(overlap(rects[i], rects[j])).toBe(false);
+  });
+  it('puts what does not fit in front of the plate', () => {
+    const c = placeOnPlate([{ x: 500, y: 10 }], area, []);
+    expect(c[0][1]).toBeLessThan(-100);
   });
 });
