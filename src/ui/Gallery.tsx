@@ -12,9 +12,17 @@ import { Separator } from '@/ui/components/separator';
 import { IssueNote, SeverityCount, SeverityIcon } from '@/ui/components/severity';
 import { ToggleGroup, ToggleGroupItem } from '@/ui/components/toggle-group';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/components/tooltip';
+import { ViewCube } from '@/ui/components/view-cube';
 import { useTheme } from '@/ui/theme';
 
 const SWATCHES = ['bg', 'panel', 'hover', 'field', 'line', 'line-strong', 'ink', 'muted', 'accent', 'accent-soft', 'accent-text', 'good', 'warn', 'bad', 'info', 'vp-bg', 'vp-panel'];
+
+// the cube's camera turn for iso, front and top, as ViewCube.tsx computes it
+const CUBE_VIEWS: [string, string][] = [
+  ['iso', 'matrix3d(0.806,0.280,0.521,0,-0.591,0.382,0.710,0,0,-0.881,0.474,0,0,0,0,1)'],
+  ['front', 'rotateX(90deg)'],
+  ['top', 'none'],
+];
 
 /** Design-system gallery (open the app with ?ui). Every core component, with its states, in the current theme. */
 export function Gallery() {
@@ -44,14 +52,14 @@ export function Gallery() {
           ))}
         </Section>
 
-        <Section title="Button" note="Default 32 px; sm 28 px for dense rows. One primary button per panel.">
-          <Button>Primary</Button>
+        <Section title="Button" note="Default 32 px; sm 28 px for dense rows. Outline is the default; primary is opt-in, one in view.">
+          <Button variant="primary">Primary</Button>
           <Button variant="outline">Outline</Button>
           <Button variant="secondary">Secondary</Button>
           <Button variant="ghost">Ghost</Button>
           <Button variant="destructive">Delete</Button>
           <Button variant="outline" aria-pressed="true">Pressed</Button>
-          <Button disabled>Disabled</Button>
+          <Button variant="primary" disabled>Disabled</Button>
           <Button size="sm" variant="outline">Small</Button>
           <Tooltip>
             <TooltipTrigger asChild><Button size="icon" variant="outline" aria-label="Undo"><Undo2 /></Button></TooltipTrigger>
@@ -141,6 +149,12 @@ export function Gallery() {
             </CollapsibleTrigger>
             <CollapsibleContent className="border-t px-4 py-3 text-sm text-muted-foreground">Click an issue to frame it in the viewport.</CollapsibleContent>
           </Collapsible>
+        </Section>
+
+        <Section title="View cube" note="Viewport corner. Turns with the camera; a face picks that view, a drag turns the camera. Shown here from three standard views.">
+          {CUBE_VIEWS.map(([name, m]) => (
+            <div key={name} className="rounded-md bg-vp p-6"><ViewCube rotation={m} onFace={() => {}} /></div>
+          ))}
         </Section>
       </div>
     </TooltipProvider>

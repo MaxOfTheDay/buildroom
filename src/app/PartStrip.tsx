@@ -1,16 +1,16 @@
 import { Button } from '../ui/components/button';
 import { IconButton, Toolbar } from '../ui/components/icon-button';
 import type { Tool } from './drawer';
-import { CARD_ACTIONS, actionContext, actionIcon, actionsIn, actionState, getAction, labelOf, runAction, useActionContext, type Action, type ActionContext } from './actions';
+import { CARD_ACTIONS, EXCLUSIVE_GROUPS, actionContext, actionIcon, actionsIn, actionState, getAction, labelOf, runAction, useActionContext, type Action, type ActionContext } from './actions';
 
 /** A part tool's title for the tool header, from the action registry. */
 export const toolLabel = (t: Tool) => labelOf(getAction(`tool.${t}`), actionContext());
-/** Whether a part tool applies to this stage and selection (the panel shows it only then). */
+/** Whether a part tool applies to this stage and selection (the part inspector shows it only then). */
 export const toolApplies = (t: Tool) => actionState(`tool.${t}`).visible;
 
 /**
  * Modes only, anchored at the viewport's left edge: what a drag does (Select, Move, Rotate) and the part tools
- * that open in the panel with a live preview (Scale, Cut, Label). Tools that do not apply are hidden, not greyed.
+ * that open in the part inspector with a live preview (Scale, Cut, Label). Tools that do not apply are hidden, not greyed.
  * Instant actions live on the part card (`PartActions`) and in the right-click menu. All from src/app/actions.ts.
  */
 export function PartStrip() {
@@ -40,6 +40,9 @@ export function PartActions() {
 export function ActionButton({ action, c, surface = 'panel', tooltipSide }: { action: Action; c: ActionContext; surface?: 'panel' | 'viewport'; tooltipSide?: 'top' | 'right' | 'bottom' | 'left' }) {
   const st = actionState(action.id, c);
   if (!st.visible) return null;
-  return <IconButton surface={surface} tooltipSide={tooltipSide} label={st.label} detail={st.detail} keys={action.keys} pressed={st.pressed} disabledReason={st.reason}
+  // modes and part tools are one radio group (one checked); other actions are independent toggles (pressed)
+  const exclusive = EXCLUSIVE_GROUPS.includes(action.group);
+  return <IconButton surface={surface} tooltipSide={tooltipSide} label={st.label} detail={st.detail} keys={action.keys} disabledReason={st.reason}
+    pressed={exclusive ? undefined : st.pressed} checked={exclusive ? !!st.pressed : undefined}
     icon={actionIcon(action, c)} onClick={() => runAction(action.id, c)} />;
 }

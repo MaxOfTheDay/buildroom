@@ -27,10 +27,48 @@ export function sectionClip(spec: SectionSpec): SectionClip | undefined {
   return { intersect: true, planes: on.map((a) => { const { pos, flip } = spec.axes[a]; return flip ? new THREE.Plane(unit(a, 1), -pos) : new THREE.Plane(unit(a, -1), pos); }) };
 }
 
-/** Translucent quads that show where each active plane is, sized to the parts plus a margin. Not clipped. */
+/** The box the planes are drawn in: the build volume, grown to hold every part (a copy may stick out). */
+export function sectionFrame(volume: THREE.Box3, parts: THREE.Box3): THREE.Box3 {
+  const f = volume.clone();
+  if (!parts.isEmpty()) f.union(parts);
+  return f;
+}
+
+/**
+ * Where a plane's handle may sit, best first: on the frame's edges, so it stays on something the eye knows (the
+ * volume outline) instead of floating past the parts. Z: the front-left upright first; X: the front bottom edge;
+ * Y: the right bottom edge. Then the plane's other corners, points along its edges and its centre, so `reachableSpot` (handles.ts) can
+ * move the handle to a corner that is on screen when the camera is close.
+ */
+const EDGE_STEPS = 24;
+export function sectionHandleCandidates(a: SectionAxis, frame: THREE.Box3, pos: number): THREE.Vector3[] {
+  const { min, max } = frame;
+  const c = frame.getCenter(new THREE.Vector3());
+  // the plane's 4 corners as (u, v) on the two other axes, preferred corner first
+  const [u, v] = a === 'z' ? [0, 1] : a === 'x' ? [1, 2] : [0, 2];
+  const lo = [min.getComponent(u), min.getComponent(v)], hi = [max.getComponent(u), max.getComponent(v)];
+  const corners: [number, number][] = a === 'z' ? [[lo[0], lo[1]], [hi[0], lo[1]], [lo[0], hi[1]], [hi[0], hi[1]]]
+    : a === 'x' ? [[lo[0], lo[1]], [hi[0], lo[1]], [lo[0], hi[1]], [hi[0], hi[1]]]
+    : [[hi[0], lo[1]], [lo[0], lo[1]], [hi[0], hi[1]], [lo[0], hi[1]]];
+  const at = (cu: number, cv: number) => { const p = c.clone(); p.setComponent(K[a], pos); p.setComponent(u, cu); p.setComponent(v, cv); return p; };
+  const pts = corners.map(([cu, cv]) => at(cu, cv));
+  // then along the outline's edges (preferred corner's edges first), so a close camera still finds the line
+  const [c0, c1, c2, c3] = corners;
+  for (const [p, q] of [[c0, c1], [c0, c2], [c1, c3], [c2, c3]]) {
+    for (let k = 1; k < EDGE_STEPS; k++) { const t = k / EDGE_STEPS; pts.push(at(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)); }
+  }
+  pts.push(at(c.getComponent(u), c.getComponent(v))); // last resort: the plane's centre
+  return pts;
+}
+
+/**
+ * Where each active plane is: a thin outline in the axis colour around the build volume's cross-section
+ * (the volume grown to hold every part). An outline, not a filled sheet: a sheet in the axis colour covers the
+ * build and reads as a selection (docs/design-system.md, viewport rules). Not clipped.
+ */
 export class SectionPlanes {
   readonly root = new THREE.Group();
-  private quads = new Map<SectionAxis, THREE.Mesh>();
+  private quads = new Map<SectionAxis, THREE.LineSegments>();
 
   update(spec: SectionSpec | undefined, box: THREE.Box3) {
     for (const a of SECTION_AXES) {
@@ -38,15 +76,13 @@ export class SectionPlanes {
       let q = this.quads.get(a);
       if (!want) { if (q) q.visible = false; continue; }
       if (!q) {
-        const mat = new THREE.MeshBasicMaterial({ color: AXIS_COLOR[a], transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false });
-        q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
-        const edge = new THREE.LineSegments(new THREE.EdgesGeometry(q.geometry), new THREE.LineBasicMaterial({ color: AXIS_COLOR[a], transparent: true, opacity: 0.6 }));
-        q.add(edge);
+        const g = new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1));
+        q = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: AXIS_COLOR[a] }));
         q.raycast = () => {};
         this.root.add(q);
         this.quads.set(a, q);
       }
-      const size = box.getSize(new THREE.Vector3()).addScalar(20);
+      const size = box.getSize(new THREE.Vector3());
       const c = box.getCenter(new THREE.Vector3());
       c.setComponent(K[a], spec!.axes[a].pos);
       q.position.copy(c);
