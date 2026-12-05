@@ -5,6 +5,7 @@ import { ImportSection } from './ImportSection';
 import { InspectSection } from './InspectSection';
 import { TransformSection } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
+import { Button } from '../ui/components/button';
 
 const EMPTY: Record<StageId, string> = {
   machine: 'Pick the machine you are preparing this build for.',
@@ -40,7 +41,7 @@ function ArrangeSection() {
     <section>
       <h2>Arrange</h2>
       <p className="muted">Lays parts out on the plate without overlaps, keeping their orientation. Automatic 3D packing comes in the Place milestone.</p>
-      <div className="toolrow"><button className="btn" onClick={() => run('instances.arrange')}>{n ? `Arrange ${n} selected` : 'Arrange all on plate'}</button></div>
+      <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('instances.arrange')}>{n ? `Arrange ${n} selected` : 'Arrange all on plate'}</Button></div>
     </section>
   );
 }
@@ -56,12 +57,12 @@ function PartsSection({ empty }: { empty: string }) {
       {list.length === 0 ? <p className="empty">{empty}</p> : (
         <ul className="partlist">{list.map((p) => (
           <li key={p.id}>
-            <button style={{ border: 0, background: 'none', padding: 0, textAlign: 'left' }} onClick={() => select(Object.values(instances).filter((i) => i.partId === p.id).map((i) => i.id))}>{p.name}</button>
+            <button className="rounded-sm text-left hover:text-accent-text" onClick={() => select(Object.values(instances).filter((i) => i.partId === p.id).map((i) => i.id))}>{p.name}</button>
             <span className="q">×{count(p.id)}</span>
           </li>
         ))}</ul>
       )}
-      {import.meta.env.DEV && <div className="toolrow"><button className="btn" onClick={() => run('debug.addTestBox')}>Add test box</button></div>}
+      {import.meta.env.DEV && <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('debug.addTestBox')}>Add test box</Button></div>}
     </section>
   );
 }

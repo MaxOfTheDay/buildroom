@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { Icon } from '../ui/icons';
+import { ChevronDown } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/components/collapsible';
+import { Button } from '../ui/components/button';
+import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
+import { SeverityIcon } from '../ui/components/severity';
+import { cn } from '../ui/cn';
 import { useIssues, focusIssue } from '../core/issues/store';
 import { useScene, run, select } from '../core/model/store';
 import { getCommand } from '../core/commands/registry';
@@ -8,7 +13,8 @@ import type { Issue } from '../core/model/types';
 import { activeInteraction, activeViewport } from './ViewportHost';
 
 type Filter = 'all' | 'error' | 'warning';
-const SEV = { error: { label: 'Error', color: 'var(--bad)' }, warning: { label: 'Warning', color: 'var(--warn)' }, info: { label: 'Info', color: 'var(--muted)' } };
+const SEV_LABEL = { error: 'Error', warning: 'Warning', info: 'Info' } as const;
+const SEV_TEXT = { error: 'text-bad', warning: 'text-warn', info: 'text-info' } as const;
 
 export function showIssue(issue: Issue) {
   focusIssue(issue.id);
@@ -35,42 +41,50 @@ export function IssuesTray() {
   const fixable = [...new Set(issues.filter((i) => i.fixCommandId === 'parts.repair').map((i) => i.partId!))];
   const copies = (pid?: string) => (pid ? Object.values(build.instances).filter((i) => i.partId === pid).length : 0);
   const hasParts = Object.keys(build.parts).length > 0;
+  const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
 
   return (
-    <section className="tray" aria-label="Issues">
-      <div className="tray-head">
-        <button className="toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <h2>Issues</h2><Icon name={open ? 'chevron' : 'chevronUp'} size={14} color="var(--muted)" />
-        </button>
-        {issues.length > 0 && (['all', 'error', 'warning'] as const).map((f) => (
-          <button key={f} className={`chip${filter === f ? ' on' : ''}`} aria-pressed={filter === f} onClick={() => { setFilter(f); setOpen(true); }}>
-            {f === 'all' ? `All ${issues.length}` : f === 'error' ? `Errors ${counts.error}` : `Warnings ${counts.warning}`}
-          </button>
-        ))}
-        {pending > 0 && <span className="muted" style={{ fontSize: 12 }}>Checking {pending} part{pending === 1 ? '' : 's'}…</span>}
-        <div className="spacer" />
-        {fixable.length > 0 && getCommand('parts.repair') && <button className="btn primary small-primary" onClick={() => run('parts.repair', { partIds: fixable })}>Fix all fixable ({fixable.length})</button>}
-        {fixable.length > 0 && getCommand('parts.repair') && <button className="btn small" onClick={() => startPreview('parts.repair', { partIds: fixable })}>Preview</button>}
-      </div>
-      {open && (shown.length === 0 ? (
-        <p>{!hasParts ? 'No parts yet. Import files and each one is checked for problems.' : pending ? 'Checking meshes…' : 'No issues found. Every part is closed and consistently oriented.'}</p>
-      ) : (
-        <div className="tray-list">
-          <table>
-            <tbody>
-              {shown.map((i) => (
-                <tr key={i.id} className={i.id === focused ? 'focused' : ''}>
-                  <td className="sev" style={{ color: SEV[i.severity].color }}>● {SEV[i.severity].label}</td>
-                  <td className="name">{build.parts[i.partId!]?.name}{copies(i.partId) > 1 && <span className="q"> ×{copies(i.partId)}</span>}</td>
-                  <td>{i.message}</td>
-                  <td className="act"><button className="link" onClick={() => showIssue(i)}>Show</button></td>
-                  <td className="act">{i.fixCommandId && getCommand(i.fixCommandId) && <button className="btn small" onClick={() => fix(i)}>{getCommand(i.fixCommandId)!.label}</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+      <section className="tray" aria-label="Issues">
+        <div className="tray-head">
+          <CollapsibleTrigger className="flex items-center gap-2 rounded-sm">
+            <h2>Issues</h2><ChevronDown className={cn('size-3.5 text-muted-foreground transition-transform', !open && 'rotate-180')} />
+          </CollapsibleTrigger>
+          {issues.length > 0 && (
+            <ToggleGroup type="single" size="sm" variant="outline" spacing={1} aria-label="Filter issues" value={filter}
+              onValueChange={(f) => { if (f) { setFilter(f as Filter); setOpen(true); } }}>
+              <ToggleGroupItem value="all" className="h-6 rounded-full px-2.5 text-xs data-[state=on]:bg-selected data-[state=on]:text-selected-foreground">All {issues.length}</ToggleGroupItem>
+              <ToggleGroupItem value="error" className="h-6 rounded-full px-2.5 text-xs data-[state=on]:bg-selected data-[state=on]:text-selected-foreground">Errors {counts.error}</ToggleGroupItem>
+              <ToggleGroupItem value="warning" className="h-6 rounded-full px-2.5 text-xs data-[state=on]:bg-selected data-[state=on]:text-selected-foreground">Warnings {counts.warning}</ToggleGroupItem>
+            </ToggleGroup>
+          )}
+          {pending > 0 && <span className="text-xs text-muted-foreground">Checking {pending} part{pending === 1 ? '' : 's'}…</span>}
+          <div className="spacer" />
+          {canRepair && <Button size="sm" onClick={() => run('parts.repair', { partIds: fixable })}>Fix all fixable ({fixable.length})</Button>}
+          {canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}>Preview</Button>}
         </div>
-      ))}
-    </section>
+        <CollapsibleContent>
+          {shown.length === 0 ? (
+            <p>{!hasParts ? 'No parts yet. Import files and each one is checked for problems.' : pending ? 'Checking meshes…' : 'No issues found. Every part is closed and consistently oriented.'}</p>
+          ) : (
+            <div className="tray-list">
+              <table>
+                <tbody>
+                  {shown.map((i) => (
+                    <tr key={i.id} className={i.id === focused ? 'focused' : ''}>
+                      <td className={cn('sev', SEV_TEXT[i.severity])}><span className="inline-flex items-center gap-1.5"><SeverityIcon severity={i.severity} decorative />{SEV_LABEL[i.severity]}</span></td>
+                      <td className="name">{build.parts[i.partId!]?.name}{copies(i.partId) > 1 && <span className="q"> ×{copies(i.partId)}</span>}</td>
+                      <td>{i.message}</td>
+                      <td className="act"><Button variant="ghost" size="xs" className="text-accent-text" onClick={() => showIssue(i)}>Show</Button></td>
+                      <td className="act">{i.fixCommandId && getCommand(i.fixCommandId) && <Button variant="outline" size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)!.label}</Button>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   );
 }

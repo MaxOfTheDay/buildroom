@@ -1,0 +1,59 @@
+# Buildroom design system
+
+One page. Layout comes from the UX mockups (design canvas linked in the README); this page covers how things look and behave.
+See it live: open the app with `?ui` (gallery of every component and state, both themes).
+
+## Stack
+
+- **shadcn/ui** components, copied into `src/ui/components/` (we own the code; edit freely). Built on **Radix UI** primitives, styled with **Tailwind v4**.
+- **IBM Carbon** is the reference for dense panels, numeric input and status/issue states. We borrow patterns, not the Carbon library.
+- New shadcn component: copy it from the shadcn registry into `src/ui/components/`, then apply the density rules below. `components.json` holds the aliases.
+
+## Tokens
+
+All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto shadcn/Tailwind names; never put a colour there or in a component.
+
+| Token | Use | Tailwind |
+|---|---|---|
+| `--bg` | App background, gaps between panels | `bg-background` |
+| `--panel` | Top bar, rail, context panel, tray, cards, popovers | `bg-card` |
+| `--hover` | Hover fill for rows, ghost/outline controls | `bg-accent` |
+| `--field` / `--field-border` | Input fill (sunken) and border (≥ 3:1) | `bg-field` / `border-input` |
+| `--line` / `--line-soft` / `--line-strong` | Panel borders / dividers inside a panel / emphasis | `border-border` |
+| `--ink` / `--muted` | Primary / secondary text (labels, units, hints) | `text-foreground` / `text-muted-foreground` |
+| `--accent` / `--on-accent` | Primary action fill and its text | `bg-primary text-primary-foreground` |
+| `--accent-soft` / `--accent-ink` | Selected or pressed fill and its text | `bg-selected text-selected-foreground` |
+| `--accent-text` | Accent used as text or icon on a panel (links, active stage) | `text-accent-text` |
+| `--bad`, `--warn`, `--info`, `--good` (+ `-soft`/`-bg`) | Issue states, results | `text-bad`, `bg-bad-soft`, … |
+| `--vp-*` | Viewport and its overlays; identical in both themes | `bg-vp`, `text-vp-ink`, … |
+
+- **Themes:** dark is the default; light is the original mockup look. The toggle sits in the top bar and is remembered (`src/ui/theme.ts`). Dark follows Carbon g100 layering: background < panel < hover; borders get lighter, never darker.
+- **Contrast is tested:** `test/ui/contrast.test.ts` checks every text pair at ≥ 4.5:1 and control borders at ≥ 3:1, in both themes. A new token pair in use gets a line in that test.
+- **Type:** Inter 14 px base, 12–13 px in dense panels, 15 px section headings. Tabular figures everywhere numbers appear.
+- **Radius:** 6 px controls (`rounded-md`), 8–10 px cards and panels.
+
+## Core components
+
+| Component | File | Use |
+|---|---|---|
+| Button | `button.tsx` | `default` = the one primary action in a panel. `outline` for other actions, `ghost` in toolbars, `destructive` only where nothing can be undone. `aria-pressed` for on/off buttons. |
+| NumberField | `number-field.tsx` | Every numeric parameter. Commits on Enter/blur (one command per edit), Esc reverts, ↑/↓ steps (Shift ×10, Alt ×0.1), accepts `12,5` and `120/3`. Unit inside the field. `NaN` + `placeholder="Mixed"` for multi-selections. |
+| Input, Label | `input.tsx`, `label.tsx` | Text entry. Always labelled (visible label or `aria-label`). |
+| Select | `select.tsx` | Choosing one of a short list (machine, material). |
+| ToggleGroup | `toggle-group.tsx` | Mutually exclusive modes (gizmo W/E/R, viewport overlays). Pressed = selected fill, not primary fill. |
+| Checkbox | `checkbox.tsx` | Independent on/off options (uniform scale). |
+| Tooltip, Kbd | `tooltip.tsx`, `kbd.tsx` | Icon buttons always get a tooltip naming the action and its shortcut. Wrap disabled buttons in a span so the tooltip still explains why. |
+| Collapsible | `collapsible.tsx` | Issues tray, advanced parameter groups. |
+| SeverityIcon, SeverityCount, IssueNote | `severity.tsx` | Issue states (below). |
+| Badge, Separator | `badge.tsx`, `separator.tsx` | Metadata tags (format, unverified), dividers. |
+
+## Usage rules
+
+1. **Density (Carbon compact).** Controls are 32 px (`default`), 28 px (`sm`) in dense rows such as the transform grid, 24 px (`xs`) inline in lists. Panel padding 20 px, 8–10 px between controls, 18–22 px between sections. Don't add larger sizes for chrome.
+2. **Numbers.** Right-aligned, tabular, unit shown, sensible digits (mm 1–2, degrees 0–1, % 0–1). Invalid input is marked in place (red border, message on hover) and never committed; out-of-range values are rejected, not clamped silently. X/Y/Z fields share one column header row instead of repeating labels.
+3. **Issue states.** Three severities, each with its own shape *and* colour, never colour alone: error = octagon (blocks Validate), warning = triangle, info = circle. `IssueNote` is the inline notification (left bar, icon, one-sentence message, optional fix button); `SeverityCount` goes on the stage rail and tray header. Messages are plain language and name the part.
+4. **One primary per panel.** Everything else is outline or ghost. Destructive actions are undoable commands, so they use outline, not red.
+5. **Selected vs primary.** Selection, pressed toggles and the active stage use `--accent-soft`; full `--accent` fill is reserved for the primary action (and the active tool on the dark viewport).
+6. **Viewport overlays** use the `--vp-*` tokens so they look the same in both themes.
+7. **Keyboard.** Every control is reachable by Tab with a visible focus ring. Global shortcuts (`src/app/shortcuts.ts`) are ignored while typing or while a popup is open.
+8. **Layout stays cheap to change.** Layout lives in `src/app/app.css` and the mockups; components carry no page layout. Restyle through tokens, never per component.

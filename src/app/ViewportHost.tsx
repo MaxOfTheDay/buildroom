@@ -8,6 +8,8 @@ import { installViewportShortcuts } from './shortcuts';
 import { useScene, run } from '../core/model/store';
 import { useVolume } from './MachinePicker';
 import { useIssues, setViewMode } from '../core/issues/store';
+import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
+import { Kbd } from '../ui/components/kbd';
 
 export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
@@ -57,20 +59,28 @@ export function ViewportHost() {
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
       {dragging && <div className="vp-drop">Drop to import</div>}
       {!empty && (
-        <div className="vp-toolbar" role="group" aria-label="View mode">
+        <ToggleGroup type="single" size="sm" aria-label="View mode" className="vp-toolbar" value={viewMode}
+          onValueChange={(m) => { if (m) setViewMode(m as typeof viewMode); }}>
           {([['shaded', 'Shaded'], ['issues', 'Issues'], ['thickness', 'Wall thickness']] as const).map(([m, label]) => (
-            <button key={m} aria-pressed={viewMode === m} onClick={() => setViewMode(m)}>{label}</button>
+            <ToggleGroupItem key={m} value={m}
+              className="rounded-md text-vp-ink hover:bg-vp-line hover:text-white data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[spacing=0]:rounded-md">
+              {label}
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       )}
       {viewMode === 'issues' && <div className="vp-legend"><span><i style={{ background: '#f08a5d' }} />Error</span><span><i style={{ background: '#e0b65a' }} />Warning</span><span><i style={{ background: '#ff2d55' }} />Problem area</span><span><i style={{ background: '#7fa0ff' }} />Selected</span></div>}
       {viewMode === 'thickness' && <ThicknessLegend />}
       {!empty && (
-        <div className="vp-toolbar tools" role="group" aria-label="Transform tool">
+        <ToggleGroup type="single" size="sm" aria-label="Transform tool" className="vp-toolbar tools" value={mode} disabled={!hasSelection}
+          onValueChange={(m) => { if (m) activeInteraction?.setMode(m as GizmoMode); }}>
           {(['translate', 'rotate', 'scale'] as const).map((m, i) => (
-            <button key={m} aria-pressed={mode === m} disabled={!hasSelection} title={`${['W', 'E', 'R'][i]}`} onClick={() => activeInteraction?.setMode(m)}>{['Move', 'Rotate', 'Scale'][i]}</button>
+            <ToggleGroupItem key={m} value={m} title={['W', 'E', 'R'][i]}
+              className="rounded-md text-vp-ink hover:bg-vp-line hover:text-white data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[spacing=0]:rounded-md">
+              {['Move', 'Rotate', 'Scale'][i]}<Kbd className="bg-transparent text-current opacity-60">{['W', 'E', 'R'][i]}</Kbd>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       )}
       {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
       {!error && empty && <div className="vp-empty"><div><b>Drop STL or 3MF files here</b>Parts land on the build plate of the selected machine.</div></div>}
