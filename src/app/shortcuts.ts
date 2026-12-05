@@ -1,0 +1,40 @@
+import { redo, undo, run, select, scene } from '../core/model/store';
+import type { Viewport } from '../viewport/viewport';
+import type { Interaction } from '../viewport/interaction';
+
+export type ShortcutHandler = (e: KeyboardEvent) => boolean;
+const handlers: ShortcutHandler[] = [];
+export const addShortcut = (h: ShortcutHandler) => { handlers.push(h); return () => { handlers.splice(handlers.indexOf(h), 1); }; };
+
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+
+/** Global keyboard shortcuts (CLAUDE.md §8). Ignored while typing in a field. */
+export function installShortcuts() {
+  const onKey = (e: KeyboardEvent) => {
+    if (typing(e.target)) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+    for (const h of handlers) if (h(e)) { e.preventDefault(); return; }
+  };
+  window.addEventListener('keydown', onKey);
+  return () => window.removeEventListener('keydown', onKey);
+}
+
+/** Viewport shortcuts (CLAUDE.md §8): W/E/R gizmo mode, F frame, Del delete, Mod+D duplicate, Esc clear, Mod+A all. */
+export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
+  return addShortcut((e) => {
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    if (mod && k === 'd') { void run('instances.duplicate'); return true; }
+    if (mod && k === 'a') { select(Object.keys(scene.getState().build.instances)); return true; }
+    if (mod || e.altKey) return false;
+    if (k === 'w') { inter.setMode('translate'); return true; }
+    if (k === 'e') { inter.setMode('rotate'); return true; }
+    if (k === 'r') { inter.setMode('scale'); return true; }
+    if (k === 'f') { vp.frameBox(inter.selectionBox()); return true; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { void run('instances.delete'); return true; }
+    if (e.key === 'Escape') { select([]); return true; }
+    return false;
+  });
+}

@@ -1,0 +1,13 @@
+{
+  "id": "eos-p396",
+  "vendor": "EOS",
+  "model": "P 396",
+  "technology": "polymer-pbf",
+  "buildVolume": { "x": 0, "y": 0, "z": 0 },
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": { "minSpacing": 0, "layerThickness": 0 },
+  "materials": [],
+  "outputs": ["3mf-build", "job-summary"],
+  "verified": false
+}

@@ -14,8 +14,9 @@ The links are private Claude artifacts; share them from claude.ai to give others
 
 ```
 npm install
+npm run dev        # the app: http://localhost:5173 (add ?stats for the viewport overlay, ?bench for the benchmark)
 npm test
-npm run spike:nesting
+npx tsc --noEmit
 ```
 
 Requires Node 22+.

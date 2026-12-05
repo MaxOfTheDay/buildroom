@@ -66,7 +66,17 @@ test/
   fixtures/       test meshes, including broken ones (generated: npm run fixtures)
 ```
 
-**Status (2026-12-05):** spikes done (see `SPIKES.md`). Implemented so far: `src/geometry/{mesh,analysis,thickness,worker}.ts`, `src/io/importers/stl.ts`, `src/nesting/heightmap-nest.ts`. Next: M1.
+**Status (2026-12-05):** spikes done (see `SPIKES.md`). M1 Foundation implemented on branch `m1-foundation` (real-hardware benchmark pending). Next: M2 Inspect.
+- App shell (`npm run dev`): top bar, stage rail, viewport area, context panel, issues tray (`src/app/`, tokens in `src/ui/tokens.css`).
+- Core model in `src/core/model/types.ts`; scene store + command runner in `src/core/model/store.ts` (zustand vanilla store, Immer patches); history in `src/core/commands/history.ts`; commands in `src/core/commands/ops/`, registered via `src/core/commands/index.ts`.
+- Machine profiles: `src/machines/schema.ts` (zod), `src/machines/profiles/*.json` (generic SLS, EOS P 396; both unverified, unknown values 0), loaded by `src/machines/index.ts`. Picker in the top bar and the Machine stage; `machine.select` and `machine.setBuildVolume` are commands.
+- Viewport (`src/viewport/`): `viewport.ts` (WebGPU/WebGL2 renderer, render on demand via `invalidate()`, adaptive pixel ratio while interacting, `?stats` overlay), `parts.ts` (instanced parts per LOD level), `bind.ts` (store → viewport sync). Hosted by `src/app/ViewportHost.tsx`. `?debug` exposes `window.__buildroom` for smoke tests.
+- Import: `src/io/import.ts` (format detection, re-centring, analysis summary; runs in the worker), `src/geometry/worker.ts` keeps canonical meshes and transfers GPU copies, `src/geometry/client.ts` (main-thread mesh registry + worker proxy). Command `parts.import`; parts without a file placement go to the first free spot on the plate (`src/core/model/arrange.ts`).
+- 3MF: `src/io/importers/3mf.ts` (fflate + attribute scanner, no DOMParser in workers): units, components (flattened, incl. production `p:path`), one part per object, one instance per build item. Fixtures `Batch_tray.3mf`, `Assembly_cm.3mf` from `spikes/geometry/make-3mf-fixtures.ts` (part of `npm run fixtures`).
+- LOD: `src/geometry/lod.ts` (meshoptimizer, levels share the vertex buffer; ≥2,000-triangle parts get up to 2 coarser levels at 25% and 6%), built in the worker at import. The viewport picks a level per instance from its size on screen, one level coarser while interacting; selected parts stay at full detail. `?stats` overlay has a Detail override.
+- Selection + gizmo: `src/viewport/interaction.ts` (click / Shift+click / Shift+drag box; TransformControls drag is a viewport-only preview and commits one `instances.move|rotate|scale` command on release). Numeric transform in `src/app/TransformSection.tsx`. Other commands: `instances.delete`, `instances.duplicate`, `instances.dropToFloor` (exact, from the worker mesh), `instances.arrange` (2D, no overlaps). Shortcuts in `src/app/shortcuts.ts`.
+- Viewport benchmark: open the app with `?bench` (`src/app/bench.ts`, `src/app/BenchSection.tsx`; scene data in `public/bench/`, copied from `spikes/viewport/public/`).
+- Headless smoke check of the built app: `npx vite build && npx tsx scripts/smoke.ts /tmp/shot.png [--drop files…]`; `SMOKE_STEPS=scripts/smoke/transform.ts` drives real mouse/keyboard input (select, gizmo drag, undo, duplicate, delete).
 
 ## 4. Scene model
 
@@ -268,3 +278,7 @@ interface OutputAdapter {
 - New operation = new command file + registration + test with a fixture. No direct store mutation.
 - Geometry algorithms get unit tests on fixtures in `test/fixtures/` (including non-manifold and broken files).
 - Do not add a dependency without checking its licence against §1.7 and logging it here.
+| 2026-12-05 | Unknown machine values stay 0 in the profile; the user can enter a build volume per build (`build.machineOverrides`) | Never invent machine data, but a build still needs a volume to place into. The entry is labelled as user-entered and never written back to the profile |
+| 2026-12-05 | M1 picking raycasts the instanced meshes as drawn (current LOD level); `three-mesh-bvh` not used yet | Selected parts are always at full detail, so a click picks what the user sees; no main-thread BVH build (>16 ms on large parts). Move BVH into the worker when M2/M3 need exact queries |
+| 2026-12-05 | M1 dependencies: react, react-dom, zustand, immer, zod, meshoptimizer, @vitejs/plugin-react | All MIT. Radix UI and cmdk deferred to M5 (palette); native controls suffice for M1 || 2026-12-05 | M1 viewport: render on demand, per-part LOD (2 coarser levels at 25% / 6%, chosen per instance by screen size, one level coarser while interacting), adaptive pixel ratio while interacting (steps between 0.5× and device ratio to hold ~60 fps) | SPIKES.md §1 requirements. Benchmark re-run with `?bench` (same scene and camera as the spike, plain vs M1 mode); real-hardware numbers pending |
+| 2026-12-05 | Imported meshes are re-centred (XY centre at 0, lowest point at Z = 0); 3MF item transforms are composed with that offset | Gizmo and numeric position act on the part's bottom centre; file placement is preserved exactly |

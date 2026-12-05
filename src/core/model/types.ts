@@ -1,0 +1,138 @@
+/**
+ * Core types: the single source of truth for the scene model (CLAUDE.md §4–§7).
+ * Technology-agnostic: nothing here names a process or a machine.
+ */
+import type { Patch } from 'immer';
+
+export type { Patch };
+export type Id = string;
+/** Column-major 4×4 matrix, 16 values. Treat as immutable: replace, never mutate. */
+export type Mat4 = Float32Array;
+export type Vec3 = [number, number, number];
+
+export type TechnologyId = 'polymer-pbf' | 'metal-pbf' | 'vpp' | 'mex';
+export type StageId = 'machine' | 'import' | 'inspect' | 'place' | 'validate' | 'export';
+export type SourceFormat = 'stl' | '3mf' | 'obj' | 'step';
+export type Units = 'mm' | 'cm' | 'in' | 'unknown';
+
+// ---------------------------------------------------------------- scene model
+
+export interface Build {
+  id: Id;
+  machineId: Id;
+  materialId: Id;
+  technology: TechnologyId;          // copied from the machine profile
+  /** User-entered values for machine fields the profile leaves at 0 (unknown). */
+  machineOverrides: { buildVolume?: { x: number; y: number; z: number } };
+  parts: Record<Id, Part>;
+  instances: Record<Id, Instance>;
+  supports: Record<Id, Support>;     // reserved; always empty for polymer PBF
+}
+
+export interface Part {              // one source geometry
+  id: Id;
+  name: string;
+  source: { fileName: string; format: SourceFormat };
+  unitsDetected: Units;
+  meshId: Id;                        // geometry lives in the geometry store, not in React state
+  analysis?: AnalysisSummary;
+  quantity: number;                  // requested copies
+}
+
+export interface Instance {          // one placed copy of a part
+  id: Id;
+  partId: Id;
+  transform: Mat4;
+  locked: boolean;
+  label?: { text: string; placement: LabelPlacement };
+}
+
+export interface Support {           // reserved for metal PBF / VPP
+  id: Id;
+  instanceId: Id;
+  meshId: Id;
+  kind: string;                      // defined by the technology module
+}
+
+export interface LabelPlacement { point: Vec3; normal: Vec3; height: number }
+
+export interface AnalysisSummary {
+  triangles: number;
+  volume: number;                    // mm³
+  watertight: boolean;
+  shells: number;
+  openEdges: number;
+  flippedTriangles: number;
+}
+
+/** Local-space facts about a mesh, known on the main thread without the mesh itself. */
+export interface MeshInfo {
+  id: Id;
+  triangles: number;
+  bounds: { min: Vec3; max: Vec3 };
+  lodTriangles: number[];            // triangles per LOD level, [0] = full detail
+}
+
+// ---------------------------------------------------------------- machines
+
+export interface MachineProfile {
+  id: Id;
+  vendor: string;
+  model: string;
+  technology: TechnologyId;
+  buildVolume: { x: number; y: number; z: number }; // mm; 0 = unknown
+  origin: 'center-bottom' | 'corner-bottom';
+  keepOut: { min: Vec3; max: Vec3 }[];
+  defaults: { minSpacing: number; layerThickness: number }; // mm; 0 = unknown
+  materials: Id[];
+  outputs: string[];
+  verified: boolean;
+  source?: string;                   // datasheet the numbers were checked against
+}
+
+// ---------------------------------------------------------------- issues
+
+export interface Issue {
+  id: Id;
+  severity: 'error' | 'warning' | 'info';
+  kind: string;
+  instanceId?: Id;
+  partId?: Id;
+  location?: { triangles?: Uint32Array; point?: Vec3 };
+  message: string;
+  fixCommandId?: string;
+}
+
+export type Validator = (build: Build, machine: MachineProfile) => Issue[] | Promise<Issue[]>;
+
+// ---------------------------------------------------------------- commands
+
+/** What commands may ask of the geometry workers (implemented in geometry/client.ts). */
+export interface GeometryClient {
+  info(meshId: Id): MeshInfo | undefined;
+}
+
+export interface CommandContext {
+  build: Readonly<Build>;
+  selection: Id[];                   // instance ids
+  machine: MachineProfile;
+  geometry: GeometryClient;
+  signal: AbortSignal;
+  progress(fraction: number, message?: string): void;
+}
+
+export interface PreviewHandle { dispose(): void }
+
+export interface Command<P = void> {
+  id: string;                        // 'part.scale', 'build.autoNest'
+  label: string;                     // shown in the palette and the history
+  stages: StageId[];                 // where it is offered
+  shortcut?: string;
+  isAvailable(ctx: CommandContext): boolean;
+  defaultParams?(ctx: CommandContext): P;
+  preview?(ctx: CommandContext, params: P): Promise<PreviewHandle>;
+  /** Returns Immer patches against ctx.build; the history derives the inverse. */
+  apply(ctx: CommandContext, params: P): Promise<Patch[]>;
+  /** Selection to set after apply (instance ids). Optional. */
+  selectAfter?(ctx: CommandContext, params: P, patches: Patch[]): Id[] | undefined;
+}

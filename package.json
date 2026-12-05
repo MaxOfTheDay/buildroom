@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "fixtures": "tsx spikes/geometry/make-fixtures.ts",
+    "fixtures": "tsx spikes/geometry/make-fixtures.ts && tsx spikes/geometry/make-3mf-fixtures.ts",
     "spike:geometry": "tsx spikes/geometry/bench.ts",
     "spike:nesting": "tsx spikes/nesting/bench.ts",
     "spike:viewport": "vite build --config spikes/viewport/vite.config.ts"
@@ -15,13 +16,22 @@
   "dependencies": {
     "comlink": "^4.4.2",
     "fflate": "^0.8.3",
+    "immer": "^11.2.14",
     "manifold-3d": "^3.5.5",
+    "meshoptimizer": "^1.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "three": "^0.187.0",
-    "three-mesh-bvh": "^0.10.0"
+    "three-mesh-bvh": "^0.10.0",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "playwright-core": "^1.65.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

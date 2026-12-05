@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import type { Id, Vec3 } from '../core/model/types';
+import { useScene, run, scene } from '../core/model/store';
+import { meshes } from '../geometry/client';
+import { instanceBounds, unionBox } from '../core/model/bounds';
+import { compose, decompose, translate } from '../core/model/mat4';
+import { NumberField } from '../ui/NumberField';
+
+const AX = ['X', 'Y', 'Z'] as const;
+const fmt = (v: number, d = 1) => v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
+
+/** Numeric transform for the selection: every gizmo transform has numeric input next to it (CLAUDE.md §8). */
+export function TransformSection() {
+  const selection = useScene((s) => s.selection);
+  const build = useScene((s) => s.build);
+  const [uniform, setUniform] = useState(true);
+  const ids = selection.filter((id) => build.instances[id]);
+  if (!ids.length) return null;
+
+  const boxes = ids.map((id) => { const i = build.instances[id]; return instanceBounds(meshes.info(build.parts[i.partId]?.meshId), i.transform); }).filter((b) => !!b);
+  const box = unionBox(boxes);
+  const size = box ? box.max.map((v, k) => v - box.min[k]) : [0, 0, 0];
+  const single = ids.length === 1 ? build.instances[ids[0]] : undefined;
+  const part = single ? build.parts[single.partId] : undefined;
+  const trs = single ? decompose(single.transform) : undefined;
+  const locked = ids.some((id) => build.instances[id].locked);
+
+  const setTrs = (cmd: string, patch: (t: NonNullable<typeof trs>) => void) => {
+    if (!single || !trs) return;
+    const t = { position: [...trs.position] as Vec3, rotationDeg: [...trs.rotationDeg] as Vec3, scale: [...trs.scale] as Vec3 };
+    patch(t);
+    void run(cmd, { transforms: { [single.id]: Array.from(compose(t)) } });
+  };
+  /** Multi-selection: move the whole selection so its box centre (Z: bottom) lands on the value. */
+  const moveGroup = (k: number, v: number) => {
+    if (!box) return;
+    const cur = k === 2 ? box.min[2] : (box.min[k] + box.max[k]) / 2;
+    const d: Vec3 = [0, 0, 0]; d[k] = v - cur;
+    const b = scene.getState().build;
+    const transforms: Record<Id, number[]> = {};
+    for (const id of ids) transforms[id] = Array.from(translate(b.instances[id].transform, d));
+    void run('instances.move', { transforms });
+  };
+
+  return (
+    <>
+      <section>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+          <h2>{part ? part.name : `${ids.length} parts selected`}</h2>
+          <span className="muted">{part ? part.source.fileName : 'Selection'}</span>
+        </div>
+        <div className="grid2">
+          <div><span className="k">Size</span>{size.map((v) => fmt(v)).join(' × ')} mm</div>
+          {part?.analysis && <div><span className="k">Volume</span>{fmt(part.analysis.volume / 1000)} cm³</div>}
+          {part?.analysis && <div><span className="k">Triangles</span>{part.analysis.triangles.toLocaleString()}</div>}
+          {part?.analysis && <div><span className="k">Mesh</span>{part.analysis.watertight ? 'Closed' : `${part.analysis.openEdges} open edges`}</div>}
+          {part && part.unitsDetected === 'unknown' && <div style={{ gridColumn: '1 / -1' }} className="muted">STL has no units; read as millimetres.</div>}
+        </div>
+      </section>
+      <section>
+        <h2>Transform</h2>
+        {locked && <p className="muted">Locked parts in the selection are not changed.</p>}
+        <div className="xyz" aria-hidden="true"><span /><span>X</span><span>Y</span><span>Z</span></div>
+        {single && trs ? (
+          <>
+            <Row label="Position" unit="mm" values={trs.position} onSet={(k, v) => setTrs('instances.move', (t) => { t.position[k] = v; })} />
+            <Row label="Rotation" unit="°" values={trs.rotationDeg} step={15} onSet={(k, v) => setTrs('instances.rotate', (t) => { t.rotationDeg[k] = v; })} />
+            <Row label="Scale" unit="%" values={trs.scale.map((s) => s * 100) as Vec3} step={1} min={0.1} onSet={(k, v) => setTrs('instances.scale', (t) => {
+              if (uniform) { const f = v / 100 / t.scale[k]; t.scale = t.scale.map((s) => s * f) as Vec3; } else t.scale[k] = v / 100;
+            })} />
+            <label className="muted" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={uniform} onChange={(e) => setUniform(e.target.checked)} />Uniform scale</label>
+          </>
+        ) : box && (
+          <Row label="Centre" unit="mm" values={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, box.min[2]]} onSet={moveGroup} />
+        )}
+        <div className="toolrow">
+          <button className="btn" onClick={() => run('instances.dropToFloor')} title="Lower onto the plate">Drop to plate</button>
+          <button className="btn" onClick={() => run('instances.duplicate')} title="Ctrl/Cmd+D">Duplicate</button>
+          <button className="btn" onClick={() => run('instances.delete')} title="Del">Delete</button>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Row({ label, unit, values, onSet, step = 1, min }: { label: string; unit: string; values: Vec3 | number[]; onSet(k: number, v: number): void; step?: number; min?: number }) {
+  return (
+    <div className="xyz">
+      <span>{label}</span>
+      {AX.map((a, k) => <NumberField key={a} label={`${label} ${a} (${unit})`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
+    </div>
+  );
+}

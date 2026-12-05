@@ -1,0 +1,68 @@
+import type { GeometryClient, Id, MeshInfo, Vec3 } from '../core/model/types';
+import type { Mesh } from './mesh';
+import { bounds } from './mesh';
+import { wrap, transfer, type Remote } from 'comlink';
+import type { GeometryApi, WorkerImport } from './worker';
+
+/**
+ * Main-thread side of the geometry store. Holds MeshInfo (bounds, triangle counts)
+ * for commands and the GPU-ready buffers handed to the viewport. The canonical
+ * mesh lives in the geometry worker.
+ */
+type Listener = (meshId: Id) => void;
+
+export class MeshRegistry implements GeometryClient {
+  private infos = new Map<Id, MeshInfo>();
+  private gpu = new Map<Id, { positions: Float32Array; lods: Uint32Array[] }>();
+  private listeners = new Set<Listener>();
+
+  info(meshId: Id) { return this.infos.get(meshId); }
+  buffers(meshId: Id) { return this.gpu.get(meshId); }
+  onChange(fn: Listener) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+
+  /** Register a mesh received from the worker (buffers were transferred, not copied). */
+  add(meshId: Id, positions: Float32Array, lods: Uint32Array[], b?: { min: Vec3; max: Vec3 }) {
+    const bb = b ?? bounds({ positions, indices: lods[0] });
+    this.infos.set(meshId, { id: meshId, triangles: lods[0].length / 3, bounds: { min: bb.min, max: bb.max }, lodTriangles: lods.map((l) => l.length / 3) });
+    this.gpu.set(meshId, { positions, lods });
+    for (const fn of this.listeners) fn(meshId);
+  }
+  addMesh(meshId: Id, mesh: Mesh) { this.add(meshId, mesh.positions, [mesh.indices]); }
+}
+
+export const meshes = new MeshRegistry();
+
+/** Axis-aligned box mesh, XY-centred, resting on Z = 0 (12 triangles), like an imported part. */
+export function boxMesh(x: number, y: number, z: number): Mesh {
+  const a = -x / 2, b = x / 2, c = -y / 2, e = y / 2;
+  const positions = new Float32Array([a, c, 0, b, c, 0, b, e, 0, a, e, 0, a, c, z, b, c, z, b, e, z, a, e, z]);
+  const indices = new Uint32Array([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]);
+  return { positions, indices };
+}
+
+// ---------------------------------------------------------------- worker access
+
+let worker: Remote<GeometryApi> | undefined;
+export function geometryWorker(): Remote<GeometryApi> {
+  worker ??= wrap<GeometryApi>(new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
+  return worker;
+}
+
+/** Read a file and hand its bytes to the worker (transferred, not copied). Registers the returned meshes. */
+export async function importFile(file: File): Promise<WorkerImport> {
+  const buf = await file.arrayBuffer();
+  const r = await geometryWorker().importFile(transfer(buf, [buf]), file.name);
+  for (const p of r.parts) meshes.add(p.meshId, p.positions, p.lods, p.bounds);
+  return r;
+}
+
+/** Exact world bounds of a mesh under a transform, computed in the worker from the canonical mesh. */
+export async function exactWorldBounds(meshId: Id, m: ArrayLike<number>): Promise<{ min: Vec3; max: Vec3 }> {
+  const r = meshId.startsWith('mesh_w') ? await geometryWorker().worldBounds(meshId, Array.from(m)) : undefined;
+  if (r) return r;
+  // meshes made on the main thread (test boxes) are not in the worker: use the local bounds
+  const info = meshes.info(meshId);
+  if (!info) throw new Error(`Unknown mesh ${meshId}`);
+  const { worldBounds } = await import('../core/model/bounds');
+  return worldBounds(info.bounds, m);
+}
