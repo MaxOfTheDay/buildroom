@@ -9,7 +9,7 @@ export const addTestBox: Command<{ at: [number, number, number] }> = registerCom
   label: 'Add test box',
   stages: ['import', 'place'],
   isAvailable: () => true,
-  defaultParams: (ctx) => ({ at: [Object.keys(ctx.build.instances).length * 50 - 20, -15, 0] }),
+  defaultParams: (ctx) => ({ at: [Object.keys(ctx.build.instances).length * 50, 0, 0] }),
   async apply(ctx, { at }) {
     const meshId = newId('mesh');
     meshes.addMesh(meshId, boxMesh(40, 30, 20));

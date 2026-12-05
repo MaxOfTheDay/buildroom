@@ -1,6 +1,8 @@
 import type { GeometryClient, Id, MeshInfo, Vec3 } from '../core/model/types';
 import type { Mesh } from './mesh';
 import { bounds } from './mesh';
+import { wrap, transfer, type Remote } from 'comlink';
+import type { GeometryApi, WorkerImport } from './worker';
 
 /**
  * Main-thread side of the geometry store. Holds MeshInfo (bounds, triangle counts)
@@ -30,9 +32,26 @@ export class MeshRegistry implements GeometryClient {
 
 export const meshes = new MeshRegistry();
 
-/** Axis-aligned box mesh with its min corner at the origin (12 triangles). */
+/** Axis-aligned box mesh, XY-centred, resting on Z = 0 (12 triangles), like an imported part. */
 export function boxMesh(x: number, y: number, z: number): Mesh {
-  const positions = new Float32Array([0, 0, 0, x, 0, 0, x, y, 0, 0, y, 0, 0, 0, z, x, 0, z, x, y, z, 0, y, z]);
+  const a = -x / 2, b = x / 2, c = -y / 2, e = y / 2;
+  const positions = new Float32Array([a, c, 0, b, c, 0, b, e, 0, a, e, 0, a, c, z, b, c, z, b, e, z, a, e, z]);
   const indices = new Uint32Array([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]);
   return { positions, indices };
+}
+
+// ---------------------------------------------------------------- worker access
+
+let worker: Remote<GeometryApi> | undefined;
+export function geometryWorker(): Remote<GeometryApi> {
+  worker ??= wrap<GeometryApi>(new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
+  return worker;
+}
+
+/** Read a file and hand its bytes to the worker (transferred, not copied). Registers the returned meshes. */
+export async function importFile(file: File): Promise<WorkerImport> {
+  const buf = await file.arrayBuffer();
+  const r = await geometryWorker().importFile(transfer(buf, [buf]), file.name);
+  for (const p of r.parts) meshes.add(p.meshId, p.positions, p.lods, p.bounds);
+  return r;
 }

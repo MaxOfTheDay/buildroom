@@ -28,6 +28,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error' || m.text().startsWith('[smoke]')) errors.push(`${m.type()}: ${m.text()}`); });
 await page.goto(`http://localhost:4318/${process.env.SMOKE_HASH ?? ''}`);
 await page.waitForTimeout(1500);
+if (process.env.SMOKE_PRE) console.log('pre:', await page.evaluate(process.env.SMOKE_PRE));
 if (drop.length) {
   const files = await Promise.all(drop.map(async (f) => ({ name: basename(f), data: [...(await readFile(f))] })));
   await page.evaluate((files) => {

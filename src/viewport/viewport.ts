@@ -44,6 +44,7 @@ export class Viewport {
   stats: ViewportStats = { backend: '', framesDrawn: 0, lastFrameMs: 0, interactiveFps: 0, pixelRatio: 1, triangles: 0, instances: 0, interacting: false };
   /** Benchmark hook: when set, renders continuously while true (camera driven by the caller). */
   continuous = false;
+  private ready = false;
 
   constructor(readonly container: HTMLElement) {
     const forceWebGL = location.hash.includes('webgl');
@@ -80,6 +81,7 @@ export class Viewport {
     await this.renderer.init();
     const b = this.renderer.backend as { isWebGPUBackend?: boolean };
     this.stats.backend = b.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
+    this.ready = true;
     this.resize();
   }
 
@@ -98,6 +100,7 @@ export class Viewport {
 
   /** Request one frame. Cheap to call many times per event. */
   invalidate() {
+    if (!this.ready) return;
     if (!this.scheduled) this.scheduled = requestAnimationFrame(this.frame);
   }
 

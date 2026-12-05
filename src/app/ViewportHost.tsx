@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Viewport, type ViewportStats } from '../viewport/viewport';
 import { bindViewport } from '../viewport/bind';
-import { useScene } from '../core/model/store';
+import { useScene, run } from '../core/model/store';
 import { useVolume } from './MachinePicker';
 
 export let activeViewport: Viewport | undefined;
@@ -14,6 +14,13 @@ export function ViewportHost() {
   const [error, setError] = useState<string>();
   const empty = useScene((s) => Object.keys(s.build.instances).length === 0);
   const { vol } = useVolume();
+  const [dragging, setDragging] = useState(false);
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    const files = [...(e.dataTransfer?.files ?? [])];
+    if (files.length) void run('parts.import', { files });
+  };
 
   useEffect(() => {
     const vp = new Viewport(ref.current!);
@@ -31,7 +38,9 @@ export function ViewportHost() {
   }, []);
 
   return (
-    <div className="viewport" ref={ref} aria-label="3D viewport">
+    <div className="viewport" ref={ref} aria-label="3D viewport"
+      onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
+      {dragging && <div className="vp-drop">Drop to import</div>}
       {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
       {!error && empty && <div className="vp-empty"><div><b>Drop STL or 3MF files here</b>Parts land on the build plate of the selected machine.</div></div>}
       {!vol.known && <div className="vp-warning">Build volume unknown for this machine. Set it in the Machine stage to check parts against it.</div>}

@@ -21,7 +21,8 @@ export interface SceneState {
 }
 
 const history = new History();
-let geometry: GeometryClient = { info: () => undefined };
+import { meshes } from '../../geometry/client';
+let geometry: GeometryClient = meshes;
 export const setGeometryClient = (g: GeometryClient) => { geometry = g; };
 export const getGeometryClient = () => geometry;
 

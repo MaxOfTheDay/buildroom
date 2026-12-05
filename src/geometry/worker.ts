@@ -2,13 +2,47 @@
 /**
  * Geometry worker: all heavy mesh work runs here, never on the main thread.
  * Exposed through comlink; meshes travel as transferable typed arrays.
+ * The worker keeps the canonical copy of every mesh (keyed by meshId); the main
+ * thread receives its own copies for the GPU, transferred, never structured-cloned.
  */
 import { expose, transfer } from 'comlink';
 import { analyzeMesh } from './analysis';
 import { wallThickness } from './thickness';
 import type { Mesh } from './mesh';
+import { importBuffer } from '../io/import';
+import type { AnalysisSummary, SourceFormat, Units, Vec3 } from '../core/model/types';
+
+const store = new Map<string, Mesh>();
+let seq = 0;
+
+export interface WorkerPart {
+  name: string;
+  meshId: string;
+  positions: Float32Array;
+  lods: Uint32Array[];               // [0] = full detail
+  bounds: { min: Vec3; max: Vec3 };
+  analysis: AnalysisSummary;
+  placements: number[][];
+}
+export interface WorkerImport { fileName: string; format: SourceFormat; units: Units; parts: WorkerPart[]; warnings: string[]; ms: number }
 
 const api = {
+  /** Parse a file (STL/3MF), keep the meshes, return GPU copies (transferred). */
+  async importFile(buf: ArrayBuffer, fileName: string): Promise<WorkerImport> {
+    const t0 = performance.now();
+    const r = importBuffer(buf, fileName);
+    const parts: WorkerPart[] = [];
+    const buffers: ArrayBuffer[] = [];
+    for (const p of r.parts) {
+      const meshId = `mesh_w${(seq++).toString(36)}_${Date.now().toString(36)}`;
+      store.set(meshId, p.mesh);
+      const positions = p.mesh.positions.slice();
+      const lods = [p.mesh.indices.slice()];
+      buffers.push(positions.buffer, ...lods.map((l) => l.buffer));
+      parts.push({ name: p.name, meshId, positions, lods, bounds: p.bounds, analysis: p.analysis, placements: p.placements });
+    }
+    return transfer({ fileName: r.fileName, format: r.format, units: r.units, parts, warnings: r.warnings, ms: performance.now() - t0 }, buffers);
+  },
   analyze(mesh: Mesh) {
     const r = analyzeMesh(mesh);
     return transfer(r, [r.problemTriangles.buffer]);
@@ -17,6 +51,7 @@ const api = {
     const r = wallThickness(mesh, minWall);
     return transfer(r, [r.perTriangle.buffer]);
   },
+  meshCount: () => store.size,
 };
 
 export type GeometryApi = typeof api;

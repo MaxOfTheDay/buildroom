@@ -1,0 +1,63 @@
+import type { Command, Id, Instance, Part } from '../../model/types';
+import { edit, newId, translation } from '../../model/build';
+import { registerCommand } from '../registry';
+import { importFile } from '../../../geometry/client';
+import { effectiveVolume } from '../../../machines';
+import { instanceBounds, type Box } from '../../model/bounds';
+import { shelfLayout } from '../../model/arrange';
+
+export interface ImportParams { files: File[] }
+export interface ImportReport { file: string; ok: boolean; message: string }
+/** Last import's per-file outcome, for the panel. */
+export let lastImportReport: ImportReport[] = [];
+
+export const importParts: Command<ImportParams> = registerCommand({
+  id: 'parts.import',
+  label: 'Import parts',
+  stages: ['import'],
+  isAvailable: () => true,
+  async apply(ctx, { files }) {
+    const report: ImportReport[] = [];
+    const newParts: Part[] = [];
+    const newInstances: Instance[] = [];
+    const unplaced: Id[] = [];
+    let done = 0;
+    for (const file of files) {
+      if (ctx.signal.aborted) return [];
+      ctx.progress(done / files.length, `Reading ${file.name}`);
+      try {
+        const r = await importFile(file);
+        for (const p of r.parts) {
+          const part: Part = { id: newId('part'), name: p.name, source: { fileName: r.fileName, format: r.format }, unitsDetected: r.units, meshId: p.meshId, quantity: Math.max(1, p.placements.length),
+            analysis: p.analysis };
+          newParts.push(part);
+          if (p.placements.length) for (const m of p.placements) newInstances.push({ id: newId('inst'), partId: part.id, transform: new Float32Array(m), locked: false });
+          else { const inst: Instance = { id: newId('inst'), partId: part.id, transform: translation([0, 0, 0]), locked: false }; newInstances.push(inst); unplaced.push(inst.id); }
+        }
+        const tris = r.parts.reduce((s, p) => s + p.analysis.triangles, 0);
+        report.push({ file: file.name, ok: true, message: `${r.parts.length} part${r.parts.length === 1 ? '' : 's'}, ${tris.toLocaleString()} triangles, ${Math.round(r.ms)} ms${r.warnings.length ? ` · ${r.warnings.join(' ')}` : ''}` });
+      } catch (e) {
+        report.push({ file: file.name, ok: false, message: e instanceof Error ? e.message : String(e) });
+      }
+      ctx.progress(++done / files.length);
+    }
+    lastImportReport = report;
+    if (!newInstances.length) { if (report.some((r) => !r.ok)) throw new Error(report.filter((r) => !r.ok).map((r) => `${r.file}: ${r.message}`).join('; ')); return []; }
+
+    // Place parts the file did not place: shelf rows on the plate, behind existing parts.
+    const vol = effectiveVolume(ctx.machine, ctx.build.machineOverrides.buildVolume);
+    const area: Box = vol.known ? { min: vol.min, max: vol.max } : { min: [-200, -200, 0], max: [200, 200, 0] };
+    const existing = Object.values(ctx.build.instances).map((i) => instanceBounds(ctx.geometry.info(ctx.build.parts[i.partId]?.meshId), i.transform)).filter((b): b is Box => !!b);
+    const partOf = new Map(newParts.map((p) => [p.id, p]));
+    const toPlace = newInstances.filter((i) => unplaced.includes(i.id));
+    const infos = toPlace.map((i) => ctx.geometry.info(partOf.get(i.partId)!.meshId)!);
+    const centres = shelfLayout(infos.map((b) => ({ x: b.bounds.max[0] - b.bounds.min[0], y: b.bounds.max[1] - b.bounds.min[1] })), area, existing);
+    toPlace.forEach((inst, k) => { inst.transform = translation(centres[k]); });
+
+    return edit(ctx.build, (d) => {
+      for (const p of newParts) d.parts[p.id] = p;
+      for (const i of newInstances) d.instances[i.id] = i;
+    });
+  },
+  selectAfter: (_ctx, _p, patches) => patches.filter((p) => p.path[0] === 'instances' && p.op === 'add').map((p) => String(p.path[1])),
+});
