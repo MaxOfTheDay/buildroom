@@ -70,6 +70,7 @@ test/
 - App shell (`npm run dev`): top bar, stage rail, viewport area, context panel, issues tray (`src/app/`, tokens in `src/ui/tokens.css`).
 - Core model in `src/core/model/types.ts`; scene store + command runner in `src/core/model/store.ts` (zustand vanilla store, Immer patches); history in `src/core/commands/history.ts`; commands in `src/core/commands/ops/`, registered via `src/core/commands/index.ts`.
 - Machine profiles: `src/machines/schema.ts` (zod), `src/machines/profiles/*.json` (generic SLS, EOS P 396; both unverified, unknown values 0), loaded by `src/machines/index.ts`. Picker in the top bar and the Machine stage; `machine.select` and `machine.setBuildVolume` are commands.
+- Viewport (`src/viewport/`): `viewport.ts` (WebGPU/WebGL2 renderer, render on demand via `invalidate()`, adaptive pixel ratio while interacting, `?stats` overlay), `parts.ts` (instanced parts per LOD level), `bind.ts` (store → viewport sync). Hosted by `src/app/ViewportHost.tsx`. `?debug` exposes `window.__buildroom` for smoke tests.
 - Headless smoke check of the built app: `npx vite build && npx tsx scripts/smoke.ts /tmp/shot.png`.
 
 ## 4. Scene model

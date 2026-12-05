@@ -20,7 +20,7 @@ export function MachineButton() {
   return (
     <label className="btn machine-btn">
       <b>{name(machine)}</b>
-      <span className="dims">{vol.known ? dims(vol.size) : 'volume unknown'}</span>
+      <span className="dims">{vol.known ? dims(vol.size) + (vol.userEntered ? ' (entered)' : '') : 'volume unknown'}</span>
       <Icon name="chevron" size={14} color="var(--muted)" />
       <select aria-label="Machine" value={machine.id} onChange={(e) => run('machine.select', { machineId: e.target.value })}>
         {MACHINES.map((m) => <option key={m.id} value={m.id}>{name(m)}</option>)}

@@ -6,6 +6,7 @@ import { StageRail } from './StageRail';
 import { ContextPanel } from './ContextPanel';
 import { IssuesTray } from './IssuesTray';
 import { installShortcuts } from './shortcuts';
+import { ViewportHost } from './ViewportHost';
 
 export function App() {
   const stage = useScene((s) => s.stage);
@@ -16,9 +17,7 @@ export function App() {
       <div className="body">
         <StageRail stage={stage} onStage={setStage} />
         <main className="center">
-          <div className="viewport" aria-label="3D viewport">
-            <div className="vp-empty"><div><b>Drop STL or 3MF files here</b>Parts land on the build plate of the selected machine.</div></div>
-          </div>
+          <ViewportHost />
           <IssuesTray />
         </main>
         <ContextPanel stage={stage} />

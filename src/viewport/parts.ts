@@ -1,0 +1,162 @@
+/**
+ * Draws parts as instanced meshes with per-part level of detail (SPIKES.md §1).
+ * Each part has one InstancedMesh per LOD level; every frame that is drawn, each
+ * instance goes to the level that fits its size on screen (coarser while interacting).
+ */
+import * as THREE from 'three/webgpu';
+import type { Id } from '../core/model/types';
+
+export const PALETTE = ['#8fa3c7', '#a7b79a', '#c9a98a', '#a99ac2', '#8fb8b4', '#c7a0a0', '#b7b38f', '#9ab8c9', '#c2a8b8', '#a3b7a3'];
+const SELECTED = new THREE.Color('#7fa0ff');
+const OUTSIDE = new THREE.Color('#f08a5d');
+
+/** Projected radius in pixels above which a level is used at rest; index = level. */
+const REST_PX = [90, 25];
+/** While interacting, detail is reduced: full detail only for very large parts. */
+const MOVE_PX = [600, 140];
+
+export interface PartGpu { positions: Float32Array; lods: Uint32Array[]; center: THREE.Vector3; radius: number }
+export interface InstanceDraw { id: Id; matrix: THREE.Matrix4; selected: boolean; outside: boolean; hidden?: boolean }
+
+class PartDraw {
+  readonly levels: THREE.InstancedMesh[] = [];
+  readonly ids: Id[][] = [];          // per level: instance index -> instance id (for picking)
+  instances: InstanceDraw[] = [];
+  readonly color: THREE.Color;
+  private capacity = 0;
+  private geoms: THREE.BufferGeometry[] = [];
+  private material: THREE.MeshStandardMaterial;
+  private scales: number[] = [];
+
+  constructor(readonly root: THREE.Group, readonly gpu: PartGpu, colorIndex: number) {
+    this.color = new THREE.Color(PALETTE[colorIndex % PALETTE.length]);
+    this.material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0, flatShading: true });
+    const pos = new THREE.BufferAttribute(gpu.positions, 3);
+    for (const idx of gpu.lods) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', pos);
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      g.boundingSphere = new THREE.Sphere(gpu.center.clone(), gpu.radius);
+      this.geoms.push(g);
+    }
+  }
+
+  setInstances(list: InstanceDraw[]) {
+    this.instances = list;
+    this.scales = list.map((i) => i.matrix.getMaxScaleOnAxis());
+    if (list.length > this.capacity) this.grow(Math.max(list.length, this.capacity * 2, 4));
+  }
+
+  private grow(cap: number) {
+    for (const m of this.levels) { this.root.remove(m); m.dispose(); }
+    this.levels.length = 0; this.ids.length = 0;
+    this.capacity = cap;
+    for (const g of this.geoms) {
+      const m = new THREE.InstancedMesh(g, this.material, cap);
+      m.count = 0;
+      m.frustumCulled = false; // bounds change with instances; the whole build is usually in view
+      m.setColorAt(0, this.color);
+      this.root.add(m);
+      this.levels.push(m);
+      this.ids.push([]);
+    }
+  }
+
+  /** Assign instances to LOD levels for this camera. Returns drawn triangles. */
+  update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number): number {
+    const nLevels = this.levels.length;
+    const counts = new Array(nLevels).fill(0);
+    const thresholds = interacting ? MOVE_PX : REST_PX;
+    const c = new THREE.Vector3();
+    const tmp = new THREE.Color();
+    for (const ids of this.ids) ids.length = 0;
+    this.instances.forEach((inst, k) => {
+      if (inst.hidden) return;
+      let level = nLevels - 1;
+      if (forceLevel !== undefined) level = Math.min(forceLevel, nLevels - 1);
+      else if (nLevels > 1) {
+        c.copy(this.gpu.center).applyMatrix4(inst.matrix);
+        const dist = Math.max(1e-3, c.distanceTo(camera.position));
+        const px = (this.gpu.radius * this.scales[k] / dist) * pxPerUnitAtDist1;
+        level = thresholds.findIndex((t) => px >= t);
+        if (level < 0 || level >= nLevels) level = nLevels - 1;
+        if (inst.selected) level = 0; // selected parts always at full detail
+      }
+      const m = this.levels[level];
+      const i = counts[level]++;
+      m.setMatrixAt(i, inst.matrix);
+      tmp.copy(inst.outside ? OUTSIDE : inst.selected ? SELECTED : this.color);
+      m.setColorAt(i, tmp);
+      this.ids[level].push(inst.id);
+    });
+    let tris = 0;
+    this.levels.forEach((m, l) => {
+      m.count = counts[l];
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      tris += counts[l] * this.gpu.lods[l].length / 3;
+    });
+    return tris;
+  }
+
+  dispose() {
+    for (const m of this.levels) { this.root.remove(m); m.dispose(); }
+    for (const g of this.geoms) g.dispose();
+    this.material.dispose();
+  }
+}
+
+export class PartLayer {
+  readonly root = new THREE.Group();
+  private draws = new Map<Id, PartDraw>();   // keyed by meshId + partId
+  drawnTriangles = 0;
+  instanceCount = 0;
+  /** Benchmark/debug: force every instance to one LOD level (undefined = automatic). */
+  forceLevel: number | undefined;
+  private colorSeq = 0;
+
+  constructor(private invalidate: () => void) {}
+
+  /** Replace the set of drawn parts. `gpu(meshId)` returns buffers once the mesh has arrived. */
+  sync(parts: { key: Id; meshId: Id; instances: InstanceDraw[] }[], gpu: (meshId: Id) => PartGpu | undefined) {
+    const seen = new Set<Id>();
+    let n = 0;
+    for (const p of parts) {
+      const key = `${p.key}:${p.meshId}`;
+      let d = this.draws.get(key);
+      if (!d) {
+        const g = gpu(p.meshId);
+        if (!g) continue;
+        d = new PartDraw(this.root, g, this.colorSeq++);
+        this.draws.set(key, d);
+      }
+      d.setInstances(p.instances);
+      n += p.instances.length;
+      seen.add(key);
+    }
+    for (const [k, d] of this.draws) if (!seen.has(k)) { d.dispose(); this.draws.delete(k); }
+    this.instanceCount = n;
+    this.invalidate();
+  }
+
+  /** Instance id for a hit on one of the level meshes. */
+  idFor(mesh: THREE.Object3D, instanceId: number): Id | undefined {
+    for (const d of this.draws.values()) {
+      const l = d.levels.indexOf(mesh as THREE.InstancedMesh);
+      if (l >= 0) return d.ids[l][instanceId];
+    }
+    return undefined;
+  }
+
+  update(camera: THREE.PerspectiveCamera, heightPx: number, interacting: boolean) {
+    const pxPerUnit = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    let tris = 0;
+    for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel);
+    this.drawnTriangles = tris;
+  }
+
+  dispose() {
+    for (const d of this.draws.values()) d.dispose();
+    this.draws.clear();
+  }
+}

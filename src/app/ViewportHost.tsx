@@ -1,0 +1,51 @@
+import { useEffect, useRef, useState } from 'react';
+import { Viewport, type ViewportStats } from '../viewport/viewport';
+import { bindViewport } from '../viewport/bind';
+import { useScene } from '../core/model/store';
+import { useVolume } from './MachinePicker';
+
+export let activeViewport: Viewport | undefined;
+
+const showStats = () => /[?&]stats\b/.test(location.search) || import.meta.env.DEV;
+
+export function ViewportHost() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [stats, setStats] = useState<ViewportStats>();
+  const [error, setError] = useState<string>();
+  const empty = useScene((s) => Object.keys(s.build.instances).length === 0);
+  const { vol } = useVolume();
+
+  useEffect(() => {
+    const vp = new Viewport(ref.current!);
+    let binding: ReturnType<typeof bindViewport> | undefined;
+    let alive = true;
+    vp.init().then(() => {
+      if (!alive) return;
+      activeViewport = vp;
+      binding = bindViewport(vp);
+      let last = 0;
+      vp.onStats((s) => { const now = performance.now(); if (now - last > 250 || !s.interacting) { last = now; setStats({ ...s }); } });
+      vp.invalidate();
+    }).catch((e) => setError(e instanceof Error ? e.message : String(e)));
+    return () => { alive = false; binding?.unbind(); vp.dispose(); if (activeViewport === vp) activeViewport = undefined; };
+  }, []);
+
+  return (
+    <div className="viewport" ref={ref} aria-label="3D viewport">
+      {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
+      {!error && empty && <div className="vp-empty"><div><b>Drop STL or 3MF files here</b>Parts land on the build plate of the selected machine.</div></div>}
+      {!vol.known && <div className="vp-warning">Build volume unknown for this machine. Set it in the Machine stage to check parts against it.</div>}
+      {stats && showStats() && (
+        <div className="vp-stats" aria-live="off">
+          <span>Backend</span><b>{stats.backend}</b>
+          <span>Frames drawn</span><b>{stats.framesDrawn}</b>
+          <span>Last frame</span><b>{stats.lastFrameMs.toFixed(1)} ms</b>
+          <span>FPS moving</span><b>{stats.interactiveFps ? stats.interactiveFps.toFixed(0) : '–'}</b>
+          <span>Pixel ratio</span><b>{stats.pixelRatio.toFixed(2)}</b>
+          <span>Triangles</span><b>{stats.triangles.toLocaleString()}</b>
+        </div>
+      )}
+      <div className="vp-hint">Drag to orbit · right-drag to pan · scroll to zoom</div>
+    </div>
+  );
+}
