@@ -10,6 +10,12 @@ export const VP = {
   selected: '#7fa0ff',
   error: '#f0646d',
   warning: '#e0b65a',
+  /**
+   * Whole-copy tints in the Issues view: half way between the part grey and the status colour, so the copy reads
+   * as "has a problem" while the full colour stays for where the problem is (affected triangles, out-of-volume hatch).
+   */
+  errorTint: '#cd8a95',
+  warningTint: '#c5b38b',
   ok: '#9aa3b2',
   /** Triangles of the focused issue. */
   affected: '#ff1f3d',

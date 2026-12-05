@@ -8,7 +8,6 @@ import { SettingsMenu } from './SettingsMenu';
 import { openPalette } from './CommandPalette';
 import { Button } from '../ui/components/button';
 import { Kbd } from '../ui/components/kbd';
-import { SeverityCount } from '../ui/components/severity';
 import { useRelease } from './ValidateSection';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { useAutosave } from './autosave';
@@ -58,7 +57,7 @@ export function TopBar() {
       {/* the build's end goal: primary once pre-flight is green, otherwise it carries what blocks release */}
       <Button variant="outline" disabled={!hasParts} onClick={() => setStage('export')}
         aria-label={hasParts && !release.ready && release.errors ? `Export, ${release.errors} ${release.errors === 1 ? 'error blocks' : 'errors block'} release` : 'Export'}>
-        Export{hasParts && !release.ready && release.errors > 0 && <SeverityCount severity="error" count={release.errors} />}
+        Export
       </Button>
     </header>
   );
