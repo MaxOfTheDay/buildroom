@@ -3,6 +3,7 @@ import { Icon } from '../ui/icons';
 import { useIssues, focusIssue } from '../core/issues/store';
 import { useScene, run, select } from '../core/model/store';
 import { getCommand } from '../core/commands/registry';
+import { startPreview } from '../core/commands/preview';
 import type { Issue } from '../core/model/types';
 import { activeInteraction, activeViewport } from './ViewportHost';
 
@@ -42,6 +43,7 @@ export function IssuesTray() {
         {pending > 0 && <span className="muted" style={{ fontSize: 12 }}>Checking {pending} part{pending === 1 ? '' : 's'}…</span>}
         <div className="spacer" />
         {fixable.length > 0 && getCommand('parts.repair') && <button className="btn primary small-primary" onClick={() => run('parts.repair', { partIds: fixable })}>Fix all fixable ({fixable.length})</button>}
+        {fixable.length > 0 && getCommand('parts.repair') && <button className="btn small" onClick={() => startPreview('parts.repair', { partIds: fixable })}>Preview</button>}
       </div>
       {open && (shown.length === 0 ? (
         <p>{!hasParts ? 'No parts yet. Import files and each one is checked for problems.' : pending ? 'Checking meshes…' : 'No issues found. Every part is closed and consistently oriented.'}</p>

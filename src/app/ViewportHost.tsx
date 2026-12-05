@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Viewport, type ViewportStats } from '../viewport/viewport';
 import { bindViewport } from '../viewport/bind';
+import { PreviewBar } from './PreviewBar';
 import { Interaction, type GizmoMode } from '../viewport/interaction';
 import { installViewportShortcuts } from './shortcuts';
 import { useScene, run } from '../core/model/store';
@@ -87,6 +88,7 @@ export function ViewportHost() {
           </select>
         </div>
       )}
+      <PreviewBar />
       <div className="vp-hint">Click to select · Shift+drag to box-select · drag to orbit · right-drag to pan · F to frame</div>
     </div>
   );

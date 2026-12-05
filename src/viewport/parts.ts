@@ -114,7 +114,7 @@ class PartDraw {
 
   /** Overlay triangles (issue locations) on every instance of this part, drawn on top. */
   private highlightSrc?: Uint32Array;
-  setHighlight(triangles: Uint32Array | undefined) {
+  setHighlight(triangles: Uint32Array | undefined, color = HIGHLIGHT) {
     if (triangles === this.highlightSrc && (!this.highlight || this.highlight.instanceMatrix.count >= this.instances.length)) return;
     this.highlightSrc = triangles;
     if (this.highlight) { this.root.remove(this.highlight); this.highlight.geometry.dispose(); (this.highlight.material as THREE.Material).dispose(); this.highlight.dispose(); this.highlight = undefined; }
@@ -126,7 +126,7 @@ class PartDraw {
     g.setAttribute('position', this.geoms[0].getAttribute('position'));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.boundingSphere = new THREE.Sphere(this.gpu.center.clone(), this.gpu.radius);
-    const mat = new THREE.MeshBasicMaterial({ color: HIGHLIGHT, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.9 });
+    const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.9 });
     const h = new THREE.InstancedMesh(g, mat, Math.max(1, this.instances.length));
     h.frustumCulled = false;
     h.renderOrder = 10;
@@ -177,8 +177,8 @@ export class PartLayer {
   }
 
   /** Per part key: triangles to highlight (undefined clears). */
-  setHighlights(byKey: Map<Id, Uint32Array | undefined>) {
-    for (const [k, d] of this.draws) d.setHighlight(byKey.get(k.slice(0, k.indexOf(':'))));
+  setHighlights(byKey: Map<Id, Uint32Array | undefined>, colors?: Map<Id, string>) {
+    for (const [k, d] of this.draws) { const pid = k.slice(0, k.indexOf(':')); d.setHighlight(byKey.get(pid), colors?.get(pid)); }
     this.invalidate();
   }
 

@@ -3,3 +3,4 @@ import './ops/add-test-box';
 import './ops/machine';
 import './ops/import';
 import './ops/transform';
+import './ops/repair';

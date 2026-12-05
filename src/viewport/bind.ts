@@ -7,6 +7,7 @@ import { instanceBounds, outside } from '../core/model/bounds';
 import type { Viewport } from './viewport';
 import type { InstanceDraw, PartGpu } from './parts';
 import { issuesStore, type IssuesState } from '../core/issues/store';
+import { setPreviewHost, type MeshSwap } from '../core/commands/preview';
 
 const STATUS = { ok: '#9aa3b2', warning: '#e0b65a', error: '#f08a5d' };
 
@@ -28,6 +29,9 @@ export function bindViewport(vp: Viewport) {
   let volumeKey = '';
   /** Instance ids whose drawn matrix is overridden by a live preview (gizmo drag). */
   const previews = new Map<Id, THREE.Matrix4>();
+  /** Part ids whose mesh is swapped by a command preview (e.g. repair), with triangles to show. */
+  let swaps = new Map<Id, MeshSwap>();
+  const ADDED = '#34d399';
 
   const sync = (s: SceneState) => {
     const is = issuesStore.getState();
@@ -58,8 +62,10 @@ export function bindViewport(vp: Viewport) {
       list.push({ id: inst.id, matrix, selected: sel.has(inst.id), outside: !!(vol.known && b && outside(b, vol)), tint: issuesMode ? STATUS[worst.get(part.id) ?? 'ok'] : undefined });
       byPart.set(part.id, list);
     }
-    vp.parts.sync(Object.values(s.build.parts).map((p) => ({ key: p.id, meshId: p.meshId, instances: byPart.get(p.id) ?? [] })), gpuFor);
-    vp.parts.setHighlights(highlights);
+    const colors = new Map<Id, string>();
+    for (const [pid, sw] of swaps) { highlights.set(pid, sw.highlight); colors.set(pid, ADDED); }
+    vp.parts.sync(Object.values(s.build.parts).map((p) => ({ key: p.id, meshId: swaps.get(p.id)?.meshId ?? p.meshId, instances: byPart.get(p.id) ?? [] })), gpuFor);
+    vp.parts.setHighlights(highlights, colors);
   };
 
   const unsub = scene.subscribe((s) => {
@@ -75,8 +81,15 @@ export function bindViewport(vp: Viewport) {
     sync(scene.getState());
   });
   sync(scene.getState());
+  setPreviewHost({
+    swapMeshes(m) {
+      swaps = m;
+      sync(scene.getState());
+      return () => { if (swaps === m) { swaps = new Map(); sync(scene.getState()); } };
+    },
+  });
   return {
-    unbind() { unsub(); unMesh(); unIssues(); },
+    unbind() { unsub(); unMesh(); unIssues(); setPreviewHost(undefined); },
     setPreview(m: Map<Id, THREE.Matrix4> | undefined) {
       previews.clear();
       if (m) for (const [k, v] of m) previews.set(k, v);

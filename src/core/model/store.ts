@@ -18,6 +18,8 @@ export interface SceneState {
   canRedo: boolean;
   jobs: Job[];
   error?: string;
+  /** A command preview on screen, waiting for Apply or Cancel. */
+  preview?: { commandId: string; label: string; loading: boolean };
 }
 
 const history = new History();
