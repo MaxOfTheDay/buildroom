@@ -99,14 +99,19 @@ export interface MachineProfile {
   vendor: string;
   model: string;
   technology: TechnologyId;
-  buildVolume: { x: number; y: number; z: number }; // mm; 0 = unknown
+  process?: string;                  // process name from the source, display only
+  buildVolume: { x: number; y: number; z: number }; // mm; 0 = unknown. Cylinder: x = y = diameter
+  buildVolumeShape?: 'box' | 'cylinder'; // default box
   origin: 'center-bottom' | 'corner-bottom';
   keepOut: { min: Vec3; max: Vec3 }[];
   defaults: { minSpacing: number; layerThickness: number }; // mm; 0 = unknown
   materials: Id[];
   outputs: string[];
   verified: boolean;
-  source?: string;                   // datasheet the numbers were checked against
+  source?: string;                   // URL the build volume comes from
+  sourceLabel?: string;              // short name of that source, e.g. 'eos.info datasheet'
+  sourceStatus?: 'manufacturer' | 'unconfirmed'; // unconfirmed = third-party figure, not on a manufacturer page
+  note?: string;                     // caveat from the research, e.g. the volume depends on the material
 }
 
 // ---------------------------------------------------------------- issues
@@ -158,7 +163,16 @@ export interface Command<P = void> {
 
 // ---------------------------------------------------------------- technology modules (CLAUDE.md §7)
 
-export interface BuildMetric { id: string; label: string; value: number; unit: string; digits?: number }
+export interface BuildMetric {
+  id: string; label: string; value: number; unit: string; digits?: number;
+  /** shown in the Place panel only, not in the top bar */
+  detail?: boolean;
+}
+/** What metrics() can read besides the build: mesh info, and measured cross-sections when available. */
+export interface MetricsContext {
+  info(meshId: Id): MeshInfo | undefined;
+  crossSection?: { step: number; areas: Float32Array };
+}
 export interface AutoPlaceParams { spacing?: number }
 
 /** Everything process-specific lives behind this interface, in tech/<module>/. */
@@ -170,9 +184,11 @@ export interface TechnologyModule {
     mode: 'volume-3d' | 'plate-2d';
     /** Command id of the automatic placement (polymer: 3D nesting from M3; until then the 2D arrange). */
     autoPlaceCommandId: string;
+    /** Check copies for overlaps and the minimum spacing (exact, in the geometry worker). */
+    checkSpacing: boolean;
   };
   /** Placement and release checks, run on the main thread: keep them cheap. */
   validators: ((build: Readonly<Build>, machine: MachineProfile, ctx: { info(meshId: Id): MeshInfo | undefined }) => Issue[])[];
-  metrics(build: Readonly<Build>, machine: MachineProfile, ctx: { info(meshId: Id): MeshInfo | undefined }): BuildMetric[];
+  metrics(build: Readonly<Build>, machine: MachineProfile, ctx: MetricsContext): BuildMetric[];
   supportGeneratorCommandId?: string; // metal / VPP only
 }

@@ -47,14 +47,22 @@
 .xyz { display: grid; grid-template-columns: 56px repeat(3, minmax(0, 1fr)); gap: 6px; align-items: center; font-size: 13px; }
 .xyz span { font-size: 12px; color: var(--muted); }
 .toolrow { display: flex; flex-wrap: wrap; gap: 6px; }
-.machine-list { display: flex; flex-direction: column; gap: 8px; }
-.machine-card { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
+.machine-group + .machine-group { margin-top: 12px; }
+.machine-group h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.machine-list { display: flex; flex-direction: column; gap: 6px; }
+.machine-card { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
 .machine-card[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
-.machine-card span { font-size: 12px; color: var(--muted); }
+.machine-card > span { font-size: 12px; color: var(--muted); }
 .partlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 13px; }
 .partlist li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line-soft); }
 .partlist li:first-child { border-top: 0; }
 .partlist .q { color: var(--muted); }
+.partlist li { align-items: center; }
+.partlist li.picked .name { color: var(--accent-text); font-weight: 600; }
+.partlist .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; padding: 0; text-align: left; }
+.partlist .qty { display: inline-flex; align-items: center; gap: 4px; }
+.field-row { display: grid; grid-template-columns: 1fr 110px; gap: 8px; align-items: center; font-size: 13px; }
+.field-row > label { color: var(--muted); }
 .samples h3 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: none; }
 .samples ul { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .samples li { display: flex; gap: 8px; align-items: flex-start; }
@@ -82,3 +90,17 @@
 .vp-legend i { min-width: 10px; width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .health { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; }
 .preview-bar { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: var(--radius-lg); background: var(--panel); box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: 13px; white-space: nowrap; }
+
+/* Place: build metrics + cross-section chart */
+.metric-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 0 0 12px; font-size: 13px; }
+.metric-list dt { color: var(--muted); font-size: 12px; }
+.metric-list dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.xsection { margin: 0; }
+.xsection svg { width: 100%; height: auto; display: block; }
+.xsection .axis { stroke: var(--line-strong); stroke-width: 1; }
+.xsection .tick { fill: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.xsection .area { fill: var(--accent-soft); }
+.xsection .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.xsection .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.xsection .dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.xsection figcaption { font-size: 12px; margin-top: 4px; }

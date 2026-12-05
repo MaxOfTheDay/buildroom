@@ -1,0 +1,28 @@
+{
+  "id": "farsoon-flight-403p-2-series",
+  "vendor": "Farsoon",
+  "model": "Flight 403P-2 series",
+  "technology": "polymer-pbf",
+  "process": "SLS (2 × fiber laser)",
+  "buildVolume": {
+    "x": 400,
+    "y": 400,
+    "z": 540
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/products/flight-403p-2-dual-laser-series/",
+  "sourceLabel": "farsoon-gl.com",
+  "sourceStatus": "manufacturer"
+}

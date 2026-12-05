@@ -1,5 +1,5 @@
 import type { StageId } from '../core/model/types';
-import { useScene, run, select } from '../core/model/store';
+import { useScene, run, select, context } from '../core/model/store';
 import { MachinePanel } from './MachinePicker';
 import { ImportSection } from './ImportSection';
 import { SamplesSection } from './SamplesSection';
@@ -7,13 +7,20 @@ import { InspectSection } from './InspectSection';
 import { TransformSection } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
 import { Button } from '../ui/components/button';
+import { NumberField } from '../ui/components/number-field';
+import { usePlaceSettings, placeSettings, effectiveSpacing, DEFAULT_SPACING, type Rotations } from '../core/place/settings';
+import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
+import { startPreview } from '../core/commands/preview';
+import { getCommand } from '../core/commands/registry';
+import { useIssues } from '../core/issues/store';
+import { BuildSection } from './CrossSectionChart';
 
 const EMPTY: Record<StageId, string> = {
   machine: 'Pick the machine you are preparing this build for.',
   import: 'Drop STL or 3MF files on the viewport to add parts.',
   inspect: 'Select a part to see its size and mesh checks.',
   support: 'Supports are not needed for this technology.',
-  place: 'Select a part in the viewport or the list to move, rotate or scale it.',
+  place: 'Import parts first, then set how many copies of each you need.',
   validate: 'Validation checks arrive in a later milestone.',
   export: '3MF export arrives in a later milestone.',
 };
@@ -27,7 +34,8 @@ export function ContextPanel({ stage }: { stage: StageId }) {
         {stage === 'inspect' && <InspectSection />}
         <TransformSection />
         {stage === 'place' && <ArrangeSection />}
-        <PartsSection empty={EMPTY[stage]} />
+        {stage === 'place' && <BuildSection />}
+        <PartsSection empty={EMPTY[stage]} stage={stage} />
         {stage === 'import' && <SamplesSection />}
       </>}
       <HistorySection />
@@ -38,31 +46,75 @@ export function ContextPanel({ stage }: { stage: StageId }) {
 function ArrangeSection() {
   const any = useScene((s) => Object.keys(s.build.instances).length > 0);
   const n = useScene((s) => s.selection.length);
+  const machine = useScene((s) => s.machine);
+  usePlaceSettings((s) => s.spacing);
+  const spacing = effectiveSpacing(machine);
+  const checking = useIssues((s) => s.checkingPlacement);
+  const rotations = usePlaceSettings((s) => s.rotations);
+  const canNest = useScene((s) => !!getCommand('build.autoNest')?.isAvailable(context()));
+  const busy = useScene((s) => !!s.preview);
+  const found = useIssues((s) => s.issues.filter((i) => i.kind === 'collision' || i.kind === 'spacing').length);
   if (!any) return null;
   return (
     <section>
-      <h2>Arrange</h2>
-      <p className="muted">Lays parts out on the plate without overlaps, keeping their orientation. Automatic 3D packing comes in the Place milestone.</p>
-      <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('instances.arrange')}>{n ? `Arrange ${n} selected` : 'Arrange all on plate'}</Button></div>
+      <h2>Placement</h2>
+      <div className="field-row">
+        <label>Minimum spacing</label>
+        {spacing.source === 'machine'
+          ? <span>{spacing.value} mm <span className="muted">(machine profile)</span></span>
+          : <NumberField label="Minimum spacing" unit="mm" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => placeSettings.setState({ spacing: v })} />}
+      </div>
+      {spacing.source === 'user' && <p className="muted">The machine profile has no spacing yet. {DEFAULT_SPACING} mm is a starting point; use your material's guidance.</p>}
+      <p className="muted">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'problem' : 'problems'}, listed under Issues.` : 'No overlaps; every part keeps the minimum spacing.'}</p>
+      <p className="muted">Auto-nest may turn parts:</p>
+      <ToggleGroup type="single" variant="outline" size="sm" aria-label="What auto-nest may do to orientation" value={rotations}
+        onValueChange={(v) => { if (v) placeSettings.setState({ rotations: v as Rotations }); }}>
+        <ToggleGroupItem value="all" title="Try all 12 axis-aligned orientations">Any</ToggleGroupItem>
+        <ToggleGroupItem value="z-only" title="Turn around Z only (0° and 90°)">Turn on Z</ToggleGroupItem>
+        <ToggleGroupItem value="none" title="Keep each part as it is">Keep</ToggleGroupItem>
+      </ToggleGroup>
+      <p className="muted">{canNest ? 'Auto-nest packs every unlocked copy into the build volume and keeps improving while you look at the preview.' : 'Set a build volume in the Machine stage to pack the build automatically.'}</p>
+      <div className="toolrow">
+        <Button size="sm" disabled={!canNest || busy} onClick={() => void startPreview('build.autoNest', n ? { selectionOnly: true } : {})}>{n ? `Auto-nest ${n} selected` : 'Auto-nest build'}</Button>
+        <Button variant="outline" size="sm" onClick={() => run('instances.arrange')}>{n ? `Arrange ${n} on plate` : 'Arrange on plate'}</Button>
+      </div>
     </section>
   );
 }
 
-function PartsSection({ empty }: { empty: string }) {
+function PartsSection({ empty, stage }: { empty: string; stage: StageId }) {
   const parts = useScene((s) => s.build.parts);
   const instances = useScene((s) => s.build.instances);
+  const selection = useScene((s) => s.selection);
   const list = Object.values(parts);
-  const count = (pid: string) => Object.values(instances).filter((i) => i.partId === pid).length;
+  const copies = (pid: string) => Object.values(instances).filter((i) => i.partId === pid);
+  const editable = stage === 'place';
+  const selLocked = selection.length > 0 && selection.every((id) => instances[id]?.locked);
   return (
     <section>
       <h2>Parts</h2>
       {list.length === 0 ? <p className="empty">{empty}</p> : (
-        <ul className="partlist">{list.map((p) => (
-          <li key={p.id}>
-            <button className="rounded-sm text-left hover:text-accent-text" onClick={() => select(Object.values(instances).filter((i) => i.partId === p.id).map((i) => i.id))}>{p.name}</button>
-            <span className="q">×{count(p.id)}</span>
-          </li>
-        ))}</ul>
+        <ul className="partlist">{list.map((p) => {
+          const own = copies(p.id);
+          const locked = own.filter((i) => i.locked).length;
+          const picked = own.length > 0 && own.every((i) => selection.includes(i.id));
+          return (
+            <li key={p.id} className={picked ? 'picked' : ''}>
+              <button className="name rounded-sm hover:text-accent-text" title={p.name} onClick={() => select(own.map((i) => i.id))}>{p.name}</button>
+              {locked > 0 && <span className="q" title={`${locked} locked`}>{locked} locked</span>}
+              {editable ? (
+                <span className="qty">
+                  <Button variant="outline" size="icon-xs" aria-label={`Fewer ${p.name}`} disabled={own.length <= 1} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length - 1 })}>−</Button>
+                  <NumberField label={`Quantity of ${p.name}`} size="sm" className="w-14" value={own.length} digits={0} min={1} max={5000} onCommit={(v) => run('parts.setQuantity', { partId: p.id, quantity: Math.round(v) })} />
+                  <Button variant="outline" size="icon-xs" aria-label={`More ${p.name}`} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length + 1 })}>+</Button>
+                </span>
+              ) : <span className="q">×{own.length}</span>}
+            </li>
+          );
+        })}</ul>
+      )}
+      {editable && selection.length > 0 && (
+        <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('instances.setLocked', { ids: selection, locked: !selLocked })}>{selLocked ? 'Unlock selected' : 'Lock selected'} (L)</Button></div>
       )}
       {import.meta.env.DEV && <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('debug.addTestBox')}>Add test box</Button></div>}
     </section>

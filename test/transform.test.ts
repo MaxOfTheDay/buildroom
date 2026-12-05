@@ -10,7 +10,7 @@ const st = () => scene.getState();
 const ids = () => Object.keys(st().build.instances);
 
 async function twoBoxes() {
-  await run('machine.select', { machineId: 'eos-p396' });
+  await run('machine.select', { machineId: 'generic-sls' });
   await run('machine.setBuildVolume', { x: 300, y: 300, z: 300 });
   await run('debug.addTestBox', { at: [0, 0, 0] });
   await run('debug.addTestBox', { at: [100, 0, 0] });

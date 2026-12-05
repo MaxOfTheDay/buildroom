@@ -18,7 +18,13 @@ export interface NestOptions {
   voxel: number; // grid size, mm
   spacing: number; // minimum part-to-part distance, mm
   wallMargin: number; // distance to the build volume walls, mm
-  rotations: 'all' | 'z-only'; // 12 axis-aligned orientations, or yaw 0/90 only
+  rotations: 'all' | 'z-only' | 'none'; // 12 axis-aligned orientations, yaw 0/90 only, or as given
+  /** XY of the volume's min corner (default: centred on the origin) */
+  origin?: [number, number];
+  /** meshes already in place (world coordinates): their columns are blocked up to their top */
+  fixed?: Mesh[];
+  /** stop early (checked between parts) */
+  shouldStop?: () => boolean;
   stride?: number; // candidate step in cells (default 2)
   order?: 'volume' | 'height' | 'footprint';
 }
@@ -121,7 +127,9 @@ export function nest(parts: NestPart[], opt: NestOptions): NestResult {
   const margin = Math.ceil(opt.wallMargin / v);
   const GX = Math.floor(opt.volume.x / v), GY = Math.floor(opt.volume.y / v);
   const sky = new Float32Array(GX * GY); // current top surface per column
-  const orients = opt.rotations === 'all' ? ORIENTATIONS.map((_, i) => i) : [0, 1];
+  const orients = opt.rotations === 'all' ? ORIENTATIONS.map((_, i) => i) : opt.rotations === 'z-only' ? [0, 1] : [0];
+  const ox = opt.origin?.[0] ?? -opt.volume.x / 2, oy = opt.origin?.[1] ?? -opt.volume.y / 2;
+  for (const m of opt.fixed ?? []) blockColumns(sky, GX, GY, v, ox, oy, m);
 
   const profiles = new Map<string, Profile[]>();
   for (const part of parts) {
@@ -149,7 +157,9 @@ export function nest(parts: NestPart[], opt: NestOptions): NestResult {
   const unplaced: string[] = [];
   let placedVolume = 0;
 
-  for (const part of queue) {
+  for (let q = 0; q < queue.length; q++) {
+    const part = queue[q];
+    if (opt.shouldStop?.()) { for (let r = q; r < queue.length; r++) unplaced.push(queue[r].id); break; }
     let best: { z: number; score: number; i: number; j: number; pr: Profile } | null = null;
     for (const pr of profiles.get(part.id)!) {
       const r = Math.ceil(opt.spacing / v);
@@ -176,8 +186,8 @@ export function nest(parts: NestPart[], opt: NestOptions): NestResult {
       if (t > sky[c]) sky[c] = t;
     }
     const R = ORIENTATIONS[pr.orientation];
-    const tx = -opt.volume.x / 2 + i * v - pr.rmin[0];
-    const ty = -opt.volume.y / 2 + j * v - pr.rmin[1];
+    const tx = ox + i * v - pr.rmin[0];
+    const ty = oy + j * v - pr.rmin[1];
     const tz = z - pr.rmin[2];
     // column-major 4x4
     placements.push({
@@ -194,4 +204,23 @@ export function nest(parts: NestPart[], opt: NestOptions): NestResult {
     density: placedVolume / (opt.volume.x * opt.volume.y * Math.max(buildHeight, 1e-6)),
     ms: performance.now() - t0,
   };
+}
+
+/** Raise the sky over every column a world-space mesh covers to the mesh's top there (conservative: nothing goes under it). */
+function blockColumns(sky: Float32Array, GX: number, GY: number, v: number, ox: number, oy: number, mesh: Mesh) {
+  const p = mesh.positions, ix = mesh.indices;
+  const step = v / 2;
+  for (let t = 0; t < ix.length / 3; t++) {
+    const a = ix[t * 3] * 3, b = ix[t * 3 + 1] * 3, c = ix[t * 3 + 2] * 3;
+    const l = Math.max(Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1]), Math.hypot(p[c] - p[a], p[c + 1] - p[a + 1]), Math.hypot(p[c] - p[b], p[c + 1] - p[b + 1]));
+    const s = Math.max(1, Math.ceil(l / step));
+    for (let u = 0; u <= s; u++) for (let w = 0; w <= s - u; w++) {
+      const l1 = u / s, l2 = w / s, l0 = 1 - l1 - l2;
+      const i = Math.floor((l0 * p[a] + l1 * p[b] + l2 * p[c] - ox) / v);
+      const j = Math.floor((l0 * p[a + 1] + l1 * p[b + 1] + l2 * p[c + 1] - oy) / v);
+      if (i < 0 || j < 0 || i >= GX || j >= GY) continue;
+      const z = l0 * p[a + 2] + l1 * p[b + 2] + l2 * p[c + 2];
+      if (z > sky[i * GY + j]) sky[i * GY + j] = z;
+    }
+  }
 }

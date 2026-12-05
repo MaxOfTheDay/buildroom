@@ -46,7 +46,7 @@ export const importParts: Command<ImportParams> = registerCommand({
 
     // Place parts the file did not place: first free spot on the plate.
     const vol = effectiveVolume(ctx.machine, ctx.build.machineOverrides.buildVolume);
-    const area: Box = vol.known ? { min: vol.min, max: vol.max } : { min: [-200, -200, 0], max: [200, 200, 0] };
+    const area: Box = vol.known ? vol.plate : { min: [-200, -200, 0], max: [200, 200, 0] };
     const existing = Object.values(ctx.build.instances).map((i) => instanceBounds(ctx.geometry.info(ctx.build.parts[i.partId]?.meshId), i.transform)).filter((b): b is Box => !!b);
     const partOf = new Map(newParts.map((p) => [p.id, p]));
     for (const i of newInstances) if (!unplaced.includes(i.id)) { const b = instanceBounds(ctx.geometry.info(partOf.get(i.partId)!.meshId), i.transform); if (b) existing.push(b); }

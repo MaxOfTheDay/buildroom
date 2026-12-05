@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import type { Id } from '../core/model/types';
 import { scene, type SceneState } from '../core/model/store';
-import { effectiveVolume } from '../machines';
+import { effectiveVolume, outsideVolume } from '../machines';
 import { meshes } from '../geometry/client';
-import { instanceBounds, outside } from '../core/model/bounds';
+import { instanceBounds } from '../core/model/bounds';
 import type { Viewport } from './viewport';
 import type { InstanceDraw, PartGpu } from './parts';
 import { issuesStore, type IssuesState } from '../core/issues/store';
@@ -32,6 +32,8 @@ export function bindViewport(vp: Viewport) {
   const previews = new Map<Id, THREE.Matrix4>();
   /** Part ids whose mesh is swapped by a command preview (e.g. repair), with triangles to show. */
   let swaps = new Map<Id, MeshSwap>();
+  /** Instance transforms shown by a command preview (e.g. auto-nest); a gizmo drag wins over these. */
+  let moved = new Map<Id, THREE.Matrix4>();
   const ADDED = '#34d399';
 
   const sync = (s: SceneState) => {
@@ -51,17 +53,17 @@ export function bindViewport(vp: Viewport) {
       for (const [pid, list] of tris) highlights.set(pid, list.length === 1 ? list[0] : mergeCached(pid, list));
     }
     const vol = effectiveVolume(s.machine, s.build.machineOverrides.buildVolume);
-    const key = JSON.stringify([vol.min, vol.max, vol.known]);
+    const key = JSON.stringify([vol.min, vol.max, vol.known, vol.shape]);
     if (key !== volumeKey) { volumeKey = key; vp.setVolume(vol); }
     const sel = new Set(s.selection);
     const byPart = new Map<Id, InstanceDraw[]>();
     for (const inst of Object.values(s.build.instances)) {
       const part = s.build.parts[inst.partId];
       if (!part) continue;
-      const matrix = previews.get(inst.id) ?? new THREE.Matrix4().fromArray(inst.transform);
+      const matrix = previews.get(inst.id) ?? moved.get(inst.id) ?? new THREE.Matrix4().fromArray(inst.transform);
       const b = instanceBounds(meshes.info(part.meshId), new Float32Array(matrix.elements));
       const list = byPart.get(part.id) ?? [];
-      list.push({ id: inst.id, matrix, selected: sel.has(inst.id), outside: !!(vol.known && b && outside(b, vol)), tint: issuesMode ? STATUS[worst.get(part.id) ?? 'ok'] : undefined });
+      list.push({ id: inst.id, matrix, selected: sel.has(inst.id), outside: !!(vol.known && b && outsideVolume(b, vol)), tint: issuesMode ? STATUS[worst.get(part.id) ?? 'ok'] : undefined });
       byPart.set(part.id, list);
     }
     const colors = new Map<Id, string>();
@@ -89,6 +91,12 @@ export function bindViewport(vp: Viewport) {
       swaps = m;
       sync(scene.getState());
       return () => { if (swaps === m) { swaps = new Map(); sync(scene.getState()); } };
+    },
+    moveInstances(t) {
+      const m = new Map([...t].map(([id, a]) => [id, new THREE.Matrix4().fromArray(Array.from(a))]));
+      moved = m;
+      sync(scene.getState());
+      return () => { if (moved === m) { moved = new Map(); sync(scene.getState()); } };
     },
   });
   return {

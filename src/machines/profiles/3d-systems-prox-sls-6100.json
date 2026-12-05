@@ -1,0 +1,29 @@
+{
+  "id": "3d-systems-prox-sls-6100",
+  "vendor": "3D Systems",
+  "model": "ProX SLS 6100",
+  "technology": "polymer-pbf",
+  "process": "SLS (CO₂ laser)",
+  "buildVolume": {
+    "x": 381,
+    "y": 330,
+    "z": 460
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://it.3dsystems.com/sites/default/files/2018-04/3d-systems-SLS-printers-tech-specs-usen-2018-04-24-web.pdf",
+  "sourceLabel": "3D Systems spec sheet (2018)",
+  "sourceStatus": "manufacturer",
+  "note": "Legacy"
+}

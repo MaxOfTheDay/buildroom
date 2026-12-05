@@ -1,0 +1,29 @@
+{
+  "id": "sintratec-s3-mcu-220",
+  "vendor": "Sintratec",
+  "model": "S3 (MCU 220)",
+  "technology": "polymer-pbf",
+  "process": "SLS (fiber laser)",
+  "buildVolume": {
+    "x": 220,
+    "y": 220,
+    "z": 400
+  },
+  "buildVolumeShape": "cylinder",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.dynagraph.net/sintratec-3d",
+  "sourceLabel": "reseller (Dynagraph)",
+  "sourceStatus": "unconfirmed",
+  "note": "Cylinder Ø220 × 400"
+}

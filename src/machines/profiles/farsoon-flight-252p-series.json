@@ -1,0 +1,28 @@
+{
+  "id": "farsoon-flight-252p-series",
+  "vendor": "Farsoon",
+  "model": "Flight 252P series",
+  "technology": "polymer-pbf",
+  "process": "SLS (fiber laser)",
+  "buildVolume": {
+    "x": 250,
+    "y": 250,
+    "z": 320
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/products/flight-252p-series/",
+  "sourceLabel": "farsoon-gl.com",
+  "sourceStatus": "manufacturer"
+}

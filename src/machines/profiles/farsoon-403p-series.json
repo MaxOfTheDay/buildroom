@@ -1,0 +1,28 @@
+{
+  "id": "farsoon-403p-series",
+  "vendor": "Farsoon",
+  "model": "403P series",
+  "technology": "polymer-pbf",
+  "process": "SLS (CO₂ laser)",
+  "buildVolume": {
+    "x": 400,
+    "y": 400,
+    "z": 540
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/products/403p-series/",
+  "sourceLabel": "farsoon-gl.com",
+  "sourceStatus": "manufacturer"
+}

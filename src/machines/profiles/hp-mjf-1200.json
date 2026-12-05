@@ -1,0 +1,28 @@
+{
+  "id": "hp-mjf-1200",
+  "vendor": "HP",
+  "model": "MJF 1200",
+  "technology": "polymer-pbf",
+  "process": "Multi Jet Fusion",
+  "buildVolume": {
+    "x": 320,
+    "y": 165,
+    "z": 230
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.hp.com/us-en/printers/3d-printers/products.html",
+  "sourceLabel": "hp.com compare page",
+  "sourceStatus": "manufacturer"
+}
