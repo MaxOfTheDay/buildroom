@@ -20,7 +20,7 @@ export interface SceneState {
   jobs: Job[];
   error?: string;
   /** The last announced command result (toast with Undo, brief highlight). `entry` = history length right after it. */
-  result?: { id: number; text: string; entry: number; instances: Id[] };
+  result?: { id: number; text: string; entry: number; instances: Id[]; action?: { label: string; run(): void } };
   /** A command preview on screen, waiting for Apply or Cancel. */
   preview?: { commandId: string; label: string; loading: boolean; message?: string };
 }

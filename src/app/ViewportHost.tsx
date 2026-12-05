@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { addFiles } from './project';
 import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewport';
 import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
@@ -73,7 +74,7 @@ export function ViewportHost() {
     e.preventDefault();
     setDragging(false);
     const files = [...(e.dataTransfer?.files ?? [])];
-    if (files.length) void run('parts.import', { files });
+    if (files.length) void addFiles(files);
   };
 
   useEffect(() => {

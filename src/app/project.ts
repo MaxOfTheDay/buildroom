@@ -3,8 +3,8 @@
  * which also carries the build. Writing and reading run in the geometry worker; this side only
  * moves the result into a download (save) or the scene (open).
  */
-import { scene, startJob } from '../core/model/store';
-import { geometryWorker, ensureInWorker } from '../geometry/client';
+import { run, scene, startJob, undoResult } from '../core/model/store';
+import { geometryWorker, ensureInWorker, isProjectFile } from '../geometry/client';
 import { abortable } from '../core/commands/abortable';
 import { toManifest } from '../io/project';
 import { safeFileName } from '../io/adapters/names';
@@ -44,4 +44,33 @@ export async function saveBuild(): Promise<boolean> {
     if (!job.signal.aborted) scene.setState({ error: `Saving failed: ${e instanceof Error ? e.message : String(e)}` });
     return false;
   } finally { job.end(); }
+}
+
+/**
+ * Add files from Add, Ctrl+O or a drop. One saved build on its own opens as the build (undoable); when it
+ * replaced parts, its toast also offers to add its parts to the previous build instead.
+ */
+export async function addFiles(files: File[]): Promise<boolean> {
+  if (files.length === 1 && await isProjectFile(files[0]).catch(() => false)) return openProject(files[0]);
+  return run('parts.import', { files });
+}
+
+/** Open a saved build in place of the current one (one undo step). */
+export async function openProject(file: File): Promise<boolean> {
+  const replaced = Object.keys(scene.getState().build.instances).length > 0;
+  const ok = await run('build.open', { file });
+  const r = scene.getState().result;
+  if (ok && replaced && r) {
+    scene.setState({ result: { ...r, action: { label: 'Add its parts instead', run: () => { undoResult(r.id); void run('parts.import', { files: [file] }); } } } });
+  }
+  return ok;
+}
+
+/** File dialog for a saved build (palette "Open build…"). */
+export function pickProject() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.3mf';
+  input.onchange = () => { const f = input.files?.[0]; if (f) void openProject(f); };
+  input.click();
 }

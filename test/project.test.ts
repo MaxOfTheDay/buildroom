@@ -75,3 +75,39 @@ describe('project file', () => {
     expect(() => fromManifest({ ...r.manifest, build: bad.build }, meshIds)).toThrow(/missing mesh/);
   });
 });
+
+describe('build.open', () => {
+  it('replaces the build in one undoable step and keeps meshes, locks and labels', async () => {
+    const { setProjectReader } = await import('../src/core/commands/ops/open');
+    let n = 0;
+    setProjectReader(async (file) => {
+      const r = readProject(new Uint8Array(await file.arrayBuffer()));
+      if (!r) return undefined;
+      const ids = r.meshes.map((m) => { const id = `mesh_open${n++}`; meshes.addMesh(id, m); return id; });
+      return { manifest: r.manifest, meshIds: ids, analyses: ids.map(() => undefined) };
+    });
+    const saved = await sampleBuild();
+    const { manifest, meshIds } = toManifest(saved);
+    const file = new File([joinChunks(writeProject(manifest, meshIds.map(meshOf))) as BlobPart], 'Tray.buildroom.3mf');
+
+    // a different build is open when the file comes in
+    resetScene();
+    await run('debug.addTestBox', { at: [0, 0, 0] });
+    const before = st().build;
+    expect(await run('build.open', { file })).toBe(true);
+    const b = st().build;
+    expect(b.name).toBe('Tray A & B');
+    expect(Object.keys(b.instances).sort()).toEqual(Object.keys(saved.instances).sort());
+    expect(Object.values(b.instances).filter((i) => i.locked && i.label?.text === 'A-01')).toHaveLength(1);
+    for (const p of Object.values(b.parts)) expect(meshes.info(p.meshId)).toBeDefined();
+    expect(st().machine.id).toBe('generic-sls');
+    expect(st().result?.text).toMatch(/^Open Tray A & B \(4 copies\)/);
+
+    const { undo } = await import('../src/core/model/store');
+    undo();
+    expect(st().build).toEqual(before);
+
+    const plain = new File([new Uint8Array([0x50, 0x4b, 3, 4])], 'x.3mf');
+    expect(await run('build.open', { file: plain })).toBe(false);
+  });
+});
