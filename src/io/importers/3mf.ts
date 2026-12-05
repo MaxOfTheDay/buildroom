@@ -18,9 +18,14 @@ const attrs = (tag: string): Record<string, string> => {
   const out: Record<string, string> = {};
   const re = /([\w:]+)\s*=\s*"([^"]*)"|([\w:]+)\s*=\s*'([^']*)'/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(tag))) out[m[1] ?? m[3]] = m[2] ?? m[4];
+  while ((m = re.exec(tag))) out[m[1] ?? m[3]] = unescapeXml(m[2] ?? m[4]);
   return out;
 };
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+function unescapeXml(t: string) {
+  return t.indexOf('&') < 0 ? t : t.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) =>
+    e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENTITIES[e] ?? m);
+}
 const local = (name: string) => name.replace(/^[\w]+:/, '');
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
@@ -171,11 +176,15 @@ export function read3mf(buf: ArrayBuffer): ThreeMfModel {
 }
 
 /** Minimal 3MF writer for fixtures and tests (core spec only, millimetres unless `unit` given). */
-export function write3mfXml(objects: { id: number; name: string; mesh?: Mesh; components?: { objectId: number; transform: number[] }[] }[], items: { objectId: number; transform?: number[] }[], unit = 'millimeter'): string {
+const xmlEscape = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);
+
+export function write3mfXml(objects: { id: number; name: string; mesh?: Mesh; components?: { objectId: number; transform: number[] }[] }[], items: { objectId: number; transform?: number[] }[], unit = 'millimeter', metadata: Record<string, string> = {}): string {
   const tf = (m: number[]) => [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10], m[12], m[13], m[14]].map((v) => +v.toFixed(6)).join(' ');
-  const out: string[] = [`<?xml version="1.0" encoding="UTF-8"?>\n<model unit="${unit}" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n<resources>`];
+  const out: string[] = [`<?xml version="1.0" encoding="UTF-8"?>\n<model unit="${unit}" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">`];
+  for (const [k, v] of Object.entries(metadata)) out.push(`<metadata name="${xmlEscape(k)}">${xmlEscape(v)}</metadata>`);
+  out.push('<resources>');
   for (const o of objects) {
-    out.push(`<object id="${o.id}" name="${o.name}" type="model">`);
+    out.push(`<object id="${o.id}" name="${xmlEscape(o.name)}" type="model">`);
     if (o.mesh) {
       out.push('<mesh><vertices>');
       const p = o.mesh.positions;

@@ -54,7 +54,8 @@ export interface Support {           // reserved for metal PBF / VPP
   kind: string;                      // defined by the technology module
 }
 
-export interface LabelPlacement { point: Vec3; normal: Vec3; height: number }
+/** Where an engraved label sits, in part coordinates: surface point, face normal, text height and engraving depth (mm). */
+export interface LabelPlacement { point: Vec3; normal: Vec3; height: number; depth: number }
 
 export interface AnalysisSummary {
   triangles: number;
@@ -192,3 +193,23 @@ export interface TechnologyModule {
   metrics(build: Readonly<Build>, machine: MachineProfile, ctx: MetricsContext): BuildMetric[];
   supportGeneratorCommandId?: string; // metal / VPP only
 }
+
+/** Writes the build in a target format (3MF build, job summary; machine-native formats later). */
+export interface ExportContext {
+  machine: MachineProfile;
+  signal: AbortSignal;
+  progress(fraction: number, message?: string): void;
+  info(meshId: Id): MeshInfo | undefined;
+  /** open issues at export time (the job summary lists them) */
+  issues: Issue[];
+  /** technology metrics at export time */
+  metrics: BuildMetric[];
+}
+export interface OutputAdapter {
+  id: string;                        // '3mf-build', 'job-summary', later 'eos-native', ...
+  label: string;
+  description: string;               // one sentence, shown in the Export panel
+  technologies: TechnologyId[];
+  export(build: Readonly<Build>, ctx: ExportContext): Promise<{ fileName: string; blob: Blob }[]>;
+}
+

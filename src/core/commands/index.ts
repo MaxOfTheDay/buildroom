@@ -6,3 +6,6 @@ import './ops/transform';
 import './ops/repair';
 import './ops/quantity';
 import './ops/nest';
+import './ops/scale';
+import './ops/cut';
+import './ops/label';

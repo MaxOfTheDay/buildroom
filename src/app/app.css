@@ -16,6 +16,7 @@
 .rail { flex: 0 0 96px; background: var(--panel); border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 500; }
 .rail button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 0; border-radius: var(--radius-lg); background: none; color: var(--muted); position: relative; }
 .rail button[aria-current='page'] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.rail .badge.ok { background: var(--good); }
 .rail .badge { position: absolute; top: 6px; right: 14px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--bad); color: var(--bg); font-size: 11px; display: grid; place-items: center; }
 
 .center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -104,3 +105,10 @@
 .xsection .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .xsection .dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
 .xsection figcaption { font-size: 12px; margin-top: 4px; }
+
+/* Validate: pre-flight checklist */
+.preflight { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+.preflight > li { display: flex; gap: 10px; align-items: flex-start; }
+.preflight > li > svg { margin-top: 2px; }
+.export-list { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+.export-list > li { display: flex; gap: 10px; align-items: center; }

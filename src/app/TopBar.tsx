@@ -1,6 +1,6 @@
 import { Moon, Redo2, Sun, Undo2 } from 'lucide-react';
 import { Icon } from '../ui/icons';
-import { useScene, undo, redo } from '../core/model/store';
+import { useScene, undo, redo, setStage } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
 import { BuildMetrics } from './BuildMetrics';
 import { useTheme } from '../ui/theme';
@@ -32,6 +32,7 @@ export function TopBar() {
   const lastDone = [...labels].reverse().find((l) => !l.undone)?.label;
   const nextRedo = labels.find((l) => l.undone)?.label;
   const [theme, setTheme] = useTheme();
+  const hasParts = useScene((s) => Object.keys(s.build.instances).length > 0);
   const other = theme === 'dark' ? 'light' : 'dark';
   return (
     <header className="topbar">
@@ -45,7 +46,7 @@ export function TopBar() {
       <IconAction label="Undo" tip={lastDone ? `Undo ${lastDone}` : 'Nothing to undo'} keys={canUndo ? `${MOD}Z` : undefined} disabled={!canUndo} onClick={undo}><Undo2 /></IconAction>
       <IconAction label="Redo" tip={nextRedo ? `Redo ${nextRedo}` : 'Nothing to redo'} keys={canRedo ? `${MOD}Shift+Z` : undefined} disabled={!canRedo} onClick={redo}><Redo2 /></IconAction>
       <IconAction label={`Switch to ${other} theme`} tip={`Switch to ${other} theme`} onClick={() => setTheme(other)}>{theme === 'dark' ? <Sun /> : <Moon />}</IconAction>
-      <Button variant="outline" disabled>Export</Button>
+      <Button variant="outline" disabled={!hasParts} onClick={() => setStage('export')}>Export</Button>
     </header>
   );
 }

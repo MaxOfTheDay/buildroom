@@ -9,6 +9,9 @@ import type { InstanceDraw, PartGpu } from './parts';
 import { issuesStore, type IssuesState } from '../core/issues/store';
 import { setPreviewHost, type MeshSwap } from '../core/commands/preview';
 import { initHeatmaps } from './heatmap';
+import { LabelLayer } from './labels';
+import { geometryWorker } from '../geometry/client';
+import type { LabelPlacement } from '../core/model/types';
 
 const STATUS = { ok: '#9aa3b2', warning: '#e0b65a', error: '#f08a5d' };
 
@@ -34,6 +37,10 @@ export function bindViewport(vp: Viewport) {
   let swaps = new Map<Id, MeshSwap>();
   /** Instance transforms shown by a command preview (e.g. auto-nest); a gizmo drag wins over these. */
   let moved = new Map<Id, THREE.Matrix4>();
+  /** Labels shown by a command preview, by instance (undefined hides the copy's own label). */
+  let previewLabels: Map<Id, { text: string; placement: LabelPlacement } | undefined> | undefined;
+  const labels = new LabelLayer((spec) => geometryWorker().labelMesh(spec), () => vp.invalidate());
+  vp.scene.add(labels.root);
   const ADDED = '#34d399';
 
   const sync = (s: SceneState) => {
@@ -70,6 +77,15 @@ export function bindViewport(vp: Viewport) {
     for (const [pid, sw] of swaps) { highlights.set(pid, sw.highlight); colors.set(pid, ADDED); }
     vp.parts.sync(Object.values(s.build.parts).map((p) => ({ key: p.id, meshId: swaps.get(p.id)?.meshId ?? p.meshId, instances: byPart.get(p.id) ?? [] })), gpuFor);
     vp.parts.setHighlights(highlights, colors);
+    const labelled = [];
+    for (const inst of Object.values(s.build.instances)) {
+      const label = previewLabels?.has(inst.id) ? previewLabels.get(inst.id) : inst.label;
+      const part = s.build.parts[inst.partId];
+      if (!label || !part) continue;
+      labelled.push({ id: inst.id, meshId: part.meshId, label, matrix: previews.get(inst.id) ?? moved.get(inst.id) ?? new THREE.Matrix4().fromArray(inst.transform) });
+    }
+    labels.sync(labelled);
+    vp.invalidate();
   };
 
   const unsub = scene.subscribe((s) => {
@@ -92,6 +108,11 @@ export function bindViewport(vp: Viewport) {
       sync(scene.getState());
       return () => { if (swaps === m) { swaps = new Map(); sync(scene.getState()); } };
     },
+    showLabels(l) {
+      previewLabels = l;
+      sync(scene.getState());
+      return () => { if (previewLabels === l) { previewLabels = undefined; sync(scene.getState()); } };
+    },
     moveInstances(t) {
       const m = new Map([...t].map(([id, a]) => [id, new THREE.Matrix4().fromArray(Array.from(a))]));
       moved = m;
@@ -100,7 +121,7 @@ export function bindViewport(vp: Viewport) {
     },
   });
   return {
-    unbind() { unsub(); unMesh(); unIssues(); unHeat(); setPreviewHost(undefined); },
+    unbind() { unsub(); unMesh(); unIssues(); unHeat(); setPreviewHost(undefined); vp.scene.remove(labels.root); },
     setPreview(m: Map<Id, THREE.Matrix4> | undefined) {
       previews.clear();
       if (m) for (const [k, v] of m) previews.set(k, v);
