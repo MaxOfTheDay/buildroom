@@ -15,9 +15,7 @@ import { Button } from '../ui/components/button';
 import { Kbd } from '../ui/components/kbd';
 import { NumberField } from '../ui/components/number-field';
 import { SeverityIcon } from '../ui/components/severity';
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
-import { formatShortcut } from './palette-format';
 import { ACCEPT } from '../io/formats';
 
 const KEY = 'buildroom.parts';
@@ -54,8 +52,7 @@ export function PartsColumn() {
   const dragging = useFileDragging();
   const rename = useRename();
   const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
-  const addOpen = useAddMenuOpen();
-  useEffect(() => { if (addOpen) setHidden(false); }, [addOpen]); // the Add menu opened from elsewhere needs its button
+  const addOpen = useAddMenuOpen(); // the Add menu opened from elsewhere (empty viewport, palette) needs its button
   useEffect(() => addShortcut((e) => {
     if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'o') return false;
     openFiles();
@@ -69,7 +66,7 @@ export function PartsColumn() {
   const issues = useIssues((s) => s.issues);
   const list = Object.values(parts);
 
-  if (hidden) {
+  if (hidden && !addOpen) {
     return (
       <div className="parts-col collapsed">
         <Tooltip>

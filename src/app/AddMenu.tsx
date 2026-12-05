@@ -9,6 +9,9 @@ import { Button } from '../ui/components/button';
 import { Kbd } from '../ui/components/kbd';
 import { SeverityIcon } from '../ui/components/severity';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
+import { Separator } from '../ui/components/separator';
+import { Toggle } from '../ui/components/toggle';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { formatShortcut } from './palette-format';
 
 /** Which view of the Add menu is open: closed, the three actions, or the sample parts gallery. */
@@ -31,13 +34,13 @@ export function AddMenu({ openFiles }: { openFiles: () => void }) {
       <PopoverTrigger asChild>
         <Button size="xs" className="ml-auto"><Plus />Add</Button>
       </PopoverTrigger>
-      <PopoverContent align="start" side="bottom" className={view === 'samples' ? 'w-[380px] p-0' : 'w-60 p-1.5'}>
+      <PopoverContent align="start" side="bottom" className={view === 'samples' ? 'sample-popover p-0' : 'w-60 p-1.5'}>
         {view === 'samples' ? <SampleGallery onBack={() => addMenuStore.setState({ view: 'menu' })} onDone={close} /> : (
-          <div className="menu" role="menu" aria-label="Add parts">
-            <button role="menuitem" onClick={pick(openFiles)}><FileUp />Import files…<Kbd className="ml-auto">{formatShortcut('Mod+O')}</Kbd></button>
-            <div className="menu-sep" role="separator" />
-            <button role="menuitem" onClick={pick(() => void addSampleBuild())}><Gift />Add sample build</button>
-            <button role="menuitem" onClick={() => addMenuStore.setState({ view: 'samples' })}><LayoutGrid />Browse sample parts…</button>
+          <div className="add-menu" role="menu" aria-label="Add parts">
+            <Button variant="ghost" size="sm" role="menuitem" onClick={pick(openFiles)}><FileUp />Import files…<Kbd className="ml-auto">{formatShortcut('Mod+O')}</Kbd></Button>
+            <Separator className="my-1" />
+            <Button variant="ghost" size="sm" role="menuitem" onClick={pick(() => void addSampleBuild())}><Gift />Add sample build</Button>
+            <Button variant="ghost" size="sm" role="menuitem" onClick={() => addMenuStore.setState({ view: 'samples' })}><LayoutGrid />Browse sample parts…</Button>
           </div>
         )}
       </PopoverContent>
@@ -57,28 +60,33 @@ function SampleGallery({ onBack, onDone }: { onBack: () => void; onDone: () => v
     <div className="sample-gallery" aria-label="Sample parts">
       <header>
         <Button variant="ghost" size="icon-xs" aria-label="Back" onClick={onBack}><ChevronLeft /></Button>
-        <h3>Sample parts</h3>
+        <h3 className="text-sm font-semibold">Sample parts</h3>
       </header>
-      {failed && <p className="muted">{failed}</p>}
+      {failed && <p className="text-sm text-muted-foreground">{failed}</p>}
       <div className="sample-scroll">
       {samples && ([['clean', 'Ready to print'], ['issues', 'With an issue to fix']] as const).map(([g, title]) => (
         <section key={g} aria-label={title}>
-          <h4>{title}</h4>
+          <h4 className="text-xs text-muted-foreground">{title}</h4>
           <div className="sample-grid">
             {samples.filter((s) => s.group === g).map((s) => (
-              <button key={s.id} type="button" className="sample-card" aria-pressed={picked.includes(s.id)} title={s.description} onClick={() => toggle(s.id)}
-                onDoubleClick={() => { onDone(); void addSamples([s.id]); }}>
-                <span className="thumb"><img src={sampleUrl(s.thumb)} alt="" loading="lazy" />{s.severity && <SeverityIcon severity={s.severity} className="badge" />}</span>
-                <span className="name">{s.name}</span>
-                <span className="meta">{s.format} · {fmtLength(Math.max(...s.size), 0)}</span>
-              </button>
+              <Tooltip key={s.id}>
+                <TooltipTrigger asChild>
+                  <Toggle className="sample-card" pressed={picked.includes(s.id)} onPressedChange={() => toggle(s.id)} aria-label={s.name}
+                    onDoubleClick={() => { onDone(); void addSamples([s.id]); }}>
+                    <span className="thumb"><img src={sampleUrl(s.thumb)} alt="" loading="lazy" />{s.severity && <SeverityIcon severity={s.severity} className="badge" />}</span>
+                    <span className="name text-xs">{s.name}</span>
+                    <span className="meta text-xs text-muted-foreground">{s.format} · {fmtLength(Math.max(...s.size), 0)}</span>
+                  </Toggle>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">{s.description}</TooltipContent>
+              </Tooltip>
             ))}
           </div>
         </section>
       ))}
       </div>
       <footer>
-        <span className="muted">{picked.length ? `${picked.length} selected` : 'Pick one or more'}</span>
+        <span className="text-xs text-muted-foreground">{picked.length ? `${picked.length} selected` : 'Pick one or more'}</span>
         <Button size="sm" disabled={!picked.length} onClick={add}>{picked.length > 1 ? `Add ${picked.length} parts` : 'Add part'}</Button>
       </footer>
     </div>
