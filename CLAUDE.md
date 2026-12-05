@@ -66,7 +66,9 @@ test/
   fixtures/       test meshes, including broken ones (generated: npm run fixtures)
 ```
 
-**Status (2026-12-05):** spikes done (see `SPIKES.md`). Implemented so far: `src/geometry/{mesh,analysis,thickness,worker}.ts`, `src/io/importers/stl.ts`, `src/nesting/heightmap-nest.ts`. Next: M1.
+**Status (2026-12-05):** spikes done (see `SPIKES.md`). M1 in progress on branch `m1-foundation`:
+- App shell (`npm run dev`): top bar, stage rail, viewport area, context panel, issues tray (`src/app/`, tokens in `src/ui/tokens.css`).
+- Headless smoke check of the built app: `npx vite build && npx tsx scripts/smoke.ts /tmp/shot.png`.
 
 ## 4. Scene model
 
@@ -259,6 +261,7 @@ interface OutputAdapter {
 | 2026-12-05 | Spike: geometry stack confirmed | Import + topology < 0.5 s per 1M triangles; manifold cut/boolean ~1 s per 1M (worker). Wall thickness ~3.6 s per 1M → worker pool + progressive results |
 | 2026-12-05 | Spike: heightmap nesting as v1 baseline, client-side | 186 instances in 1 s, 744 in 3.3 s, 15–16% density, 0 overlaps. Next: full voxel occupancy (under overhangs, cavities), multi-start |
 | 2026-12-05 | Spike: viewport fails 10M target on integrated GPU → M1 adds render-on-demand, per-part LOD (`meshoptimizer`, MIT), adaptive pixel ratio | Intel Gen-9 laptop, WebGPU: 39 fps at 2.5M, 21.6 fps at 10M triangles. Whole build usually in view, so culling helps little. Re-measure after M1, target ≥ 55 fps orbiting 10M |
+| 2026-12-05 | M1 dependencies: react, react-dom, zustand, immer, zod, meshoptimizer, @vitejs/plugin-react | All MIT. Radix UI and cmdk deferred to M5 (palette); native controls suffice for M1 |
 | 2026-12-05 | Spike: geometry worker confirmed in the browser | 517k-triangle analysis + wall thickness: 3,250 ms UI freeze on the main thread vs 85 ms in a worker. Transfer buffers, don't copy |
 
 ## 12. Working agreements for Claude Code

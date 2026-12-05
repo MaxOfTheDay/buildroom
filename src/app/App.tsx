@@ -1,0 +1,25 @@
+import { useState } from 'react';
+import type { StageId } from '../core/model/types';
+import { TopBar } from './TopBar';
+import { StageRail } from './StageRail';
+import { ContextPanel } from './ContextPanel';
+import { IssuesTray } from './IssuesTray';
+
+export function App() {
+  const [stage, setStage] = useState<StageId>('import');
+  return (
+    <div className="app">
+      <TopBar />
+      <div className="body">
+        <StageRail stage={stage} onStage={setStage} />
+        <main className="center">
+          <div className="viewport" aria-label="3D viewport">
+            <div className="vp-empty"><div><b>Drop STL or 3MF files here</b>Parts land on the build plate of the selected machine.</div></div>
+          </div>
+          <IssuesTray />
+        </main>
+        <ContextPanel stage={stage} />
+      </div>
+    </div>
+  );
+}
