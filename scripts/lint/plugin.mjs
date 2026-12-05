@@ -1,0 +1,93 @@
+// Buildroom's own lint rules (oxlint JS plugin). They keep app code on the design system:
+// see the UI rules in CLAUDE.md and docs/design-system.md. Existing code is baselined
+// (scripts/lint/baseline.json); new code must pass.
+
+const CONTROLS = new Set(['button', 'input', 'select', 'textarea']);
+// Inline style is for positions, sizes that follow the pointer, and CSS variables only.
+const STYLE_OK = new Set([
+  'position', 'left', 'top', 'right', 'bottom', 'inset', 'width', 'height', 'flexBasis', 'transform', 'translate',
+]);
+const COLOUR = /(^|[\s(,:])#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})(?![0-9a-z_-])|\b(rgba?|hsla?)\(/i;
+// Tailwind arbitrary values: text-[13px], rounded-[5px], bg-[#fff], [mask:…]
+const ARBITRARY = /(^|\s)[\w:!-]*\[[^\]\s]+\](\s|$)/;
+
+const tagName = (n) => (n.name.type === 'JSXIdentifier' ? n.name.name : null);
+const isIntrinsic = (name) => !!name && /^[a-z]/.test(name);
+
+function stringsIn(node, out = []) {
+  if (!node) return out;
+  if (node.type === 'Literal' && typeof node.value === 'string') out.push([node, node.value]);
+  else if (node.type === 'TemplateLiteral') for (const q of node.quasis) out.push([q, q.value.cooked ?? '']);
+  else if (node.type === 'JSXExpressionContainer') stringsIn(node.expression, out);
+  else if (node.type === 'ConditionalExpression') { stringsIn(node.consequent, out); stringsIn(node.alternate, out); }
+  else if (node.type === 'LogicalExpression' || node.type === 'BinaryExpression') { stringsIn(node.left, out); stringsIn(node.right, out); }
+  else if (node.type === 'CallExpression') for (const a of node.arguments) stringsIn(a, out);
+  else if (node.type === 'ArrayExpression') for (const e of node.elements) stringsIn(e, out);
+  return out;
+}
+
+export default {
+  meta: { name: 'br' },
+  rules: {
+    'no-raw-control': {
+      create(ctx) {
+        return {
+          JSXOpeningElement(n) {
+            const t = tagName(n);
+            if (t && CONTROLS.has(t)) ctx.report({ node: n, message: `Raw <${t}>: use a component from src/ui/components (Button, IconButton, NumberField, …).` });
+          },
+        };
+      },
+    },
+    'no-title-attr': {
+      create(ctx) {
+        return {
+          JSXAttribute(n) {
+            if (n.name.type === 'JSXIdentifier' && n.name.name === 'title' && isIntrinsic(tagName(n.parent)))
+              ctx.report({ node: n, message: 'title= tooltip: use the Tip/IconButton label, or a Hint for explanations.' });
+          },
+        };
+      },
+    },
+    'no-arbitrary-tailwind': {
+      create(ctx) {
+        return {
+          JSXAttribute(n) {
+            if (n.name.type !== 'JSXIdentifier' || n.name.name !== 'className') return;
+            for (const [node, s] of stringsIn(n.value)) {
+              if (ARBITRARY.test(s)) ctx.report({ node, message: `Tailwind arbitrary value in "${s.trim().slice(0, 40)}": add a token instead.` });
+            }
+          },
+        };
+      },
+    },
+    'style-positions-only': {
+      create(ctx) {
+        return {
+          JSXAttribute(n) {
+            if (n.name.type !== 'JSXIdentifier' || n.name.name !== 'style' || !isIntrinsic(tagName(n.parent))) return;
+            const e = n.value?.type === 'JSXExpressionContainer' ? n.value.expression : null;
+            if (!e || e.type !== 'ObjectExpression') return;
+            for (const p of e.properties) {
+              if (p.type !== 'Property') continue;
+              const k = p.key.type === 'Identifier' ? p.key.name : p.key.type === 'Literal' ? String(p.key.value) : null;
+              if (k == null || k.startsWith('--') || STYLE_OK.has(k)) continue;
+              ctx.report({ node: p, message: `Inline style "${k}": inline styles are for positions and CSS variables; put the rest in CSS with tokens.` });
+            }
+          },
+        };
+      },
+    },
+    'no-raw-colour': {
+      create(ctx) {
+        const check = (node, s) => {
+          if (COLOUR.test(s)) ctx.report({ node, message: 'Raw colour: use a token (src/ui/tokens.css) or src/viewport/colors.ts.' });
+        };
+        return {
+          Literal(n) { if (typeof n.value === 'string' && n.parent?.type !== 'ImportDeclaration') check(n, n.value); },
+          TemplateElement(n) { check(n, n.value.cooked ?? ''); },
+        };
+      },
+    },
+  },
+};

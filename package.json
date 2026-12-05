@@ -12,7 +12,8 @@
     "fixtures": "tsx spikes/geometry/make-fixtures.ts && tsx spikes/geometry/make-3mf-fixtures.ts && tsx spikes/geometry/make-format-fixtures.ts",
     "spike:geometry": "tsx spikes/geometry/bench.ts",
     "spike:nesting": "tsx spikes/nesting/bench.ts",
-    "spike:viewport": "vite build --config spikes/viewport/vite.config.ts"
+    "spike:viewport": "vite build --config spikes/viewport/vite.config.ts",
+    "lint": "tsx scripts/lint/run.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
@@ -42,7 +43,9 @@
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "fake-indexeddb": "^6.2.9",
+    "oxlint": "^1.96.0",
     "playwright-core": "^1.65.2",
+    "stylelint": "^18.2.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "tw-animate-css": "^1.4.0",

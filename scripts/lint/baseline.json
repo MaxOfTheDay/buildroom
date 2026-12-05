@@ -1,0 +1,179 @@
+{
+  "src/app/Action.tsx": {
+    "jsx-a11y(no-noninteractive-tabindex)": 1
+  },
+  "src/app/BenchSection.tsx": {
+    "br(style-positions-only)": 9
+  },
+  "src/app/BuildMetrics.tsx": {
+    "br(no-raw-control)": 1,
+    "br(no-title-attr)": 1
+  },
+  "src/app/CommandPalette.tsx": {
+    "react(set-state-in-effect)": 1
+  },
+  "src/app/ContextPanel.tsx": {
+    "br(no-title-attr)": 2,
+    "eslint(no-unused-vars)": 1,
+    "jsx-a11y(no-noninteractive-element-interactions)": 1,
+    "jsx-a11y(no-static-element-interactions)": 1,
+    "jsx-a11y(prefer-tag-over-role)": 2
+  },
+  "src/app/CrossSectionChart.tsx": {
+    "jsx-a11y(no-noninteractive-element-interactions)": 1
+  },
+  "src/app/CutSection.tsx": {
+    "react(set-state-in-effect)": 1
+  },
+  "src/app/InspectSection.tsx": {
+    "br(style-positions-only)": 15,
+    "jsx-a11y(prefer-tag-over-role)": 1
+  },
+  "src/app/IssuesTray.tsx": {
+    "jsx-a11y(prefer-tag-over-role)": 1
+  },
+  "src/app/JobStrip.tsx": {
+    "jsx-a11y(prefer-tag-over-role)": 2,
+    "react(purity)": 1
+  },
+  "src/app/LabelSection.tsx": {
+    "jsx-a11y(label-has-associated-control)": 3
+  },
+  "src/app/MachinePicker.tsx": {
+    "br(no-arbitrary-tailwind)": 2,
+    "br(no-raw-control)": 1,
+    "jsx-a11y(interactive-supports-focus)": 1,
+    "jsx-a11y(prefer-tag-over-role)": 1
+  },
+  "src/app/PanelResizer.tsx": {
+    "br(no-raw-control)": 1,
+    "br(no-title-attr)": 1,
+    "jsx-a11y(prefer-tag-over-role)": 1
+  },
+  "src/app/PartMenu.tsx": {
+    "br(no-raw-control)": 1,
+    "br(style-positions-only)": 1,
+    "jsx-a11y(interactive-supports-focus)": 1
+  },
+  "src/app/PartsColumn.tsx": {
+    "br(no-raw-control)": 5,
+    "br(no-title-attr)": 3,
+    "jsx-a11y(control-has-associated-label)": 1,
+    "jsx-a11y(no-noninteractive-element-interactions)": 1,
+    "jsx-a11y(prefer-tag-over-role)": 3
+  },
+  "src/app/PreviewBar.tsx": {
+    "jsx-a11y(prefer-tag-over-role)": 1
+  },
+  "src/app/RenameField.tsx": {
+    "br(no-raw-control)": 1
+  },
+  "src/app/ResultToast.tsx": {
+    "jsx-a11y(prefer-tag-over-role)": 1,
+    "react(set-state-in-effect)": 1
+  },
+  "src/app/ScaleSection.tsx": {
+    "react(set-state-in-effect)": 1
+  },
+  "src/app/SectionView.tsx": {
+    "br(no-raw-control)": 6,
+    "br(no-title-attr)": 1,
+    "jsx-a11y(no-static-element-interactions)": 1,
+    "jsx-a11y(prefer-tag-over-role)": 3,
+    "react(set-state-in-effect)": 1
+  },
+  "src/app/SettingsMenu.tsx": {
+    "br(no-arbitrary-tailwind)": 1
+  },
+  "src/app/StageRail.tsx": {
+    "br(no-raw-control)": 1,
+    "jsx-a11y(prefer-tag-over-role)": 2,
+    "react(refs)": 1
+  },
+  "src/app/StatusLine.tsx": {
+    "react(immutability)": 1
+  },
+  "src/app/TopBar.tsx": {
+    "br(no-raw-control)": 7,
+    "br(no-title-attr)": 1,
+    "jsx-a11y(no-noninteractive-tabindex)": 1,
+    "jsx-a11y(prefer-tag-over-role)": 1,
+    "react(set-state-in-effect)": 1
+  },
+  "src/app/TransformSection.tsx": {
+    "eslint(no-unused-vars)": 2
+  },
+  "src/app/ValidateSection.tsx": {
+    "eslint(no-unused-vars)": 1,
+    "jsx-a11y(prefer-tag-over-role)": 3
+  },
+  "src/app/ViewMenus.tsx": {
+    "br(no-raw-control)": 1,
+    "br(no-title-attr)": 1,
+    "br(style-positions-only)": 10
+  },
+  "src/app/ViewTriad.tsx": {
+    "br(no-raw-colour)": 1,
+    "jsx-a11y(prefer-tag-over-role)": 2
+  },
+  "src/app/ViewportHost.tsx": {
+    "br(no-raw-colour)": 1,
+    "br(no-raw-control)": 1,
+    "br(style-positions-only)": 4,
+    "eslint(no-unused-vars)": 1
+  },
+  "src/app/app.css": {
+    "stylelint(color-no-hex)": 3,
+    "stylelint(declaration-property-value-allowed-list)": 66,
+    "stylelint(function-disallowed-list)": 7
+  },
+  "src/core/model/arrange.ts": {
+    "unicorn(no-new-array)": 1
+  },
+  "src/io/adapters/job-summary.ts": {
+    "br(no-raw-colour)": 1
+  },
+  "src/io/import.ts": {
+    "unicorn(prefer-string-starts-ends-with)": 2
+  },
+  "src/io/importers/3mf.ts": {
+    "eslint(no-unused-vars)": 1,
+    "unicorn(no-new-array)": 1
+  },
+  "src/io/importers/common.ts": {
+    "unicorn(no-new-array)": 1
+  },
+  "src/io/importers/dae.ts": {
+    "eslint(no-unused-expressions)": 1
+  },
+  "src/io/importers/gltf.ts": {
+    "eslint(no-unused-expressions)": 1
+  },
+  "src/io/importers/x3d.ts": {
+    "eslint(no-unused-expressions)": 1,
+    "unicorn(prefer-string-starts-ends-with)": 2
+  },
+  "src/nesting/auto-nest.ts": {
+    "unicorn(no-new-array)": 1
+  },
+  "src/nesting/heightmap-nest.ts": {
+    "unicorn(no-new-array)": 1
+  },
+  "src/ui/components/number-field.tsx": {
+    "react(set-state-in-effect)": 1
+  },
+  "src/viewport/heatmap.ts": {
+    "br(no-raw-colour)": 8
+  },
+  "src/viewport/parts.ts": {
+    "br(no-raw-colour)": 2,
+    "unicorn(no-new-array)": 1
+  },
+  "src/viewport/view-modes.ts": {
+    "br(no-raw-colour)": 6
+  },
+  "src/viewport/viewport.ts": {
+    "br(no-raw-colour)": 3,
+    "unicorn(no-useless-spread)": 1
+  }
+}
