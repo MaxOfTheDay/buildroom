@@ -38,7 +38,7 @@
 .rail .rail-mark.sev.warning { background: var(--warn); }
 .rail .rail-mark.sev.info { background: var(--info); }
 .rail .rail-mark.ok, .rail .rail-mark.n { height: 16px; min-width: 16px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; font-size: var(--type-xs); font-weight: 600; }
-.rail .rail-mark.ok { background: var(--good-bg); color: var(--good); padding: 0; }
+.rail .rail-mark.ok { background: var(--line-soft); color: var(--muted); padding: 0; }
 .rail .rail-mark.n { background: var(--line-soft); color: var(--muted); }
 
 .center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -145,7 +145,12 @@
 .tray-list td { padding: 7px 8px; border-top: 1px solid var(--line-soft); vertical-align: top; }
 .tray-list tr:first-child td { border-top: 0; }
 .tray-list tr.focused { background: var(--accent-soft); }
-.tray-list .sev { width: 96px; font-weight: 600; white-space: nowrap; }
+.tray-list .sev { width: 96px; color: var(--muted); white-space: nowrap; }
+.tray-list tbody tr { cursor: pointer; }
+.tray-list tbody tr:hover { background: var(--hover); }
+.tray-list tbody tr.focused { background: var(--accent-soft); }
+.tray-list .row-link { height: auto; padding: 0; font-weight: 600; font-size: inherit; color: var(--ink); background: none; }
+.tray-list .row-link:hover { background: none; text-decoration: underline; }
 .tray-list .name { font-weight: 600; white-space: nowrap; }
 .tray-list .q { color: var(--muted); font-weight: 400; }
 .tray-list .act { text-align: right; width: 1%; white-space: nowrap; }
@@ -165,7 +170,6 @@
 .vp-legend { position: absolute; bottom: 40px; left: 16px; display: flex; gap: 16px; font-size: var(--type-sm); color: var(--vp-ink); pointer-events: none; }
 .vp-legend span { display: flex; align-items: center; gap: 6px; }
 .vp-legend i { min-width: 10px; width: 10px; height: 10px; border-radius: var(--corner-sm); display: inline-block; }
-.health { display: flex; height: 10px; border-radius: var(--corner-sm); overflow: hidden; gap: 2px; }
 .job-strip { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100% - 24px)); padding: 10px 12px; border-radius: var(--corner-lg); background: var(--panel); box-shadow: var(--elevation-overlay); font-size: var(--type-sm); z-index: var(--z-handle); }
 .job { display: flex; flex-direction: column; gap: 4px; }
 .job-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -220,11 +224,13 @@
 .vp-axis-chip button svg { width: 13px; height: 13px; }
 .vp-axis-chip button[aria-label^='Flip'][aria-pressed='true'] { background: color-mix(in srgb, var(--axis) 35%, transparent); }
 .vp-axis-chip.on { border-color: var(--axis); color: var(--vp-strong); background: color-mix(in srgb, var(--axis) 22%, transparent); }
-.vp-plane-handle { position: absolute; z-index: var(--z-overlay); display: flex; align-items: center; gap: 6px; transform: translate(-9px, -50%); }
-.vp-plane-handle .knob { width: 18px; height: 18px; border-radius: 999px; background: var(--axis); border: 2px solid var(--on-accent); box-shadow: var(--elevation-overlay); cursor: grab; touch-action: none; }
+/* section handle: sits on the volume outline; the axis colour marks only the knob and the axis letter */
+.vp-plane-handle { position: absolute; z-index: var(--z-overlay); display: flex; align-items: center; gap: 6px; transform: translate(-7px, -50%); }
+.vp-plane-handle .knob { width: 14px; height: 14px; border-radius: 999px; background: var(--axis); border: 2px solid var(--vp-bg); cursor: grab; touch-action: none; }
 .vp-plane-handle .knob:active { cursor: grabbing; }
 .vp-plane-handle .knob:focus-visible { outline: 2px solid var(--vp-strong); outline-offset: 2px; }
-.vp-plane-handle .tag { border: 0; border-radius: 999px; padding: 2px 8px; font-size: var(--type-xs); font-weight: 700; background: var(--axis); color: var(--on-status); cursor: text; font-variant-numeric: tabular-nums; }
+.vp-plane-handle .tag { border: 1px solid var(--vp-line); border-radius: var(--corner-sm); padding: 1px 6px; font-size: var(--type-xs); font-weight: 600; background: var(--vp-panel); color: var(--vp-ink); cursor: text; font-variant-numeric: tabular-nums; }
+.vp-plane-handle .tag b { color: var(--axis); font-weight: 700; }
 
 /* parts column, lower part: the selected part (card, checks, transform) or its open tool; its top edge (Pane handle) shares the height */
 .parts-col-inspector { position: relative; flex: 0 1 var(--inspector-h); min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 0 -10px; padding: 12px 8px 0 10px; border-top: 1px solid var(--line); }
@@ -245,7 +251,7 @@
 .part-card-meta { flex-wrap: wrap; row-gap: 4px; }
 .part-card-meta p { margin: 0; white-space: nowrap; }
 .part-copies { display: flex; align-items: center; gap: 6px; }
-.part-card-units { justify-self: start; margin-top: 4px; color: var(--warn); border-color: var(--warn-border); }
+.part-card-units { justify-self: start; margin-top: 4px; color: var(--muted); }
 .part-actions { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
 .part-actions > :first-child:not([data-size]) { margin-right: auto; }
 :is(.panel-head, .inspector-head) h2 .crumb { color: var(--muted); font-weight: 500; }

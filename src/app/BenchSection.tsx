@@ -44,7 +44,7 @@ export function BenchSection() {
       <p className="muted">{env || 'Starting…'}</p>
       <p className="muted">Same scene as the spike: 744 parts in a full chamber, orbiting for 4 s per step. “Plain” draws full detail at a fixed resolution, like the spike. “M1” uses level of detail and adaptive resolution, as when you orbit. Keep this tab visible; it takes about a minute. The last step draws the ×1 scene from 300 distinct parts (about 2.5 copies each), to show the cost of many different parts.</p>
       <div className="toolrow">
-        <Button disabled={running} onClick={start}>Run benchmark</Button>
+        <Button variant="primary" disabled={running} onClick={start}>Run benchmark</Button>
         <Button variant="outline" disabled={!rows.length || running} onClick={() => void navigator.clipboard.writeText(text())}>Copy results</Button>
       </div>
       {status && <p className="muted" aria-live="polite">{status}</p>}

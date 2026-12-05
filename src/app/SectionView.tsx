@@ -6,7 +6,7 @@ import { useScene } from '../core/model/store';
 import { IconButton, Toolbar } from '../ui/components/icon-button';
 import { Kbd } from '../ui/components/kbd';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
-import { AXIS_COLOR, SECTION_AXES, SectionPlanes, sectionClip, type SectionAxis } from '../viewport/section';
+import { AXIS_COLOR, SECTION_AXES, SectionPlanes, sectionClip, sectionFrame, sectionHandleAnchor, type SectionAxis } from '../viewport/section';
 import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
 import { startDrag } from '../ui/pointer-drag';
@@ -19,6 +19,7 @@ const fmt = (v: number) => v.toFixed(1);
 /** Keeps the viewport's clipping and plane quads in step with the section state. */
 export function useSectionBinding(vp?: Viewport, inter?: Interaction) {
   const build = useScene((s) => s.build);
+  const machine = useScene((s) => s.machine);
   useEffect(() => {
     if (!vp || !inter) return;
     const planes = new SectionPlanes();
@@ -26,7 +27,7 @@ export function useSectionBinding(vp?: Viewport, inter?: Interaction) {
     const apply = () => {
       const s = sectionStore.getState();
       vp.parts.setSection(s.open ? sectionClip(s) : undefined);
-      planes.update(s.open ? s : undefined, inter.allBox());
+      planes.update(s.open ? s : undefined, sectionFrame(vp.volumeBounds(), inter.allBox()));
       vp.invalidate();
     };
     apply();
@@ -39,8 +40,8 @@ export function useSectionBinding(vp?: Viewport, inter?: Interaction) {
     });
     return () => { off(); offKey(); vp.scene.remove(planes.root); planes.dispose(); vp.parts.setSection(undefined); };
   }, [vp, inter]);
-  // the plane quads are sized to the parts
-  useEffect(() => { if (vp && inter) { const s = sectionStore.getState(); if (s.open) sectionStore.setState({}); } }, [build, vp, inter]);
+  // the plane outlines follow the volume and the parts
+  useEffect(() => { if (vp && inter) { const s = sectionStore.getState(); if (s.open) sectionStore.setState({}); } }, [build, machine, vp, inter]);
 }
 
 /** Toggle for the view cluster: opens the section with the planes through the middle of the parts. */
@@ -97,6 +98,7 @@ export function SectionStrip() {
 export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction }) {
   const s = useSection((st) => st);
   const build = useScene((st) => st.build);
+  const machine = useScene((st) => st.machine);
   const [spots, setSpots] = useState<{ a: SectionAxis; x: number; y: number; dir: [number, number] }[]>([]);
   const [editing, setEditing] = useState<SectionAxis>();
 
@@ -106,14 +108,10 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
     if (box.isEmpty()) { setSpots([]); return; }
     const update = () => {
       const w = vp.container.clientWidth, h = vp.container.clientHeight;
-      const c = box.getCenter(new THREE.Vector3());
+      const frame = sectionFrame(vp.volumeBounds(), box);
       const toScreen = (p: THREE.Vector3) => { const v = p.clone().project(vp.camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h] as const; };
       setSpots(SECTION_AXES.filter((a) => s.axes[a].on).map((a) => {
-        // the handle sits on the plane's edge: past the parts on the next axis
-        const p = c.clone();
-        p.setComponent(K[a], s.axes[a].pos);
-        const side = a === 'z' ? 0 : 2;
-        p.setComponent(side, box.max.getComponent(side) + 10);
+        const p = sectionHandleAnchor(a, frame, s.axes[a].pos);
         const [x, y] = toScreen(p);
         const q = p.clone(); q.setComponent(K[a], s.axes[a].pos + 10);
         const [x2, y2] = toScreen(q);
@@ -123,7 +121,7 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
     update();
     const off = vp.onCamera(update);
     return () => { off(); };
-  }, [s, build, vp, inter]);
+  }, [s, build, machine, vp, inter]);
 
   const onDown = (e: React.PointerEvent, spot: (typeof spots)[number]) => {
     if (e.button !== 0) return;
@@ -151,7 +149,7 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
         }} />
       {editing === sp.a
         ? <EditPos a={sp.a} value={s.axes[sp.a].pos} done={() => setEditing(undefined)} />
-        : <button className="tag" title="Type a position" onClick={() => setEditing(sp.a)}>{sp.a.toUpperCase()} {fmt(s.axes[sp.a].pos)}</button>}
+        : <button className="tag" title="Type a position" onClick={() => setEditing(sp.a)}><b>{sp.a.toUpperCase()}</b> {fmt(s.axes[sp.a].pos)}</button>}
     </div>
   ))}</>;
 }

@@ -57,11 +57,11 @@ export function SeverityCount({ severity, count, showZero, className }: { severi
 }
 
 const noteVariants = cva('flex items-start gap-2 rounded-md border-l-[3px] px-3 py-2 text-sm text-foreground', {
-  variants: { severity: { error: 'border-bad bg-bad-soft', warning: 'border-warn bg-warn-bg', info: 'border-info bg-info-bg' } },
+  variants: { severity: { error: 'border-bad', warning: 'border-warn', info: 'border-info' } },
 });
 
 /**
- * Inline notification (Carbon pattern): a located issue or a panel-level notice, with an optional fix action
+ * Inline notification (Carbon pattern; no tinted fill: the bar and the icon carry the severity, the text stays plain): a located issue or a panel-level notice, with an optional fix action
  * and dismiss. Errors are announced (role=alert); warnings and info are polite (role=status).
  */
 export function IssueNote({ severity, title, children, action, onDismiss, className, ...props }: {
@@ -74,7 +74,7 @@ export function IssueNote({ severity, title, children, action, onDismiss, classN
     <div data-slot="issue-note" role={severity === 'error' ? 'alert' : 'status'} className={cn(noteVariants({ severity }), className)} {...props}>
       <SeverityIcon severity={severity} className="mt-0.5" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {title && <div className="font-semibold">{title}</div>}
+        {title && <div className="font-medium">{title}</div>}
         {children && <div className="text-muted-foreground">{children}</div>}
         {action && <div className="mt-1 flex flex-wrap gap-2">{action}</div>}
       </div>

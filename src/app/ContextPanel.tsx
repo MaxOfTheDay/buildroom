@@ -18,7 +18,7 @@ import { SeverityIcon } from '../ui/components/severity';
 import { usePlaceSettings, setPlaceSettings, effectiveSpacing, DEFAULT_SPACING, type Rotations } from '../core/place/settings';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { startPreview } from '../core/commands/preview';
-import { getCommand } from '../core/commands/registry';
+import { autoNestBlocker } from '../core/commands/ops/nest';
 import { useIssues } from '../core/issues/store';
 import { STAGES } from '../core/stages/stages';
 import { getTechnology } from '../tech';
@@ -72,7 +72,7 @@ function StageHeader({ stage, label, onHide }: { stage: StageId; label: string; 
         <h2>{label}</h2>
         <p className="status" role="status">{status.severity && <SeverityIcon severity={status.severity} className="size-3.5" />}<span>{status.text}</span></p>
       </div>
-      {stage === 'machine' ? next && <Button size="sm" variant={primary ? 'default' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>
+      {stage === 'machine' ? next && <Button size="sm" variant={primary ? 'primary' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>
         : <NextStepButton stage={stage} />}
       <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
     </header>
@@ -119,6 +119,14 @@ function useStageStatus(stage: StageId): { text: string; severity?: Issue['sever
   }
 }
 
+/** What the Place panel says when auto-nest can't run (technology: the panel isn't shown for it). */
+const NEST_BLOCKED: Record<NonNullable<ReturnType<typeof autoNestBlocker>>, string> = {
+  technology: 'Auto-nest fills the volume, which this technology does not do.',
+  volume: 'Needs a build volume: set one under Machine.',
+  nothing: 'Add parts to auto-nest.',
+  locked: 'Every copy is locked: unlock one to auto-nest.',
+};
+
 function ArrangeSection() {
   useSettings((s) => s.displayUnits);
   const any = useScene((s) => Object.keys(s.build.instances).length > 0);
@@ -128,24 +136,25 @@ function ArrangeSection() {
   const spacing = effectiveSpacing(machine, settings);
   const checking = useIssues((s) => s.checkingPlacement);
   const rotations = usePlaceSettings((s) => s.rotations);
-  const canNest = useScene((s) => !!getCommand('build.autoNest')?.isAvailable(context()));
+  const blocker = useScene(() => autoNestBlocker(context()));
+  const canNest = blocker === null;
   const busy = useScene((s) => !!s.preview);
   const found = useIssues((s) => s.issues.filter((i) => i.kind === 'collision' || i.kind === 'spacing').length);
   if (!any) return null;
-  const vol = canNest ? '' : ' Set a build volume first (Machine).';
+  const why = blocker ? NEST_BLOCKED[blocker] : '';
   return (
     <section aria-label="Placement">
       <h2>Placement</h2>
       {/* The stage header holds the one primary (the build's next step); a selection only adds a narrower option. */}
       <div className="toolrow">
-        <Action variant="outline" size="sm" disabled={!canNest || busy} tip={`Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply.${vol}`}
+        <Action variant="outline" size="sm" disabled={!canNest || busy} tip={`Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply.${why ? ` ${why}` : ''}`}
           onClick={() => void startPreview('build.autoNest', {})}><Boxes />Auto-nest build</Action>
         {n > 0 && <Action variant="outline" size="sm" disabled={!canNest || busy} tip="Pack only the selected copies around the rest"
           onClick={() => void startPreview('build.autoNest', { selectionOnly: true })}>Only {n} selected</Action>}
         <Action variant="outline" size="sm" tip={n ? 'Lay the selected copies out side by side on the plate, one layer' : 'Lay every unlocked copy out side by side on the plate, one layer'}
           onClick={() => void startPreview('instances.arrange', undefined)}><LayoutGrid />{n ? `Arrange ${n}` : 'Arrange on plate'}</Action>
       </div>
-      {!canNest && <p className="muted">Needs a build volume: set one under Machine.</p>}
+      {why && <p className="muted">{why}</p>}
       <p className="muted" role="status">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'problem' : 'problems'}` : 'No overlaps, spacing kept.'}</p>
       <div className="field-row">
         <label htmlFor="min-spacing" className="inline-flex items-center gap-1">Minimum spacing{spacing.source === 'user' && <Hint>A starting point: the machine profile has no spacing yet ({fmtLength(DEFAULT_SPACING)} default). Use your material's guidance.</Hint>}</label>
