@@ -26,7 +26,7 @@ const TEXT: [string, string][] = [
   ['ink', 'bg'], ['ink', 'panel'], ['muted', 'panel'], ['muted', 'bg'], ['ink', 'hover'], ['ink', 'field'],
   ['on-accent', 'accent'], ['accent-ink', 'accent-soft'], ['accent-text', 'panel'], ['accent-text', 'accent-soft'], ['warn-ink', 'warn-bg'],
   ['warn', 'warn-bg'], ['info', 'info-bg'], ['info', 'panel'], ['ink', 'bad-soft'], ['ink', 'warn-bg'], ['ink', 'info-bg'],
-  ['good', 'panel'], ['warn', 'panel'], ['bad', 'panel'], ['bad', 'bad-soft'],
+  ['good', 'panel'], ['good', 'good-bg'], ['warn', 'panel'], ['bad', 'panel'], ['bad', 'bad-soft'],
   ['vp-ink', 'vp-bg'], ['vp-ink', 'vp-panel'], ['vp-muted', 'vp-bg'],
 ];
 const NON_TEXT: [string, string][] = [['field-border', 'field'], ['field-border', 'panel'], ['accent', 'panel'], ['accent-text', 'bg']];

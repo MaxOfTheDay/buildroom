@@ -8,6 +8,7 @@ import { placeOnPlate } from '../../model/arrange';
 import { effectiveVolume } from '../../../machines';
 import { exactWorldBounds } from '../../../geometry/client';
 import { previewHost, setPreviewMessage } from '../preview';
+import { diffBuilds, whatCopies } from '../../model/diff';
 
 export interface TransformParams { transforms: Record<Id, number[] | Mat4> }
 
@@ -16,6 +17,7 @@ const unlocked = (ctx: Parameters<Command['isAvailable']>[0]) => ctx.selection.f
 function setTransforms(id: string, label: string, shortcut?: string): Command<TransformParams> {
   return registerCommand<TransformParams>({
     id, label, shortcut, palette: 'hidden',
+    describe: ({ transforms }, before) => `${label} ${whatCopies(before, Object.keys(transforms))}`,
     stages: ['place', 'inspect', 'import'],
     isAvailable: (ctx) => unlocked(ctx).length > 0,
     async apply(ctx, { transforms }) {
@@ -38,8 +40,10 @@ export const scaleInstances = setTransforms('instances.scale', 'Scale', 'R');
 
 export const deleteInstances: Command<void> = registerCommand<void>({
   id: 'instances.delete',
-  label: 'Delete',
+  label: 'Remove',
   shortcut: 'Delete',
+  announce: true,
+  describe: (_p, before, after) => `Remove ${whatCopies(before, diffBuilds(before, after).removed)}`,
   stages: ['import', 'inspect', 'place'],
   isAvailable: (ctx) => unlocked(ctx).length > 0,
   async apply(ctx) {
@@ -70,6 +74,7 @@ export const duplicateInstances: Command<void> = registerCommand<void>({
   id: 'instances.duplicate',
   label: 'Duplicate',
   shortcut: 'Mod+D',
+  describe: (_p, before, after) => { const d = diffBuilds(before, after).added; return `Duplicate ${whatCopies(after, d)}`; },
   stages: ['import', 'inspect', 'place'],
   isAvailable: (ctx) => ctx.selection.length > 0,
   async apply(ctx) {
@@ -94,6 +99,7 @@ export const duplicateInstances: Command<void> = registerCommand<void>({
 export const dropToFloor: Command<void> = registerCommand<void>({
   id: 'instances.dropToFloor',
   label: 'Drop to plate',
+  describe: (_p, before, after) => `Drop ${whatCopies(before, diffBuilds(before, after).changed)} to plate`,
   stages: ['place'],
   isAvailable: (ctx) => unlocked(ctx).length > 0,
   async apply(ctx) {
@@ -127,6 +133,8 @@ function arrangement(ctx: Parameters<Command['isAvailable']>[0]): Map<Id, Float3
 export const arrangeOnPlate: Command<void> = registerCommand<void>({
   id: 'instances.arrange',
   label: 'Arrange on plate',
+  announce: true,
+  describe: (_p, before, after) => `Arrange ${whatCopies(before, diffBuilds(before, after).changed)} on plate`,
   stages: ['place'],
   isAvailable: (ctx) => Object.values(ctx.build.instances).some((i) => !i.locked),
   async preview(ctx) {

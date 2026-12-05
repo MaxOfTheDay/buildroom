@@ -19,6 +19,7 @@ export type Units = 'mm' | 'cm' | 'in' | 'unknown';
 
 export interface Build {
   id: Id;
+  name: string;                      // shown in the top bar, used for export file names
   machineId: Id;
   materialId: Id;
   technology: TechnologyId;          // copied from the machine profile
@@ -165,6 +166,12 @@ export interface Command<P = void> {
   palette?: 'run' | 'preview' | 'panel' | 'hidden';
   /** Selection to set after apply (instance ids). Optional. */
   selectAfter?(ctx: CommandContext, params: P, patches: Patch[]): Id[] | undefined;
+  /** History label that names what changed ("Bauble × 1 → 4"), from the builds before and after. Defaults to `label`. */
+  describe?(params: P, before: Readonly<Build>, after: Readonly<Build>): string;
+  /** Consecutive runs with the same key, less than a second apart, merge into one history entry (stepper clicks). */
+  mergeKey?(params: P): string | undefined;
+  /** Confirm the result: a toast with Undo and a brief highlight of the copies it changed (background work). */
+  announce?: boolean;
 }
 
 // ---------------------------------------------------------------- technology modules (CLAUDE.md §7)

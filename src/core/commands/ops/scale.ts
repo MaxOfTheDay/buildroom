@@ -8,6 +8,7 @@ import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
 import { previewHost, setPreviewMessage, type MeshSwap } from '../preview';
 import { meshes } from '../../../geometry/client';
+import { whatParts } from '../../model/diff';
 
 export interface ScaleParams { partIds: Id[]; factors: [number, number, number] }
 type Scaled = { meshId: Id; analysis?: AnalysisSummary };
@@ -43,6 +44,8 @@ export const scaleParts: Command<ScaleParams> = registerCommand<ScaleParams>({
   id: 'parts.scale',
   palette: 'panel',
   label: 'Scale part',
+  announce: true,
+  describe: ({ partIds, factors }, before) => `Scale ${whatParts(before, partIds)} to ${[...new Set(factors.map((f) => +(f * 100).toFixed(2)))].join(' × ')} %`,
   stages: ['inspect', 'place'],
   isAvailable: (ctx) => ctx.selection.some((i) => ctx.build.instances[i]),
   defaultParams: (ctx) => ({ partIds: [...new Set(ctx.selection.map((i) => ctx.build.instances[i]?.partId).filter(Boolean))] as Id[], factors: [1, 1, 1] }),

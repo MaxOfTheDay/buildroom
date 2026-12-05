@@ -7,6 +7,7 @@ export const selectMachine: Command<{ machineId: string }> = registerCommand({
   id: 'machine.select',
   palette: 'hidden',
   label: 'Change machine',
+  describe: (_p, _b, after) => { const m = getMachine(after.machineId); return `Machine: ${m.vendor} ${m.model}`; },
   stages: ['machine'],
   isAvailable: () => true,
   async apply(ctx, { machineId }) {

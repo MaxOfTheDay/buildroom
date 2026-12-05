@@ -6,6 +6,7 @@ import { importFile } from '../../../geometry/client';
 import { effectiveVolume } from '../../../machines';
 import { instanceBounds, type Box } from '../../model/bounds';
 import { placeOnPlate } from '../../model/arrange';
+import { count } from '../../model/diff';
 
 export interface ImportParams { files: File[] }
 export interface ImportReport { file: string; ok: boolean; message: string }
@@ -17,6 +18,8 @@ export const importParts: Command<ImportParams> = registerCommand({
   palette: 'panel',
   label: 'Import parts',
   stages: ['import'],
+  announce: true,
+  describe: (_p, before, after) => `Import ${count(Object.keys(after.parts).length - Object.keys(before.parts).length, 'part')}`,
   isAvailable: () => true,
   async apply(ctx, { files }) {
     const report: ImportReport[] = [];

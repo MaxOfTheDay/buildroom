@@ -10,6 +10,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { EffectiveVolume } from '../machines';
 import { PartLayer } from './parts';
 import { QualityGovernor } from './quality';
+import { VP } from './colors';
 
 export interface ViewportStats {
   backend: string;
@@ -54,7 +55,7 @@ export class Viewport {
     this.renderer.setPixelRatio(this.basePixelRatio);
     container.prepend(this.renderer.domElement);
 
-    this.scene.background = new THREE.Color('#14171c');
+    this.scene.background = new THREE.Color(VP.bg);
     this.camera.up.set(0, 0, 1);
     this.camera.position.set(700, -900, 650);
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#3a3f48', 1.5));

@@ -1,9 +1,10 @@
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import type { Build, Command, CommandContext, GeometryClient, Id, MachineProfile, StageId } from './types';
+import type { Build, Command, CommandContext, GeometryClient, Id, MachineProfile, Patch, StageId } from './types';
 import { emptyBuild } from './build';
 import { History, applyWithInverse } from '../commands/history';
 import { getCommand } from '../commands/registry';
+import { diffBuilds } from './diff';
 import { DEFAULT_MACHINE_ID, getMachine } from '../../machines';
 
 export interface Job { id: number; label: string; fraction: number; message?: string; abort: AbortController; started: number }
@@ -18,6 +19,8 @@ export interface SceneState {
   canRedo: boolean;
   jobs: Job[];
   error?: string;
+  /** The last announced command result (toast with Undo, brief highlight). `entry` = history length right after it. */
+  result?: { id: number; text: string; entry: number; instances: Id[] };
   /** A command preview on screen, waiting for Apply or Cancel. */
   preview?: { commandId: string; label: string; loading: boolean; message?: string };
 }
@@ -87,6 +90,7 @@ async function runNow<P>(cmdOrId: Command<P> | string, params?: P): Promise<bool
   if (!cmd) throw new Error(`Unknown command ${String(cmdOrId)}`);
   if (!cmd.isAvailable(context())) return false;
   const job = startJob(cmd.label);
+  const started = Date.now();
   const ctx = context(job.signal, job.progress);
   const p = (params ?? cmd.defaultParams?.(ctx)) as P;
   scene.setState({ error: undefined });
@@ -95,10 +99,16 @@ async function runNow<P>(cmdOrId: Command<P> | string, params?: P): Promise<bool
     if (job.signal.aborted || forward.length === 0) return false;
     // the queue makes every build change wait its turn, so the build is still the one apply saw
     if (scene.getState().build !== ctx.build) throw new Error('The build changed while it ran. Try again.');
-    const { build, inverse } = applyWithInverse(scene.getState().build, forward);
-    history.push({ commandId: cmd.id, label: cmd.label, forward, inverse });
+    const before = scene.getState().build;
+    const { build, inverse } = applyWithInverse(before, forward);
+    record(cmd, p, before, build, forward, inverse);
     const sel = cmd.selectAfter?.(ctx, p, forward);
-    setBuild(build, sel ? { selection: sel } : {});
+    const extra: Partial<SceneState> = sel ? { selection: sel } : {};
+    if (cmd.announce || Date.now() - started > ANNOUNCE_AFTER_MS) {
+      const d = diffBuilds(before, build);
+      extra.result = { id: ++resultSeq, text: history.entries[history.index - 1].label, entry: history.index, instances: [...d.added, ...d.changed] };
+    }
+    setBuild(build, extra);
     return true;
   } catch (e) {
     if (!job.signal.aborted) scene.setState({ error: `${cmd.label} failed: ${e instanceof Error ? e.message : String(e)}` });
@@ -106,6 +116,33 @@ async function runNow<P>(cmdOrId: Command<P> | string, params?: P): Promise<bool
   } finally {
     job.end();
   }
+}
+
+/** Commands that ran longer than this confirm their result even without `announce`. */
+const ANNOUNCE_AFTER_MS = 1000;
+let resultSeq = 0;
+
+/** Push a history entry, or merge it into the newest one (Command.mergeKey, e.g. repeated stepper clicks). */
+function record<P>(cmd: Command<P>, p: P, before: Build, after: Build, forward: Patch[], inverse: Patch[]) {
+  const mk = cmd.mergeKey?.(p);
+  const key = mk === undefined ? undefined : `${cmd.id}:${mk}`;
+  const now = Date.now();
+  const top = key ? history.mergeable(key, now) : undefined;
+  if (top?.merge) {
+    top.forward = [...top.forward, ...forward];
+    top.inverse = [...inverse, ...top.inverse];
+    top.merge.at = now;
+    top.label = cmd.describe?.(p, top.merge.before, after) ?? cmd.label;
+    return;
+  }
+  history.push({ commandId: cmd.id, label: cmd.describe?.(p, before, after) ?? cmd.label, forward, inverse, merge: key ? { key, at: now, before } : undefined });
+}
+
+/** Undo the announced result from its toast, only while it is still the newest step. */
+export function undoResult(id: number) {
+  const r = scene.getState().result;
+  if (r?.id === id && history.index === r.entry && history.index === history.entries.length) undo();
+  scene.setState({ result: undefined });
 }
 
 const undoNow = () => { const b = history.undo(scene.getState().build); if (b) setBuild(b); };

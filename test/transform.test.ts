@@ -35,7 +35,7 @@ describe('transform commands', () => {
     expect(st().build.instances[a].transform[12]).toBe(0);
     redo();
     expect(st().build.instances[a].transform[12]).toBe(5);
-    expect(st().historyLabels.at(-1)!.label).toBe('Move');
+    expect(st().historyLabels.at(-1)!.label).toBe('Move Test box');
     expect(await run('instances.move', { transforms: { [a]: [1, 2, 3] } })).toBe(false);
     expect(st().error).toMatch(/Invalid transform/);
   });

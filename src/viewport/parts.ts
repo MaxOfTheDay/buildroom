@@ -7,9 +7,11 @@ import * as THREE from 'three/webgpu';
 import type { Id } from '../core/model/types';
 import { heatGeometry } from './heatmap';
 
-export const PALETTE = ['#8fa3c7', '#a7b79a', '#c9a98a', '#a99ac2', '#8fb8b4', '#c7a0a0', '#b7b38f', '#9ab8c9', '#c2a8b8', '#a3b7a3'];
-const SELECTED = new THREE.Color('#7fa0ff');
-const OUTSIDE = new THREE.Color('#f08a5d');
+import { VP } from './colors';
+
+const PALETTE = VP.parts;
+const SELECTED = new THREE.Color(VP.selected);
+const OUTSIDE = new THREE.Color(VP.error);
 
 /** Projected radius in pixels above which a level is used at rest; index = level. */
 const REST_PX = [90, 25];
@@ -18,7 +20,7 @@ const MOVE_PX = [600, 140];
 
 export interface PartGpu { positions: Float32Array; lods: Uint32Array[]; center: THREE.Vector3; radius: number }
 export interface InstanceDraw { id: Id; matrix: THREE.Matrix4; selected: boolean; outside: boolean; hidden?: boolean; tint?: string }
-const HIGHLIGHT = '#ff2d55';
+const HIGHLIGHT: string = VP.problem;
 
 class PartDraw {
   readonly levels: THREE.InstancedMesh[] = [];

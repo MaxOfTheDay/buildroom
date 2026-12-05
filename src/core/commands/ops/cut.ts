@@ -9,6 +9,7 @@ import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
 import { previewHost, setPreviewMessage } from '../preview';
 import { meshes } from '../../../geometry/client';
+import { whatParts } from '../../model/diff';
 
 export type CutAxis = 'x' | 'y' | 'z';
 export interface CutParams { partId: Id; axis: CutAxis; offset: number }
@@ -46,6 +47,8 @@ export const cutPart: Command<CutParams> = registerCommand<CutParams>({
   id: 'parts.cut',
   palette: 'panel',
   label: 'Cut part',
+  announce: true,
+  describe: ({ partId, axis, offset }, before) => `Cut ${whatParts(before, [partId])} at ${String(axis).toUpperCase()} ${+offset.toFixed(2)} mm`,
   stages: ['inspect', 'place'],
   isAvailable: (ctx) => ctx.selection.some((i) => ctx.build.instances[i]),
   async preview(ctx, { partId, axis, offset }) {

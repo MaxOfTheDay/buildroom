@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Lock, X } from 'lucide-react';
+import { ArrowRight, Boxes, LayoutGrid, Lock, X } from 'lucide-react';
+import { Action } from './Action';
 import type { Issue, StageId } from '../core/model/types';
 import { useScene, run, select, context, setStage } from '../core/model/store';
 import { MachinePanel } from './MachinePicker';
@@ -17,7 +18,8 @@ import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { startPreview } from '../core/commands/preview';
 import { getCommand } from '../core/commands/registry';
 import { useIssues } from '../core/issues/store';
-import { STAGES } from '../core/stages/stages';
+import { STAGES, EDIT_STAGES } from '../core/stages/stages';
+import { partLabel } from '../core/model/diff';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
 import { ValidateSection, useRelease } from './ValidateSection';
@@ -44,7 +46,6 @@ const SELECT_HINT: Partial<Record<StageId, string>> = {
 };
 
 /** Stages where the selection can be edited; Validate and Export review the build. */
-const EDIT_STAGES: StageId[] = ['import', 'inspect', 'place'];
 
 /** Tools offered for a selection, per stage; the first one opens. */
 type Tool = 'repair' | 'move' | 'scale' | 'cut' | 'label';
@@ -65,6 +66,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
   // each stage opens at its own top, not at the previous stage's scroll position
   useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [stage]);
   const label = STAGES.find((s) => s.id === stage)?.label ?? stage;
+  const hasParts = useScene((s) => Object.keys(s.build.parts).length > 0);
   return (
     <aside className="panel" aria-label={`${label} panel`}>
       <StageHeader stage={stage} label={label} />
@@ -78,7 +80,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
           {stage === 'validate' && <ValidateSection />}
           {stage === 'export' && <ExportSection />}
           <PartsSection empty={EMPTY[stage]} stage={stage} />
-          {stage === 'import' && <SamplesSection />}
+          {stage === 'import' && <SamplesSection compact={hasParts} />}
         </>}
       </div>
       {EDIT_STAGES.includes(stage) && <SelectionDrawer key={stage} stage={stage} />}
@@ -186,30 +188,36 @@ function ArrangeSection() {
   const busy = useScene((s) => !!s.preview);
   const found = useIssues((s) => s.issues.filter((i) => i.kind === 'collision' || i.kind === 'spacing').length);
   if (!any) return null;
+  const vol = canNest ? '' : ' Set a build volume first (Machine).';
   return (
-    <section>
+    <section aria-label="Placement">
       <h2>Placement</h2>
-      <div className="field-row">
-        <label>Minimum spacing</label>
-        {spacing.source === 'machine'
-          ? <span>{spacing.value} mm <span className="muted">(machine profile)</span></span>
-          : <NumberField label="Minimum spacing" unit="mm" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => placeSettings.setState({ spacing: v })} />}
-      </div>
-      {spacing.source === 'user' && <p className="muted">The machine profile has no spacing yet. {DEFAULT_SPACING} mm is a starting point; use your material's guidance.</p>}
-      <p className="muted">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'problem' : 'problems'}, listed under Issues.` : 'No overlaps; every part keeps the minimum spacing.'}</p>
-      <p className="muted">Auto-nest may turn parts:</p>
-      <ToggleGroup type="single" variant="outline" size="sm" aria-label="What auto-nest may do to orientation" value={rotations}
-        onValueChange={(v) => { if (v) placeSettings.setState({ rotations: v as Rotations }); }}>
-        <ToggleGroupItem value="all" title="Try all 12 axis-aligned orientations">Any</ToggleGroupItem>
-        <ToggleGroupItem value="z-only" title="Turn around Z only (0° and 90°)">Turn on Z</ToggleGroupItem>
-        <ToggleGroupItem value="none" title="Keep each part as it is">Keep</ToggleGroupItem>
-      </ToggleGroup>
-      <p className="muted">{canNest ? 'Auto-nest packs every unlocked copy into the build volume and keeps improving while you look at the preview.' : 'Set a build volume in the Machine stage to pack the build automatically.'}</p>
       {/* The whole build is always the primary action; a selection only adds a narrower, secondary option. */}
       <div className="toolrow">
-        <Button size="sm" disabled={!canNest || busy} onClick={() => void startPreview('build.autoNest', {})}>Auto-nest build</Button>
-        {n > 0 && <Button variant="outline" size="sm" disabled={!canNest || busy} onClick={() => void startPreview('build.autoNest', { selectionOnly: true })}>Only {n} selected</Button>}
-        <Button variant="outline" size="sm" onClick={() => void startPreview('instances.arrange', undefined)}>{n ? `Arrange ${n} on plate` : 'Arrange on plate'}</Button>
+        <Action size="sm" disabled={!canNest || busy} tip={`Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply.${vol}`}
+          onClick={() => void startPreview('build.autoNest', {})}><Boxes />Auto-nest build</Action>
+        {n > 0 && <Action variant="outline" size="sm" disabled={!canNest || busy} tip="Pack only the selected copies around the rest"
+          onClick={() => void startPreview('build.autoNest', { selectionOnly: true })}>Only {n} selected</Action>}
+        <Action variant="outline" size="sm" tip={n ? 'Lay the selected copies out side by side on the plate, one layer' : 'Lay every unlocked copy out side by side on the plate, one layer'}
+          onClick={() => void startPreview('instances.arrange', undefined)}><LayoutGrid />{n ? `Arrange ${n}` : 'Arrange on plate'}</Action>
+      </div>
+      {!canNest && <p className="muted">Auto-nest needs a build volume: pick a machine with a known volume or enter one under Machine.</p>}
+      <p className="muted" role="status">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'problem' : 'problems'}, listed under Issues.` : 'No overlaps; every part keeps the minimum spacing.'}</p>
+      <div className="field-row">
+        <label htmlFor="min-spacing">Minimum spacing</label>
+        {spacing.source === 'machine'
+          ? <span>{spacing.value} mm <span className="muted">(machine profile)</span></span>
+          : <NumberField id="min-spacing" label="Minimum spacing" unit="mm" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => placeSettings.setState({ spacing: v })} />}
+      </div>
+      {spacing.source === 'user' && <p className="muted">A starting point: the machine profile has no spacing yet ({DEFAULT_SPACING} mm default). Use your material's guidance.</p>}
+      <div className="field-row auto">
+        <span id="nest-turns" className="text-muted-foreground">Turn parts</span>
+        <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="nest-turns" value={rotations}
+          onValueChange={(v) => { if (v) placeSettings.setState({ rotations: v as Rotations }); }}>
+          <ToggleGroupItem value="all" title="Auto-nest may try all 12 axis-aligned orientations">Any</ToggleGroupItem>
+          <ToggleGroupItem value="z-only" title="Turn around Z only (0° and 90°)">On Z</ToggleGroupItem>
+          <ToggleGroupItem value="none" title="Keep each part as it is">Keep</ToggleGroupItem>
+        </ToggleGroup>
       </div>
     </section>
   );
@@ -246,7 +254,7 @@ function PartsSection({ empty, stage }: { empty: string; stage: StageId }) {
           return (
             <li key={p.id} className={picked ? 'picked' : ''}>
               <span className="sev">{sev && <SeverityIcon severity={sev} className="size-3.5" />}</span>
-              <button className="name rounded-sm hover:text-accent-text" title={p.name} aria-pressed={picked} onClick={() => select(own.map((i) => i.id))}>{p.name.replace(/_/g, ' ')}</button>
+              <button className="name rounded-sm hover:text-accent-text" title={p.name} aria-pressed={picked} onClick={() => select(own.map((i) => i.id))}>{partLabel(p.name)}</button>
               {locked > 0 && <span className="q inline-flex items-center gap-0.5" title={`${locked} locked`} aria-label={`${locked} locked`}><Lock className="size-3" />{locked}</span>}
               {editable ? (
                 <span className="qty">

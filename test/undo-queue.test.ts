@@ -34,7 +34,7 @@ describe('undo while a command runs', () => {
     // the undo took its turn after the scale, so it undid the scale
     expect(st().build.parts[pid].meshId).toBe(original);
     expect(Object.keys(st().build.instances)).toHaveLength(3);
-    expect(st().historyLabels.map((h) => [h.label, h.undone])).toEqual([['Add test box', false], ['Set quantity', false], ['Scale part', true]]);
+    expect(st().historyLabels.map((h) => [h.label, h.undone])).toEqual([['Add test box', false], ['Test box × 1 → 3', false], ['Scale Test box to 200 %', true]]);
     redo();
     expect(st().build.parts[pid].meshId).not.toBe(original);
   });

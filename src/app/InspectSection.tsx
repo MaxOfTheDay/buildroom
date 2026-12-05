@@ -1,3 +1,4 @@
+import { Eye, Layers, Wrench } from 'lucide-react';
 import { useScene, run } from '../core/model/store';
 import { useIssues, focusIssue, setMinWall, setViewMode } from '../core/issues/store';
 import { NumberField } from '../ui/components/number-field';
@@ -35,17 +36,17 @@ export function InspectSection() {
         </div>
         <div className="muted" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}>
           <span><b style={{ color: 'var(--ink)' }}>{ready}</b> ready</span>
-          <span><b style={{ color: 'var(--ink)' }}>{fixable.length}</b> auto-fixable</span>
+          <span><b style={{ color: 'var(--ink)' }}>{fixable.length}</b> can be repaired</span>
           <span><b style={{ color: 'var(--ink)' }}>{attention}</b> need attention</span>
           {pending > 0 && <span>checking {pending}…</span>}
         </div>
         {fixable.length > 0 && (
           <div style={{ display: 'flex', gap: 8 }}>
-            <Button className="flex-1" onClick={() => run('parts.repair', { partIds: fixable })}>Auto-fix {fixable.length} part{fixable.length === 1 ? '' : 's'}</Button>
-            <Button variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}>Preview</Button>
+            <Button className="flex-1" onClick={() => run('parts.repair', { partIds: fixable })}><Wrench />Repair {fixable.length} part{fixable.length === 1 ? '' : 's'}</Button>
+            <Button variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Eye />Preview</Button>
           </div>
         )}
-        <p className="muted">Repairs run in the background. Keep working; undo any fix.</p>
+        <p className="muted">Repair closes holes, turns flipped triangles outward and removes empty ones. It runs in the background and can be undone.</p>
       </section>
       <section>
         <h2>Wall thickness</h2>
@@ -54,7 +55,7 @@ export function InspectSection() {
           <NumberField id="minwall" label="Minimum wall in millimetres" unit="mm" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} size="sm" />
         </div>
         <p className="muted">{measuring ? 'Measuring walls in the background…' : 'Walls thinner than this are flagged. Check the value for your material and machine; 0.8 mm is only a starting point.'}</p>
-        <div className="toolrow"><Button variant="outline" size="sm" onClick={() => setViewMode('thickness')}>Show heatmap</Button></div>
+        <div className="toolrow"><Button variant="outline" size="sm" onClick={() => setViewMode('thickness')}><Layers />Show heatmap</Button></div>
       </section>
     </>
   );
@@ -81,7 +82,7 @@ export function PartIssues() {
           {selIssues.length === 0 ? <p className="muted">{report ? `Repaired: ${describe(report)}.` : 'No mesh problems found.'}</p> : selIssues.map((i) => (
             <IssueNote key={i.id} severity={i.severity} title={i.message} action={<>
               {i.fixCommandId && <Button size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)?.label}</Button>}
-              {i.fixCommandId === 'parts.repair' && <Button size="xs" variant="outline" onClick={() => startPreview(i.fixCommandId!, { partIds: [selPart.id] })}>Preview</Button>}
+              {i.fixCommandId === 'parts.repair' && <Button size="xs" variant="outline" onClick={() => startPreview(i.fixCommandId!, { partIds: [selPart.id] })}><Eye />Preview</Button>}
               <Button size="xs" variant="outline" onClick={() => { showIssue(i); focusIssue(i.id); }}>Show on part</Button>
             </>} />
           ))}

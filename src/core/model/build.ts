@@ -8,7 +8,7 @@ let seq = 0;
 export const newId = (prefix: string): string => `${prefix}_${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 export function emptyBuild(machineId: string, technology: Build['technology']): Build {
-  return { id: newId('build'), machineId, materialId: '', technology, machineOverrides: {}, parts: {}, instances: {}, supports: {} };
+  return { id: newId('build'), name: 'Untitled build', machineId, materialId: '', technology, machineOverrides: {}, parts: {}, instances: {}, supports: {} };
 }
 
 /** Run a recipe against a build and return only the forward patches (commands use this). */

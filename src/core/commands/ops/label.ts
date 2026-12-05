@@ -7,6 +7,7 @@ import type { Command, Id, LabelPlacement, Vec3 } from '../../model/types';
 import { edit } from '../../model/build';
 import { registerCommand } from '../registry';
 import { previewHost, setPreviewMessage } from '../preview';
+import { whatCopies } from '../../model/diff';
 
 export type LabelFace = '+z' | '-z' | '+x' | '-x' | '+y' | '-y';
 export interface LabelParams { ids: Id[]; text: string; face: LabelFace; height: number; depth: number; start?: number }
@@ -50,6 +51,7 @@ export const labelInstances: Command<LabelParams> = registerCommand<LabelParams>
   id: 'instances.label',
   palette: 'panel',
   label: 'Label',
+  describe: ({ ids, text }, before) => (text ? `Label ${whatCopies(before, ids)} “${text}”` : `Remove labels from ${whatCopies(before, ids)}`),
   stages: ['place', 'validate'],
   isAvailable: (ctx) => ctx.selection.some((i) => ctx.build.instances[i]),
   async preview(ctx, params) {

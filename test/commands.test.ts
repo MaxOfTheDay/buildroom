@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import '../src/core/commands';
-import { scene, run, undo, redo, resetScene, goToHistory } from '../src/core/model/store';
+import { scene, run, undo, redo, resetScene, goToHistory, undoResult } from '../src/core/model/store';
 
 beforeEach(resetScene);
 
@@ -34,6 +34,51 @@ describe('command history', () => {
     expect(count()).toBe(0);
     goToHistory(99);
     expect(count()).toBe(4);
+  });
+
+  it('renames the build as one undo step and ignores empty names', async () => {
+    expect(scene.getState().build.name).toBe('Untitled build');
+    await run('build.rename', { name: ' Tray A ' });
+    expect(scene.getState().build.name).toBe('Tray A');
+    await run('build.rename', { name: '   ' });
+    expect(scene.getState().build.name).toBe('Tray A');
+    expect(scene.getState().historyLabels.map((h) => h.label)).toEqual(['Rename to Tray A']);
+    undo();
+    expect(scene.getState().build.name).toBe('Untitled build');
+  });
+
+  it('merges quick repeated quantity steps into one entry named after the change', async () => {
+    await run('debug.addTestBox');
+    const pid = Object.keys(scene.getState().build.parts)[0];
+    const name = scene.getState().build.parts[pid].name;
+    for (const q of [2, 3, 4]) await run('parts.setQuantity', { partId: pid, quantity: q });
+    const labels = scene.getState().historyLabels.map((h) => h.label);
+    expect(labels).toEqual(['Add test box', `${name} × 1 → 4`]);
+    undo();
+    expect(Object.keys(scene.getState().build.instances)).toHaveLength(1);
+    redo();
+    expect(Object.keys(scene.getState().build.instances)).toHaveLength(4);
+  });
+
+  it('announces background results with the copies they changed, and undoes them from the toast', async () => {
+    await run('debug.addTestBox');
+    await run('debug.addTestBox');
+    const ids = Object.keys(scene.getState().build.instances);
+    scene.setState({ selection: [ids[1]] });
+    await run('instances.delete');
+    const r = scene.getState().result!;
+    expect(r.text).toMatch(/^Remove /);
+    expect(r.instances).toEqual([]);
+    undoResult(r.id);
+    expect(Object.keys(scene.getState().build.instances)).toHaveLength(2);
+    expect(scene.getState().result).toBeUndefined();
+    // a stale toast does not undo a newer step
+    scene.setState({ selection: [ids[1]] });
+    await run('instances.delete');
+    const old = scene.getState().result!;
+    await run('debug.addTestBox');
+    undoResult(old.id);
+    expect(Object.keys(scene.getState().build.instances)).toHaveLength(2);
   });
 
   it('drops the redo branch on a new command', async () => {

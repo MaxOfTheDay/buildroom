@@ -11,6 +11,7 @@ import { effectiveSpacing, placeSettings } from '../../place/settings';
 import { previewHost, setPreviewMessage } from '../preview';
 import type { AutoNestRequest } from '../../../geometry/worker';
 import type { AutoNestResult } from '../../../nesting/auto-nest';
+import { diffBuilds, whatCopies } from '../../model/diff';
 
 export interface NestParams { selectionOnly?: boolean }
 
@@ -70,6 +71,8 @@ export const autoNest: Command<NestParams> = registerCommand<NestParams>({
   id: 'build.autoNest',
   palette: 'preview',
   label: 'Auto-nest',
+  announce: true,
+  describe: (_p, before, after) => `Auto-nest ${whatCopies(before, diffBuilds(before, after).changed)}`,
   stages: ['place'],
   isAvailable: (ctx) => effectiveVolume(ctx.machine, ctx.build.machineOverrides.buildVolume).known && Object.values(ctx.build.instances).some((i) => !i.locked),
   defaultParams: () => ({}),

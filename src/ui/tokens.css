@@ -15,6 +15,12 @@
   --vp-line: #2e3440;
   --vp-ink: #c9cfd8;
   --vp-muted: #9aa3b2;
+  /* Viewport state colours: the same values as src/viewport/colors.ts (test/ui/vp-colors.test.ts). */
+  --vp-selected: #7fa0ff;
+  --vp-error: #f08a5d;
+  --vp-warning: #e0b65a;
+  --vp-problem: #ff2d55;
+  --vp-added: #34d399;
 }
 
 :root, [data-theme='dark'] {
@@ -35,6 +41,7 @@
   --accent-ink: #b3c6ff;    /* text on accent-soft */
   --accent-text: #8aa9ff;   /* accent used as text or icon on panels */
   --good: #4fc77a;
+  --good-bg: #15291d;       /* passed / done mark fill */
   --warn: #e3b047;
   --bad: #ff8a5c;
   --bad-soft: #2d1a14;
@@ -64,6 +71,7 @@
   --accent-ink: #1e40af;
   --accent-text: #2f5bea;
   --good: #15803d;
+  --good-bg: #ecfdf3;
   --warn: #a16207;
   --bad: #c2410c;
   --bad-soft: #fff4ee;
