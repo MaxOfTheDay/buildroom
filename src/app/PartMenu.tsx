@@ -1,13 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDownToLine, Copy, Lock, LockOpen, Pencil, Scaling, Scan, Scissors, Trash2, Wrench } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
-import { run, scene, select } from '../core/model/store';
-import { isEditStage } from '../core/stages/stages';
-import { issuesStore } from '../core/issues/store';
+import { scene, select } from '../core/model/store';
 import { formatShortcut } from './palette-format';
-import { startPreview } from '../core/commands/preview';
-import { openTool, startRename } from './drawer';
-import { activeInteraction, activeViewport } from './ViewportHost';
+import { MENU_ACTIONS, actionContext, actionIcon, actionState, getAction, labelOf, runAction } from './actions';
 import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
 
@@ -69,26 +64,9 @@ export function ActionMenu({ at, onClose, fixed }: { at?: { x: number; y: number
   );
 }
 
+/** The right-click menu's items: the registry's menu actions that apply to the selection now. */
 function menuItems(): Item[] {
-  const s = scene.getState();
-  const ids = s.selection.filter((id) => s.build.instances[id]);
-  const frame: Item = { label: 'Frame', keys: 'F', icon: <Scan />, run: () => { if (activeInteraction) activeViewport?.frameBox(activeInteraction.selectionBox()); } };
-  const partIdsAll = [...new Set(ids.map((id) => s.build.instances[id].partId))];
-  const rename: Item[] = partIdsAll.length === 1 ? [{ label: 'Rename', keys: 'F2', icon: <Pencil />, run: () => startRename(partIdsAll[0]) }] : [];
-  if (!isEditStage(s.stage)) return [frame, ...rename]; // review stages: look, don't edit
-  const allLocked = ids.every((id) => s.build.instances[id].locked);
-  const partIds = new Set(ids.map((id) => s.build.instances[id].partId));
-  const repairable = issuesStore.getState().issues.some((i) => i.fixCommandId === 'parts.repair' && i.partId && partIds.has(i.partId));
-  const out: Item[] = [
-    frame,
-    ...rename,
-    { label: 'Duplicate', keys: 'Mod+D', icon: <Copy />, run: () => void run('instances.duplicate') },
-    { label: 'Drop to plate', icon: <ArrowDownToLine />, run: () => void run('instances.dropToFloor') },
-    { label: allLocked ? 'Unlock' : 'Lock', keys: 'L', icon: allLocked ? <LockOpen /> : <Lock />, run: () => void run('instances.setLocked', { ids, locked: !allLocked }) },
-    { label: 'Scale part…', keys: 'R', icon: <Scaling />, run: () => openTool('scale') },
-    { label: 'Cut…', keys: 'C', icon: <Scissors />, run: () => openTool('cut') },
-  ];
-  if (repairable) out.push({ label: 'Repair…', icon: <Wrench />, run: () => void startPreview('parts.repair', { partIds: [...partIds] }) });
-  out.push({ label: 'Remove', keys: 'Delete', icon: <Trash2 />, run: () => void run('instances.delete') });
-  return out;
+  const c = actionContext();
+  return MENU_ACTIONS.map(getAction).filter((a) => actionState(a.id, c).ok)
+    .map((a) => ({ label: labelOf(a, c), keys: a.keys, icon: actionIcon(a, c), run: () => runAction(a.id, c) }));
 }

@@ -42,7 +42,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | Select | `select.tsx` | Choosing one of a short list (machine, material). |
 | ToggleGroup | `toggle-group.tsx` | Mutually exclusive modes (gizmo W/E, viewport overlays). Pressed = selected fill, not primary fill. Joined (default `spacing={0}`): items overlap by 1px and the pressed one is raised, so its frame is whole; never style item borders per use. A group that may wrap uses `spacing={1}` (a joined row cannot wrap cleanly). |
 | Checkbox | `checkbox.tsx` | Independent on/off options (uniform scale). |
-| Tooltip, Kbd | `tooltip.tsx`, `kbd.tsx` | Icon buttons always get a tooltip naming the action and its shortcut. Wrap disabled buttons in a span so the tooltip still explains why. |
+| Tooltip, Kbd | `tooltip.tsx`, `kbd.tsx` | Icon buttons always get a tooltip naming the action and its shortcut. Wrap disabled buttons in a span so the tooltip still explains why. Tooltips let the pointer through and close when it leaves the trigger (only `Hint` stays open under the pointer). `TruncatedTooltip` repeats a label only when it is cut off. See rule 10. |
 | Command, Dialog | `command.tsx` (cmdk), `dialog.tsx` | The command palette only (`src/app/CommandPalette.tsx`). Operations never open a dialog: their parameters live in the context panel. |
 | Collapsible | `collapsible.tsx` | Issues tray, advanced parameter groups. |
 | Popover | `popover.tsx` | Small anchored menus that are not operations: history list, machine picker. |
@@ -70,7 +70,8 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 7. **Keyboard.** Every control is reachable by Tab with a visible focus ring. Global shortcuts (`src/app/shortcuts.ts`) are ignored while typing or while a popup is open.
 8. **One verb per action.** Repair (mesh fixes), Remove (copies), Arrange (flat layout on the plate), Auto-nest (pack the whole volume): the same word in the tray, panel, palette, toast and history. History labels name what changed (`Command.describe`).
 9. **Layout stays cheap to change.** Layout lives in `src/app/app.css` and the mockups; components carry no page layout. Restyle through tokens, never per component.
-10. **Panes crop, never rescale.** Every docked pane (parts column, panel, issues tray, any new one) sizes through `usePane` + `PaneHandle` in `src/app/Pane.tsx`: handle on the edge facing the viewport, drag / arrow keys / double-click resets / Enter hides, size remembered and independent of content (lists scroll). The viewport keeps the scene where it is on screen when a pane changes (`src/viewport/lens.ts`); only explicit framing re-fits.
+10. **Hover shows, it doesn't rearrange.** Hovering never adds, removes or resizes anything in a row or toolbar: a control that appears on hover shrinks its neighbour, which moves that neighbour's tooltip on top of the new control (the parts-list stepper bug). List rows show facts (name, status, ×count); secondary edits go on the part card or the right-click menu. A tooltip never repeats text that is fully visible, and never holds controls.
+11. **Panes crop, never rescale.** Every docked pane (parts column, panel, issues tray, any new one) sizes through `usePane` + `PaneHandle` in `src/app/Pane.tsx`: handle on the edge facing the viewport, drag / arrow keys / double-click resets / Enter hides, size remembered and independent of content (lists scroll). The viewport keeps the scene where it is on screen when a pane changes (`src/viewport/lens.ts`); only explicit framing re-fits.
 
 ## Lint
 

@@ -6,18 +6,14 @@ import { useFileDragging } from './drop';
 import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
 import { useScene, run, select, scene } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
-import { isEditStage } from '../core/stages/stages';
 import { partLabel } from '../core/model/diff';
 import { loadSampleManifest, type SampleEntry, type SampleIcon } from '../io/samples';
 import { loadSamples } from './samples';
-import { addShortcut } from './shortcuts';
 import { addFiles } from './project';
 import { Button } from '../ui/components/button';
-import { Kbd } from '../ui/components/kbd';
-import { NumberField } from '../ui/components/number-field';
 import { SeverityIcon } from '../ui/components/severity';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger, TruncatedTooltip } from '../ui/components/tooltip';
 import { formatShortcut } from './palette-format';
 import { ACCEPT } from '../io/formats';
 import { PaneHandle, usePane, type PaneSpec } from './Pane';
@@ -44,7 +40,8 @@ export function openFiles() {
 
 /**
  * The parts of the build, in every stage, between the rail and the viewport: status, name, copies and lock.
- * Click selects the part's copies; the stepper shows on hover in edit stages. "Add" opens files or samples.
+ * Click selects the part's copies. Rows show, they don't edit: nothing appears or moves on hover (copies are set on
+ * the part card), and the name's tooltip shows only when the name is cut off. "Add" opens files or samples.
  */
 export function PartsColumn() {
   const [pane, setPane] = usePane(PANE);
@@ -53,15 +50,9 @@ export function PartsColumn() {
   const dragging = useFileDragging();
   const rename = useRename();
   const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
-  useEffect(() => addShortcut((e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'o') return false;
-    openFiles();
-    return true;
-  }), []);
   const parts = useScene((s) => s.build.parts);
   const instances = useScene((s) => s.build.instances);
   const selection = useScene((s) => s.selection);
-  const editable = useScene((s) => isEditStage(s.stage));
   const error = useScene((s) => s.error);
   const issues = useIssues((s) => s.issues);
   const list = Object.values(parts);
@@ -114,23 +105,13 @@ export function PartsColumn() {
               onContextMenu={(e) => { e.preventDefault(); if (!picked) select(own.map((i) => i.id)); setMenuAt({ x: e.clientX, y: e.clientY }); }}>
               <span className="sev">{sev && <SeverityIcon severity={sev} className="size-3.5" />}</span>
               {rename.partId === p.id && rename.where === 'list' ? <RenameField partId={p.id} className="flex-1" /> : (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button className="name" aria-pressed={picked} aria-label={label} onClick={pick} onDoubleClick={() => startRename(p.id, 'list')}
-                      onKeyDown={(e) => { if (e.key === 'F2') { e.preventDefault(); e.stopPropagation(); startRename(p.id, 'list'); } }}><MiddleName name={label} /></button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">{label}<Kbd>F2</Kbd></TooltipContent>
-                </Tooltip>
+                <TruncatedTooltip content={label}>
+                  <button className="name" aria-pressed={picked} aria-label={label} onClick={pick} onDoubleClick={() => startRename(p.id, 'list')}
+                    onKeyDown={(e) => { if (e.key === 'F2') { e.preventDefault(); e.stopPropagation(); startRename(p.id, 'list'); } }}><MiddleName name={label} /></button>
+                </TruncatedTooltip>
               )}
               {locked > 0 && <span className="lk" title={`${locked} locked`} aria-label={`${locked} locked`}><Lock className="size-3" /></span>}
               {own.length > 1 && <span className="q" aria-label={`${own.length} copies`}>×{own.length}</span>}
-              {editable && rename.partId !== p.id && (
-                <span className="qty">
-                  <Button variant="ghost" size="icon-xs" aria-label={`Fewer ${p.name}`} disabled={own.length <= 1} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length - 1 })}>−</Button>
-                  <NumberField label={`Quantity of ${p.name}`} size="sm" className="w-9" value={own.length} digits={0} min={1} max={5000} onCommit={(v) => run('parts.setQuantity', { partId: p.id, quantity: Math.round(v) })} />
-                  <Button variant="ghost" size="icon-xs" aria-label={`More ${p.name}`} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length + 1 })}>+</Button>
-                </span>
-              )}
             </li>
           );
         })}</ul>
