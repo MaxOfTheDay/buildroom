@@ -30,5 +30,13 @@ export default async function (page: Page) {
   out.clickFocusesIssue = !!st.focusedPart;
   out.clickSelectsThePart = st.selectedParts.length === 1 && st.selectedParts[0] === st.focusedPart;
   out.part = partName;
+  // the part's checks are links too: no separate Show button, clicking the note shows that issue
+  out.noShowButtons = await page.getByRole('button', { name: /^Show( on part)?$/ }).count() === 0;
+  const note = page.locator('[data-slot=issue-note][data-showable]').first();
+  out.checksAreLinks = await note.count() === 1;
+  await page.evaluate(() => (window as any).__buildroom.issues.setState({ focused: undefined }));
+  await note.click({ position: { x: 40, y: 10 } });
+  await page.waitForTimeout(300);
+  out.noteClickFocuses = !!(await page.evaluate(() => (window as any).__buildroom.issues.getState().focused));
   return out;
 }
