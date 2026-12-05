@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three/webgpu';
 import type { Id } from '../core/model/types';
+import { heatGeometry } from './heatmap';
 
 export const PALETTE = ['#8fa3c7', '#a7b79a', '#c9a98a', '#a99ac2', '#8fb8b4', '#c7a0a0', '#b7b38f', '#9ab8c9', '#c2a8b8', '#a3b7a3'];
 const SELECTED = new THREE.Color('#7fa0ff');
@@ -29,9 +30,11 @@ class PartDraw {
   private material: THREE.MeshStandardMaterial;
   private scales: number[] = [];
   private highlight?: THREE.InstancedMesh;
+  private heat?: THREE.InstancedMesh;
+  private heatMaterial?: THREE.MeshStandardMaterial;
   private tints: (THREE.Color | undefined)[] = [];
 
-  constructor(readonly root: THREE.Group, readonly gpu: PartGpu, colorIndex: number) {
+  constructor(readonly root: THREE.Group, readonly gpu: PartGpu, colorIndex: number, readonly meshId: Id) {
     this.color = new THREE.Color(PALETTE[colorIndex % PALETTE.length]);
     this.material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0, flatShading: true });
     const pos = new THREE.BufferAttribute(gpu.positions, 3);
@@ -67,7 +70,9 @@ class PartDraw {
   }
 
   /** Assign instances to LOD levels for this camera. Returns drawn triangles. */
-  update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number): number {
+  update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false): number {
+    if (heatmap) { const tris = this.updateHeat(); if (tris >= 0) return tris; }
+    if (this.heat) this.heat.visible = false;
     const nLevels = this.levels.length;
     const counts = new Array(nLevels).fill(0);
     const thresholds = interacting ? MOVE_PX : REST_PX;
@@ -112,6 +117,31 @@ class PartDraw {
     return tris;
   }
 
+  isHeat(o: THREE.Object3D) { return o === this.heat; }
+
+  /** Thickness heatmap: full-detail triangle soup with per-triangle colours (no LOD in this mode). */
+  private updateHeat(): number {
+    const g = heatGeometry(this.meshId);
+    if (!g) return -1; // until the soup arrives, keep drawing the normal mesh
+    for (const m of this.levels) m.count = 0;
+    if (this.highlight) this.highlight.count = 0;
+    if (!this.heat || this.heat.geometry !== g || this.heat.instanceMatrix.count < this.instances.length) {
+      if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); }
+      this.heatMaterial ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, flatShading: true });
+      this.heat = new THREE.InstancedMesh(g, this.heatMaterial, Math.max(4, this.instances.length));
+      this.heat.frustumCulled = false;
+      this.root.add(this.heat);
+    }
+    const h = this.heat;
+    h.visible = true;
+    let n = 0;
+    for (const inst of this.instances) if (!inst.hidden) h.setMatrixAt(n++, inst.matrix);
+    h.count = n;
+    h.instanceMatrix.needsUpdate = true;
+    h.boundingSphere = null;
+    return n * (g.getAttribute('position').count / 3);
+  }
+
   /** Overlay triangles (issue locations) on every instance of this part, drawn on top. */
   private highlightSrc?: Uint32Array;
   setHighlight(triangles: Uint32Array | undefined, color = HIGHLIGHT) {
@@ -137,6 +167,8 @@ class PartDraw {
 
   dispose() {
     this.setHighlight(undefined);
+    if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); }
+    this.heatMaterial?.dispose();
     for (const m of this.levels) { this.root.remove(m); m.dispose(); }
     for (const g of this.geoms) g.dispose();
     this.material.dispose();
@@ -150,6 +182,8 @@ export class PartLayer {
   instanceCount = 0;
   /** Benchmark/debug: force every instance to one LOD level (undefined = automatic). */
   forceLevel: number | undefined;
+  /** Draw the wall-thickness heatmap instead of the shaded parts. */
+  heatmap = false;
   private colorSeq = 0;
 
   constructor(private invalidate: () => void) {}
@@ -164,7 +198,7 @@ export class PartLayer {
       if (!d) {
         const g = gpu(p.meshId);
         if (!g) continue;
-        d = new PartDraw(this.root, g, this.colorSeq++);
+        d = new PartDraw(this.root, g, this.colorSeq++, p.meshId);
         this.draws.set(key, d);
       }
       d.setInstances(p.instances);
@@ -185,6 +219,7 @@ export class PartLayer {
   /** Instance id for a hit on one of the level meshes. */
   idFor(mesh: THREE.Object3D, instanceId: number): Id | undefined {
     for (const d of this.draws.values()) {
+      if (d.isHeat(mesh)) return d.instances.filter((i) => !i.hidden)[instanceId]?.id;
       const l = d.levels.indexOf(mesh as THREE.InstancedMesh);
       if (l >= 0) return d.ids[l][instanceId];
     }
@@ -194,7 +229,7 @@ export class PartLayer {
   update(camera: THREE.PerspectiveCamera, heightPx: number, interacting: boolean) {
     const pxPerUnit = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     let tris = 0;
-    for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel);
+    for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel, this.heatmap);
     this.drawnTriangles = tris;
   }
 

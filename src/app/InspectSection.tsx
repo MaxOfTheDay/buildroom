@@ -1,5 +1,6 @@
 import { useScene, run } from '../core/model/store';
-import { useIssues, focusIssue } from '../core/issues/store';
+import { useIssues, focusIssue, setMinWall, setViewMode } from '../core/issues/store';
+import { NumberField } from '../ui/NumberField';
 import { startPreview } from '../core/commands/preview';
 import { lastRepairReports } from '../core/commands/ops/repair';
 import type { Issue } from '../core/model/types';
@@ -11,6 +12,8 @@ export function InspectSection() {
   const selection = useScene((s) => s.selection);
   const issues = useIssues((s) => s.issues);
   const pending = useIssues((s) => s.pending);
+  const minWall = useIssues((s) => s.minWall);
+  const measuring = useIssues((s) => s.measuring);
   const parts = Object.values(build.parts);
   if (!parts.length) return null;
   const byPart = new Map<string, Issue[]>();
@@ -44,6 +47,15 @@ export function InspectSection() {
           </div>
         )}
         <p className="muted">Repairs run in the background. Keep working; undo any fix.</p>
+      </section>
+      <section>
+        <h2>Wall thickness</h2>
+        <div className="xyz" style={{ gridTemplateColumns: '1fr 90px' }}>
+          <label htmlFor="minwall" className="muted">Minimum wall (mm)</label>
+          <NumberField label="Minimum wall in millimetres" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} />
+        </div>
+        <p className="muted">{measuring ? 'Measuring walls in the background…' : 'Walls thinner than this are flagged. Check the value for your material and machine; 0.8 mm is only a starting point.'}</p>
+        <div className="toolrow"><button className="btn" onClick={() => setViewMode('thickness')}>Show heatmap</button></div>
       </section>
       {selPart && (
         <section>

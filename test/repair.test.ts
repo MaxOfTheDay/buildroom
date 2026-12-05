@@ -43,3 +43,17 @@ describe('repair', () => {
     expect(report.flipped).toBe(inv.length / 3);
   });
 });
+
+import { wallThickness } from '../src/geometry/thickness';
+describe('wall thickness ranges', () => {
+  it('measures a range in chunks with the same values as a full run, without reordering the index', () => {
+    const m = load('Thin_cap.stl');
+    const before = m.indices.slice();
+    const full = wallThickness(m, 0.8).perTriangle;
+    expect(m.indices).toEqual(before);
+    const T = m.indices.length / 3, got = new Float32Array(T).fill(NaN);
+    for (const r of [[0, Math.floor(T / 2)], [Math.floor(T / 2), T]] as [number, number][]) wallThickness(m, 0.8, 50, r, (from, v) => got.set(v, from), 50);
+    expect(Array.from(got)).toEqual(Array.from(full));
+    expect(Array.from(full).filter((d) => d < 0.8).length).toBeGreaterThan(0);
+  });
+});

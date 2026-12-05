@@ -5,7 +5,12 @@
  * The worker keeps the canonical copy of every mesh (keyed by meshId); the main
  * thread receives its own copies for the GPU, transferred, never structured-cloned.
  */
-import { expose, transfer } from 'comlink';
+import { expose, transfer, proxy, wrap, type Remote } from 'comlink';
+import type { ThicknessWorkerApi } from './thickness-worker';
+
+let workers: Remote<ThicknessWorkerApi>[] | undefined;
+const pool = () => (workers ??= Array.from({ length: Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1)) },
+  () => wrap<ThicknessWorkerApi>(new Worker(new URL('./thickness-worker.ts', import.meta.url), { type: 'module' }))));
 import { analyzeMesh } from './analysis';
 import { wallThickness } from './thickness';
 import { bounds, transformMesh, type Mesh } from './mesh';
@@ -97,6 +102,33 @@ const api = {
     const inspection = inspectMesh(newId, fixed);
     const part: WorkerPart = { name: '', meshId: newId, positions, lods, bounds: { min: b.min, max: b.max }, analysis: summarize(fixed), placements: [] };
     return transfer({ part, report, inspection }, [positions.buffer as ArrayBuffer, ...lods.map((l) => l.buffer as ArrayBuffer), report.added.buffer as ArrayBuffer, inspection.edgeProblemTriangles.buffer as ArrayBuffer, inspection.flipped.buffer as ArrayBuffer]);
+  },
+  /**
+   * Wall thickness with a pool of sub-workers (one triangle range each); results stream
+   * to `onChunk` as they are measured. Each pool worker receives its own transferred copy.
+   */
+  async thicknessPooled(meshId: string, minWall: number, onChunk: (from: number, values: Float32Array) => void): Promise<boolean> {
+    const mesh = store.get(meshId);
+    if (!mesh) return false;
+    const T = mesh.indices.length / 3;
+    const n = Math.max(1, Math.min(pool().length, Math.ceil(T / 20000)));
+    const jobs = [];
+    for (let k = 0; k < n; k++) {
+      const range: [number, number] = [Math.floor((T * k) / n), Math.floor((T * (k + 1)) / n)];
+      const pos = mesh.positions.slice(), idx = mesh.indices.slice();
+      jobs.push(pool()[k].measure(transfer(pos, [pos.buffer as ArrayBuffer]), transfer(idx, [idx.buffer as ArrayBuffer]) as unknown as Uint32Array, minWall, range,
+        proxy((from: number, values: Float32Array) => onChunk(from, transfer(values, [values.buffer as ArrayBuffer])))));
+    }
+    await Promise.all(jobs);
+    return true;
+  },
+  /** Triangle soup copy of a stored mesh (9 floats per triangle) for per-triangle colouring. */
+  expand(meshId: string): Float32Array | undefined {
+    const m = store.get(meshId);
+    if (!m) return undefined;
+    const out = new Float32Array(m.indices.length * 3);
+    for (let i = 0; i < m.indices.length; i++) { const v = m.indices[i] * 3; out[i * 3] = m.positions[v]; out[i * 3 + 1] = m.positions[v + 1]; out[i * 3 + 2] = m.positions[v + 2]; }
+    return transfer(out, [out.buffer]);
   },
   /** Forget a mesh (history entry dropped). */
   release(meshId: string) { store.delete(meshId); },

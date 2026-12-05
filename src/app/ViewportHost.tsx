@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Viewport, type ViewportStats } from '../viewport/viewport';
 import { bindViewport } from '../viewport/bind';
 import { PreviewBar } from './PreviewBar';
+import { HEAT_LEGEND } from '../viewport/heatmap';
 import { Interaction, type GizmoMode } from '../viewport/interaction';
 import { installViewportShortcuts } from './shortcuts';
 import { useScene, run } from '../core/model/store';
@@ -63,6 +64,7 @@ export function ViewportHost() {
         </div>
       )}
       {viewMode === 'issues' && <div className="vp-legend"><span><i style={{ background: '#f08a5d' }} />Error</span><span><i style={{ background: '#e0b65a' }} />Warning</span><span><i style={{ background: '#ff2d55' }} />Problem area</span><span><i style={{ background: '#7fa0ff' }} />Selected</span></div>}
+      {viewMode === 'thickness' && <ThicknessLegend />}
       {!empty && (
         <div className="vp-toolbar tools" role="group" aria-label="Transform tool">
           {(['translate', 'rotate', 'scale'] as const).map((m, i) => (
@@ -90,6 +92,18 @@ export function ViewportHost() {
       )}
       <PreviewBar />
       <div className="vp-hint">Click to select · Shift+drag to box-select · drag to orbit · right-drag to pan · F to frame</div>
+    </div>
+  );
+}
+
+function ThicknessLegend() {
+  const minWall = useIssues((s) => s.minWall);
+  const measuring = useIssues((s) => s.measuring);
+  return (
+    <div className="vp-legend">
+      <span><i style={{ background: HEAT_LEGEND.thin }} />Below {minWall} mm</span>
+      <span><i style={{ width: 60, background: `linear-gradient(90deg, ${HEAT_LEGEND.lo}, ${HEAT_LEGEND.hi})` }} />{minWall} to {+(minWall * 3).toFixed(2)} mm and thicker</span>
+      <span><i style={{ background: HEAT_LEGEND.unknown }} />{measuring ? 'Measuring…' : 'Not measured'}</span>
     </div>
   );
 }

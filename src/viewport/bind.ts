@@ -8,6 +8,7 @@ import type { Viewport } from './viewport';
 import type { InstanceDraw, PartGpu } from './parts';
 import { issuesStore, type IssuesState } from '../core/issues/store';
 import { setPreviewHost, type MeshSwap } from '../core/commands/preview';
+import { initHeatmaps } from './heatmap';
 
 const STATUS = { ok: '#9aa3b2', warning: '#e0b65a', error: '#f08a5d' };
 
@@ -36,6 +37,7 @@ export function bindViewport(vp: Viewport) {
   const sync = (s: SceneState) => {
     const is = issuesStore.getState();
     const issuesMode = is.viewMode === 'issues';
+    vp.parts.heatmap = is.viewMode === 'thickness';
     const worst = new Map<Id, 'warning' | 'error'>();
     const highlights = new Map<Id, Uint32Array | undefined>();
     if (issuesMode) {
@@ -81,6 +83,7 @@ export function bindViewport(vp: Viewport) {
     sync(scene.getState());
   });
   sync(scene.getState());
+  const unHeat = initHeatmaps(() => vp.invalidate());
   setPreviewHost({
     swapMeshes(m) {
       swaps = m;
@@ -89,7 +92,7 @@ export function bindViewport(vp: Viewport) {
     },
   });
   return {
-    unbind() { unsub(); unMesh(); unIssues(); setPreviewHost(undefined); },
+    unbind() { unsub(); unMesh(); unIssues(); unHeat(); setPreviewHost(undefined); },
     setPreview(m: Map<Id, THREE.Matrix4> | undefined) {
       previews.clear();
       if (m) for (const [k, v] of m) previews.set(k, v);

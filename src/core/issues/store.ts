@@ -4,6 +4,7 @@ import type { Id, Issue, MeshInspection } from '../model/types';
 import { scene } from '../model/store';
 import { meshes, geometryWorker } from '../../geometry/client';
 import { meshIssues, severityRank } from './mesh-issues';
+import { queueThickness, remeasureAll } from './thickness';
 
 export type ViewMode = 'shaded' | 'issues' | 'thickness';
 
@@ -11,6 +12,7 @@ export interface IssuesState {
   issues: Issue[];
   counts: { error: number; warning: number; info: number };
   pending: number;                 // inspections running
+  measuring: number;               // wall-thickness runs in progress
   focused?: Id;                    // issue id shown in the viewport
   viewMode: ViewMode;
   minWall: number;                 // mm; user setting (default from the spike tests, not machine data)
@@ -20,13 +22,14 @@ export interface IssuesState {
 const inspections = new Map<Id, MeshInspection>();
 const requested = new Set<Id>();
 
-export const issuesStore = createStore<IssuesState>()(() => ({ issues: [], counts: { error: 0, warning: 0, info: 0 }, pending: 0, viewMode: 'shaded', minWall: 0.8, version: 0 }));
+export const issuesStore = createStore<IssuesState>()(() => ({ issues: [], counts: { error: 0, warning: 0, info: 0 }, pending: 0, measuring: 0, viewMode: 'shaded', minWall: 0.8, version: 0 }));
 export const useIssues = <T>(sel: (s: IssuesState) => T): T => useStore(issuesStore, sel);
 export const getInspection = (meshId: Id) => inspections.get(meshId);
 
 export function setInspection(r: MeshInspection) {
   inspections.set(r.meshId, r);
   requested.add(r.meshId);
+  queueThickness(r.meshId);
   recompute();
 }
 
@@ -56,7 +59,7 @@ function ensureInspected() {
     if (requested.has(id) || !id.startsWith('mesh_w')) continue;
     requested.add(id);
     issuesStore.setState({ pending: issuesStore.getState().pending + 1 });
-    void geometryWorker().inspect(id).then((r) => { if (r) inspections.set(id, r); }).finally(() => {
+    void geometryWorker().inspect(id).then((r) => { if (r) { inspections.set(id, r); queueThickness(id); } }).finally(() => {
       issuesStore.setState({ pending: issuesStore.getState().pending - 1 });
       recompute();
     });
@@ -75,4 +78,8 @@ export function startIssues() {
 
 export const setViewMode = (viewMode: ViewMode) => issuesStore.setState({ viewMode });
 export const focusIssue = (id: Id | undefined) => issuesStore.setState({ focused: id, viewMode: id && issuesStore.getState().viewMode === 'shaded' ? 'issues' : issuesStore.getState().viewMode });
-export const setMinWall = (minWall: number) => issuesStore.setState({ minWall });
+export function setMinWall(minWall: number) {
+  if (!(minWall > 0) || minWall === issuesStore.getState().minWall) return;
+  issuesStore.setState({ minWall });
+  remeasureAll(Object.values(scene.getState().build.parts).map((p) => p.meshId));
+}
