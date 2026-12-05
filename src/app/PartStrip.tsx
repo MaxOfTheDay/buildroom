@@ -1,63 +1,45 @@
-import { Copy, Lock, LockOpen, Move, MousePointer2, Rotate3d, Scaling, Scissors, Tag, Trash2, Wrench, type LucideIcon } from 'lucide-react';
-import { useScene, run } from '../core/model/store';
-import { useIssues } from '../core/issues/store';
-import { startPreview } from '../core/commands/preview';
-import type { StageId } from '../core/model/types';
 import { Button } from '../ui/components/button';
 import { IconButton, Toolbar } from '../ui/components/icon-button';
-import { openTool, closeTool, useDrawerRequest, setEditMode, type Tool } from './drawer';
-import type { GizmoMode } from '../viewport/interaction';
+import type { Tool } from './drawer';
+import { CARD_ACTIONS, actionContext, actionIcon, actionsIn, actionState, getAction, labelOf, runAction, useActionContext, type Action, type ActionContext } from './actions';
 
-/** Part tools that open their settings (with preview) in the context panel. */
-export const TOOL_INFO: Record<Tool, { label: string; keys?: string; icon: LucideIcon; stages: StageId[] }> = {
-  scale: { label: 'Scale part', keys: 'R', icon: Scaling, stages: ['inspect', 'place'] },
-  cut: { label: 'Cut', keys: 'C', icon: Scissors, stages: ['inspect', 'place'] },
-  label: { label: 'Label', keys: 'T', icon: Tag, stages: ['place'] },
-};
-export const TOOLS: Tool[] = ['scale', 'cut', 'label'];
-const MODES: [GizmoMode, string, string, LucideIcon][] = [['select', 'Select', 'V', MousePointer2], ['translate', 'Move', 'W', Move], ['rotate', 'Rotate', 'E', Rotate3d]];
+/** A part tool's title for the tool header, from the action registry. */
+export const toolLabel = (t: Tool) => labelOf(getAction(`tool.${t}`), actionContext());
+/** Whether a part tool applies to this stage and selection (the panel shows it only then). */
+export const toolApplies = (t: Tool) => actionState(`tool.${t}`).visible;
 
 /**
  * Modes only, anchored at the viewport's left edge: what a drag does (Select, Move, Rotate) and the part tools
- * that open in the panel with a live preview (Scale, Cut, Label in Place). Tools that do not apply are hidden,
- * not greyed. Instant actions live on the part card (`PartActions`) and in the right-click menu.
+ * that open in the panel with a live preview (Scale, Cut, Label). Tools that do not apply are hidden, not greyed.
+ * Instant actions live on the part card (`PartActions`) and in the right-click menu. All from src/app/actions.ts.
  */
-export function PartStrip({ stage }: { stage: StageId }) {
-  const build = useScene((s) => s.build);
-  const selection = useScene((s) => s.selection);
-  const { tool, mode } = useDrawerRequest();
-  const ids = selection.filter((id) => build.instances[id]);
-  const none = ids.length === 0;
-
+export function PartStrip() {
+  const c = useActionContext();
   return (
     <Toolbar surface="viewport" orientation="vertical" label="Part tools" className="vp-tools">
-      {MODES.map(([m, label, key, Icon]) => (
-        <IconButton key={m} surface="viewport" tooltipSide="right" label={label} keys={key} pressed={mode === m} icon={<Icon />} onClick={() => setEditMode(m)} />
-      ))}
-      {!none && TOOLS.filter((t) => TOOL_INFO[t].stages.includes(stage)).map((t) => {
-        const info = TOOL_INFO[t];
-        return <IconButton key={t} surface="viewport" tooltipSide="right" label={info.label} keys={info.keys} pressed={tool === t} icon={<info.icon />} onClick={() => (tool === t ? closeTool() : openTool(t))} />;
-      })}
+      {[...actionsIn('mode'), ...actionsIn('tool')].map((a) => <ActionButton key={a.id} action={a} c={c} surface="viewport" tooltipSide="right" />)}
     </Toolbar>
   );
 }
 
-/** Things done to the selection at once (with undo), on the part card: Repair when there is something to repair, Duplicate, Lock, Remove. */
-export function PartActions({ stage }: { stage: StageId }) {
-  const build = useScene((s) => s.build);
-  const selection = useScene((s) => s.selection);
-  const issues = useIssues((s) => s.issues);
-  const ids = selection.filter((id) => build.instances[id]);
-  if (!ids.length || !(['inspect', 'place'] as StageId[]).includes(stage)) return null;
-  const partIds = [...new Set(ids.map((id) => build.instances[id].partId))];
-  const repairable = issues.some((i) => i.fixCommandId === 'parts.repair' && i.partId && partIds.includes(i.partId));
-  const allLocked = ids.every((id) => build.instances[id].locked);
+/** Things done to the selection at once (with undo; Repair previews), on the part card. */
+export function PartActions() {
+  const c = useActionContext();
+  const shown = CARD_ACTIONS.map(getAction).filter((a) => actionState(a.id, c).visible);
+  if (!shown.length) return null;
   return (
-    <div className="part-actions" role="toolbar" aria-label="Part actions">
-      {repairable && <Button size="xs" onClick={() => void startPreview('parts.repair', { partIds })}><Wrench />Repair…</Button>}
-      <IconButton label="Duplicate" keys="Mod+D" icon={<Copy />} onClick={() => void run('instances.duplicate')} />
-      <IconButton label={allLocked ? 'Unlock' : 'Lock'} keys="L" pressed={allLocked} icon={allLocked ? <Lock /> : <LockOpen />} onClick={() => void run('instances.setLocked', { ids, locked: !allLocked })} />
-      <IconButton label="Remove" keys="Delete" icon={<Trash2 />} onClick={() => void run('instances.delete')} />
-    </div>
+    <Toolbar label="Part actions" className="part-actions">
+      {shown.map((a) => a.id === 'part.repair'
+        ? <Button key={a.id} size="xs" onClick={() => runAction(a.id, c)}>{actionIcon(a, c)}{labelOf(a, c)}</Button>
+        : <ActionButton key={a.id} action={a} c={c} />)}
+    </Toolbar>
   );
+}
+
+/** One registry action as an icon button: hidden when it does not apply, its reason in the tooltip when disabled. */
+export function ActionButton({ action, c, surface = 'panel', tooltipSide }: { action: Action; c: ActionContext; surface?: 'panel' | 'viewport'; tooltipSide?: 'top' | 'right' | 'bottom' | 'left' }) {
+  const st = actionState(action.id, c);
+  if (!st.visible) return null;
+  return <IconButton surface={surface} tooltipSide={tooltipSide} label={st.label} keys={action.keys} pressed={st.pressed} disabledReason={st.reason}
+    icon={actionIcon(action, c)} onClick={() => runAction(action.id, c)} />;
 }

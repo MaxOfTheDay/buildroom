@@ -9,7 +9,6 @@ import { useIssues } from '../core/issues/store';
 import { partLabel } from '../core/model/diff';
 import { loadSampleManifest, type SampleEntry, type SampleIcon } from '../io/samples';
 import { loadSamples } from './samples';
-import { addShortcut } from './shortcuts';
 import { addFiles } from './project';
 import { Button } from '../ui/components/button';
 import { SeverityIcon } from '../ui/components/severity';
@@ -54,11 +53,6 @@ export function PartsColumn() {
   const dragging = useFileDragging();
   const rename = useRename();
   const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
-  useEffect(() => addShortcut((e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'o') return false;
-    openFiles();
-    return true;
-  }), []);
   const parts = useScene((s) => s.build.parts);
   const instances = useScene((s) => s.build.instances);
   const selection = useScene((s) => s.selection);
