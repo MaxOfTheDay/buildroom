@@ -21,3 +21,11 @@ scene.subscribe((s) => {
   if (drawerStore.getState().tool && (s.stage !== prev.stage || (prev.selection.length && !s.selection.length))) closeTool();
   prev = s;
 });
+
+/** Inline rename of one part: in its parts-list row ('list') or on the part card ('card'). */
+export const renameStore = createStore<{ partId?: string; where: 'list' | 'card' }>()(() => ({ where: 'list' }));
+/** Where it happens: the parts list when it is open, else the part card. */
+export const startRename = (partId: string, where?: 'list' | 'card') =>
+  renameStore.setState({ partId, where: where ?? (document.querySelector('.parts-col-list') ? 'list' : 'card') });
+export const stopRename = () => renameStore.setState({ partId: undefined });
+export const useRename = () => useStore(renameStore);
