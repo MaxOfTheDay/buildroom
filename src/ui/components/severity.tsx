@@ -2,6 +2,7 @@ import * as React from 'react';
 import { cva } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { cn } from '@/ui/cn';
+import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
 /**
  * Issue states, after IBM Carbon's status indicators: every severity has its own shape *and* colour,
@@ -84,5 +85,25 @@ export function IssueNote({ severity, title, children, action, onDismiss, classN
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * A status mark the user can act on (rule 14 in docs/design-system.md): hover says what it is, click goes there.
+ * Looks like the plain icon (no button chrome), with a pointer cursor and a soft hover/focus ring.
+ * `label` is the issue in words ("Open edges: 12 edges have one face"); `onShow` selects, frames and highlights it.
+ */
+export function SeverityMark({ severity, label, onShow, className }: { severity: Severity; label: string; onShow(): void; className?: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" data-slot="severity-mark" aria-label={`${LABEL[severity]}: ${label}. Show it`}
+          className={cn('inline-flex cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0.5 -m-0.5 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring', className)}
+          onClick={(e) => { e.stopPropagation(); onShow(); }}>
+          <SeverityIcon severity={severity} decorative className="size-3.5" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="right" className="max-w-64 text-pretty">{label}</TooltipContent>
+    </Tooltip>
   );
 }

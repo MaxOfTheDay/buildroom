@@ -11,7 +11,9 @@ import { loadSampleManifest, type SampleEntry, type SampleIcon } from '../io/sam
 import { loadSamples } from './samples';
 import { addFiles } from './project';
 import { Button } from '../ui/components/button';
-import { SeverityIcon } from '../ui/components/severity';
+import { SeverityIcon, SeverityMark } from '../ui/components/severity';
+import { showIssue } from './IssuesTray';
+import type { Issue } from '../core/model/types';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger, TruncatedTooltip } from '../ui/components/tooltip';
 import { formatShortcut } from './palette-format';
@@ -69,10 +71,13 @@ export function PartsColumn() {
     );
   }
 
+  /** The part's most severe issue (errors first) and how many more it has, for its status mark. */
   const worst = (pid: string) => {
-    const own = issues.filter((i) => i.partId === pid);
-    return own.some((i) => i.severity === 'error') ? 'error' : own.some((i) => i.severity === 'warning') ? 'warning' : undefined;
+    const own = issues.filter((i) => i.partId === pid && i.severity !== 'info');
+    const top = own.find((i) => i.severity === 'error') ?? own[0];
+    return top ? { ...top, more: own.length - 1 } : undefined;
   };
+  const markLabel = (i: Issue & { more: number }) => i.more > 0 ? `${i.message} (+${i.more} more)` : i.message;
   return (
     <aside className={`parts-col${dragging ? ' dropping' : ''}`} aria-label="Parts" style={{ flexBasis: pane.size }}>
       <PaneHandle spec={PANE} edge="right" state={pane} set={setPane} />
@@ -103,14 +108,19 @@ export function PartsColumn() {
           return (
             <li key={p.id} className={`${picked ? 'picked' : ''}${own.length > 1 ? ' multi' : ''}`}
               onContextMenu={(e) => { e.preventDefault(); if (!picked) select(own.map((i) => i.id)); setMenuAt({ x: e.clientX, y: e.clientY }); }}>
-              <span className="sev">{sev && <SeverityIcon severity={sev} className="size-3.5" />}</span>
+              <span className="sev">{sev && <SeverityMark severity={sev.severity} label={markLabel(sev)} onShow={() => { select(own.map((i) => i.id)); showIssue(sev); }} />}</span>
               {rename.partId === p.id && rename.where === 'list' ? <RenameField partId={p.id} className="flex-1" /> : (
                 <TruncatedTooltip content={label}>
                   <button className="name" aria-pressed={picked} aria-label={label} onClick={pick} onDoubleClick={() => startRename(p.id, 'list')}
                     onKeyDown={(e) => { if (e.key === 'F2') { e.preventDefault(); e.stopPropagation(); startRename(p.id, 'list'); } }}><MiddleName name={label} /></button>
                 </TruncatedTooltip>
               )}
-              {locked > 0 && <span className="lk" title={`${locked} locked`} aria-label={`${locked} locked`}><Lock className="size-3" /></span>}
+              {locked > 0 && (
+                <Tooltip>
+                  <TooltipTrigger asChild><span className="lk" aria-label={`${locked} locked`}><Lock className="size-3" aria-hidden /></span></TooltipTrigger>
+                  <TooltipContent side="right">{locked === own.length ? 'Locked' : `${locked} of ${own.length} copies locked`}</TooltipContent>
+                </Tooltip>
+              )}
               {own.length > 1 && <span className="q" aria-label={`${own.length} copies`}>×{own.length}</span>}
             </li>
           );
