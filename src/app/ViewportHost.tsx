@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewport';
 import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
+import { PartToolbar } from './PartToolbar';
 import { StatusLine } from './StatusLine';
 import { LockBadges } from './LockBadges';
 import { bindViewport } from '../viewport/bind';
@@ -28,7 +29,7 @@ export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
 
 /** Toolbar button look on the dark viewport. The active item is styled by aria-checked: a tooltip trigger replaces data-state. */
-const TB = 'rounded-md text-vp-ink hover:bg-vp-line hover:text-white aria-checked:bg-primary aria-checked:text-primary-foreground data-[spacing=0]:rounded-md';
+const TB = 'rounded-md text-vp-ink hover:bg-vp-line hover:text-white aria-checked:bg-primary aria-checked:text-primary-foreground aria-checked:hover:bg-primary aria-checked:hover:text-white data-[spacing=0]:rounded-md';
 const CAMERA: [CameraView, string, string, IconName][] = [['iso', 'Iso', '0', 'viewIso'], ['top', 'Top', '7', 'viewTop'], ['front', 'Front', '1', 'viewFront'], ['right', 'Right', '3', 'viewRight']];
 const VIEW_MODES: [ViewMode, string, IconName][] = [['shaded', 'Shaded', 'shaded'], ['wireframe', 'Wireframe', 'wireframe'], ['xray', 'X-ray: see through parts', 'xray'], ['issues', 'Issues', 'inspect'], ['thickness', 'Wall thickness', 'thickness']];
 
@@ -56,6 +57,7 @@ export function ViewportHost() {
   const hasSelection = useScene((s) => s.selection.length > 0);
   const viewMode = useIssues((s) => s.viewMode);
   const editing = useScene((s) => isEditStage(s.stage));
+  const stage = useScene((s) => s.stage);
   const [vpReady, setVpReady] = useState<Viewport>();
   const [interReady, setInterReady] = useState<Interaction>();
   /** A standard view of the selection, or of the whole volume when nothing is selected. */
@@ -137,6 +139,7 @@ export function ViewportHost() {
       </>}
       {vpReady && interReady && <PartMenu vp={vpReady} inter={interReady} />}
       {vpReady && <LockBadges vp={vpReady} />}
+      {vpReady && interReady && editing && <PartToolbar vp={vpReady} inter={interReady} stage={stage} />}
       {vpReady && !empty && <ViewTriad vp={vpReady} onView={goView} />}
       {!empty && vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>}
       {viewMode === 'issues' && <div className="vp-legend"><span><i style={{ background: 'var(--vp-error)' }} />Error</span><span><i style={{ background: 'var(--vp-warning)' }} />Warning</span><span><i style={{ background: 'var(--vp-problem)' }} />Problem area</span><span><i style={{ background: 'var(--vp-selected)' }} />Selected</span></div>}
