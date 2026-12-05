@@ -233,3 +233,6 @@
 .part-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .part-card-head h2 { margin: 0; }
 .part-card-units { justify-self: start; margin-top: 4px; color: var(--warn); border-color: var(--warn-border); }
+.part-actions { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
+.part-actions > :first-child:not([data-size]) { margin-right: auto; }
+.panel-head h2 .crumb { color: var(--muted); font-weight: 500; }
