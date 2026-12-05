@@ -197,15 +197,15 @@ export class Interaction {
     (this.gizmo as unknown as { pointerUp(p: null): void }).pointerUp(null); // fires mouseUp → commit()
   }
 
-  /** The nearest copy under a point (client coordinates). */
-  pick(clientX: number, clientY: number): Id | undefined { return this.pickAll(clientX, clientY)[0]; }
+  /** The nearest copy under a point (client coordinates). `fast` (hover): may test a coarser surface while a BVH builds. */
+  pick(clientX: number, clientY: number, fast = false): Id | undefined { return this.pickAll(clientX, clientY, fast)[0]; }
 
   /** Every copy under a point, nearest first (what is drawn is what is picked: see PartLayer.pick). */
-  pickAll(clientX: number, clientY: number): Id[] {
+  pickAll(clientX: number, clientY: number, fast = false): Id[] {
     const r = this.vp.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.vp.camera);
-    return this.vp.parts.pick(this.raycaster);
+    return this.vp.parts.pick(this.raycaster, fast);
   }
 
   private boxSelect(x0: number, y0: number, x1: number, y1: number, add: boolean) {

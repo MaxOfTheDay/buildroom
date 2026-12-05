@@ -26,7 +26,7 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
       if (e.buttons) return; // dragging: orbit, pan or gizmo
       const now = performance.now();
       clearTimeout(timer);
-      const go = () => { last = performance.now(); setHover(inter.pick(e.clientX, e.clientY)); };
+      const go = () => { last = performance.now(); setHover(inter.pick(e.clientX, e.clientY, true)); };
       if (now - last > 120) go(); else timer = window.setTimeout(go, 120);
     };
     const onLeave = () => { clearTimeout(timer); setHover(undefined); };
