@@ -1,4 +1,4 @@
-/** Validate stage: overlap two parts (blocked), fix by moving, then ready. */
+/** Validate stage: overlap two parts (blocked), fix by moving, then ready. The header's Export button turns primary when ready. */
 import type { Page } from 'playwright-core';
 export default async function (page: Page) {
   const br = (f: string) => page.evaluate(f);
@@ -7,10 +7,11 @@ export default async function (page: Page) {
   const settle = () => page.waitForFunction(() => !(window as any).__buildroom.issues.getState().checkingPlacement, null, { timeout: 30000 });
   await page.waitForTimeout(600); await settle(); await page.waitForTimeout(300);
   const blocked = await page.locator('.preflight').textContent();
-  const disabled = await page.getByRole('button', { name: 'Continue to export' }).isDisabled();
+  const head = () => page.locator('.panel-head').evaluate((h) => ({ status: h.querySelector('.status')?.textContent, primary: h.querySelector('button')?.getAttribute('data-variant') }));
+  const blockedHead = await head();
   await page.screenshot({ path: '/tmp/m4-validate-blocked.png' });
   await br(`window.__buildroom.run('instances.arrange')`);
   await page.waitForTimeout(600); await settle(); await page.waitForTimeout(300);
   await page.screenshot({ path: '/tmp/m4-validate-ready.png' });
-  return { blocked, disabled, readyDisabled: await page.getByRole('button', { name: 'Continue to export' }).isDisabled(), rail: await page.locator('.rail').textContent() };
+  return { blocked, blockedHead, readyHead: await head(), rail: await page.locator('.rail').textContent() };
 }

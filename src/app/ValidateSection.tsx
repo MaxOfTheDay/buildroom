@@ -59,7 +59,6 @@ export function ValidateSection() {
           </li>
         ))}
       </ul>
-      <div className="toolrow"><Button disabled={!r.ready} onClick={() => setStage('export')}>Continue to export</Button></div>
     </section>
   );
 }

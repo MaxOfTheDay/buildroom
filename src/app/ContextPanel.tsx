@@ -1,21 +1,26 @@
-import { useEffect, useRef } from 'react';
-import type { StageId } from '../core/model/types';
-import { useScene, run, select, context } from '../core/model/store';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Lock, X } from 'lucide-react';
+import type { Issue, StageId } from '../core/model/types';
+import { useScene, run, select, context, setStage } from '../core/model/store';
 import { MachinePanel } from './MachinePicker';
 import { ImportSection } from './ImportSection';
 import { SamplesSection } from './SamplesSection';
-import { InspectSection } from './InspectSection';
-import { TransformSection } from './TransformSection';
+import { InspectSection, PartIssues } from './InspectSection';
+import { SelectionInfo, TransformSection } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
 import { Button } from '../ui/components/button';
 import { NumberField } from '../ui/components/number-field';
+import { SeverityIcon } from '../ui/components/severity';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/components/tabs';
 import { usePlaceSettings, placeSettings, effectiveSpacing, DEFAULT_SPACING, type Rotations } from '../core/place/settings';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { startPreview } from '../core/commands/preview';
 import { getCommand } from '../core/commands/registry';
 import { useIssues } from '../core/issues/store';
+import { STAGES } from '../core/stages/stages';
+import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
-import { ValidateSection } from './ValidateSection';
+import { ValidateSection, useRelease } from './ValidateSection';
 import { ExportSection } from './ExportSection';
 import { ScaleSection } from './ScaleSection';
 import { CutSection } from './CutSection';
@@ -33,36 +38,139 @@ const EMPTY: Record<StageId, string> = {
 
 /** Shown under the parts list while nothing is selected: what selecting unlocks in this stage. */
 const SELECT_HINT: Partial<Record<StageId, string>> = {
-  import: 'Click a part to select it; drag the arrows to move it or type a position.',
-  inspect: 'Select a part to see its size and checks, scale it or cut it.',
-  place: 'Select copies to move, label or lock them. Shift+drag in the viewport selects several.',
+  import: 'Click a part to select it, then move it with the arrows or type a position.',
+  inspect: 'Select a part to see its checks, repair, scale or cut it.',
+  place: 'Select copies to move, lock or label them. Shift+drag in the viewport selects several.',
 };
 
+/** Stages where the selection can be edited; Validate and Export review the build. */
+const EDIT_STAGES: StageId[] = ['import', 'inspect', 'place'];
+
+/** Tools offered for a selection, per stage; the first one opens. */
+type Tool = 'repair' | 'move' | 'scale' | 'cut' | 'label';
+const TOOLS: Partial<Record<StageId, Tool[]>> = {
+  import: ['move'],
+  inspect: ['repair', 'scale', 'cut', 'move'],
+  place: ['move', 'label', 'scale', 'cut'],
+};
+const TOOL_LABEL: Record<Tool, string> = { repair: 'Checks', move: 'Move', scale: 'Scale', cut: 'Cut', label: 'Label' };
+
+/**
+ * The context panel has the same three parts in every stage: a header (stage, one-line status, Continue),
+ * the stage's own body (its sections, then the parts outline), and a selection drawer that opens only
+ * while something is selected and holds the tools for it as tabs.
+ */
 export function ContextPanel({ stage }: { stage: StageId }) {
-  const ref = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   // each stage opens at its own top, not at the previous stage's scroll position
-  useEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [stage]);
+  useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [stage]);
+  const label = STAGES.find((s) => s.id === stage)?.label ?? stage;
   return (
-    <aside className="panel" aria-label="Context panel" ref={ref}>
-      {benchMode() && <BenchSection />}
-      {stage === 'machine' ? <MachinePanel /> : <>
-        {/* The stage's own section comes first; the selection's details follow it. Validate and Export review
-            the build, so they leave the transform out. */}
-        {stage === 'import' && <ImportSection />}
-        {stage === 'inspect' && <InspectSection />}
-        {stage === 'inspect' && <ScaleSection />}
-        {stage === 'inspect' && <CutSection />}
-        {stage === 'place' && <ArrangeSection />}
-        {stage !== 'validate' && stage !== 'export' && <TransformSection />}
-        {stage === 'place' && <LabelSection />}
-        {stage === 'place' && <BuildSection />}
-        {stage === 'validate' && <ValidateSection />}
-        {stage === 'export' && <ExportSection />}
-        <PartsSection empty={EMPTY[stage]} stage={stage} />
-        {stage === 'import' && <SamplesSection />}
-      </>}
-      <HistorySection />
+    <aside className="panel" aria-label={`${label} panel`}>
+      <StageHeader stage={stage} label={label} />
+      <div className="panel-body" ref={body}>
+        {benchMode() && <BenchSection />}
+        {stage === 'machine' ? <MachinePanel /> : <>
+          {stage === 'import' && <ImportSection />}
+          {stage === 'inspect' && <InspectSection />}
+          {stage === 'place' && <ArrangeSection />}
+          {stage === 'place' && <BuildSection />}
+          {stage === 'validate' && <ValidateSection />}
+          {stage === 'export' && <ExportSection />}
+          <PartsSection empty={EMPTY[stage]} stage={stage} />
+          {stage === 'import' && <SamplesSection />}
+        </>}
+      </div>
+      {EDIT_STAGES.includes(stage) && <SelectionDrawer key={stage} stage={stage} />}
     </aside>
+  );
+}
+
+/** Stage name, what state it is in, and the way on to the next stage. */
+function StageHeader({ stage, label }: { stage: StageId; label: string }) {
+  const technology = useScene((s) => s.build.technology);
+  const shown = getTechnology(technology)?.stages ?? STAGES.map((s) => s.id);
+  const order = STAGES.filter((s) => shown.includes(s.id) && s.id !== 'machine');
+  const next = stage === 'machine' ? order[0] : order[order.findIndex((s) => s.id === stage) + 1];
+  const status = useStageStatus(stage);
+  const release = useRelease();
+  const primary = stage === 'validate' && release.ready;
+  return (
+    <header className="panel-head">
+      <div className="min-w-0 flex-1">
+        <h2>{label}</h2>
+        <p className="status" role="status">{status.severity && <SeverityIcon severity={status.severity} className="size-3.5" />}<span>{status.text}</span></p>
+      </div>
+      {next && <Button size="sm" variant={primary ? 'default' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>}
+    </header>
+  );
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/** One line per stage: what is there and what still needs doing. */
+function useStageStatus(stage: StageId): { text: string; severity?: Issue['severity'] } {
+  const nParts = useScene((s) => Object.keys(s.build.parts).length);
+  const nCopies = useScene((s) => Object.keys(s.build.instances).length);
+  const machine = useScene((s) => s.machine);
+  const pending = useIssues((s) => s.pending);
+  const checkingPlacement = useIssues((s) => s.checkingPlacement);
+  const release = useRelease();
+  const count = (list: Issue[], sev: Issue['severity']) => list.filter((i) => i.severity === sev).length;
+  switch (stage) {
+    case 'machine': return { text: `${machine.vendor} ${machine.model}` };
+    case 'import': return { text: nParts ? `${plural(nParts, 'part')}, ${plural(nCopies, 'copy', 'copies')}` : 'No parts yet' };
+    case 'inspect': {
+      if (!nParts) return { text: 'Nothing to check yet' };
+      if (pending) return { text: `Checking ${plural(pending, 'part')}…` };
+      const mesh = release.checks.find((c) => c.id === 'mesh')?.issues ?? [], e = count(mesh, 'error'), w = count(mesh, 'warning');
+      if (e) return { text: `${plural(e, 'error')}${w ? `, ${plural(w, 'warning')}` : ''}`, severity: 'error' };
+      if (w) return { text: `${plural(w, 'warning')}, nothing blocking`, severity: 'warning' };
+      return { text: 'Every part is ready' };
+    }
+    case 'place': {
+      if (!nCopies) return { text: 'Nothing to place yet' };
+      if (checkingPlacement) return { text: 'Checking placement…' };
+      const placed = release.checks.find((c) => c.id === 'placement')?.issues ?? [], e = count(placed, 'error'), w = count(placed, 'warning');
+      if (e) return { text: `${plural(nCopies, 'copy', 'copies')}, ${plural(e, 'placement error')}`, severity: 'error' };
+      if (w) return { text: `${plural(nCopies, 'copy', 'copies')}, ${plural(w, 'spacing warning')}`, severity: 'warning' };
+      return { text: `${plural(nCopies, 'copy', 'copies')}, no overlaps` };
+    }
+    case 'validate':
+    case 'export':
+      if (!nCopies) return { text: 'Nothing to check yet' };
+      if (release.ready) return { text: release.warnings ? `Ready, ${plural(release.warnings, 'warning')}` : 'Ready to export' };
+      if (release.running) return { text: 'Checks are still running…' };
+      return { text: `${plural(release.errors, 'error')} ${release.errors === 1 ? 'blocks' : 'block'} release`, severity: 'error' };
+    default: return { text: '' };
+  }
+}
+
+/** Tools for the current selection, as tabs. Opens with the stage's main tool; closing it clears the selection. */
+function SelectionDrawer({ stage }: { stage: StageId }) {
+  const selection = useScene((s) => s.selection);
+  const instances = useScene((s) => s.build.instances);
+  const tools = TOOLS[stage] ?? ['move'];
+  const [tool, setTool] = useState<Tool>(tools[0]);
+  const ids = selection.filter((id) => instances[id]);
+  if (!ids.length) return null;
+  const body = (t: Tool) => t === 'repair' ? <PartIssues /> : t === 'move' ? <TransformSection lockable={stage === 'place'} />
+    : t === 'scale' ? <ScaleSection /> : t === 'cut' ? <CutSection /> : <LabelSection />;
+  return (
+    <section className="drawer" aria-label="Selection">
+      <div className="drawer-head">
+        <div className="min-w-0 flex-1"><SelectionInfo /></div>
+        <Button variant="ghost" size="icon-xs" aria-label="Clear selection" title="Clear selection (Esc)" onClick={() => select([])}><X /></Button>
+      </div>
+      {tools.length === 1 ? body(tools[0]) : (
+        <Tabs value={tool} onValueChange={(v) => setTool(v as Tool)}>
+          <TabsList aria-label="Tools for the selection">
+            {tools.map((t) => <TabsTrigger key={t} value={t}>{TOOL_LABEL[t]}</TabsTrigger>)}
+          </TabsList>
+          {tools.map((t) => <TabsContent key={t} value={t}>{body(t)}</TabsContent>)}
+        </Tabs>
+      )}
+    </section>
   );
 }
 
@@ -111,25 +219,35 @@ function PartsSection({ empty, stage }: { empty: string; stage: StageId }) {
   const parts = useScene((s) => s.build.parts);
   const instances = useScene((s) => s.build.instances);
   const selection = useScene((s) => s.selection);
+  const issues = useIssues((s) => s.issues);
   const list = Object.values(parts);
   const copies = (pid: string) => Object.values(instances).filter((i) => i.partId === pid);
-  const editable = stage === 'place';
-  const selLocked = selection.length > 0 && selection.every((id) => instances[id]?.locked);
+  const editable = EDIT_STAGES.includes(stage);
   // Validate and Export say what to do themselves when the build is empty
   if (list.length === 0 && !empty) return null;
+  const worst = (pid: string) => {
+    const own = issues.filter((i) => i.partId === pid);
+    return own.some((i) => i.severity === 'error') ? 'error' : own.some((i) => i.severity === 'warning') ? 'warning' : undefined;
+  };
+  const total = Object.keys(instances).length;
   const hint = list.length > 0 && selection.length === 0 ? SELECT_HINT[stage] : undefined;
   return (
-    <section>
-      <h2>Parts</h2>
+    <section aria-label="Parts">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2>Parts</h2>
+        {list.length > 0 && <span className="muted">{plural(list.length, 'part')} · {plural(total, 'copy', 'copies')}</span>}
+      </div>
       {list.length === 0 ? <p className="empty">{empty}</p> : (
         <ul className="partlist">{list.map((p) => {
           const own = copies(p.id);
           const locked = own.filter((i) => i.locked).length;
           const picked = own.length > 0 && own.every((i) => selection.includes(i.id));
+          const sev = worst(p.id);
           return (
             <li key={p.id} className={picked ? 'picked' : ''}>
-              <button className="name rounded-sm hover:text-accent-text" title={p.name} onClick={() => select(own.map((i) => i.id))}>{p.name}</button>
-              {locked > 0 && <span className="q" title={`${locked} locked`}>{locked} locked</span>}
+              <span className="sev">{sev && <SeverityIcon severity={sev} className="size-3.5" />}</span>
+              <button className="name rounded-sm hover:text-accent-text" title={p.name} aria-pressed={picked} onClick={() => select(own.map((i) => i.id))}>{p.name.replace(/_/g, ' ')}</button>
+              {locked > 0 && <span className="q inline-flex items-center gap-0.5" title={`${locked} locked`} aria-label={`${locked} locked`}><Lock className="size-3" />{locked}</span>}
               {editable ? (
                 <span className="qty">
                   <Button variant="outline" size="icon-xs" aria-label={`Fewer ${p.name}`} disabled={own.length <= 1} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length - 1 })}>−</Button>
@@ -141,22 +259,8 @@ function PartsSection({ empty, stage }: { empty: string; stage: StageId }) {
           );
         })}</ul>
       )}
-      {hint && <p className="muted mt-2">{hint}</p>}
-      {editable && selection.length > 0 && (
-        <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('instances.setLocked', { ids: selection, locked: !selLocked })}>{selLocked ? 'Unlock selected' : 'Lock selected'} (L)</Button></div>
-      )}
+      {hint && <p className="muted">{hint}</p>}
       {import.meta.env.DEV && <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('debug.addTestBox')}>Add test box</Button></div>}
-    </section>
-  );
-}
-
-function HistorySection() {
-  const labels = useScene((s) => s.historyLabels);
-  if (!labels.length) return null;
-  return (
-    <section>
-      <h2>History</h2>
-      <ol className="history">{labels.slice(-12).map((h, i) => <li key={i} className={h.undone ? 'undone' : ''}>{h.label}</li>)}</ol>
     </section>
   );
 }

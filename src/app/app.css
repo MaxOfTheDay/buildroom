@@ -36,9 +36,22 @@
 .tray { background: var(--panel); border-top: 1px solid var(--line); padding: 10px 20px 12px; }
 .tray-head { display: flex; align-items: center; gap: 8px; }
 .tray-head button.toggle { border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 8px; }
+.tray.strip { padding-block: 8px; }
 .tray p { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 
-.panel { flex: 0 1 360px; background: var(--panel); border-left: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; gap: 22px; overflow-y: auto; }
+/* context panel: header (stage, status, Continue) · body (stage sections, parts) · selection drawer */
+.panel { flex: 0 1 360px; min-width: 300px; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.panel-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 14px 20px 12px; border-bottom: 1px solid var(--line-soft); }
+.panel-head h2 { margin: 0; font-size: 15px; }
+.panel-head .status { margin: 2px 0 0; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 22px; }
+.drawer { flex: none; max-height: 58%; overflow-y: auto; border-top: 1px solid var(--line); background: var(--panel); box-shadow: 0 -8px 20px rgb(0 0 0 / 0.18); padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 12px; }
+.drawer-head { display: flex; align-items: flex-start; gap: 8px; }
+.selinfo h2 { margin: 0; font-size: 14px; }
+.selinfo .muted { margin-top: 2px; }
+/* tool sections keep their headings for screen readers; the tab already names them on screen */
+.drawer [role='tabpanel'] > section > h2:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.drawer section + section { padding-top: 14px; border-top: 1px solid var(--line-soft); }
 .panel section { display: flex; flex-direction: column; gap: 10px; }
 .panel section + section { padding-top: 18px; border-top: 1px solid var(--line-soft); }
 .panel .empty { color: var(--muted); font-size: 13px; margin: 0; }
@@ -55,13 +68,14 @@
 .machine-card[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
 .machine-card > span { font-size: 12px; color: var(--muted); }
 .partlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 13px; }
-.partlist li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line-soft); }
+.partlist li { display: flex; justify-content: space-between; gap: 6px; padding: 5px 0; border-top: 1px solid var(--line-soft); }
 .partlist li:first-child { border-top: 0; }
 .partlist .q { color: var(--muted); }
 .partlist li { align-items: center; }
 .partlist li.picked .name { color: var(--accent-text); font-weight: 600; }
 .partlist .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; padding: 0; text-align: left; }
 .partlist .qty { display: inline-flex; align-items: center; gap: 4px; }
+.partlist .sev { flex: none; width: 14px; display: inline-flex; }
 .field-row { display: grid; grid-template-columns: 1fr 110px; gap: 8px; align-items: center; font-size: 13px; }
 .field-row > label { color: var(--muted); }
 .samples h3 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: none; }
@@ -70,8 +84,11 @@
 .samples li label { display: flex; flex-direction: column; gap: 1px; cursor: pointer; font-size: 13px; }
 .samples .name { display: flex; align-items: center; gap: 6px; }
 .samples .desc { font-size: 12px; color: var(--muted); }
-.history { list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
-.history li.undone { text-decoration: line-through; opacity: 0.6; }
+.history-menu { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 360px; overflow-y: auto; font-size: 13px; }
+.history-menu button { width: 100%; text-align: left; padding: 5px 8px; border: 0; border-radius: var(--radius); background: none; color: var(--ink); }
+.history-menu button:hover { background: var(--hover); }
+.history-menu button.undone { color: var(--muted); text-decoration: line-through; }
+.history-menu button.current { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 .progress { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .progress div { height: 100%; background: var(--accent); }
 

@@ -129,6 +129,13 @@ export function cancelJob(id: number) {
   j.abort.abort();
   scene.setState({ jobs: scene.getState().jobs.map((x) => (x.id === id ? { ...x, message: 'Cancelling…' } : x)) });
 }
+/** Undo or redo until `done` entries are applied (the history menu's "go back to this step"); queued like undo. */
+const goNow = (done: number) => {
+  const target = Math.max(0, Math.min(done, history.entries.length));
+  while (history.index > target) undoNow();
+  while (history.index < target) redoNow();
+};
+export function goToHistory(done: number) { if (running) queue = queue.then(() => goNow(done)); else goNow(done); }
 
 export const select = (ids: Id[]) => scene.setState({ selection: ids });
 export const setStage = (stage: StageId) => scene.setState({ stage });
