@@ -61,7 +61,6 @@ export function ContextPanel({ stage }: { stage: StageId }) {
         <PartsSection empty={EMPTY[stage]} stage={stage} />
         {stage === 'import' && <SamplesSection />}
       </>}
-      <HistorySection />
     </aside>
   );
 }
@@ -146,17 +145,6 @@ function PartsSection({ empty, stage }: { empty: string; stage: StageId }) {
         <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('instances.setLocked', { ids: selection, locked: !selLocked })}>{selLocked ? 'Unlock selected' : 'Lock selected'} (L)</Button></div>
       )}
       {import.meta.env.DEV && <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('debug.addTestBox')}>Add test box</Button></div>}
-    </section>
-  );
-}
-
-function HistorySection() {
-  const labels = useScene((s) => s.historyLabels);
-  if (!labels.length) return null;
-  return (
-    <section>
-      <h2>History</h2>
-      <ol className="history">{labels.slice(-12).map((h, i) => <li key={i} className={h.undone ? 'undone' : ''}>{h.label}</li>)}</ol>
     </section>
   );
 }

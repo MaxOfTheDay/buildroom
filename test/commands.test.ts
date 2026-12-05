@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import '../src/core/commands';
-import { scene, run, undo, redo, resetScene } from '../src/core/model/store';
+import { scene, run, undo, redo, resetScene, goToHistory } from '../src/core/model/store';
 
 beforeEach(resetScene);
 
@@ -20,6 +20,20 @@ describe('command history', () => {
     redo(); redo();
     expect(Object.keys(scene.getState().build.instances)).toHaveLength(2);
     expect(scene.getState().historyLabels.map((h) => h.undone)).toEqual([false, false]);
+  });
+
+  it('goes back to any step and forward again (history menu)', async () => {
+    for (let i = 0; i < 4; i++) await run('debug.addTestBox');
+    const count = () => Object.keys(scene.getState().build.instances).length;
+    goToHistory(1);
+    expect(count()).toBe(1);
+    expect(scene.getState().historyLabels.map((h) => h.undone)).toEqual([false, true, true, true]);
+    goToHistory(3);
+    expect(count()).toBe(3);
+    goToHistory(0);
+    expect(count()).toBe(0);
+    goToHistory(99);
+    expect(count()).toBe(4);
   });
 
   it('drops the redo branch on a new command', async () => {

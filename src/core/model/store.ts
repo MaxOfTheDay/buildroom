@@ -93,6 +93,12 @@ async function runNow<P>(cmdOrId: Command<P> | string, params?: P): Promise<bool
 
 export function undo() { const b = history.undo(scene.getState().build); if (b) setBuild(b); }
 export function redo() { const b = history.redo(scene.getState().build); if (b) setBuild(b); }
+/** Undo or redo until `done` entries are applied (the history list's "go back to this step"). */
+export function goToHistory(done: number) {
+  const target = Math.max(0, Math.min(done, history.entries.length));
+  while (history.index > target) undo();
+  while (history.index < target) redo();
+}
 
 export const select = (ids: Id[]) => scene.setState({ selection: ids });
 export const setStage = (stage: StageId) => scene.setState({ stage });

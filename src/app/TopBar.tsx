@@ -1,6 +1,7 @@
-import { Moon, Redo2, Sun, Undo2 } from 'lucide-react';
+import { ChevronDown, Moon, Redo2, Sun, Undo2 } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Icon } from '../ui/icons';
-import { useScene, undo, redo, setStage } from '../core/model/store';
+import { useScene, undo, redo, setStage, goToHistory } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
 import { BuildMetrics } from './BuildMetrics';
 import { openPalette } from './CommandPalette';
@@ -46,8 +47,46 @@ export function TopBar() {
       <Button variant="secondary" className="min-w-[220px] justify-between text-muted-foreground" onClick={openPalette} aria-keyshortcuts="Control+K Meta+K">Search commands<Kbd>{MOD}K</Kbd></Button>
       <IconAction label="Undo" tip={lastDone ? `Undo ${lastDone}` : 'Nothing to undo'} keys={canUndo ? `${MOD}Z` : undefined} disabled={!canUndo} onClick={undo}><Undo2 /></IconAction>
       <IconAction label="Redo" tip={nextRedo ? `Redo ${nextRedo}` : 'Nothing to redo'} keys={canRedo ? `${MOD}Shift+Z` : undefined} disabled={!canRedo} onClick={redo}><Redo2 /></IconAction>
+      <HistoryMenu />
       <IconAction label={`Switch to ${other} theme`} tip={`Switch to ${other} theme`} onClick={() => setTheme(other)}>{theme === 'dark' ? <Sun /> : <Moon />}</IconAction>
       <Button variant="outline" disabled={!hasParts} onClick={() => setStage('export')}>Export</Button>
     </header>
+  );
+}
+
+/**
+ * History lives behind the undo buttons, not in every panel: newest first, steps that were undone are struck
+ * through, and choosing a step undoes or redoes to just after it.
+ */
+function HistoryMenu() {
+  const labels = useScene((s) => s.historyLabels);
+  const done = labels.filter((l) => !l.undone).length;
+  const list = labels.map((l, i) => ({ ...l, i })).reverse().slice(0, 40);
+  return (
+    <Popover>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span tabIndex={labels.length ? -1 : 0} className="inline-flex rounded-md">
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="icon" aria-label="History" disabled={!labels.length}><ChevronDown /></Button>
+            </PopoverTrigger>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{labels.length ? 'History: go back to a step' : 'No history yet'}</TooltipContent>
+      </Tooltip>
+      <PopoverContent align="end" className="w-64 p-1.5">
+        <ol className="history-menu" aria-label="History, newest first">
+          {list.map((l) => (
+            <li key={l.i}>
+              <button className={`${l.undone ? 'undone' : ''} ${l.i === done - 1 ? 'current' : ''}`} aria-current={l.i === done - 1 ? 'step' : undefined}
+                onClick={() => goToHistory(l.i + 1)}>{l.label}</button>
+            </li>
+          ))}
+          <li>
+            <button className={done === 0 ? 'current' : ''} aria-current={done === 0 ? 'step' : undefined} onClick={() => goToHistory(0)}>Start of the build</button>
+          </li>
+        </ol>
+      </PopoverContent>
+    </Popover>
   );
 }
