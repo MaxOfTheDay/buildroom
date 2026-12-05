@@ -16,6 +16,11 @@ export default async function (page: Page) {
   await page.mouse.click(...setup.part);
   await page.waitForTimeout(300);
   out.selected = await q(`window.__buildroom.scene.getState().selection.join()`) === setup.id;
+  out.noGizmoInSelect = await q(`!window.__buildroom.interaction().gizmo.object`);
+  // Select is the default mode: W turns the move gizmo on, through the part strip's mode
+  await page.keyboard.press('w');
+  await page.waitForTimeout(200);
+  out.positionShown = await page.locator('.panel').getByText('Position').count() > 0;
   // find the X arrow by hovering along the projected X axis
   const L = Math.hypot(...setup.axisDir);
   let grab: [number, number] | undefined;

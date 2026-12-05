@@ -65,10 +65,8 @@
 .vp-tools { top: 16px; left: 16px; flex-direction: column; }
 .vp-views { top: 16px; right: 16px; }
 .vp-camera { right: 104px; bottom: 44px; }
-.vp-parttools { position: absolute; z-index: 3; display: flex; align-items: center; gap: 1px; padding: 3px; background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: calc(var(--radius) + 2px); box-shadow: 0 8px 22px rgb(0 0 0 / 0.4); }
-.vp-parttools-name { padding: 0 10px 0 7px; margin-right: 2px; border-right: 1px solid var(--vp-line); font-size: 12.5px; font-weight: 600; color: #fff; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; line-height: 28px; outline: none; }
-.vp-parttools-dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 4px; background: var(--vp-error); }
 .vp-sep { width: 1px; align-self: stretch; margin: 3px 2px; background: var(--vp-line); }
+.vp-sep-h { height: 1px; align-self: stretch; margin: 3px 4px; background: var(--vp-line); }
 .vp-stats { pointer-events: auto; position: absolute; top: 64px; right: 16px; padding: 8px 12px; border-radius: var(--radius); background: rgba(31, 36, 44, 0.9); color: var(--vp-ink); font-size: 12px; display: grid; grid-template-columns: auto auto; gap: 2px 12px; }
 .vp-stats b { color: #fff; text-align: right; }
 .vp-warning { position: absolute; top: 16px; left: 64px; max-width: 420px; padding: 8px 12px; border-radius: var(--radius); background: rgba(224, 182, 90, 0.15); border: 1px solid var(--warn-soft); color: #f2d999; font-size: 12px; }
@@ -206,3 +204,9 @@
 .vp-plane-handle .knob:active { cursor: grabbing; }
 .vp-plane-handle .knob:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .vp-plane-handle .tag { border: 0; border-radius: 10px; padding: 2px 8px; font-size: 11.5px; font-weight: 700; background: var(--axis); color: #0e1115; cursor: text; font-variant-numeric: tabular-nums; }
+
+/* selected part card: first thing in the panel */
+.part-card { display: grid; gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.part-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.part-card-head h2 { margin: 0; }
+.part-card-units { justify-self: start; margin-top: 4px; color: var(--warn); border-color: var(--warn-border); }

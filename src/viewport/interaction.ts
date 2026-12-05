@@ -13,9 +13,12 @@ import type { bindViewport } from './bind';
 import { VP } from './colors';
 import { isEditStage } from '../core/stages/stages';
 
-/** Scale is not a gizmo mode: scaling means the part (Scale part), per-copy scale is numeric only. */
-export type GizmoMode = 'translate' | 'rotate';
-const COMMAND: Record<GizmoMode, string> = { translate: 'instances.move', rotate: 'instances.rotate' };
+/**
+ * What a drag on the selection does: nothing (select only, no gizmo), move or rotate.
+ * Scale is not a gizmo mode: scaling means the part (Scale part), per-copy scale is numeric only.
+ */
+export type GizmoMode = 'select' | 'translate' | 'rotate';
+const COMMAND: Record<Exclude<GizmoMode, 'select'>, string> = { translate: 'instances.move', rotate: 'instances.rotate' };
 
 export class Interaction {
   readonly gizmo: TransformControls;
@@ -25,7 +28,7 @@ export class Interaction {
   private boxEl: HTMLDivElement;
   private raycaster = new THREE.Raycaster();
   private unsub: () => void;
-  mode: GizmoMode = 'translate';
+  mode: GizmoMode = 'select';
   private listeners = new Set<() => void>();
 
   constructor(private vp: Viewport, private binding: ReturnType<typeof bindViewport>) {
@@ -61,8 +64,8 @@ export class Interaction {
 
   setMode(m: GizmoMode) {
     this.mode = m;
-    this.gizmo.setMode(m);
-    this.vp.invalidate();
+    if (m !== 'select') this.gizmo.setMode(m);
+    this.placePivot();
     for (const fn of this.listeners) fn();
   }
 
@@ -94,7 +97,7 @@ export class Interaction {
   private placePivot() {
     const s = scene.getState();
     // review stages show the selection but offer no gizmo
-    const ids = isEditStage(s.stage) ? s.selection.filter((id) => s.build.instances[id] && !s.build.instances[id].locked) : [];
+    const ids = isEditStage(s.stage) && this.mode !== 'select' ? s.selection.filter((id) => s.build.instances[id] && !s.build.instances[id].locked) : [];
     if (!ids.length) { this.gizmo.detach(); this.vp.invalidate(); return; }
     if (ids.length === 1) {
       new THREE.Matrix4().fromArray(Array.from(s.build.instances[ids[0]].transform)).decompose(this.pivot.position, this.pivot.quaternion, this.pivot.scale);
@@ -139,7 +142,7 @@ export class Interaction {
     if (moved) {
       const transforms: Record<Id, number[]> = {};
       for (const [id, m] of next) transforms[id] = m.elements.slice();
-      await run(COMMAND[this.mode], { transforms });
+      if (this.mode !== 'select') await run(COMMAND[this.mode], { transforms });
     }
     this.binding.setPreview(undefined);
     this.placePivot();
