@@ -1,0 +1,49 @@
+/*
+ * Tailwind + shadcn/ui theme. The values live in tokens.css (our names, used by app.css too);
+ * this file only maps them onto the colour/radius names shadcn components expect.
+ * Change a colour in tokens.css, never here.
+ */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@theme inline {
+  --font-sans: var(--font);
+
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--panel);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--panel);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--line-soft);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--line-soft);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--bad);
+  --color-border: var(--line);
+  --color-input: var(--field-border);
+  --color-ring: var(--accent);
+
+  /* Buildroom extras: selection, issue states, viewport overlays */
+  --color-selected: var(--accent-soft);
+  --color-selected-foreground: var(--accent-ink);
+  --color-field: var(--field);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-vp: var(--vp-bg);
+  --color-vp-panel: var(--vp-panel);
+  --color-vp-line: var(--vp-line);
+  --color-vp-ink: var(--vp-ink);
+  --color-vp-muted: var(--vp-muted);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius-lg);
+}
