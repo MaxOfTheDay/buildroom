@@ -3,7 +3,7 @@
  * the preview host (the viewport registers itself); Apply runs the command, Cancel disposes.
  */
 import type { Id, LabelPlacement, PreviewHandle } from '../model/types';
-import { scene, context, run } from '../model/store';
+import { scene, context, run, onNewSession } from '../model/store';
 import { getCommand } from './registry';
 
 export interface MeshSwap { meshId: Id; highlight?: Uint32Array }
@@ -61,3 +61,5 @@ export function cancelPreview() {
   a?.handle?.dispose();
   if (scene.getState().preview) scene.setState({ preview: undefined });
 }
+// a new session (restore) drops a preview of the old build
+onNewSession(cancelPreview);

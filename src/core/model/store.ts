@@ -177,13 +177,33 @@ export function goToHistory(done: number) { if (running) queue = queue.then(() =
 export const select = (ids: Id[]) => scene.setState({ selection: ids });
 export const setStage = (stage: StageId) => scene.setState({ stage });
 
+const sessionListeners = new Set<() => void>();
 /**
- * Start from a build that is not a change: the autosaved build at startup. No history entry (there is
- * nothing to undo back to); the history and selection start empty.
+ * Called when a new session starts (loadBuild: the autosave restore; resetScene in tests), before the
+ * new build is set. State tied to the old build that is not keyed by mesh (open previews, the focused
+ * issue, lagging check results) resets here; mesh-keyed caches follow meshes.onRelease via mesh-gc.
  */
-export function loadBuild(build: Build, extra: Partial<SceneState> = {}) {
+export function onNewSession(fn: () => void) { sessionListeners.add(fn); return () => { sessionListeners.delete(fn); }; }
+let sessionSeq = 0;
+/** Bumps on every new session; async work started in an older one can compare and drop its result. */
+export const sessionId = () => sessionSeq;
+function newSession() {
+  sessionSeq++;
   history.entries = []; history.index = 0;
-  setBuild(build, { selection: [], result: undefined, ...extra });
+  for (const fn of sessionListeners) fn();
+}
+
+/**
+ * Start a new session from a build that is not a change: the autosaved build at startup. No history
+ * entry (there is nothing to undo back to); history, selection, preview and result start empty.
+ * Waits behind running commands like undo, so a command never finishes onto the wrong build.
+ */
+export function loadBuild(build: Build, extra: Partial<SceneState> = {}): Promise<void> {
+  const swap = () => { newSession(); setBuild(build, { selection: [], result: undefined, error: undefined, ...extra }); };
+  if (!running) { swap(); return Promise.resolve(); }
+  const done = queue.then(swap);
+  queue = done;
+  return done;
 }
 /** Show a confirmation in the result toast that is not a command (restore, save). */
 export function announce(text: string, opts: { action?: { label: string; run(): void } } = {}) {
@@ -192,6 +212,6 @@ export function announce(text: string, opts: { action?: { label: string; run(): 
 
 /** Tests only: fresh store and history. */
 export function resetScene() {
-  history.entries = []; history.index = 0;
+  newSession();
   scene.setState(initial(), true);
 }

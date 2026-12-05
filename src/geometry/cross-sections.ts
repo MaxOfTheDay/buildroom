@@ -12,6 +12,7 @@
  * seconds and held the geometry worker (architecture review item 1).
  */
 import type { Mesh } from './mesh';
+import { onForgetMesh } from './mesh-resources';
 import type { PlacementItem } from './placement';
 
 export interface CrossSections { step: number; areas: Float32Array } // mm per slice, mm² per slice (slice k at z = (k + 0.5) · step)
@@ -128,6 +129,7 @@ export function crossSections(items: PlacementItem[], step: number, getMesh: (me
 export function pruneCrossSections(getMesh: (meshId: string) => Mesh | undefined) {
   for (const [k, p] of profiles) if (getMesh(k.slice(0, k.indexOf('|'))) !== p.mesh) profiles.delete(k);
 }
+onForgetMesh((meshId) => { for (const k of profiles.keys()) if (k.startsWith(`${meshId}|`)) profiles.delete(k); });
 export const crossSectionCacheSize = () => profiles.size;
 export const clearCrossSections = () => profiles.clear();
 

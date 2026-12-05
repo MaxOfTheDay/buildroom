@@ -9,7 +9,7 @@
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { Build, Id } from '../core/model/types';
-import { scene, loadBuild, announce, run } from '../core/model/store';
+import { scene, loadBuild, announce, run, commandsRunning } from '../core/model/store';
 import { geometryWorker, ensureInWorker, meshes } from '../geometry/client';
 import { toManifest, fromManifest, type ProjectManifest } from '../io/project';
 import type { SavedBuild } from '../io/autosave-db';
@@ -46,16 +46,16 @@ const timeOf = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digi
 export async function restore(backend: AutosaveBackend): Promise<boolean> {
   const before = scene.getState().build;
   const r = await backend.load();
-  // the user started working while it loaded: keep their build (unused restored meshes are freed by mesh-gc)
-  if (scene.getState().build !== before) return false;
+  // the user started working while it loaded (a change, or a command such as an import still running): keep their build (unused restored meshes are freed by mesh-gc)
+  if (scene.getState().build !== before || commandsRunning()) return false;
   if (!r || r.saved.manifest.build.parts.length === 0) {
     // an empty saved build still keeps its name and machine
-    if (r && r.saved.manifest.build.machineId) loadBuild(restoredBuild(r.saved, new Set()).build);
+    if (r && r.saved.manifest.build.machineId) await loadBuild(restoredBuild(r.saved, new Set()).build);
     return false;
   }
   for (const m of r.meshes) meshes.add(m.meshId, m.positions, m.lods, m.bounds);
   const { build, lost } = restoredBuild(r.saved, new Set(r.meshes.map((m) => m.meshId)));
-  loadBuild(build);
+  await loadBuild(build);
   announce(`Restored ${build.name}, saved ${timeOf(r.saved.savedAt)}${lost ? `. ${lost} part${lost === 1 ? '' : 's'} could not be restored` : ''}`,
     { action: { label: 'Start new', run: () => void run('build.new') } });
   return true;

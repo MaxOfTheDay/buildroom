@@ -7,6 +7,7 @@
 import { proxy } from 'comlink';
 import type { Id } from '../model/types';
 import { geometryWorker, meshes } from '../../geometry/client';
+import { isWorkerMesh } from '../../geometry/mesh-resources';
 import { getInspection, setThickness, issuesStore } from './store';
 
 type ChunkListener = (meshId: Id, from: number, values: Float32Array, minWall: number) => void;
@@ -29,7 +30,7 @@ export function dropThickness(meshId: Id) {
 let active: { meshId: Id; perTriangle: Float32Array; thin: number[] } | undefined;
 
 export function queueThickness(meshId: Id) {
-  if (queued.has(meshId) || current === meshId || !meshId.startsWith('mesh_w')) return;
+  if (queued.has(meshId) || current === meshId || !isWorkerMesh(meshId)) return;
   const r = getInspection(meshId);
   if (r?.thickness && r.thickness.done >= 1) return;
   queued.add(meshId);

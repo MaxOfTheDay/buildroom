@@ -6,6 +6,7 @@
  * thread receives its own copies for the GPU, transferred, never structured-cloned.
  */
 import { expose, transfer, proxy, wrap, type Remote } from 'comlink';
+import { forgetMesh, newWorkerMeshId } from './mesh-resources';
 import type { ThicknessWorkerApi } from './thickness-worker';
 
 let workers: Remote<ThicknessWorkerApi>[] | undefined;
@@ -39,7 +40,6 @@ let nesting: Worker | undefined;
 import type { AnalysisSummary, MeshInspection, SourceFormat, Units, Vec3 } from '../core/model/types';
 
 const store = new Map<string, Mesh>();
-let seq = 0;
 
 export interface WorkerPart {
   name: string;
@@ -63,7 +63,7 @@ const api = {
     const parts: WorkerPart[] = [];
     const buffers: ArrayBuffer[] = [];
     for (const res of results) for (const p of res.parts) {
-      const meshId = `mesh_w${(seq++).toString(36)}_${Date.now().toString(36)}`;
+      const meshId = newWorkerMeshId();
       store.set(meshId, p.mesh);
       const positions = p.mesh.positions.slice();
       const lods = (await buildLods(p.mesh)).map((l, i) => (i === 0 ? l.slice() : l)); // level 0 is the canonical index buffer: copy it
@@ -87,7 +87,7 @@ const api = {
   async addBenchMesh(name: string, positions: Float32Array, indices: Uint32Array, times: number): Promise<WorkerPart> {
     let mesh: Mesh = { positions, indices };
     for (let i = 0; i < times; i++) mesh = subdivide(mesh);
-    const meshId = `mesh_w${(seq++).toString(36)}_${Date.now().toString(36)}`;
+    const meshId = newWorkerMeshId();
     store.set(meshId, mesh);
     const b = bounds(mesh);
     const lods = (await buildLods(mesh)).map((l, i) => (i === 0 ? l.slice() : l));
@@ -114,7 +114,7 @@ const api = {
     const mesh = store.get(meshId);
     if (!mesh) return undefined;
     const { mesh: fixed, report } = repairMesh(mesh);
-    const newId = `mesh_w${(seq++).toString(36)}_${Date.now().toString(36)}`;
+    const newId = newWorkerMeshId();
     store.set(newId, fixed);
     const b = bounds(fixed);
     const lods = (await buildLods(fixed)).map((l, i) => (i === 0 ? l.slice() : l));
@@ -257,7 +257,7 @@ const api = {
     const out: ProjectMesh[] = [];
     const buffers: ArrayBuffer[] = [];
     for (const mesh of r.meshes) {
-      const meshId = `mesh_w${(seq++).toString(36)}_${Date.now().toString(36)}`;
+      const meshId = newWorkerMeshId();
       store.set(meshId, mesh);
       const positions = mesh.positions.slice();
       const lods = (await buildLods(mesh)).map((l, i) => (i === 0 ? l.slice() : l));
@@ -295,7 +295,7 @@ const api = {
   /** True when the bytes are a Buildroom project file (reads only its manifest). */
   isProject(buf: ArrayBuffer) { return isProject(buf); },
   /** Forget a mesh (history entry dropped). */
-  release(meshId: string) { store.delete(meshId); },
+  release(meshId: string) { store.delete(meshId); forgetMesh(meshId); },
   meshCount: () => store.size,
 };
 
@@ -307,7 +307,7 @@ function summarizeIf(m: ProjectManifest, k: number, mesh: Mesh): AnalysisSummary
 }
 /** Keep a derived mesh (scale, cut, label) and return GPU copies plus its inspection, like repair does. */
 async function storeDerived(mesh: Mesh): Promise<{ part: WorkerPart; inspection: MeshInspection }> {
-  const newId = `mesh_w${(seq++).toString(36)}_${Date.now().toString(36)}`;
+  const newId = newWorkerMeshId();
   store.set(newId, mesh);
   const b = bounds(mesh);
   const lods = (await buildLods(mesh)).map((l, i) => (i === 0 ? l.slice() : l));

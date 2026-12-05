@@ -34,7 +34,8 @@ export function placementIssues(build: Readonly<Build>, pairs: PlacementPair[], 
         location: { point: p.point }, message: `${p.distance.toFixed(1)} mm from ${name(p.b)}, closer than the ${spacing} mm minimum spacing.${reason}`, fixCommandId });
 }
 
-export function startPlacementChecks(onResult: PlacementListener) {
+/** Check overlap, spacing and cross-sections a moment after each build change. Returns a stop function. */
+export function startPlacementChecks(onResult: PlacementListener): () => void {
   const schedule = () => {
     clearTimeout(timer);
     const gen = ++generation;
@@ -63,6 +64,8 @@ export function startPlacementChecks(onResult: PlacementListener) {
     }
   };
   let prev: unknown, prevMachine: unknown;
-  scene.subscribe((s) => { if (s.build === prev && s.machine === prevMachine) return; prev = s.build; prevMachine = s.machine; schedule(); });
+  const unsub = scene.subscribe((s) => { if (s.build === prev && s.machine === prevMachine) return; prev = s.build; prevMachine = s.machine; schedule(); });
   schedule();
+  /** Stop: no more checks, and a check in flight drops its result. */
+  return () => { unsub(); clearTimeout(timer); generation++; };
 }
