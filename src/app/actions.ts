@@ -113,7 +113,7 @@ const ACTIONS: Action[] = [
   { id: 'mode.rotate', group: 'mode', label: 'Rotate', icon: Rotate3d, keys: 'E', keywords: ['turn', 'gizmo'], pressed: (c) => c.mode === 'rotate', run: () => setEditMode('rotate') },
 
   // part tools: open in the panel with a live preview
-  { id: 'tool.scale', group: 'tool', label: 'Scale part', icon: Scaling, keys: 'R', keywords: ['size', 'resize', 'units', 'inches'],
+  { id: 'tool.scale', group: 'tool', label: 'Scale part', icon: Scaling, keys: 'R', keywords: ['size', 'resize', 'shrinkage', 'percent'],
     visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'scale', run: toggleTool('scale') },
   { id: 'tool.cut', group: 'tool', label: 'Cut', icon: Scissors, keys: 'C', keywords: ['split', 'plane'],
     visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'cut', run: toggleTool('cut') },

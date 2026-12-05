@@ -53,7 +53,7 @@ export function PartsColumn() {
   const setHidden = (h: boolean) => setPane({ ...pane, hidden: h });
   const [insp, setInsp] = usePane(INSPECTOR);
   // the selected part's tools and numbers live here: picking a tool or Move/Rotate brings a hidden column back
-  useEffect(() => drawerStore.subscribe((s, p) => { if ((s.tool && s.nonce !== p.nonce) || (s.mode !== p.mode && s.mode !== 'select')) setPane((v) => ({ ...v, hidden: false })); }), [setPane]);
+  useEffect(() => drawerStore.subscribe((s, p) => { if ((s.tool && s.nonce !== p.nonce) || (s.mode !== p.mode && s.mode !== 'select') || s.unitsAsk !== p.unitsAsk) setPane((v) => ({ ...v, hidden: false })); }), [setPane]);
   const stage = useScene((s) => s.stage);
   const hasSelection = useScene((s) => s.selection.some((id) => s.build.instances[id]));
   const dragging = useFileDragging();

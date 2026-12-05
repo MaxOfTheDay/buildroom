@@ -32,14 +32,14 @@ describe('next step', () => {
   it('repairs every repairable part in one step, before anything else', async () => {
     await box();
     const issues = [err('a', 'open-edges', 'p1', 'parts.repair'), err('b', 'flipped-normals', 'p2', 'parts.repair'), err('c', 'flipped-normals', 'p2', 'parts.repair'),
-      err('d', 'non-manifold', 'p3'), { id: 'u', severity: 'warning', kind: 'units', partId: 'p4', message: 'tiny', fixCommandId: 'parts.scale' } as Issue];
+      err('d', 'non-manifold', 'p3'), { id: 'u', severity: 'warning', kind: 'units', partId: 'p4', message: 'tiny', fixCommandId: 'parts.setUnits' } as Issue];
     expect(nextStep(input('validate', issues))).toEqual({ kind: 'command', commandId: 'parts.repair', label: 'Repair 2 parts', partIds: ['p1', 'p2'] });
   });
 
   it('then scales a part in the wrong units, then shows what only CAD can fix', async () => {
     await box();
-    const units = { id: 'u', severity: 'warning', kind: 'units', partId: 'p4', message: 'tiny', fixCommandId: 'parts.scale' } as Issue;
-    expect(nextStep(input('inspect', [units, err('d', 'non-manifold', 'p3')]))).toEqual({ kind: 'command', commandId: 'parts.scale', label: 'Scale "Bell"', partIds: ['p4'] });
+    const units = { id: 'u', severity: 'warning', kind: 'units', partId: 'p4', message: 'tiny', fixCommandId: 'parts.setUnits' } as Issue;
+    expect(nextStep(input('inspect', [units, err('d', 'non-manifold', 'p3')]))).toEqual({ kind: 'command', commandId: 'parts.setUnits', label: 'Set units of "Bell"', partIds: ['p4'] });
     expect(nextStep(input('inspect', [err('d', 'non-manifold', 'p3')]))).toEqual({ kind: 'issue', issueId: 'd', label: 'Show issue' });
   });
 
