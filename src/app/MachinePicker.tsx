@@ -41,9 +41,10 @@ export function MachineButton() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" aria-label={`Machine: ${name(machine)}`} className="h-9 gap-2 bg-card font-normal">
+        <Button variant="ghost" aria-label={`Machine: ${name(machine)}, ${vol.known ? volumeLabel(vol.size, vol.shape) : 'volume unknown'}`}
+          title={vol.known ? `Build volume ${volumeLabel(vol.size, vol.shape)}${vol.userEntered ? ' (entered)' : ''}` : 'Build volume unknown'} className="h-9 gap-2 font-normal">
           <b className="font-semibold">{name(machine)}</b>
-          <span className="text-muted-foreground">{vol.known ? volumeLabel(vol.size, vol.shape) + (vol.userEntered ? ' (entered)' : '') : 'volume unknown'}</span>
+          {!vol.known && <span className="text-warn-ink">volume unknown</span>}
           {machine.sourceStatus === 'unconfirmed' && <Unconfirmed />}
           <ChevronDown className="text-muted-foreground" />
         </Button>
@@ -129,7 +130,7 @@ export function MachinePanel() {
           </>
         ) : (
           <>
-            <IssueNote severity="warning">This profile has no verified build volume yet. Enter the size from your machine's datasheet to place parts against it. It is stored with this build only.</IssueNote>
+            <IssueNote severity="warning">No verified build volume yet. Enter it from your machine's datasheet (kept with this build only).</IssueNote>
             <VolumeFields size={size} onSet={set} />
             {vol.userEntered && <Button variant="outline" size="sm" className="self-start" onClick={() => run('machine.setBuildVolume', undefined)}>Clear entered volume</Button>}
           </>

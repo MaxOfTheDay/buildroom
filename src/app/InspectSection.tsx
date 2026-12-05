@@ -8,6 +8,7 @@ import { startPreview } from '../core/commands/preview';
 import { lastRepairReports } from '../core/commands/ops/repair';
 import type { Issue } from '../core/model/types';
 import { showIssue, fix } from './IssuesTray';
+import { Hint } from '../ui/components/hint';
 import { getCommand } from '../core/commands/registry';
 
 /** Inspect stage: build health and the wall-thickness setting. The selected part's checks are in the selection drawer. */
@@ -46,15 +47,15 @@ export function InspectSection() {
             <Button variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Eye />Preview</Button>
           </div>
         )}
-        <p className="muted">Repair closes holes, turns flipped triangles outward and removes empty ones. It runs in the background and can be undone.</p>
+        <Hint corner>Repair closes holes, turns flipped triangles outward and removes empty ones. It runs in the background and can be undone.</Hint>
       </section>
       <section>
         <h2>Wall thickness</h2>
         <div className="xyz" style={{ gridTemplateColumns: '1fr 90px' }}>
-          <label htmlFor="minwall" className="muted">Minimum wall</label>
+          <label htmlFor="minwall" className="muted inline-flex items-center gap-1">Minimum wall<Hint>Walls thinner than this are flagged. Check the value for your material and machine; 0.8 mm is only a starting point.</Hint></label>
           <NumberField id="minwall" label="Minimum wall in millimetres" unit="mm" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} size="sm" />
         </div>
-        <p className="muted">{measuring ? 'Measuring walls in the background…' : 'Walls thinner than this are flagged. Check the value for your material and machine; 0.8 mm is only a starting point.'}</p>
+        {measuring > 0 && <p className="muted" role="status">Measuring walls…</p>}
         <div className="toolrow"><Button variant="outline" size="sm" onClick={() => setViewMode('thickness')}><Layers />Show heatmap</Button></div>
       </section>
     </>

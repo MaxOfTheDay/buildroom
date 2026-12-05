@@ -3,6 +3,7 @@ import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewp
 import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
 import { PartToolbar } from './PartToolbar';
+import { BuildMetrics } from './BuildMetrics';
 import { StatusLine } from './StatusLine';
 import { LockBadges } from './LockBadges';
 import { bindViewport } from '../viewport/bind';
@@ -141,22 +142,23 @@ export function ViewportHost() {
       {vpReady && <LockBadges vp={vpReady} />}
       {vpReady && interReady && editing && <PartToolbar vp={vpReady} inter={interReady} stage={stage} />}
       {vpReady && !empty && <ViewTriad vp={vpReady} onView={goView} />}
-      {!empty && vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>}
+      {!empty && (stage === 'place' || !editing ? <BuildMetrics suffix={vol.known ? volumeLabel(vol.size, vol.shape) : undefined} />
+        : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}
       {viewMode === 'issues' && <div className="vp-legend"><span><i style={{ background: 'var(--vp-error)' }} />Error</span><span><i style={{ background: 'var(--vp-warning)' }} />Warning</span><span><i style={{ background: 'var(--vp-problem)' }} />Problem area</span><span><i style={{ background: 'var(--vp-selected)' }} />Selected</span></div>}
       {viewMode === 'thickness' && <ThicknessLegend />}
       {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
       {!error && empty && (
         <div className="vp-empty">
           <div>
-            <b>Drop STL or 3MF files here</b>Parts land on the build plate of the selected machine. No files at hand? Start with a sample.
+            <b>Drop STL or 3MF files here</b>or start with a sample
             <div className="vp-empty-actions">
               <Button size="sm" onClick={() => void loadSamples('starter')}>Load sample build</Button>
-              <Button size="sm" variant="outline" onClick={() => void loadSamples('issues', 'inspect')}>Try Inspect with broken parts</Button>
+              <Button size="sm" variant="outline" onClick={() => void loadSamples('issues', 'inspect')}>Samples with problems</Button>
             </div>
           </div>
         </div>
       )}
-      {!vol.known && <div className="vp-warning">Build volume unknown for this machine. Set it in the Machine stage to check parts against it.</div>}
+      {!vol.known && <div className="vp-warning">Build volume unknown: set it under Machine.</div>}
       {stats && showStats() && (
         <div className="vp-stats" aria-live="off">
           <span>Backend</span><b>{stats.backend}</b>

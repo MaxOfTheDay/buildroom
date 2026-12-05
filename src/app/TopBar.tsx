@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronDown, Redo2, Search, Settings, Undo2 } from 'lucide-react';
+import { Check, History, Redo2, Search, Settings, Undo2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Icon } from '../ui/icons';
 import { useScene, undo, redo, setStage, goToHistory, run } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
-import { BuildMetrics } from './BuildMetrics';
 import { openPalette } from './CommandPalette';
 import { useTheme } from '../ui/theme';
 import { Button } from '../ui/components/button';
@@ -22,7 +21,7 @@ function IconAction({ label, tip, keys, disabled, onClick, children }: { label: 
     <Tooltip>
       <TooltipTrigger asChild>
         <span tabIndex={disabled ? 0 : -1} className="inline-flex rounded-md">
-          <Button variant="outline" size="icon" aria-label={label} disabled={disabled} onClick={onClick}>{children}</Button>
+          <Button variant="ghost" size="icon" aria-label={label} disabled={disabled} onClick={onClick}>{children}</Button>
         </span>
       </TooltipTrigger>
       <TooltipContent>{tip}{keys && <Kbd>{keys}</Kbd>}</TooltipContent>
@@ -42,16 +41,17 @@ export function TopBar() {
   return (
     <header className="topbar">
       <h1 className="sr-only">Buildroom: {buildName}</h1>
-      <div className="brand"><Icon name="logo" size={22} color="var(--accent-text)" />Buildroom</div>
-      <div className="divider" />
+      <div className="brand" title="Buildroom"><Icon name="logo" size={22} color="var(--accent-text)" /></div>
       <BuildName />
+      <span className="divider" aria-hidden="true" />
       <MachineButton />
-      <BuildMetrics />
       <div className="spacer" />
-      <Button variant="secondary" className="min-w-[150px] justify-between text-muted-foreground" onClick={openPalette} aria-label="Search commands" aria-keyshortcuts="Control+K Meta+K"><span className="inline-flex items-center gap-2"><Search />Search</span><Kbd>{MOD}K</Kbd></Button>
+      {/* what you can do: history, then search, settings and the build's end goal */}
       <IconAction label="Undo" tip={lastDone ? `Undo ${lastDone}` : 'Nothing to undo'} keys={canUndo ? `${MOD}Z` : undefined} disabled={!canUndo} onClick={undo}><Undo2 /></IconAction>
       <IconAction label="Redo" tip={nextRedo ? `Redo ${nextRedo}` : 'Nothing to redo'} keys={canRedo ? `${MOD}Shift+Z` : undefined} disabled={!canRedo} onClick={redo}><Redo2 /></IconAction>
       <HistoryMenu />
+      <span className="divider" aria-hidden="true" />
+      <IconAction label="Search commands" tip="Search commands and parts" keys={`${MOD}K`} onClick={openPalette}><Search /></IconAction>
       <SettingsMenu />
       {/* the build's end goal: primary once pre-flight is green, otherwise it carries what blocks release */}
       <Button variant={hasParts && release.ready ? 'default' : 'outline'} disabled={!hasParts} onClick={() => setStage('export')}
@@ -76,7 +76,7 @@ function HistoryMenu() {
         <TooltipTrigger asChild>
           <span tabIndex={labels.length ? -1 : 0} className="inline-flex rounded-md">
             <PopoverTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="History" disabled={!labels.length}><ChevronDown /></Button>
+              <Button variant="ghost" size="icon" aria-label="History" disabled={!labels.length}><History /></Button>
             </PopoverTrigger>
           </span>
         </TooltipTrigger>
@@ -113,7 +113,10 @@ function BuildName() {
           if (e.key === 'Enter') e.currentTarget.blur();
           if (e.key === 'Escape') { setValue(name); requestAnimationFrame(() => (e.target as HTMLInputElement).blur()); }
         }} />
-      <span title="Builds are not kept yet: a reload starts a new build">Not saved</span>
+      <Tooltip>
+        <TooltipTrigger asChild><span className="unsaved" tabIndex={0} aria-label="Not saved" /></TooltipTrigger>
+        <TooltipContent>Not saved: builds are not kept yet, so a reload starts a new one</TooltipContent>
+      </Tooltip>
     </div>
   );
 }
