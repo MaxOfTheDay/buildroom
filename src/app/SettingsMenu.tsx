@@ -14,7 +14,7 @@ import { machineName, machinesByVendor, startMachineId } from '../machines';
 function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="settings-row">
-      <span className="inline-flex items-center gap-1">{label}{hint && <Hint>{hint}</Hint>}</span>
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">{label}{hint && <Hint>{hint}</Hint>}</span>
       {children}
     </div>
   );
@@ -47,7 +47,7 @@ export function SettingsMenu() {
         </TooltipTrigger>
         <TooltipContent>Settings</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" className="settings-menu w-80 p-3" aria-label="Settings">
+      <PopoverContent align="end" className="settings-menu w-[22rem] p-3" aria-label="Settings">
         <Row label="Theme">
           <Choice label="Theme" value={theme} options={[{ id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }]} onChange={setTheme} />
         </Row>
