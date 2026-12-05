@@ -46,6 +46,7 @@ const cases: Record<string, (() => unknown) | { covered: string }> = {
   'build.open': { covered: 'test/project.test.ts (reads a project file through its reader)' },
   'build.new': () => undefined,
   'build.setSettings': () => ({ minWall: 1.2, spacing: 5 }),
+  'parts.rename': () => ({ partId: partId(), name: 'Bracket B' }),
 };
 
 describe('every command undoes to the build it started from', () => {
