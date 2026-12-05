@@ -6,6 +6,9 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+/* dark: variant follows the data-theme attribute (dark is the default, see tokens.css). */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 @theme inline {
   --font-sans: var(--font);
 

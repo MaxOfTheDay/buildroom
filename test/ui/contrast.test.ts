@@ -24,15 +24,17 @@ export function contrast(a: string, b: string) {
 /** Text/background pairs the UI uses. 4.5:1 for text (WCAG AA), 3:1 for borders of inputs and focus rings. */
 const TEXT: [string, string][] = [
   ['ink', 'bg'], ['ink', 'panel'], ['muted', 'panel'], ['muted', 'bg'], ['ink', 'hover'], ['ink', 'field'],
-  ['on-accent', 'accent'], ['accent-ink', 'accent-soft'], ['accent', 'panel'],
+  ['on-accent', 'accent'], ['accent-ink', 'accent-soft'], ['accent-text', 'panel'], ['accent-text', 'accent-soft'], ['warn-ink', 'warn-bg'],
   ['good', 'panel'], ['warn', 'panel'], ['bad', 'panel'], ['bad', 'bad-soft'],
   ['vp-ink', 'vp-bg'], ['vp-ink', 'vp-panel'], ['vp-muted', 'vp-bg'],
 ];
-const NON_TEXT: [string, string][] = [['field-border', 'field'], ['field-border', 'bg'], ['accent', 'bg'], ['accent', 'panel']];
+const NON_TEXT: [string, string][] = [['field-border', 'field'], ['field-border', 'panel'], ['accent', 'panel'], ['accent-text', 'bg']];
 
 describe('design tokens', () => {
-  const all = themes();
-  it('defines at least one theme', () => expect(Object.keys(all).length).toBeGreaterThan(0));
+  const raw = themes();
+  const shared = raw[':root'] ?? {};
+  const all = Object.fromEntries(Object.entries(raw).filter(([k]) => k !== ':root').map(([k, v]) => [k, { ...shared, ...v }]));
+  it('defines a dark and a light theme', () => expect(Object.keys(all)).toEqual([":root, [data-theme='dark']", "[data-theme='light']"]));
   for (const [selector, t] of Object.entries(all)) {
     describe(selector, () => {
       for (const [fg, bg] of TEXT) {

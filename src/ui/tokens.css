@@ -1,6 +1,51 @@
-/* Design tokens, taken from the UX mockups (Inter, one blue accent, dark viewport). */
+/*
+ * Design tokens. Two themes: dark (default) and light (the M1 mockups).
+ * The theme is the data-theme attribute on <html>, set before first paint by index.html (src/ui/theme.ts).
+ * shadcn/Tailwind names are mapped onto these in theme.css. Contrast is checked by test/ui/contrast.test.ts.
+ * Dark values follow IBM Carbon's g100 layering: background < panel < hover, borders get lighter, never darker.
+ */
 :root {
   --font: Inter, system-ui, sans-serif;
+  --radius: 8px;
+  --radius-lg: 10px;
+
+  /* Viewport: dark in both themes, so parts read the same everywhere. */
+  --vp-bg: #14171c;
+  --vp-panel: #1f242c;
+  --vp-line: #2e3440;
+  --vp-ink: #c9cfd8;
+  --vp-muted: #9aa3b2;
+}
+
+:root, [data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e1115;            /* app background, gaps between panels */
+  --panel: #171b21;         /* top bar, rail, context panel, tray */
+  --ink: #e8ebf0;           /* primary text */
+  --muted: #a1aab8;         /* secondary text, labels, units */
+  --line: #2a303a;          /* panel borders, dividers */
+  --line-soft: #20252d;     /* dividers inside a panel, subtle fills */
+  --line-strong: #39404c;   /* emphasised dividers */
+  --hover: #232831;         /* hover fill for ghost/outline controls and rows */
+  --field: #0f1317;         /* input background (sunken) */
+  --field-border: #6a7484;  /* input border, ≥3:1 on field */
+  --accent: #2f5bea;        /* primary fill (buttons, selection) */
+  --on-accent: #ffffff;     /* text on accent */
+  --accent-soft: #1a2647;   /* selected row / pressed toggle fill */
+  --accent-ink: #b3c6ff;    /* text on accent-soft */
+  --accent-text: #8aa9ff;   /* accent used as text or icon on panels */
+  --good: #4fc77a;
+  --warn: #e3b047;
+  --bad: #ff8a5c;
+  --bad-soft: #2d1a14;
+  --warn-soft: #e0b65a;     /* warning border on the viewport */
+  --warn-bg: #2a2314;       /* warning note fill */
+  --warn-border: #5a4820;
+  --warn-ink: #f2d999;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
   --bg: #f6f7f9;
   --panel: #ffffff;
   --ink: #14171c;
@@ -8,25 +53,22 @@
   --line: #e3e6eb;
   --line-soft: #eef0f3;
   --line-strong: #d5d9e0;
-  --accent: #2f5bea;
-  --accent-ink: #1e40af;
-  --accent-soft: #eaf0ff;
-  --on-accent: #ffffff;
   --hover: #eef0f3;
   --field: #ffffff;
   --field-border: #858e9d;
+  --accent: #2f5bea;
+  --on-accent: #ffffff;
+  --accent-soft: #eaf0ff;
+  --accent-ink: #1e40af;
+  --accent-text: #2f5bea;
   --good: #15803d;
   --warn: #a16207;
-  --warn-soft: #e0b65a;
   --bad: #c2410c;
   --bad-soft: #fff4ee;
-  --vp-bg: #14171c;
-  --vp-panel: #1f242c;
-  --vp-line: #2e3440;
-  --vp-ink: #c9cfd8;
-  --vp-muted: #9aa3b2;
-  --radius: 8px;
-  --radius-lg: 10px;
+  --warn-soft: #e0b65a;
+  --warn-bg: #fffaf0;
+  --warn-border: #f2dfae;
+  --warn-ink: #5c4712;
 }
 
 /* Element defaults. In the base layer so Tailwind utilities (shadcn components) override them. */
@@ -39,7 +81,7 @@
   button:disabled { cursor: default; opacity: 0.55; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   h2 { margin: 0; font-size: 15px; font-weight: 700; }
-  a { color: var(--accent); text-decoration: none; }
+  a { color: var(--accent-text); text-decoration: none; }
   a:hover { color: var(--accent-ink); }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   * { border-color: var(--line); outline-color: var(--accent); }
