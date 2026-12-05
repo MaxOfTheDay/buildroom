@@ -1,0 +1,29 @@
+{
+  "id": "prodways-promaker-p2000-ht",
+  "vendor": "Prodways",
+  "model": "ProMaker P2000 HT",
+  "technology": "polymer-pbf",
+  "process": "SLS (CO₂ laser)",
+  "buildVolume": {
+    "x": 250,
+    "y": 250,
+    "z": 320
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.directindustry.com/prod/prodways-tech/product-123917-1957333.html",
+  "sourceLabel": "DirectIndustry listing",
+  "sourceStatus": "unconfirmed",
+  "note": "Single source"
+}

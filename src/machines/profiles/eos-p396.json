@@ -3,11 +3,26 @@
   "vendor": "EOS",
   "model": "P 396",
   "technology": "polymer-pbf",
-  "buildVolume": { "x": 0, "y": 0, "z": 0 },
+  "process": "SLS (CO₂ laser)",
+  "buildVolume": {
+    "x": 340,
+    "y": 340,
+    "z": 600
+  },
+  "buildVolumeShape": "box",
   "origin": "center-bottom",
   "keepOut": [],
-  "defaults": { "minSpacing": 0, "layerThickness": 0 },
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
   "materials": [],
-  "outputs": ["3mf-build", "job-summary"],
-  "verified": false
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.eos.info/polymer-solutions/polymer-printers/data-sheets/sds-eos-p-396",
+  "sourceLabel": "eos.info datasheet",
+  "sourceStatus": "manufacturer"
 }

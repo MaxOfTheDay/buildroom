@@ -148,7 +148,16 @@ export class Viewport {
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy), new THREE.MeshBasicMaterial({ color: '#1a1e25', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
     plate.position.set(cx, cy, -0.05);
     this.volumeGroup.add(plate);
-    if (known) {
+    if (known && v.shape === 'cylinder') {
+      // circles at the bottom and top, plus four vertical edges
+      const r = v.size.x / 2, n = 96, pts: number[] = [];
+      for (const z of [0, v.size.z]) for (let k = 0; k < n; k++) {
+        const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
+        pts.push(cx + r * Math.cos(a0), cy + r * Math.sin(a0), z, cx + r * Math.cos(a1), cy + r * Math.sin(a1), z);
+      }
+      for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; pts.push(cx + r * Math.cos(a), cy + r * Math.sin(a), 0, cx + r * Math.cos(a), cy + r * Math.sin(a), v.size.z); }
+      this.volumeGroup.add(lines(pts, '#5a6475'));
+    } else if (known) {
       const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(v.size.x, v.size.y, v.size.z)), new THREE.LineBasicMaterial({ color: '#5a6475' }));
       box.position.set(cx, cy, v.size.z / 2);
       this.volumeGroup.add(box);

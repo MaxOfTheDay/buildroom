@@ -1,11 +1,17 @@
 import type { MachineProfile, Vec3 } from '../core/model/types';
+import type { Box } from '../core/model/bounds';
 import { parseMachineProfile } from './schema';
-import genericSls from './profiles/generic-sls.json';
-import eosP396 from './profiles/eos-p396.json';
 
-/** All machine profiles, validated at load. One JSON file per machine in profiles/. */
-export const MACHINES: MachineProfile[] = [genericSls, eosP396].map(parseMachineProfile);
-export const DEFAULT_MACHINE_ID = 'generic-sls';
+const files = import.meta.glob<{ default: unknown }>('./profiles/*.json', { eager: true });
+
+const byName = (a: MachineProfile, b: MachineProfile) =>
+  Number(b.vendor === 'Generic') - Number(a.vendor === 'Generic') ||
+  a.vendor.localeCompare(b.vendor) || a.model.localeCompare(b.model, undefined, { numeric: true });
+
+/** All machine profiles, validated at load. One JSON file per machine in profiles/; generic first, then by vendor and model. */
+export const MACHINES: MachineProfile[] = Object.values(files).map((f) => parseMachineProfile(f.default)).sort(byName);
+/** Default for a new build: a machine whose build volume comes from the manufacturer's datasheet. */
+export const DEFAULT_MACHINE_ID = 'eos-p396';
 
 export function getMachine(id: string): MachineProfile {
   const m = MACHINES.find((p) => p.id === id);
@@ -13,7 +19,28 @@ export function getMachine(id: string): MachineProfile {
   return m;
 }
 
-export interface EffectiveVolume { size: { x: number; y: number; z: number }; known: boolean; userEntered: boolean; min: Vec3; max: Vec3 }
+/** Vendors in display order, each with its machines. */
+export function machinesByVendor(): { vendor: string; machines: MachineProfile[] }[] {
+  const groups: { vendor: string; machines: MachineProfile[] }[] = [];
+  for (const m of MACHINES) {
+    const g = groups.at(-1);
+    if (g && g.vendor === m.vendor) g.machines.push(m);
+    else groups.push({ vendor: m.vendor, machines: [m] });
+  }
+  return groups;
+}
+
+export interface EffectiveVolume {
+  size: { x: number; y: number; z: number };
+  shape: 'box' | 'cylinder';
+  known: boolean;
+  userEntered: boolean;
+  /** Bounding box of the volume (for a cylinder: the box around it). */
+  min: Vec3;
+  max: Vec3;
+  /** Rectangle on the plate to arrange parts in: the box itself, or the square inside a cylinder. */
+  plate: Box;
+}
 
 /** Size of the build volume to draw and place into: profile value, else the user's entry, else unknown. */
 export function effectiveVolume(m: MachineProfile, override?: { x: number; y: number; z: number }): EffectiveVolume {
@@ -21,7 +48,27 @@ export function effectiveVolume(m: MachineProfile, override?: { x: number; y: nu
   const profileKnown = p.x > 0 && p.y > 0 && p.z > 0;
   const size = profileKnown ? p : override && override.x > 0 && override.y > 0 && override.z > 0 ? override : undefined;
   const s = size ?? { x: 0, y: 0, z: 0 };
+  const shape = profileKnown ? m.buildVolumeShape ?? 'box' : 'box'; // a user entry is a box
   const min: Vec3 = m.origin === 'center-bottom' ? [-s.x / 2, -s.y / 2, 0] : [0, 0, 0];
   const max: Vec3 = [min[0] + s.x, min[1] + s.y, s.z];
-  return { size: s, known: !!size, userEntered: !profileKnown && !!size, min, max };
+  let plate: Box = { min, max };
+  if (shape === 'cylinder') {
+    const cx = (min[0] + max[0]) / 2, cy = (min[1] + max[1]) / 2, h = s.x / 2 / Math.SQRT2;
+    plate = { min: [cx - h, cy - h, 0], max: [cx + h, cy + h, s.z] };
+  }
+  return { size: s, shape, known: !!size, userEntered: !profileKnown && !!size, min, max, plate };
 }
+
+/** True when a part's bounding box is not fully inside the volume (cylinder: every XY corner within the radius). */
+export function outsideVolume(b: Box, v: EffectiveVolume, tol = 1e-3): boolean {
+  if (b.min.some((x, k) => x < v.min[k] - tol) || b.max.some((x, k) => x > v.max[k] + tol)) return true;
+  if (v.shape !== 'cylinder') return false;
+  const cx = (v.min[0] + v.max[0]) / 2, cy = (v.min[1] + v.max[1]) / 2, r = v.size.x / 2 + tol;
+  const dx = Math.max(Math.abs(b.min[0] - cx), Math.abs(b.max[0] - cx));
+  const dy = Math.max(Math.abs(b.min[1] - cy), Math.abs(b.max[1] - cy));
+  return dx * dx + dy * dy > r * r;
+}
+
+export const machineName = (m: MachineProfile) => (m.vendor === 'Generic' ? `Generic ${m.model}` : `${m.vendor} ${m.model}`);
+export const volumeLabel = (v: { x: number; y: number; z: number }, shape: 'box' | 'cylinder' = 'box') =>
+  shape === 'cylinder' ? `Ø${v.x} × ${v.z} mm` : `${v.x} × ${v.y} × ${v.z} mm`;

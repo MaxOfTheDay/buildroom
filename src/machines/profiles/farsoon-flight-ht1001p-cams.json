@@ -1,0 +1,28 @@
+{
+  "id": "farsoon-flight-ht1001p-cams",
+  "vendor": "Farsoon",
+  "model": "Flight HT1001P-CAMS",
+  "technology": "polymer-pbf",
+  "process": "SLS (4 × fiber laser)",
+  "buildVolume": {
+    "x": 1000,
+    "y": 500,
+    "z": 450
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/products/flight-ht1001p/",
+  "sourceLabel": "farsoon-gl.com",
+  "sourceStatus": "manufacturer"
+}

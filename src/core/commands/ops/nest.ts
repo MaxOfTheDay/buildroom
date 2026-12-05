@@ -32,6 +32,7 @@ const APPLY_BUDGET_MS = 8_000;
 
 function request(ctx: CommandContext, params: NestParams, budget: number): AutoNestRequest {
   const b = ctx.build;
+  // a cylindrical chamber nests into the square inscribed in it (the heightmap nest packs boxes)
   const v = effectiveVolume(ctx.machine, b.machineOverrides.buildVolume);
   const spacing = effectiveSpacing(ctx.machine).value;
   const { rotations, voxel } = placeSettings.getState();
@@ -52,7 +53,7 @@ function request(ctx: CommandContext, params: NestParams, budget: number): AutoN
   return {
     groups: [...groups.values()],
     fixed,
-    options: { volume: { x: v.size.x, y: v.size.y, z: v.size.z }, origin: [v.min[0], v.min[1]], spacing, wallMargin: spacing, rotations, voxel, timeBudgetMs: budget },
+    options: { volume: { x: v.plate.max[0] - v.plate.min[0], y: v.plate.max[1] - v.plate.min[1], z: v.size.z }, origin: [v.plate.min[0], v.plate.min[1]], spacing, wallMargin: spacing, rotations, voxel, timeBudgetMs: budget },
   };
 }
 

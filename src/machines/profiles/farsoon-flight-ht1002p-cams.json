@@ -1,0 +1,29 @@
+{
+  "id": "farsoon-flight-ht1002p-cams",
+  "vendor": "Farsoon",
+  "model": "Flight HT1002P-CAMS",
+  "technology": "polymer-pbf",
+  "process": "SLS (fiber lasers)",
+  "buildVolume": {
+    "x": 1000,
+    "y": 500,
+    "z": 650
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/news/farsoon-unveils-flight-ht1002p-for-industrial-polymer-production/",
+  "sourceLabel": "farsoon-gl.com launch news",
+  "sourceStatus": "manufacturer",
+  "note": "Nov 2026 launch"
+}

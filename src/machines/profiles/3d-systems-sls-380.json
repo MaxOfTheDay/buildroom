@@ -1,0 +1,29 @@
+{
+  "id": "3d-systems-sls-380",
+  "vendor": "3D Systems",
+  "model": "SLS 380",
+  "technology": "polymer-pbf",
+  "process": "SLS (CO₂ laser)",
+  "buildVolume": {
+    "x": 381,
+    "y": 330,
+    "z": 460
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.3dsystems.com/3d-printers/sls-380",
+  "sourceLabel": "3dsystems.com product page",
+  "sourceStatus": "manufacturer",
+  "note": "Max envelope"
+}

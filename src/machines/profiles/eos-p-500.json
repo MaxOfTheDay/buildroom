@@ -1,0 +1,28 @@
+{
+  "id": "eos-p-500",
+  "vendor": "EOS",
+  "model": "P 500",
+  "technology": "polymer-pbf",
+  "process": "SLS (2 × CO₂ laser)",
+  "buildVolume": {
+    "x": 500,
+    "y": 330,
+    "z": 400
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.eos.info/polymer-solutions/polymer-printers/data-sheets/sds-eos-p-500",
+  "sourceLabel": "eos.info datasheet",
+  "sourceStatus": "manufacturer"
+}

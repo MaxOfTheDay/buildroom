@@ -1,0 +1,28 @@
+{
+  "id": "formlabs-fuse-1",
+  "vendor": "Formlabs",
+  "model": "Fuse 1",
+  "technology": "polymer-pbf",
+  "process": "SLS (10 W fiber laser)",
+  "buildVolume": {
+    "x": 165,
+    "y": 165,
+    "z": 300
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://formlabs.com/3d-printers/fuse-1/tech-specs/",
+  "sourceLabel": "formlabs.com tech specs",
+  "sourceStatus": "manufacturer"
+}

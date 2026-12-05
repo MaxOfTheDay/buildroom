@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import { useScene, run } from '../core/model/store';
-import { MACHINES, effectiveVolume } from '../machines';
+import { effectiveVolume, machineName as name, machinesByVendor, volumeLabel } from '../machines';
 import { NumberField } from '../ui/components/number-field';
 import { Button } from '../ui/components/button';
-import { IssueNote } from '../ui/components/severity';
-import { Select, SelectContent, SelectItem, SelectTrigger } from '../ui/components/select';
+import { IssueNote, SeverityIcon } from '../ui/components/severity';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger } from '../ui/components/select';
 import type { MachineProfile } from '../core/model/types';
 
-const name = (m: MachineProfile) => (m.vendor === 'Generic' ? `Generic ${m.model}` : `${m.vendor} ${m.model}`);
-const dims = (v: { x: number; y: number; z: number }) => `${v.x} × ${v.y} × ${v.z} mm`;
+const known = (m: MachineProfile) => m.buildVolume.x > 0 && m.buildVolume.y > 0 && m.buildVolume.z > 0;
+const profileDims = (m: MachineProfile) => (known(m) ? volumeLabel(m.buildVolume, m.buildVolumeShape) : 'volume unknown');
+
+/** Marks a build volume that comes from a third-party listing, not a manufacturer page. */
+function Unconfirmed() {
+  return <span className="inline-flex items-center gap-1 text-warn"><SeverityIcon severity="warning" decorative className="size-3.5" />unconfirmed</span>;
+}
 
 export function useVolume() {
   const machine = useScene((s) => s.machine);
@@ -23,10 +28,22 @@ export function MachineButton() {
     <Select value={machine.id} onValueChange={(id) => run('machine.select', { machineId: id })}>
       <SelectTrigger aria-label="Machine" className="h-9 gap-2 bg-card">
         <b className="font-semibold">{name(machine)}</b>
-        <span className="text-muted-foreground">{vol.known ? dims(vol.size) + (vol.userEntered ? ' (entered)' : '') : 'volume unknown'}</span>
+        <span className="text-muted-foreground">{vol.known ? volumeLabel(vol.size, vol.shape) + (vol.userEntered ? ' (entered)' : '') : 'volume unknown'}</span>
+        {machine.sourceStatus === 'unconfirmed' && <Unconfirmed />}
       </SelectTrigger>
       <SelectContent position="popper" align="start">
-        {MACHINES.map((m) => <SelectItem key={m.id} value={m.id}>{name(m)}</SelectItem>)}
+        {machinesByVendor().map((g) => (
+          <SelectGroup key={g.vendor}>
+            <SelectLabel>{g.vendor}</SelectLabel>
+            {g.machines.map((m) => (
+              <SelectItem key={m.id} value={m.id} textValue={name(m)}>
+                <span>{name(m)}</span>
+                <span className="text-xs text-muted-foreground">{profileDims(m)}</span>
+                {m.sourceStatus === 'unconfirmed' && <span className="text-xs"><Unconfirmed /></span>}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        ))}
       </SelectContent>
     </Select>
   );
@@ -47,19 +64,32 @@ export function MachinePanel() {
     <>
       <section>
         <h2>Machine</h2>
-        <div className="machine-list">
-          {MACHINES.map((m) => (
-            <button key={m.id} className="machine-card" aria-pressed={m.id === machine.id} onClick={() => run('machine.select', { machineId: m.id })}>
-              <b>{name(m)}</b>
-              <span>{m.buildVolume.x > 0 ? dims(m.buildVolume) : 'Build volume not in the profile yet'} · {m.verified ? 'verified' : 'not verified'}</span>
-            </button>
-          ))}
-        </div>
+        {machinesByVendor().map((g) => (
+          <div key={g.vendor} className="machine-group">
+            <h3>{g.vendor}</h3>
+            <div className="machine-list">
+              {g.machines.map((m) => (
+                <button key={m.id} className="machine-card" aria-pressed={m.id === machine.id} onClick={() => run('machine.select', { machineId: m.id })}>
+                  <b>{m.model}</b>
+                  <span>{known(m) ? profileDims(m) : 'Build volume not in the profile'}{m.process ? ` · ${m.process}` : ''}</span>
+                  {m.sourceStatus === 'unconfirmed' && <span><Unconfirmed /> · {m.sourceLabel ?? 'third-party source'}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
       </section>
       <section>
         <h2>Build volume</h2>
-        {machine.buildVolume.x > 0 && machine.buildVolume.y > 0 && machine.buildVolume.z > 0 ? (
-          <p className="muted">{dims(machine.buildVolume)} from the profile{machine.verified ? '' : ', not yet checked against the datasheet'}.</p>
+        {known(machine) ? (
+          <>
+            <p className="muted">
+              {profileDims(machine)}{machine.buildVolumeShape === 'cylinder' ? ' (cylindrical chamber)' : ''}, from{' '}
+              {machine.source ? <a href={machine.source} target="_blank" rel="noreferrer">{machine.sourceLabel ?? 'source'}</a> : 'the profile'}.
+            </p>
+            {machine.sourceStatus === 'unconfirmed' && <IssueNote severity="warning">Not confirmed by the manufacturer: this figure comes from {machine.sourceLabel ?? 'a third-party source'}. Check it against your machine before you rely on it.</IssueNote>}
+            {machine.note && <IssueNote severity="info">{machine.note}</IssueNote>}
+          </>
         ) : (
           <>
             <IssueNote severity="warning">This profile has no verified build volume yet. Enter the size from your machine's datasheet to place parts against it. It is stored with this build only.</IssueNote>

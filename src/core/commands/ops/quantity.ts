@@ -38,7 +38,7 @@ export const setQuantity: Command<QuantityParams> = registerCommand<QuantityPara
     const b = instanceBounds(info, template.transform);
     const n = quantity - own.length;
     const v = effectiveVolume(ctx.machine, ctx.build.machineOverrides.buildVolume);
-    const area: Box = v.known ? { min: v.min, max: v.max } : { min: [-200, -200, 0], max: [200, 200, 0] };
+    const area: Box = v.known ? v.plate : { min: [-200, -200, 0], max: [200, 200, 0] };
     const existing = Object.values(ctx.build.instances).map((i) => instanceBounds(ctx.geometry.info(ctx.build.parts[i.partId]?.meshId), i.transform)).filter((x): x is Box => !!x);
     const size = { x: b ? b.max[0] - b.min[0] : 10, y: b ? b.max[1] - b.min[1] : 10 };
     const spots = placeOnPlate(Array.from({ length: n }, () => size), area, existing);

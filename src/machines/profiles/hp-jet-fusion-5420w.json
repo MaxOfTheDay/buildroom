@@ -1,0 +1,29 @@
+{
+  "id": "hp-jet-fusion-5420w",
+  "vendor": "HP",
+  "model": "Jet Fusion 5420W",
+  "technology": "polymer-pbf",
+  "process": "Multi Jet Fusion",
+  "buildVolume": {
+    "x": 380,
+    "y": 284,
+    "z": 380
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.hp.com/us-en/printers/3d-printers/products.html",
+  "sourceLabel": "hp.com compare page",
+  "sourceStatus": "manufacturer",
+  "note": "Listed as 5400"
+}
