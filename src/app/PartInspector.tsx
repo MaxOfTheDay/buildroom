@@ -64,7 +64,8 @@ function ToolView({ tool, title }: { tool: Tool; title: string }) {
 
 /**
  * Name (rename with ✎ or F2), size, facts behind ⓘ, a units chip only when the file had none, and the
- * part's instant actions. Then its problems, and the numeric position while Move or Rotate is on.
+ * part's instant actions, with its problems (and their fixes) first, right under the name. Then the numeric position
+ * while Move or Rotate is on.
  */
 function PartCard({ stage }: { stage: StageId }) {
   const sum = useSelectionSummary();
@@ -83,13 +84,14 @@ function PartCard({ stage }: { stage: StageId }) {
         </>}
         {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
+      {/* attention first: what needs doing and its fix, straight under the name; nothing when the part is clean */}
+      {hasIssues && <PartIssues />}
       <Field label="Size" wide>{sum.size}</Field>
       <PartCopies stage={stage} />
       {single && <FileUnitsField partId={partIds} stage={stage} />}
       {/* Repair sits on the part's check, where the problem is named */}
       <PartActions omit={hasIssues ? ['part.repair'] : undefined} />
     </div>
-    {hasIssues && <PartIssues />}
     {EDIT_STAGES.includes(stage) && mode !== 'select' && <TransformSection lockable={stage === 'place'} />}
   </>;
 }

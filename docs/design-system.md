@@ -83,7 +83,7 @@ Every pane (context panel, part inspector, part tools, settings) is built from t
 |---|---|
 | `Section` | A titled group: title 13 px semibold, optional ⓘ (`hint`) and trailing `actions` on the title row. Sections are separated by a soft rule. A tool whose pane header already names it uses `titleHidden`: its ⓘ moves next to the header (`SectionHintSlot`). |
 | `Field` | One property: 12 px muted label left, control in the value column (`--width-value`, 104 px) right, so every field in a pane lines up. `wide` lets a segmented control or a plain value take its own width; `stacked` puts a long control under its label; `note` is a short line under the control (a range, what text will read). |
-| `AxisFields` | X/Y/Z values: label and unit once ("Position (mm)"), the axis letter inside each field (`NumberField prefix`), never a separate X/Y/Z header row or a unit per field. Label above in narrow panes, beside in panes ≥ 300 px (container query). |
+| `AxisFields` | X/Y/Z values: label and unit once ("Position (mm)"), the axis letter inside each field (`NumberField prefix`), never a separate X/Y/Z header row or a unit per field. In narrow panes (< 300 px, the part inspector) one axis per row beside the label, so a value like −158.25 never clips; in wider panes the three sit side by side (container query). |
 | `CheckField` | An on/off option: box, clickable label, optional ⓘ. |
 | `Disclosure` | Advanced or rare settings, closed by default (one level down; it never opens by itself). |
 | `Actions` | The section's buttons, after its fields: left aligned, 8 px apart, wrapping. `size="sm"` (28 px). |
@@ -92,7 +92,8 @@ Every pane (context panel, part inspector, part tools, settings) is built from t
 - **Rhythm:** 4 px grid (`--space-1…5`: 4, 8, 12, 16, 24). 8 px between rows in a section, 12 px and a rule between sections, `--inset-pane` (12 px) from a pane's edges. Rows are `--size-row` (28 px): fields and buttons in panels use `size="sm"`.
 - **Type:** pane title and the part's name 15 px semibold · section title 13 px semibold · field label 12 px muted · values and body 13 px · notes 12 px muted. Nothing else.
 - **Icons:** 16 px in buttons and toolbars, 14 px inline in text rows and status lines, 12 px only in `xs` buttons.
-- **Checks on a part:** the message is the link (shows the problem on the part); the one button is its fix (`Repair…` opens the preview). The fix is not repeated on the part card.
+- **Order in a pane: attention first.** Title → what needs attention (each problem as an `IssueNote` with its one fix, only while there is one; no heading, no "all clear" block) → properties (`Field` rows) → the subject's actions → sections for the current mode (Transform while Move/Rotate) → `Disclosure` for advanced. A clean subject shows no attention block at all, so the properties never move for it.
+- **Problems on a part:** the message is the link (shows the problem on the part); the one button is its fix (`Repair…` opens the preview). The fix is not repeated among the card's actions.
 - A new panel needs no CSS: compose these. If one doesn't fit, change the primitive (UI rule 11), not the panel.
 
 ## Lint

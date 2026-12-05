@@ -241,6 +241,7 @@
 .part-card { display: flex; flex-direction: column; gap: var(--space-1); }
 .part-card-head { display: flex; align-items: center; gap: var(--space-1); min-width: 0; min-height: var(--size-row); }
 .part-card-head h2 { margin: 0; font-size: var(--type-lg); font-weight: 600; }
+.inspector .part-attention { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-1) 0; padding: 0; border: 0; }
 .part-actions { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); }
 /* an issue message that is also its link (shows the problem on the part) */
 .note-link { height: auto; padding: 0; justify-content: flex-start; text-align: left; white-space: normal; font-weight: 500; color: inherit; }
@@ -274,11 +275,15 @@ section.ui-section { display: flex; flex-direction: column; gap: var(--space-2);
 .ui-unit::before { content: '('; }
 .ui-unit::after { content: ')'; }
 .ui-unit { margin-left: var(--space-1); }
-.ui-axis { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; border: 0; min-width: 0; }
-.ui-axis-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
-/* wide panes: the label moves beside the fields, like a Field row */
+/* narrow panes (the part inspector): one axis per row, label beside the first, so values never clip (UI review P5);
+   wide panes: the three fields side by side */
+.ui-axis { display: grid; grid-template-columns: minmax(0, 1fr) var(--width-value); align-items: start; column-gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.ui-axis > .ui-field-label { min-height: var(--size-row); }
+.ui-axis-values { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
 @container (min-width: 300px) {
-  .ui-axis { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; column-gap: var(--space-2); }
+  .ui-axis { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; }
+  .ui-axis > .ui-field-label { min-height: 0; }
+  .ui-axis-values { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .ui-disclosure-trigger { display: inline-flex; align-items: center; gap: var(--space-1); height: 24px; padding: 0; border: 0; background: none; font-size: var(--type-sm); color: var(--muted); }
 .ui-disclosure-trigger:hover { color: var(--ink); }

@@ -37,7 +37,7 @@ function describe(r: { holesFilled: number; flipped: number; removedDegenerate: 
 }
 
 /**
- * The selected part's checks, under its card. The message is the link (shows the problem on the part); the one
+ * The selected part's problems, first thing under its name on the part card (attention first; nothing when clean). The message is the link (shows the problem on the part); the one
  * button is the fix, and Repair opens its preview like Repair… everywhere else.
  */
 export function PartIssues() {
@@ -50,7 +50,7 @@ export function PartIssues() {
   const selIssues = issues.filter((i) => i.partId === selPart.id);
   const report = lastRepairReports.get(selPart.id);
   return (
-    <Section title="Checks">
+    <section aria-label="Checks" className="part-attention">
       {selIssues.length === 0 ? <Note>{report ? `Repaired: ${describe(report)}.` : 'No mesh problems found.'}</Note> : selIssues.map((i) => (
         <IssueNote key={i.id} severity={i.severity}
           title={<Button variant="ghost" className="note-link" onClick={() => { showIssue(i); focusIssue(i.id); }}>{i.message}</Button>}
@@ -58,6 +58,6 @@ export function PartIssues() {
             ? <Button size="xs" onClick={() => startPreview('parts.repair', { partIds: [selPart.id] })}>{getCommand(i.fixCommandId)?.label}…</Button>
             : <Button size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)?.label}</Button>)} />
       ))}
-    </Section>
+    </section>
   );
 }
