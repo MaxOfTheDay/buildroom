@@ -2,6 +2,7 @@ import type { StageId } from '../core/model/types';
 import { useScene, run, select } from '../core/model/store';
 import { MachinePanel } from './MachinePicker';
 import { ImportSection } from './ImportSection';
+import { InspectSection } from './InspectSection';
 import { TransformSection } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
 import { Button } from '../ui/components/button';
@@ -10,6 +11,7 @@ const EMPTY: Record<StageId, string> = {
   machine: 'Pick the machine you are preparing this build for.',
   import: 'Drop STL or 3MF files on the viewport to add parts.',
   inspect: 'Select a part to see its size and mesh checks.',
+  support: 'Supports are not needed for this technology.',
   place: 'Select a part in the viewport or the list to move, rotate or scale it.',
   validate: 'Validation checks arrive in a later milestone.',
   export: '3MF export arrives in a later milestone.',
@@ -21,6 +23,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
       {benchMode() && <BenchSection />}
       {stage === 'machine' ? <MachinePanel /> : <>
         {stage === 'import' && <ImportSection />}
+        {stage === 'inspect' && <InspectSection />}
         <TransformSection />
         {stage === 'place' && <ArrangeSection />}
         <PartsSection empty={EMPTY[stage]} />

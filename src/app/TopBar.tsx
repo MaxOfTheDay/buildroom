@@ -2,6 +2,7 @@ import { Moon, Redo2, Sun, Undo2 } from 'lucide-react';
 import { Icon } from '../ui/icons';
 import { useScene, undo, redo } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
+import { BuildMetrics } from './BuildMetrics';
 import { useTheme } from '../ui/theme';
 import { Button } from '../ui/components/button';
 import { Kbd } from '../ui/components/kbd';
@@ -38,6 +39,7 @@ export function TopBar() {
       <div className="divider" />
       <div className="buildname"><b>Untitled build</b><span>Not saved</span></div>
       <MachineButton />
+      <BuildMetrics />
       <div className="spacer" />
       <Button variant="secondary" disabled className="min-w-[220px] justify-between text-muted-foreground">Search commands<Kbd>{MOD}K</Kbd></Button>
       <IconAction label="Undo" tip={lastDone ? `Undo ${lastDone}` : 'Nothing to undo'} keys={canUndo ? `${MOD}Z` : undefined} disabled={!canUndo} onClick={undo}><Undo2 /></IconAction>

@@ -1,5 +1,6 @@
 import { redo, undo, run, select, scene } from '../core/model/store';
 import type { Viewport } from '../viewport/viewport';
+import { cancelPreview } from '../core/commands/preview';
 import type { Interaction } from '../viewport/interaction';
 
 export type ShortcutHandler = (e: KeyboardEvent) => boolean;
@@ -35,7 +36,7 @@ export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
     if (k === 'r') { inter.setMode('scale'); return true; }
     if (k === 'f') { vp.frameBox(inter.selectionBox()); return true; }
     if (e.key === 'Delete' || e.key === 'Backspace') { void run('instances.delete'); return true; }
-    if (e.key === 'Escape') { select([]); return true; }
+    if (e.key === 'Escape') { if (scene.getState().preview) cancelPreview(); else select([]); return true; }
     return false;
   });
 }

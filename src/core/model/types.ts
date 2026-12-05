@@ -11,7 +11,7 @@ export type Mat4 = Float32Array;
 export type Vec3 = [number, number, number];
 
 export type TechnologyId = 'polymer-pbf' | 'metal-pbf' | 'vpp' | 'mex';
-export type StageId = 'machine' | 'import' | 'inspect' | 'place' | 'validate' | 'export';
+export type StageId = 'machine' | 'import' | 'inspect' | 'support' | 'place' | 'validate' | 'export';
 export type SourceFormat = 'stl' | '3mf' | 'obj' | 'step';
 export type Units = 'mm' | 'cm' | 'in' | 'unknown';
 
@@ -63,6 +63,25 @@ export interface AnalysisSummary {
   shells: number;
   openEdges: number;
   flippedTriangles: number;
+}
+
+/** Located mesh-quality findings for one mesh (computed in the geometry worker). */
+export interface MeshInspection {
+  meshId: Id;
+  triangles: number;
+  openEdges: number;
+  holes: number;
+  nonManifoldEdges: number;
+  flippedTriangles: number;
+  degenerateTriangles: number;
+  shells: number;
+  volume: number;
+  /** triangles touching an open or non-manifold edge */
+  edgeProblemTriangles: Uint32Array;
+  /** triangles whose winding disagrees with their shell */
+  flipped: Uint32Array;
+  /** per-triangle wall thickness (mm, Infinity = none found); filled in progressively */
+  thickness?: { minWall: number; perTriangle: Float32Array; done: number; thin: Uint32Array };
 }
 
 /** Local-space facts about a mesh, known on the main thread without the mesh itself. */
@@ -135,4 +154,25 @@ export interface Command<P = void> {
   apply(ctx: CommandContext, params: P): Promise<Patch[]>;
   /** Selection to set after apply (instance ids). Optional. */
   selectAfter?(ctx: CommandContext, params: P, patches: Patch[]): Id[] | undefined;
+}
+
+// ---------------------------------------------------------------- technology modules (CLAUDE.md §7)
+
+export interface BuildMetric { id: string; label: string; value: number; unit: string; digits?: number }
+export interface AutoPlaceParams { spacing?: number }
+
+/** Everything process-specific lives behind this interface, in tech/<module>/. */
+export interface TechnologyModule {
+  id: TechnologyId;
+  label: string;
+  stages: StageId[];                 // polymer: no 'support' stage; metal adds it
+  placement: {
+    mode: 'volume-3d' | 'plate-2d';
+    /** Command id of the automatic placement (polymer: 3D nesting from M3; until then the 2D arrange). */
+    autoPlaceCommandId: string;
+  };
+  /** Placement and release checks, run on the main thread: keep them cheap. */
+  validators: ((build: Readonly<Build>, machine: MachineProfile, ctx: { info(meshId: Id): MeshInfo | undefined }) => Issue[])[];
+  metrics(build: Readonly<Build>, machine: MachineProfile, ctx: { info(meshId: Id): MeshInfo | undefined }): BuildMetric[];
+  supportGeneratorCommandId?: string; // metal / VPP only
 }

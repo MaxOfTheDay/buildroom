@@ -29,7 +29,7 @@
 .vp-toolbar { position: absolute; top: 16px; left: 16px; display: flex; background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: var(--radius); padding: 3px; gap: 2px; }
 .vp-stats { pointer-events: auto; position: absolute; top: 16px; right: 16px; padding: 8px 12px; border-radius: var(--radius); background: rgba(31, 36, 44, 0.9); color: var(--vp-ink); font-size: 12px; display: grid; grid-template-columns: auto auto; gap: 2px 12px; }
 .vp-stats b { color: #fff; text-align: right; }
-.vp-warning { position: absolute; top: 64px; left: 16px; max-width: 420px; padding: 8px 12px; border-radius: var(--radius); background: rgba(224, 182, 90, 0.15); border: 1px solid var(--warn-soft); color: #f2d999; font-size: 12px; }
+.vp-warning { position: absolute; top: 108px; left: 16px; max-width: 420px; padding: 8px 12px; border-radius: var(--radius); background: rgba(224, 182, 90, 0.15); border: 1px solid var(--warn-soft); color: #f2d999; font-size: 12px; }
 
 .tray { background: var(--panel); border-top: 1px solid var(--line); padding: 10px 20px 12px; }
 .tray-head { display: flex; align-items: center; gap: 8px; }
@@ -58,3 +58,20 @@
 .history li.undone { text-decoration: line-through; opacity: 0.6; }
 .progress { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .progress div { height: 100%; background: var(--accent); }
+
+/* issues tray */
+.tray-list { max-height: 200px; overflow-y: auto; margin-top: 10px; }
+.tray-list table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tray-list td { padding: 7px 8px; border-top: 1px solid var(--line-soft); vertical-align: top; }
+.tray-list tr:first-child td { border-top: 0; }
+.tray-list tr.focused { background: var(--accent-soft); }
+.tray-list .sev { width: 96px; font-weight: 600; white-space: nowrap; }
+.tray-list .name { font-weight: 600; white-space: nowrap; }
+.tray-list .q { color: var(--muted); font-weight: 400; }
+.tray-list .act { text-align: right; width: 1%; white-space: nowrap; }
+.vp-toolbar.tools { top: 60px; }
+.vp-legend { position: absolute; bottom: 40px; left: 16px; display: flex; gap: 16px; font-size: 12px; color: var(--vp-ink); pointer-events: none; }
+.vp-legend span { display: flex; align-items: center; gap: 6px; }
+.vp-legend i { min-width: 10px; width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.health { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; }
+.preview-bar { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: var(--radius-lg); background: var(--panel); box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: 13px; white-space: nowrap; }

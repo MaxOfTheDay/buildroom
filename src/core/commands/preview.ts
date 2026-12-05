@@ -1,0 +1,49 @@
+/**
+ * Preview before commit (CLAUDE.md §1.3): a command's preview() draws ghost results through
+ * the preview host (the viewport registers itself); Apply runs the command, Cancel disposes.
+ */
+import type { Id, PreviewHandle } from '../model/types';
+import { scene, context, run } from '../model/store';
+import { getCommand } from './registry';
+
+export interface MeshSwap { meshId: Id; highlight?: Uint32Array }
+export interface PreviewHost { swapMeshes(byPart: Map<Id, MeshSwap>): () => void }
+
+let host: PreviewHost | undefined;
+export const setPreviewHost = (h: PreviewHost | undefined) => { host = h; };
+export const previewHost = (): PreviewHost => host ?? { swapMeshes: () => () => {} };
+
+let active: { commandId: string; params: unknown; handle?: PreviewHandle } | undefined;
+
+export async function startPreview(commandId: string, params: unknown) {
+  cancelPreview();
+  const cmd = getCommand(commandId);
+  if (!cmd?.preview) return;
+  const me = { commandId, params, handle: undefined as PreviewHandle | undefined };
+  active = me;
+  scene.setState({ preview: { commandId, label: cmd.label, loading: true } });
+  try {
+    const h = await cmd.preview(context(), params);
+    if (active !== me) { h.dispose(); return; }
+    me.handle = h;
+    scene.setState({ preview: { commandId, label: cmd.label, loading: false } });
+  } catch (e) {
+    if (active === me) { active = undefined; scene.setState({ preview: undefined, error: `${cmd.label} preview failed: ${e instanceof Error ? e.message : String(e)}` }); }
+  }
+}
+
+export async function applyPreview() {
+  const a = active;
+  if (!a) return;
+  active = undefined;
+  await run(a.commandId, a.params);
+  a.handle?.dispose();
+  scene.setState({ preview: undefined });
+}
+
+export function cancelPreview() {
+  const a = active;
+  active = undefined;
+  a?.handle?.dispose();
+  if (scene.getState().preview) scene.setState({ preview: undefined });
+}

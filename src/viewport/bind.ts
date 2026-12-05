@@ -6,6 +6,11 @@ import { meshes } from '../geometry/client';
 import { instanceBounds, outside } from '../core/model/bounds';
 import type { Viewport } from './viewport';
 import type { InstanceDraw, PartGpu } from './parts';
+import { issuesStore, type IssuesState } from '../core/issues/store';
+import { setPreviewHost, type MeshSwap } from '../core/commands/preview';
+import { initHeatmaps } from './heatmap';
+
+const STATUS = { ok: '#9aa3b2', warning: '#e0b65a', error: '#f08a5d' };
 
 const gpuCache = new Map<Id, PartGpu>();
 function gpuFor(meshId: Id): PartGpu | undefined {
@@ -25,8 +30,26 @@ export function bindViewport(vp: Viewport) {
   let volumeKey = '';
   /** Instance ids whose drawn matrix is overridden by a live preview (gizmo drag). */
   const previews = new Map<Id, THREE.Matrix4>();
+  /** Part ids whose mesh is swapped by a command preview (e.g. repair), with triangles to show. */
+  let swaps = new Map<Id, MeshSwap>();
+  const ADDED = '#34d399';
 
   const sync = (s: SceneState) => {
+    const is = issuesStore.getState();
+    const issuesMode = is.viewMode === 'issues';
+    vp.parts.heatmap = is.viewMode === 'thickness';
+    const worst = new Map<Id, 'warning' | 'error'>();
+    const highlights = new Map<Id, Uint32Array | undefined>();
+    if (issuesMode) {
+      const tris = new Map<Id, Uint32Array[]>();
+      for (const i of is.issues) {
+        if (!i.partId) continue;
+        if (i.severity === 'error' || (i.severity === 'warning' && worst.get(i.partId) !== 'error')) worst.set(i.partId, i.severity === 'error' ? 'error' : 'warning');
+        const t = i.location?.triangles;
+        if (t?.length && (!is.focused || is.focused === i.id)) tris.set(i.partId, [...(tris.get(i.partId) ?? []), t]);
+      }
+      for (const [pid, list] of tris) highlights.set(pid, list.length === 1 ? list[0] : mergeCached(pid, list));
+    }
     const vol = effectiveVolume(s.machine, s.build.machineOverrides.buildVolume);
     const key = JSON.stringify([vol.min, vol.max, vol.known]);
     if (key !== volumeKey) { volumeKey = key; vp.setVolume(vol); }
@@ -38,10 +61,13 @@ export function bindViewport(vp: Viewport) {
       const matrix = previews.get(inst.id) ?? new THREE.Matrix4().fromArray(inst.transform);
       const b = instanceBounds(meshes.info(part.meshId), new Float32Array(matrix.elements));
       const list = byPart.get(part.id) ?? [];
-      list.push({ id: inst.id, matrix, selected: sel.has(inst.id), outside: !!(vol.known && b && outside(b, vol)) });
+      list.push({ id: inst.id, matrix, selected: sel.has(inst.id), outside: !!(vol.known && b && outside(b, vol)), tint: issuesMode ? STATUS[worst.get(part.id) ?? 'ok'] : undefined });
       byPart.set(part.id, list);
     }
-    vp.parts.sync(Object.values(s.build.parts).map((p) => ({ key: p.id, meshId: p.meshId, instances: byPart.get(p.id) ?? [] })), gpuFor);
+    const colors = new Map<Id, string>();
+    for (const [pid, sw] of swaps) { highlights.set(pid, sw.highlight); colors.set(pid, ADDED); }
+    vp.parts.sync(Object.values(s.build.parts).map((p) => ({ key: p.id, meshId: swaps.get(p.id)?.meshId ?? p.meshId, instances: byPart.get(p.id) ?? [] })), gpuFor);
+    vp.parts.setHighlights(highlights, colors);
   };
 
   const unsub = scene.subscribe((s) => {
@@ -50,13 +76,39 @@ export function bindViewport(vp: Viewport) {
     sync(s);
   });
   const unMesh = meshes.onChange(() => sync(scene.getState()));
+  let prevIs: IssuesState | undefined;
+  const unIssues = issuesStore.subscribe((is) => {
+    if (prevIs && is.viewMode === prevIs.viewMode && is.version === prevIs.version && is.focused === prevIs.focused) return;
+    prevIs = is;
+    sync(scene.getState());
+  });
   sync(scene.getState());
+  const unHeat = initHeatmaps(() => vp.invalidate());
+  setPreviewHost({
+    swapMeshes(m) {
+      swaps = m;
+      sync(scene.getState());
+      return () => { if (swaps === m) { swaps = new Map(); sync(scene.getState()); } };
+    },
+  });
   return {
-    unbind() { unsub(); unMesh(); },
+    unbind() { unsub(); unMesh(); unIssues(); unHeat(); setPreviewHost(undefined); },
     setPreview(m: Map<Id, THREE.Matrix4> | undefined) {
       previews.clear();
       if (m) for (const [k, v] of m) previews.set(k, v);
       sync(scene.getState());
     },
   };
+}
+
+/** Concatenated triangle lists, cached by identity so overlays are not rebuilt on every sync. */
+const mergeCache = new Map<Id, { parts: Uint32Array[]; merged: Uint32Array }>();
+function mergeCached(key: Id, list: Uint32Array[]) {
+  const c = mergeCache.get(key);
+  if (c && c.parts.length === list.length && c.parts.every((p, i) => p === list[i])) return c.merged;
+  const merged = new Uint32Array(list.reduce((n, l) => n + l.length, 0));
+  let o = 0;
+  for (const l of list) { merged.set(l, o); o += l.length; }
+  mergeCache.set(key, { parts: list, merged });
+  return merged;
 }
