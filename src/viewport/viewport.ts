@@ -8,7 +8,7 @@
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { EffectiveVolume } from '../machines';
-import { PartLayer } from './parts';
+import { PartLayer, setShaderVolume } from './parts';
 import { QualityGovernor } from './quality';
 import { VP } from './colors';
 
@@ -163,6 +163,7 @@ export class Viewport {
   }
 
   setVolume(v: EffectiveVolume) {
+    setShaderVolume(v.known ? { min: v.min, max: v.max, cylinder: v.shape === 'cylinder' } : undefined);
     for (const c of [...this.volumeGroup.children]) {
       this.volumeGroup.remove(c);
       (c as THREE.Mesh).geometry?.dispose();

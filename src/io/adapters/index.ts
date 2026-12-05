@@ -6,7 +6,8 @@ import { jobSummary } from './job-summary';
 
 export { safeFileName };
 
-type ThreeMfWriter = (req: Build3mfRequest) => Promise<Uint8Array>;
+/** The 3MF package as compressed chunks (a Blob takes them without joining). */
+type ThreeMfWriter = (req: Build3mfRequest) => Promise<Uint8Array[]>;
 let writer: ThreeMfWriter = async (req) => {
   const { geometryWorker, ensureInWorker } = await import('../../geometry/client');
   await ensureInWorker(new Set(req.parts.map((p) => p.meshId)));
@@ -33,9 +34,9 @@ export const threeMfBuild: OutputAdapter = {
   technologies: ['polymer-pbf', 'metal-pbf', 'vpp', 'mex'],
   async export(build, ctx) {
     ctx.progress(0.1, 'Writing 3MF…');
-    const bytes = await writer(threeMfRequest(build, ctx, build.name));
+    const chunks = await writer(threeMfRequest(build, ctx, build.name));
     ctx.progress(1);
-    return [{ fileName: `${safeFileName(build.name)}.3mf`, blob: new Blob([bytes as BlobPart], { type: 'model/3mf' }) }];
+    return [{ fileName: `${safeFileName(build.name)}.3mf`, blob: new Blob(chunks as BlobPart[], { type: 'model/3mf' }) }];
   },
 };
 

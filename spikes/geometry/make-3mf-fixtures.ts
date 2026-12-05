@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { zipSync, strToU8 } from 'fflate';
 import { parseStl } from '../../src/io/importers/stl';
-import { write3mfXml, CONTENT_TYPES, ROOT_RELS } from '../../src/io/importers/3mf';
+import { write3mfXml, CONTENT_TYPES, ROOT_RELS } from '../../src/io/writers/3mf';
 import type { Mesh } from '../../src/geometry/mesh';
 
 const dir = 'test/fixtures';

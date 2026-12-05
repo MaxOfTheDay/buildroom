@@ -1,15 +1,18 @@
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { scene } from '../core/model/store';
+import type { GizmoMode } from '../viewport/interaction';
 
-export type Tool = 'repair' | 'move' | 'scale' | 'cut' | 'label';
+export type Tool = 'scale' | 'cut' | 'label';
 /**
- * The tool the context panel shows for the selection (undefined = the stage's own content).
- * The part toolbar, shortcuts (R = Scale part), the right-click menu and the palette open one.
+ * The tool the context panel shows for the selection (undefined = the part card and the stage's content),
+ * and the edit mode (what a drag on the selection does). The part strip, shortcuts (R = Scale part),
+ * the right-click menu and the palette set them; the viewport follows `mode`.
  */
-export const drawerStore = createStore<{ tool?: Tool; nonce: number }>()(() => ({ nonce: 0 }));
+export const drawerStore = createStore<{ tool?: Tool; nonce: number; mode: GizmoMode }>()(() => ({ nonce: 0, mode: 'select' }));
 export const openTool = (tool: Tool) => drawerStore.setState((s) => ({ tool, nonce: s.nonce + 1 }));
 export const closeTool = () => drawerStore.setState({ tool: undefined });
+export const setEditMode = (mode: GizmoMode) => drawerStore.setState({ mode });
 export const useDrawerRequest = () => useStore(drawerStore);
 
 // a tool belongs to a selection and a stage: it closes when either goes away

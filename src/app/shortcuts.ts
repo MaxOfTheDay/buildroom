@@ -3,7 +3,8 @@ import type { Viewport } from '../viewport/viewport';
 import { cancelPreview } from '../core/commands/preview';
 import type { Interaction } from '../viewport/interaction';
 import { isEditStage } from '../core/stages/stages';
-import { openTool, closeTool, drawerStore } from './drawer';
+import { openTool, closeTool, drawerStore, setEditMode } from './drawer';
+import { saveBuild } from './project';
 
 export type ShortcutHandler = (e: KeyboardEvent) => boolean;
 const handlers: ShortcutHandler[] = [];
@@ -19,6 +20,7 @@ export function installShortcuts() {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); void saveBuild(); return; } // save the build (app/project.ts)
     for (const h of handlers) if (h(e)) { e.preventDefault(); return; }
   };
   window.addEventListener('keydown', onKey);
@@ -34,8 +36,11 @@ export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
     if (mod && k === 'd') { if (editing) void run('instances.duplicate'); return true; }
     if (mod && k === 'a') { select(Object.keys(scene.getState().build.instances)); return true; }
     if (mod || e.altKey) return false;
-    if (k === 'w') { inter.setMode('translate'); return true; }
-    if (k === 'e') { inter.setMode('rotate'); return true; }
+    if (k === 'v') { setEditMode('select'); return true; }
+    if (k === 'w') { setEditMode('translate'); return true; }
+    if (k === 'e') { setEditMode('rotate'); return true; }
+    if (k === 'c' && editing && scene.getState().selection.length) { openTool('cut'); return true; }
+    if (k === 't' && scene.getState().stage === 'place' && scene.getState().selection.length) { openTool('label'); return true; }
     if (k === 'r' && editing && scene.getState().selection.length) { openTool('scale'); return true; } // Scale part
     if (k === 'l' && editing && scene.getState().selection.length) { void run('instances.setLocked'); return true; }
     if (k === 'f') { vp.frameBox(inter.selectionBox()); return true; }

@@ -73,6 +73,14 @@ export function outsideVolume(b: Box, v: EffectiveVolume, tol = 1e-3): boolean {
   return dx * dx + dy * dy > r * r;
 }
 
+/**
+ * Keep-out zones the box touches (profile `keepOut`, machine coordinates like the build volume).
+ * Keep-out applies to every technology, so the check lives here, not in a technology module.
+ */
+export function keepOutHits(b: Box, m: MachineProfile, tol = 1e-3): Box[] {
+  return m.keepOut.filter((k) => b.min.every((x, i) => x < k.max[i] - tol) && b.max.every((x, i) => x > k.min[i] + tol));
+}
+
 export const machineName = (m: MachineProfile) => (m.vendor === 'Generic' ? `Generic ${m.model}` : `${m.vendor} ${m.model}`);
 export const volumeLabel = (v: { x: number; y: number; z: number }, shape: 'box' | 'cylinder' = 'box') =>
   shape === 'cylinder' ? `Ø${v.x} × ${v.z} mm` : `${v.x} × ${v.y} × ${v.z} mm`;
