@@ -5,12 +5,12 @@ import { CARD_ACTIONS, actionContext, actionIcon, actionsIn, actionState, getAct
 
 /** A part tool's title for the tool header, from the action registry. */
 export const toolLabel = (t: Tool) => labelOf(getAction(`tool.${t}`), actionContext());
-/** Whether a part tool applies to this stage and selection (the panel shows it only then). */
+/** Whether a part tool applies to this stage and selection (the part inspector shows it only then). */
 export const toolApplies = (t: Tool) => actionState(`tool.${t}`).visible;
 
 /**
  * Modes only, anchored at the viewport's left edge: what a drag does (Select, Move, Rotate) and the part tools
- * that open in the panel with a live preview (Scale, Cut, Label). Tools that do not apply are hidden, not greyed.
+ * that open in the part inspector with a live preview (Scale, Cut, Label). Tools that do not apply are hidden, not greyed.
  * Instant actions live on the part card (`PartActions`) and in the right-click menu. All from src/app/actions.ts.
  */
 export function PartStrip() {

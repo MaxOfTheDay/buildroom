@@ -87,7 +87,7 @@ export function IssueNote({ severity, title, children, action, onDismiss, onShow
           ? <button type="button" data-slot="issue-note-show" className="cursor-pointer border-0 bg-transparent p-0 text-left font-medium text-foreground hover:underline focus-visible:underline" onClick={(e) => { e.stopPropagation(); onShow!(); }}>{title}</button>
           : <div className="font-medium">{title}</div>)}
         {children && <div className="text-muted-foreground">{children}</div>}
-        {action && <div className="mt-1 flex gap-2">{action}</div>}
+        {action && <div className="mt-1 flex flex-wrap gap-2">{action}</div>}
       </div>
       {onDismiss && (
         <button type="button" aria-label="Dismiss" onClick={onDismiss} className="-mr-1 rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground">
