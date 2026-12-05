@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QualityGovernor } from '../src/viewport/quality';
+import { QualityGovernor, qualityProfile } from '../src/viewport/quality';
 
 const frames = (q: QualityGovernor, ms: number, n: number) => { for (let i = 0; i < n; i++) q.sample(ms); };
 
@@ -42,5 +42,14 @@ describe('adaptive interaction quality', () => {
     const q = new QualityGovernor(1);
     q.start(); q.sample(60); frames(q, 16.7, 7);
     expect(q.pixelRatio).toBe(1);
+  });
+});
+
+describe('viewport quality setting', () => {
+  it('maps Auto, High and Battery to resolution, adaptivity and detail', () => {
+    expect(qualityProfile('auto', 2.5)).toEqual({ pixelRatio: 2, adaptive: true, detail: 1 });
+    expect(qualityProfile('high', 2.5)).toEqual({ pixelRatio: 2.5, adaptive: false, detail: 2 });
+    expect(qualityProfile('battery', 2.5)).toEqual({ pixelRatio: 1, adaptive: true, detail: 0.5 });
+    expect(qualityProfile('high', 0).pixelRatio).toBe(1);
   });
 });

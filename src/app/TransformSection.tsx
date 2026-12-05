@@ -1,10 +1,13 @@
 import { useState } from 'react';
+import { fmtLengths, fmtVolume } from '../core/units';
+import { useSettings } from '../core/settings';
 import type { Id, Vec3 } from '../core/model/types';
 import { useScene, run, scene } from '../core/model/store';
 import { meshes } from '../geometry/client';
 import { instanceBounds, unionBox } from '../core/model/bounds';
 import { compose, decompose, translate } from '../core/model/mat4';
 import { NumberField } from '../ui/components/number-field';
+import { LengthField } from './LengthField';
 import { ArrowDownToLine, ChevronRight, Lock, LockOpen } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/components/collapsible';
 import { Action } from './Action';
@@ -14,7 +17,6 @@ import { Hint } from '../ui/components/hint';
 import { Label } from '../ui/components/label';
 
 const AX = ['X', 'Y', 'Z'] as const;
-const fmt = (v: number, d = 1) => v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
 
 /** Numeric transform for the selection: every gizmo transform has numeric input next to it (CLAUDE.md §8). */
 export function TransformSection({ lockable = false }: { lockable?: boolean }) {
@@ -94,15 +96,18 @@ function Row({ label, unit, values, onSet, step = 1, min }: { label: string; uni
   return (
     <div className="xyz">
       <span>{label}</span>
-      {AX.map((a, k) => <NumberField key={a} label={`${label} ${a} (${unit})`} unit={unit} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
+      {AX.map((a, k) => unit === 'mm'
+        ? <LengthField key={a} label={`${label} ${a}`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />
+        : <NumberField key={a} label={`${label} ${a} (${unit})`} unit={unit} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
     </div>
   );
 }
 
 /** What is selected: one part's name, file and key numbers, or the size of a multi-selection. */
 /** Name, size and mesh facts of the selection, for tool headers, tooltips and the status line. */
-export function useSelectionSummary(): { title: string; size: string; facts: string[]; units?: string } | undefined {
+export function useSelectionSummary(): { title: string; size: string; facts: string[]; units?: { chip: string; text: string } } | undefined {
   const selection = useScene((s) => s.selection);
+  useSettings((s) => s.displayUnits);
   const build = useScene((s) => s.build);
   const ids = selection.filter((id) => build.instances[id]);
   if (!ids.length) return undefined;
@@ -115,10 +120,11 @@ export function useSelectionSummary(): { title: string; size: string; facts: str
   const title = part ? `${partLabel(part.name)}${ids.length > 1 ? ` × ${ids.length}` : ''}` : `${ids.length} copies`;
   const facts = [
     part?.source.fileName,
-    a && `${fmt(a.volume / 1000)} cm³`,
+    a && fmtVolume(a.volume),
     a && `${a.triangles.toLocaleString()} triangles`,
     a && (a.watertight ? 'closed' : `${a.openEdges} open edges`),
   ].filter((f): f is string => !!f);
-  return { title, size: `${size.map((v) => fmt(v)).join(' × ')} mm`, facts, units: part && part.unitsDetected === 'unknown' ? 'No units in the file: read as millimetres' : undefined };
+  const inches = part?.unitsAssumed === 'in';
+  return { title, size: fmtLengths(size), facts, units: part && part.unitsDetected === 'unknown' ? { chip: inches ? 'in assumed' : 'mm assumed', text: `No units in the file: read as ${inches ? 'inches' : 'millimetres'} (Settings)` } : undefined };
 }
 

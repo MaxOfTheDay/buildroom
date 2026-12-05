@@ -11,3 +11,4 @@ import './ops/scale';
 import './ops/cut';
 import './ops/label';
 import './ops/open';
+import './ops/settings';

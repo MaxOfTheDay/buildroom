@@ -1,6 +1,7 @@
 /*
  * Design tokens. Two themes: dark (default) and light (the M1 mockups).
- * The theme is the data-theme attribute on <html>, set before first paint by index.html (src/ui/theme.ts).
+ * The theme is the data-theme attribute on <html>, set before first paint by index.html (src/ui/theme.ts);
+ * the viewport element sets its own data-theme for its background (src/app/viewport-scheme.ts).
  * shadcn/Tailwind names are mapped onto these in theme.css. Contrast is checked by test/ui/contrast.test.ts.
  * Dark values follow IBM Carbon's g100 layering: background < panel < hover, borders get lighter, never darker.
  */
@@ -9,14 +10,7 @@
   --radius: 8px;
   --radius-lg: 10px;
 
-  /* Viewport: dark in both themes, so parts read the same everywhere. */
-  --vp-bg: #14171c;
-  --vp-panel: #1f242c;
-  --vp-line: #2e3440;
-  --vp-ink: #c9cfd8;
-  --vp-muted: #9aa3b2;
-  /* Viewport state colours: the same values as src/viewport/colors.ts (test/ui/vp-colors.test.ts). */
-  --vp-selected: #7fa0ff;
+  /* Viewport state colours (tints on parts, the same on both backgrounds): src/viewport/colors.ts (test/ui/vp-colors.test.ts). */
   --vp-error: #f08a5d;
   --vp-warning: #e0b65a;
   --vp-problem: #ff2d55;
@@ -51,6 +45,14 @@
   --warn-ink: #f2d999;
   --info: #8aa9ff;
   --info-bg: #161f33;
+  /* Viewport. The viewport element carries its own data-theme (Settings → Viewport background: Match theme, Dark or Light). */
+  --vp-bg: #14171c;
+  --vp-panel: #1f242c;
+  --vp-line: #2e3440;
+  --vp-ink: #c9cfd8;
+  --vp-muted: #9aa3b2;
+  --vp-strong: #ffffff;     /* emphasised text and outlines on the viewport */
+  --vp-selected: #7fa0ff;   /* = VP_SCENE.dark.selected */
 }
 
 [data-theme='light'] {
@@ -81,6 +83,13 @@
   --warn-ink: #5c4712;
   --info: #2f5bea;
   --info-bg: #f0f4ff;
+  --vp-bg: #e3e6eb;         /* soft light grey: parts and their shading still stand out */
+  --vp-panel: #f7f8fa;
+  --vp-line: #c6ccd5;
+  --vp-ink: #1d222a;
+  --vp-muted: #535c6a;
+  --vp-strong: #0e1115;
+  --vp-selected: #3a66f0;   /* = VP_SCENE.light.selected */
 }
 
 /* Element defaults. In the base layer so Tailwind utilities (shadcn components) override them. */

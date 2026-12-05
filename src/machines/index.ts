@@ -1,4 +1,5 @@
 import type { MachineProfile, TechnologyId, Vec3 } from '../core/model/types';
+import { fmtLengths } from '../core/units';
 import type { Box } from '../core/model/bounds';
 import { parseMachineProfile } from './schema';
 
@@ -14,6 +15,11 @@ const byName = (a: MachineProfile, b: MachineProfile) =>
 export const MACHINES: MachineProfile[] = Object.values(files).map((f) => parseMachineProfile(f.default)).sort(byName);
 /** Default for a new build: a machine whose build volume comes from the manufacturer's datasheet. */
 export const DEFAULT_MACHINE_ID = 'eos-p396';
+
+/** Machine a new build opens on: the one chosen in Settings while it still exists, else the default. */
+export function startMachineId(preferred?: string | null): string {
+  return preferred && MACHINES.some((m) => m.id === preferred) ? preferred : DEFAULT_MACHINE_ID;
+}
 
 export function getMachine(id: string): MachineProfile {
   const m = MACHINES.find((p) => p.id === id);
@@ -83,4 +89,4 @@ export function keepOutHits(b: Box, m: MachineProfile, tol = 1e-3): Box[] {
 
 export const machineName = (m: MachineProfile) => (m.vendor === 'Generic' ? `Generic ${m.model}` : `${m.vendor} ${m.model}`);
 export const volumeLabel = (v: { x: number; y: number; z: number }, shape: 'box' | 'cylinder' = 'box') =>
-  shape === 'cylinder' ? `Ø${v.x} × ${v.z} mm` : `${v.x} × ${v.y} × ${v.z} mm`;
+  shape === 'cylinder' ? `Ø${fmtLengths([v.x, v.z])}` : fmtLengths([v.x, v.y, v.z]);

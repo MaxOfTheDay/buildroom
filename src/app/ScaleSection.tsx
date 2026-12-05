@@ -35,6 +35,8 @@ export function ScaleSection() {
   };
   const setAxis = (k: number, v: number) => show(uniform ? [v, v, v] : (pct.map((x, j) => (j === k ? v : x)) as F));
 
+  // parts read as inches because the file had no units (Settings): offer the way back
+  const readAsInches = partIds.every((p) => parts[p]?.unitsDetected === 'unknown' && parts[p]?.unitsAssumed === 'in');
   const copies = Object.values(instances).filter((i) => partIds.includes(i.partId)).length;
 
   return (
@@ -48,7 +50,9 @@ export function ScaleSection() {
       </div>
       <div className="mt-2 flex items-center gap-2"><Checkbox id="scale-uniform" checked={uniform} onCheckedChange={(c) => setUniform(c === true)} /><Label htmlFor="scale-uniform" className="text-xs font-normal text-muted-foreground">Same on every axis</Label></div>
       <div className="toolrow mt-2">
-        <Button size="sm" variant={partIds.some((p) => tinyParts.split(',').includes(p)) ? 'default' : 'outline'} onClick={() => show([2540, 2540, 2540])}>From inches</Button>
+        {readAsInches
+          ? <Button size="sm" variant="outline" onClick={() => show([100 / 25.4, 100 / 25.4, 100 / 25.4])}>Read as millimetres</Button>
+          : <Button size="sm" variant={partIds.some((p) => tinyParts.split(',').includes(p)) ? 'default' : 'outline'} onClick={() => show([2540, 2540, 2540])}>From inches</Button>}
         <Button size="sm" variant="outline" onClick={() => show([1000, 1000, 1000])}>From centimetres</Button>
         {preview?.commandId === 'parts.scale' && <Button size="sm" variant="ghost" onClick={() => show([100, 100, 100])}>Reset</Button>}
       </div>

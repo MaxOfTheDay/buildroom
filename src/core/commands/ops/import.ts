@@ -1,4 +1,7 @@
 import type { Command, Id, Instance, Part } from '../../model/types';
+import { settings } from '../../settings';
+import { MM_PER_IN } from '../../units';
+import { scaleMesh } from './scale';
 import { edit, newId, translation } from '../../model/build';
 import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
@@ -7,6 +10,7 @@ import { effectiveVolume } from '../../../machines';
 import { instanceBounds, type Box } from '../../model/bounds';
 import { placeOnPlate } from '../../model/arrange';
 import { count } from '../../model/diff';
+import { importOptions } from '../../../io/import-settings';
 
 export interface ImportParams { files: File[] }
 export interface ImportReport { file: string; ok: boolean; message: string }
@@ -31,14 +35,28 @@ export const importParts: Command<ImportParams> = registerCommand({
       if (ctx.signal.aborted) return [];
       ctx.progress(done / files.length, `Reading ${file.name}`);
       try {
-        const r = await abortable(importFile(file), ctx.signal);
+        const r = await abortable(importFile(file, importOptions()), ctx.signal);
         if (!r) return [];
         for (const p of r.parts) {
-          const part: Part = { id: newId('part'), name: p.name, source: { fileName: r.fileName, format: r.format }, unitsDetected: r.units, meshId: p.meshId, quantity: Math.max(1, p.placements.length),
-            analysis: p.analysis };
+          // a file without units is read in the units chosen in Settings (the model stays in millimetres)
+          const units = p.source?.units ?? r.units;
+          const inches = units === 'unknown' && settings.getState().unitlessFiles === 'in';
+          let { meshId, analysis } = p;
+          if (inches) {
+            const s = await abortable(scaleMesh(meshId, [MM_PER_IN, MM_PER_IN, MM_PER_IN]), ctx.signal);
+            if (!s) { if (ctx.signal.aborted) return []; throw new Error('Could not scale the part from inches'); }
+            ({ meshId } = s);
+            analysis = s.analysis ?? analysis;
+          }
+          const part: Part = { id: newId('part'), name: p.name, source: { fileName: p.source?.fileName ?? r.fileName, format: p.source?.format ?? r.format }, unitsDetected: units, meshId, quantity: Math.max(1, p.placements.length),
+            analysis, ...(units === 'unknown' ? { unitsAssumed: inches ? 'in' : 'mm' } : {}) };
           newParts.push(part);
-          if (p.placements.length) for (const m of p.placements) newInstances.push({ id: newId('inst'), partId: part.id, transform: new Float32Array(m), locked: false });
-          else { const inst: Instance = { id: newId('inst'), partId: part.id, transform: translation([0, 0, 0]), locked: false }; newInstances.push(inst); unplaced.push(inst.id); }
+          for (const m of p.placements) {
+            const t = new Float32Array(m);
+            if (inches) for (const k of [12, 13, 14]) t[k] *= MM_PER_IN; // placement offsets were in file units too
+            newInstances.push({ id: newId('inst'), partId: part.id, transform: t, locked: false });
+          }
+          if (!p.placements.length) { const inst: Instance = { id: newId('inst'), partId: part.id, transform: translation([0, 0, 0]), locked: false }; newInstances.push(inst); unplaced.push(inst.id); }
         }
         const tris = r.parts.reduce((s, p) => s + p.analysis.triangles, 0);
         report.push({ file: file.name, ok: true, message: `${r.parts.length} part${r.parts.length === 1 ? '' : 's'}, ${tris.toLocaleString()} triangles, ${Math.round(r.ms)} ms${r.warnings.length ? ` · ${r.warnings.join(' ')}` : ''}` });

@@ -2,3 +2,4 @@ node_modules
 dist
 spikes/viewport/dist
 *.log
+coverage
