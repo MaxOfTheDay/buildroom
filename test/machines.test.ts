@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import '../src/core/commands';
-import { DEFAULT_MACHINE_ID, MACHINES, effectiveVolume, getMachine, machinesByVendor, outsideVolume } from '../src/machines';
+import { DEFAULT_MACHINE_ID, MACHINES, effectiveVolume, getMachine, machinesByVendor, outsideVolume, startMachineId } from '../src/machines';
 import { parseMachineProfile } from '../src/machines/schema';
 import { scene, run, undo, resetScene } from '../src/core/model/store';
 
@@ -87,5 +87,12 @@ describe('machine commands', () => {
     await run('machine.select', { machineId: 'generic-sls' });
     expect(await run('machine.setBuildVolume', { x: 0, y: 300, z: 400 })).toBe(false);
     expect(scene.getState().error).toMatch(/above 0/);
+  });
+
+  it('opens new builds on the machine chosen in Settings while it exists', () => {
+    const other = MACHINES.find((m) => m.id !== DEFAULT_MACHINE_ID)!.id;
+    expect(startMachineId(other)).toBe(other);
+    expect(startMachineId(null)).toBe(DEFAULT_MACHINE_ID);
+    expect(startMachineId('removed-profile')).toBe(DEFAULT_MACHINE_ID);
   });
 });

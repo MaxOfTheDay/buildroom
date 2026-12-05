@@ -5,9 +5,10 @@ import { Hint } from '../ui/components/hint';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { useTheme } from '../ui/theme';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/components/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../ui/components/select';
 import { NAVIGATION, setSetting, useSettings } from '../core/settings';
 import { NAV_HELP } from '../viewport/navigation';
+import { machineName, machinesByVendor, startMachineId } from '../machines';
 
 /** One row: label (with an optional hint) left, control right. */
 function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
@@ -52,6 +53,19 @@ export function SettingsMenu() {
           <Select value={s.navigation} onValueChange={(v) => setSetting('navigation', v as typeof s.navigation)}>
             <SelectTrigger size="sm" className="w-36" aria-label="Mouse navigation"><SelectValue /></SelectTrigger>
             <SelectContent>{NAVIGATION.map((n) => <SelectItem key={n} value={n}>{NAV_HELP[n].label}</SelectItem>)}</SelectContent>
+          </Select>
+        </Row>
+        <Row label="New builds on" hint="The machine a new build starts on. Change the machine of the current build in the top bar.">
+          <Select value={startMachineId(s.defaultMachineId)} onValueChange={(v) => setSetting('defaultMachineId', v)}>
+            <SelectTrigger size="sm" className="w-44" aria-label="Machine for new builds"><SelectValue /></SelectTrigger>
+            <SelectContent className="max-h-80">
+              {machinesByVendor().map((g) => (
+                <SelectGroup key={g.vendor}>
+                  <SelectLabel>{g.vendor}</SelectLabel>
+                  {g.machines.map((m) => <SelectItem key={m.id} value={m.id}>{machineName(m)}</SelectItem>)}
+                </SelectGroup>
+              ))}
+            </SelectContent>
           </Select>
         </Row>
         <Row label="Show lengths in">

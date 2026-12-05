@@ -14,6 +14,11 @@ export const MACHINES: MachineProfile[] = Object.values(files).map((f) => parseM
 /** Default for a new build: a machine whose build volume comes from the manufacturer's datasheet. */
 export const DEFAULT_MACHINE_ID = 'eos-p396';
 
+/** Machine a new build opens on: the one chosen in Settings while it still exists, else the default. */
+export function startMachineId(preferred?: string | null): string {
+  return preferred && MACHINES.some((m) => m.id === preferred) ? preferred : DEFAULT_MACHINE_ID;
+}
+
 export function getMachine(id: string): MachineProfile {
   const m = MACHINES.find((p) => p.id === id);
   if (!m) throw new Error(`Unknown machine ${id}`);
