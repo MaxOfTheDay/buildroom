@@ -42,6 +42,8 @@
   --warn-bg: #2a2314;       /* warning note fill */
   --warn-border: #5a4820;
   --warn-ink: #f2d999;
+  --info: #8aa9ff;
+  --info-bg: #161f33;
 }
 
 [data-theme='light'] {
@@ -69,6 +71,8 @@
   --warn-bg: #fffaf0;
   --warn-border: #f2dfae;
   --warn-ink: #5c4712;
+  --info: #2f5bea;
+  --info-bg: #f0f4ff;
 }
 
 /* Element defaults. In the base layer so Tailwind utilities (shadcn components) override them. */
@@ -85,4 +89,5 @@
   a:hover { color: var(--accent-ink); }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   * { border-color: var(--line); outline-color: var(--accent); }
+  .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
 }

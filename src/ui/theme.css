@@ -39,6 +39,11 @@
   --color-warn: var(--warn);
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-border: var(--warn-border);
+  --color-warn-ink: var(--warn-ink);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
   --color-vp: var(--vp-bg);
   --color-vp-panel: var(--vp-panel);
   --color-vp-line: var(--vp-line);

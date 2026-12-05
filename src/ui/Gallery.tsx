@@ -1,26 +1,158 @@
+import * as React from 'react';
+import { ChevronDown, Moon, Redo2, Sun, Undo2 } from 'lucide-react';
+import { Badge } from '@/ui/components/badge';
 import { Button } from '@/ui/components/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/ui/components/collapsible';
+import { Input } from '@/ui/components/input';
+import { Kbd } from '@/ui/components/kbd';
+import { Label } from '@/ui/components/label';
+import { NumberField } from '@/ui/components/number-field';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/components/select';
+import { Separator } from '@/ui/components/separator';
+import { IssueNote, SeverityCount, SeverityIcon } from '@/ui/components/severity';
+import { ToggleGroup, ToggleGroupItem } from '@/ui/components/toggle-group';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/components/tooltip';
+import { useTheme } from '@/ui/theme';
 
-/** Design-system gallery (open the app with ?ui). Every core component, with its states. */
+const SWATCHES = ['bg', 'panel', 'hover', 'field', 'line', 'line-strong', 'ink', 'muted', 'accent', 'accent-soft', 'accent-text', 'good', 'warn', 'bad', 'info', 'vp-bg', 'vp-panel'];
+
+/** Design-system gallery (open the app with ?ui). Every core component, with its states, in the current theme. */
 export function Gallery() {
+  const [theme, setTheme] = useTheme();
+  const [x, setX] = React.useState(10);
+  const [mode, setMode] = React.useState('move');
+  const [open, setOpen] = React.useState(true);
   return (
-    <div className="min-h-full bg-background p-8 text-foreground">
-      <h1 className="mb-1 text-xl font-semibold">Buildroom UI</h1>
-      <p className="mb-8 text-sm text-muted-foreground">Core components and their states. Tokens live in <code>src/ui/tokens.css</code>.</p>
-      <GallerySection title="Button">
-        <Button>Primary</Button>
-        <Button variant="outline">Outline</Button>
-        <Button variant="ghost">Ghost</Button>
-        <Button disabled>Disabled</Button>
-      </GallerySection>
-    </div>
+    <TooltipProvider>
+      <div className="min-h-full bg-background p-8 text-foreground">
+        <div className="mb-8 flex items-start gap-4">
+          <div className="flex-1">
+            <h1 className="mb-1 text-xl font-semibold">Buildroom UI</h1>
+            <p className="text-sm text-muted-foreground">Core components and their states. Rules in <code>docs/design-system.md</code>, tokens in <code>src/ui/tokens.css</code>.</p>
+          </div>
+          <Button variant="outline" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+            {theme === 'dark' ? <Sun /> : <Moon />}{theme === 'dark' ? 'Light' : 'Dark'} theme
+          </Button>
+        </div>
+
+        <Section title="Tokens">
+          {SWATCHES.map((t) => (
+            <div key={t} className="flex w-24 flex-col gap-1 text-xs">
+              <div className="h-10 rounded-md border" style={{ background: `var(--${t})` }} />
+              <code className="text-muted-foreground">--{t}</code>
+            </div>
+          ))}
+        </Section>
+
+        <Section title="Button" note="Default 32 px; sm 28 px for dense rows. One primary button per panel.">
+          <Button>Primary</Button>
+          <Button variant="outline">Outline</Button>
+          <Button variant="secondary">Secondary</Button>
+          <Button variant="ghost">Ghost</Button>
+          <Button variant="destructive">Delete</Button>
+          <Button variant="outline" aria-pressed="true">Pressed</Button>
+          <Button disabled>Disabled</Button>
+          <Button size="sm" variant="outline">Small</Button>
+          <Tooltip>
+            <TooltipTrigger asChild><Button size="icon" variant="outline" aria-label="Undo"><Undo2 /></Button></TooltipTrigger>
+            <TooltipContent>Undo move <Kbd>Ctrl+Z</Kbd></TooltipContent>
+          </Tooltip>
+          <Button size="icon" variant="outline" aria-label="Redo" disabled><Redo2 /></Button>
+        </Section>
+
+        <Section title="Number field" note="Commit on Enter or blur, Esc reverts, ↑/↓ steps (Shift ×10, Alt ×0.1), arithmetic like 120/3. Hover an invalid field for its message.">
+          <div className="grid w-[520px] grid-cols-[64px_repeat(3,1fr)] items-center gap-1.5 text-xs text-muted-foreground">
+            <span />
+            <span className="text-center">X</span><span className="text-center">Y</span><span className="text-center">Z</span>
+            <span>Centre</span>
+            <NumberField label="Centre X" unit="mm" value={x} onCommit={setX} />
+            <NumberField label="Centre Y" unit="mm" value={NaN} placeholder="Mixed" onCommit={() => {}} />
+            <NumberField label="Centre Z" unit="mm" value={0} min={0} max={600} onCommit={() => {}} />
+            <span>Scale</span>
+            <NumberField label="Scale X" unit="%" value={100} min={1} onCommit={() => {}} size="sm" />
+            <NumberField label="Scale Y" unit="%" value={100} onCommit={() => {}} size="sm" disabled />
+            <span />
+          </div>
+          <p className="w-full text-xs text-muted-foreground">Committed X: {x}</p>
+        </Section>
+
+        <Section title="Input and select">
+          <div className="flex w-64 flex-col gap-1.5">
+            <Label htmlFor="g-name">Build name</Label>
+            <Input id="g-name" placeholder="Untitled build" />
+          </div>
+          <div className="flex w-64 flex-col gap-1.5">
+            <Label htmlFor="g-bad">Label text</Label>
+            <Input id="g-bad" aria-invalid="true" defaultValue="Too long for the part" />
+          </div>
+          <div className="flex w-64 flex-col gap-1.5">
+            <Label>Machine</Label>
+            <Select defaultValue="generic">
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="generic">Generic SLS</SelectItem>
+                <SelectItem value="p396">EOS P 396</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </Section>
+
+        <Section title="Toggle group" note="Mutually exclusive modes (gizmo, view). Pressed = selected fill, not primary fill.">
+          <ToggleGroup type="single" variant="outline" value={mode} onValueChange={(v) => v && setMode(v)}>
+            <ToggleGroupItem value="move">Move <Kbd>W</Kbd></ToggleGroupItem>
+            <ToggleGroupItem value="rotate">Rotate <Kbd>E</Kbd></ToggleGroupItem>
+            <ToggleGroupItem value="scale">Scale <Kbd>R</Kbd></ToggleGroupItem>
+          </ToggleGroup>
+          <ToggleGroup type="single" size="sm" defaultValue="solid">
+            <ToggleGroupItem value="solid">Solid</ToggleGroupItem>
+            <ToggleGroupItem value="issues">Issues</ToggleGroupItem>
+            <ToggleGroupItem value="thickness">Thickness</ToggleGroupItem>
+          </ToggleGroup>
+        </Section>
+
+        <Section title="Issue states" note="Shape + colour per severity (Carbon status indicators). Errors block Validate; warnings and info do not.">
+          <div className="flex basis-full items-center gap-3 text-sm">
+            <SeverityIcon severity="error" /> Error <SeverityIcon severity="warning" /> Warning <SeverityIcon severity="info" /> Info
+          </div>
+          <div className="flex basis-full items-center gap-2">
+            <SeverityCount severity="error" count={3} /><SeverityCount severity="warning" count={12} /><SeverityCount severity="info" count={1} />
+          </div>
+          <div className="flex w-full max-w-xl flex-col gap-2">
+            <IssueNote severity="error" title="Open edges on Bracket_L_v3" action={<Button size="sm">Repair</Button>} onDismiss={() => {}}>
+              24 edges are not closed. The part cannot be printed until they are.
+            </IssueNote>
+            <IssueNote severity="warning" title="Thin wall on Clip_A">0.6 mm at the tab; the material minimum is 0.8 mm.</IssueNote>
+            <IssueNote severity="info">Build volume unknown for this machine. Set it in the Machine stage.</IssueNote>
+          </div>
+        </Section>
+
+        <Section title="Badge and separator">
+          <Badge>New</Badge><Badge variant="secondary">3MF</Badge><Badge variant="outline">Unverified</Badge>
+          <Separator orientation="vertical" className="h-6" />
+          <span className="text-sm text-muted-foreground">Shortcut <Kbd>⌘K</Kbd></span>
+        </Section>
+
+        <Section title="Collapsible" note="Issues tray, advanced parameters.">
+          <Collapsible open={open} onOpenChange={setOpen} className="w-full max-w-xl rounded-lg border bg-card">
+            <CollapsibleTrigger className="flex w-full items-center gap-2 px-4 py-2.5 text-left">
+              <span className="text-sm font-semibold">Issues</span>
+              <SeverityCount severity="error" count={3} />
+              <ChevronDown className={`ml-auto size-4 text-muted-foreground transition-transform ${open ? '' : '-rotate-90'}`} />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="border-t px-4 py-3 text-sm text-muted-foreground">Click an issue to frame it in the viewport.</CollapsibleContent>
+          </Collapsible>
+        </Section>
+      </div>
+    </TooltipProvider>
   );
 }
 
-function GallerySection({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
-    <section className="mb-8">
-      <h2 className="mb-3 text-sm font-semibold">{title}</h2>
-      <div className="flex flex-wrap items-center gap-3">{children}</div>
+    <section className="mb-8 rounded-lg border bg-card p-5">
+      <h2 className="mb-1 text-sm font-semibold">{title}</h2>
+      {note && <p className="mb-3 text-xs text-muted-foreground">{note}</p>}
+      <div className={`flex flex-wrap items-center gap-3 ${note ? '' : 'mt-3'}`}>{children}</div>
     </section>
   );
 }

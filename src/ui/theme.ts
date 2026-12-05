@@ -11,7 +11,11 @@ export function getTheme(): Theme {
 }
 
 export function setTheme(theme: Theme) {
-  document.documentElement.dataset.theme = theme;
+  // Switch instantly: suspend transitions for one frame so controls don't fade between themes.
+  const root = document.documentElement;
+  root.classList.add('theme-switching');
+  root.dataset.theme = theme;
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')));
   try { localStorage.setItem(THEME_KEY, theme); } catch { /* private mode: theme still applies for this session */ }
   listeners.forEach((l) => l());
 }
