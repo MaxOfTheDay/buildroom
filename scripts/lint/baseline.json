@@ -50,17 +50,11 @@
     "br(no-title-attr)": 1,
     "jsx-a11y(prefer-tag-over-role)": 1
   },
-  "src/app/PartMenu.tsx": {
-    "br(no-raw-control)": 1,
-    "br(style-positions-only)": 1,
-    "jsx-a11y(interactive-supports-focus)": 1
-  },
   "src/app/PartsColumn.tsx": {
-    "br(no-raw-control)": 5,
-    "br(no-title-attr)": 3,
-    "jsx-a11y(control-has-associated-label)": 1,
+    "br(no-raw-control)": 1,
+    "br(no-title-attr)": 2,
     "jsx-a11y(no-noninteractive-element-interactions)": 1,
-    "jsx-a11y(prefer-tag-over-role)": 3
+    "jsx-a11y(prefer-tag-over-role)": 1
   },
   "src/app/PreviewBar.tsx": {
     "jsx-a11y(prefer-tag-over-role)": 1
@@ -76,10 +70,10 @@
     "react(set-state-in-effect)": 1
   },
   "src/app/SectionView.tsx": {
-    "br(no-raw-control)": 6,
+    "br(no-raw-control)": 3,
     "br(no-title-attr)": 1,
     "jsx-a11y(no-static-element-interactions)": 1,
-    "jsx-a11y(prefer-tag-over-role)": 3,
+    "jsx-a11y(prefer-tag-over-role)": 1,
     "react(set-state-in-effect)": 1
   },
   "src/app/SettingsMenu.tsx": {
@@ -94,7 +88,7 @@
     "react(immutability)": 1
   },
   "src/app/TopBar.tsx": {
-    "br(no-raw-control)": 7,
+    "br(no-raw-control)": 1,
     "br(no-title-attr)": 1,
     "jsx-a11y(no-noninteractive-tabindex)": 1,
     "jsx-a11y(prefer-tag-over-role)": 1,
@@ -108,8 +102,6 @@
     "jsx-a11y(prefer-tag-over-role)": 3
   },
   "src/app/ViewMenus.tsx": {
-    "br(no-raw-control)": 1,
-    "br(no-title-attr)": 1,
     "br(style-positions-only)": 10
   },
   "src/app/ViewTriad.tsx": {
@@ -119,13 +111,7 @@
   "src/app/ViewportHost.tsx": {
     "br(no-raw-colour)": 1,
     "br(no-raw-control)": 1,
-    "br(style-positions-only)": 4,
-    "eslint(no-unused-vars)": 1
-  },
-  "src/app/app.css": {
-    "stylelint(color-no-hex)": 3,
-    "stylelint(declaration-property-value-allowed-list)": 66,
-    "stylelint(function-disallowed-list)": 7
+    "br(style-positions-only)": 4
   },
   "src/core/model/arrange.ts": {
     "unicorn(no-new-array)": 1
