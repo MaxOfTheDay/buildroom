@@ -17,13 +17,20 @@ const hasFiles = (e: DragEvent) => !internal && !!e.dataTransfer && [...e.dataTr
  */
 export function useWindowFileDrop() {
   useEffect(() => {
-    let depth = 0;
+    let depth = 0, watchdog = 0;
     const set = (dragging: boolean) => { if (dropStore.getState().dragging !== dragging) dropStore.setState({ dragging }); };
-    const enter = (e: DragEvent) => { if (!hasFiles(e)) return; depth++; set(true); };
+    // Enter/leave counting misses a leave when the element under the pointer goes away (the drop hint itself,
+    // a re-rendered row) or the drag is cancelled outside the window, which left "Drop files" up for good.
+    // dragover repeats while a drag is over the page (at least every ~550 ms), so a quiet second means it is over.
+    const alive = () => { clearTimeout(watchdog); watchdog = window.setTimeout(end, 1000); };
+    const enter = (e: DragEvent) => { if (!hasFiles(e)) return; depth++; set(true); alive(); };
     const leave = (e: DragEvent) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) set(false); };
-    const over = (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; };
+    const over = (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; set(true); alive(); };
     const start = () => { internal = true; };
-    const end = () => { internal = false; depth = 0; set(false); };
+    const end = () => { internal = false; depth = 0; clearTimeout(watchdog); set(false); };
+    // No pointer events fire during a native drag, so a pointer move means any page drag is over, even one
+    // whose dragend never arrived (its source was removed): file drops must not stay ignored.
+    const moved = () => { internal = false; };
     const drop = (e: DragEvent) => {
       if (!hasFiles(e)) { end(); return; }
       e.preventDefault();
@@ -37,6 +44,7 @@ export function useWindowFileDrop() {
     window.addEventListener('dragleave', leave);
     window.addEventListener('dragover', over);
     window.addEventListener('drop', drop);
-    return () => { window.removeEventListener('dragstart', start); window.removeEventListener('dragend', end); window.removeEventListener('dragenter', enter); window.removeEventListener('dragleave', leave); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
+    window.addEventListener('pointermove', moved, { passive: true });
+    return () => { clearTimeout(watchdog); window.removeEventListener('pointermove', moved); window.removeEventListener('dragstart', start); window.removeEventListener('dragend', end); window.removeEventListener('dragenter', enter); window.removeEventListener('dragleave', leave); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
   }, []);
 }

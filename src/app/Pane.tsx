@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { startDrag } from '../ui/pointer-drag';
 
 /**
  * Docked panes (parts column, context panel, issues tray, and any future one) all size the same way: a handle on
  * the edge that faces the viewport drags, arrow keys step 16 px, a double-click resets, Enter hides. The size is
+ * Dragging goes through startDrag (src/ui/pointer-drag.ts). The size is
  * remembered per pane and never follows the pane's content (a list inside scrolls). The viewport crops when a pane
  * changes (src/viewport/lens.ts), so no pane needs its own camera handling.
  */
@@ -46,12 +48,13 @@ export function PaneHandle({ spec, edge, state, set }: { spec: PaneSpec; edge: P
   const vertical = edge === 'left' || edge === 'right';
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
-    e.preventDefault();
-    const p0 = vertical ? e.clientX : e.clientY, s0 = state.size;
-    const move = (ev: PointerEvent) => set({ size: clamp(spec, s0 + GROW[edge] * ((vertical ? ev.clientX : ev.clientY) - p0)), hidden: false });
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    const s0 = state.size;
+    // Esc (or a lost pointer) puts the size back
+    startDrag(e, {
+      cursor: vertical ? 'col-resize' : 'row-resize',
+      move: ({ dx, dy }) => set({ size: clamp(spec, s0 + GROW[edge] * (vertical ? dx : dy)), hidden: false }),
+      end: ({ cancelled }) => { if (cancelled) set({ size: s0, hidden: false }); },
+    });
   };
   return (
     <div className="pane-handle" data-edge={edge} tabIndex={0}

@@ -12,6 +12,7 @@ import type { Viewport } from './viewport';
 import type { bindViewport } from './bind';
 import { VP } from './colors';
 import { isEditStage } from '../core/stages/stages';
+import { startDrag } from '../ui/pointer-drag';
 
 /**
  * What a drag on the selection does: nothing (select only, no gizmo), move or rotate.
@@ -24,7 +25,7 @@ export class Interaction {
   readonly gizmo: TransformControls;
   private pivot = new THREE.Object3D();
   private start?: { pivot: THREE.Matrix4; inst: Map<Id, THREE.Matrix4> };
-  private down?: { x: number; y: number; shift: boolean; box: boolean };
+  private cancelled = false;
   private boxEl: HTMLDivElement;
   private raycaster = new THREE.Raycaster();
   private unsub: () => void;
@@ -48,8 +49,6 @@ export class Interaction {
     Object.assign(this.boxEl.style, { position: 'absolute', border: `1px solid ${VP.selected}`, background: `${VP.selected}1f`, pointerEvents: 'none', display: 'none' });
     vp.container.append(this.boxEl);
     dom.addEventListener('pointerdown', this.onDown);
-    dom.addEventListener('pointermove', this.onMove);
-    dom.addEventListener('pointerup', this.onUp);
 
     let prevSel: Id[] | undefined, prevBuild: unknown, prevStage: unknown;
     this.unsub = scene.subscribe((s) => {
@@ -73,8 +72,6 @@ export class Interaction {
     this.unsub();
     const dom = this.vp.renderer.domElement;
     dom.removeEventListener('pointerdown', this.onDown);
-    dom.removeEventListener('pointermove', this.onMove);
-    dom.removeEventListener('pointerup', this.onUp);
     this.gizmo.detach();
     this.gizmo.dispose();
     this.boxEl.remove();
@@ -136,8 +133,9 @@ export class Interaction {
   private async commit() {
     if (!this.start) return;
     const next = this.current();
-    const moved = [...next].some(([id, m]) => !m.equals(this.start!.inst.get(id)!));
+    const moved = !this.cancelled && [...next].some(([id, m]) => !m.equals(this.start!.inst.get(id)!));
     this.start = undefined;
+    this.cancelled = false;
     this.vp.endInteraction();
     if (moved) {
       const transforms: Record<Id, number[]> = {};
@@ -149,47 +147,65 @@ export class Interaction {
   }
 
   // ---------------------------------------------------------------- picking
+  /**
+   * Every press on the canvas is followed with startDrag (src/ui/pointer-drag.ts): a press that travelled is an
+   * orbit/pan or a box, never a click; a press that only closed a menu does not click; Esc, blur or a cancelled
+   * pointer end it without effect.
+   */
   private onDown = (e: PointerEvent) => {
-    if (e.button !== 0 || this.gizmo.dragging || (this.gizmo as unknown as { axis: string | null }).axis) return;
+    // The gizmo's listener is older, so a press on a handle is already its drag: follow it only to cancel it.
+    if (this.gizmo.dragging) { startDrag(e, { end: (d) => { if (d.cancelled) this.cancelGizmo(); } }); return; }
+    const { clientX: x0, clientY: y0, button } = e;
+    const shift = e.shiftKey, alt = e.altKey;
     // Shift+drag draws a selection box that adds; with a CAD mouse preset a plain left drag draws one too
-    this.down = { x: e.clientX, y: e.clientY, shift: e.shiftKey, box: e.shiftKey || !this.vp.leftOrbits };
-    if (this.down.box) this.vp.controls.enabled = false;
+    const box = button === 0 && (shift || !this.vp.leftOrbits);
+    if (box) this.vp.controls.enabled = false;
+    startDrag(e, {
+      move: box ? ({ dx, dy, dragged }) => {
+        if (!dragged) return;
+        const r = this.vp.container.getBoundingClientRect();
+        Object.assign(this.boxEl.style, { display: 'block', left: `${Math.min(x0, x0 + dx) - r.left}px`, top: `${Math.min(y0, y0 + dy) - r.top}px`, width: `${Math.abs(dx)}px`, height: `${Math.abs(dy)}px` });
+      } : undefined,
+      end: ({ dx, dy, dragged, cancelled, dismissed }) => {
+        this.boxEl.style.display = 'none';
+        if (box) this.vp.controls.enabled = true;
+        if (cancelled) return;
+        if (box && dragged) { this.boxSelect(x0, y0, x0 + dx, y0 + dy, shift); return; }
+        if (dragged) return; // that was an orbit or a pan
+        if (button === 2) { for (const fn of this.contextListeners) fn(x0, y0); return; } // a right-click reopens a menu elsewhere
+        if (button !== 0 || dismissed) return;
+        const hits = this.pickAll(x0, y0);
+        const sel = scene.getState().selection;
+        // Alt+click picks the next copy behind the selected one under the pointer (and wraps), to reach parts
+        // inside or behind others; a plain click takes the nearest
+        const at = alt && sel.length === 1 ? hits.indexOf(sel[0]) : -1;
+        const hit = at >= 0 ? hits[(at + 1) % hits.length] : hits[0];
+        if (shift) select(hit ? (sel.includes(hit) ? sel.filter((s) => s !== hit) : [...sel, hit]) : sel);
+        else select(hit ? [hit] : []);
+      },
+    });
   };
 
-  private onMove = (e: PointerEvent) => {
-    if (!this.down?.box) return;
-    const r = this.vp.container.getBoundingClientRect();
-    const x0 = Math.min(this.down.x, e.clientX) - r.left, y0 = Math.min(this.down.y, e.clientY) - r.top;
-    Object.assign(this.boxEl.style, { display: 'block', left: `${x0}px`, top: `${y0}px`, width: `${Math.abs(e.clientX - this.down.x)}px`, height: `${Math.abs(e.clientY - this.down.y)}px` });
-  };
+  /** Right-click without dragging (right-drag pans), at client coordinates. */
+  onContextClick(fn: (x: number, y: number) => void) { this.contextListeners.add(fn); return () => { this.contextListeners.delete(fn); }; }
+  private contextListeners = new Set<(x: number, y: number) => void>();
 
-  private onUp = (e: PointerEvent) => {
-    const d = this.down;
-    this.down = undefined;
-    this.boxEl.style.display = 'none';
-    if (!d) return;
-    if (d.box) this.vp.controls.enabled = true;
-    const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y);
-    if (d.box && moved > 4) { this.boxSelect(d.x, d.y, e.clientX, e.clientY, d.shift); return; }
-    if (moved > 4) return; // that was an orbit
-    const hit = this.pick(e.clientX, e.clientY);
-    const sel = scene.getState().selection;
-    if (d.shift) select(hit ? (sel.includes(hit) ? sel.filter((s) => s !== hit) : [...sel, hit]) : sel);
-    else select(hit ? [hit] : []);
-  };
+  /** Esc, blur or a cancelled pointer during a gizmo drag: put everything back, commit nothing. */
+  private cancelGizmo() {
+    if (!this.gizmo.dragging) return;
+    this.cancelled = true;
+    (this.gizmo as unknown as { pointerUp(p: null): void }).pointerUp(null); // fires mouseUp → commit()
+  }
 
-  pick(clientX: number, clientY: number): Id | undefined {
+  /** The nearest copy under a point (client coordinates). */
+  pick(clientX: number, clientY: number): Id | undefined { return this.pickAll(clientX, clientY)[0]; }
+
+  /** Every copy under a point, nearest first (what is drawn is what is picked: see PartLayer.pick). */
+  pickAll(clientX: number, clientY: number): Id[] {
     const r = this.vp.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.vp.camera);
-    // what is drawn is what is picked: instances are tested against their current LOD level
-    const hits = this.raycaster.intersectObjects(this.vp.parts.root.children, false);
-    for (const h of hits) {
-      if (h.instanceId === undefined || this.vp.parts.isClipped(h.point)) continue;
-      const id = this.vp.parts.idFor(h.object, h.instanceId);
-      if (id) return id;
-    }
-    return undefined;
+    return this.vp.parts.pick(this.raycaster);
   }
 
   private boxSelect(x0: number, y0: number, x1: number, y1: number, add: boolean) {
