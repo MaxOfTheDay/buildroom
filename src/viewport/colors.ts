@@ -10,19 +10,30 @@ export const VP = {
   selected: '#7fa0ff',
   error: '#f0646d',
   warning: '#e0b65a',
+  /**
+   * Whole-copy tints in the Issues view: half way between the part grey and the status colour, so the copy reads
+   * as "has a problem" while the full colour stays for where the problem is (affected triangles, out-of-volume hatch).
+   */
+  errorTint: '#cd8a95',
+  warningTint: '#c5b38b',
   ok: '#9aa3b2',
   /** Triangles of the focused issue. */
   affected: '#ff1f3d',
   /** Geometry a preview adds or changes (repair). */
   added: '#34d399',
-  label: '#ffd166',
+  /** Label text (engraved at export): dark neutral, so it reads as a recess, not as a warning. */
+  label: '#3d434d',
   /** The machine's front edge on the plate. */
   front: '#8a95a8',
   axisX: '#e5534b',
   axisY: '#57ab5a',
   axisZ: '#539bf5',
-  /** Faces cut open by the section view: pale sand, so a cut wall reads as solid material, not as a state. */
-  cap: '#e6d3ad',
+  /**
+   * Faces cut open by the section view: the part's own shade times these factors (fill, and the hatch lines),
+   * so a cut reads as solid material of that part, not as a state. No hue.
+   */
+  capFill: 0.62,
+  capInk: 0.9,
 } as const;
 
 /**

@@ -5,7 +5,7 @@ import type { GizmoMode } from '../viewport/interaction';
 
 export type Tool = 'scale' | 'cut' | 'label';
 /**
- * The tool the context panel shows for the selection (undefined = the part card and the stage's content),
+ * The tool the part inspector shows for the selection (undefined = the part card),
  * and the edit mode (what a drag on the selection does). The part strip, shortcuts (R = Scale part),
  * the right-click menu and the palette set them; the viewport follows `mode`.
  */

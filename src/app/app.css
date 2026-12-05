@@ -43,7 +43,7 @@
 
 .center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* parts column: the build's parts in every stage, between the rail and the viewport */
-.parts-col { flex: 0 0 216px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; padding: 10px 8px 10px 10px; gap: 6px; }
+.parts-col { flex: 0 0 240px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; padding: 10px 8px 10px 10px; gap: 6px; }
 .parts-col header { display: flex; align-items: center; gap: 4px; padding: 0 0 4px 2px; }
 .parts-col h2 { margin: 0; font-size: var(--type-md); font-weight: 600; }
 .parts-col .empty { font-size: var(--type-sm); color: var(--muted); margin: 4px 2px; }
@@ -51,7 +51,7 @@
 .parts-col-count { font-size: var(--type-xs); color: var(--muted); }
 .parts-col-error { display: flex; gap: 6px; align-items: flex-start; font-size: var(--type-sm); padding: 6px; border-radius: var(--corner-md); background: var(--bad-soft); }
 .parts-col-error span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.parts-col-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; font-size: var(--type-md); }
+.parts-col-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1 1 auto; min-height: 124px; display: flex; flex-direction: column; gap: 1px; font-size: var(--type-md); }
 .parts-col-list li { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 6px; border-radius: var(--corner-md); }
 .parts-col-list li:hover { background: var(--line-soft); }
 .parts-col-list li.picked { background: var(--accent-soft); color: var(--accent-ink); }
@@ -106,10 +106,10 @@
 /* tool sections keep their headings for screen readers; the tab already names them on screen */
 .tool-body > section > h2:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tool-body section + section { padding-top: 14px; border-top: 1px solid var(--line-soft); }
-.panel section { display: flex; flex-direction: column; gap: 10px; }
-.panel section + section { padding-top: 18px; border-top: 1px solid var(--line-soft); }
-.panel .empty { color: var(--muted); font-size: var(--type-md); margin: 0; }
-.panel .muted { color: var(--muted); font-size: var(--type-sm); margin: 0; }
+:is(.panel, .inspector) section { display: flex; flex-direction: column; gap: 10px; }
+:is(.panel, .inspector) section + section { padding-top: 18px; border-top: 1px solid var(--line-soft); }
+:is(.panel, .inspector) .empty { color: var(--muted); font-size: var(--type-md); margin: 0; }
+:is(.panel, .inspector) .muted { color: var(--muted); font-size: var(--type-sm); margin: 0; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: var(--type-md); }
 .grid2 .k { display: block; font-size: var(--type-sm); color: var(--muted); }
 .xyz { display: grid; grid-template-columns: 56px repeat(3, minmax(0, 1fr)); gap: 6px; align-items: center; font-size: var(--type-md); }
@@ -170,7 +170,6 @@
 .vp-legend { position: absolute; bottom: 40px; left: 16px; display: flex; gap: 16px; font-size: var(--type-sm); color: var(--vp-ink); pointer-events: none; }
 .vp-legend span { display: flex; align-items: center; gap: 6px; }
 .vp-legend i { min-width: 10px; width: 10px; height: 10px; border-radius: var(--corner-sm); display: inline-block; }
-.health { display: flex; height: 10px; border-radius: var(--corner-sm); overflow: hidden; gap: 2px; }
 .job-strip { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100% - 24px)); padding: 10px 12px; border-radius: var(--corner-lg); background: var(--panel); box-shadow: var(--elevation-overlay); font-size: var(--type-sm); z-index: var(--z-handle); }
 .job { display: flex; flex-direction: column; gap: 4px; }
 .job-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -212,7 +211,7 @@
 .panel-reopen svg { width: 16px; height: 16px; }
 .viewport:has(.vp-metrics) .vp-hint { right: 430px; }
 /* Hint: the why behind a control, in a tooltip (src/ui/components/hint.tsx) */
-.panel-body section { position: relative; }
+:is(.panel-body, .inspector-body) section { position: relative; }
 .hint { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: help; flex: none; }
 .hint svg { width: 14px; height: 14px; }
 .hint:hover, .hint:focus-visible { color: var(--ink); outline: none; background: var(--line-soft); }
@@ -225,23 +224,37 @@
 .vp-axis-chip button svg { width: 13px; height: 13px; }
 .vp-axis-chip button[aria-label^='Flip'][aria-pressed='true'] { background: color-mix(in srgb, var(--axis) 35%, transparent); }
 .vp-axis-chip.on { border-color: var(--axis); color: var(--vp-strong); background: color-mix(in srgb, var(--axis) 22%, transparent); }
-.vp-plane-handle { position: absolute; z-index: var(--z-overlay); display: flex; align-items: center; gap: 6px; transform: translate(-9px, -50%); }
-.vp-plane-handle .knob { width: 18px; height: 18px; border-radius: 999px; background: var(--axis); border: 2px solid var(--on-accent); box-shadow: var(--elevation-overlay); cursor: grab; touch-action: none; }
+/* section handle: sits on the volume outline; the axis colour marks only the knob and the axis letter */
+.vp-plane-handle { position: absolute; z-index: var(--z-overlay); display: flex; align-items: center; gap: 6px; transform: translate(-7px, -50%); }
+.vp-plane-handle .knob { width: 14px; height: 14px; border-radius: 999px; background: var(--axis); border: 2px solid var(--vp-bg); cursor: grab; touch-action: none; }
 .vp-plane-handle .knob:active { cursor: grabbing; }
 .vp-plane-handle .knob:focus-visible { outline: 2px solid var(--vp-strong); outline-offset: 2px; }
-.vp-plane-handle .tag { border: 0; border-radius: 999px; padding: 2px 8px; font-size: var(--type-xs); font-weight: 700; background: var(--axis); color: var(--on-status); cursor: text; font-variant-numeric: tabular-nums; }
+.vp-plane-handle .tag { border: 1px solid var(--vp-line); border-radius: var(--corner-sm); padding: 1px 6px; font-size: var(--type-xs); font-weight: 600; background: var(--vp-panel); color: var(--vp-ink); cursor: text; font-variant-numeric: tabular-nums; }
+.vp-plane-handle .tag b { color: var(--axis); font-weight: 700; }
 
-/* selected part card: first thing in the panel */
+/* parts column, lower part: the selected part (card, checks, transform) or its open tool; its top edge (Pane handle) shares the height */
+.parts-col-inspector { position: relative; flex: 0 1 var(--inspector-h); min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 0 -10px; padding: 12px 8px 0 10px; border-top: 1px solid var(--line); }
+.inspector { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.inspector-head { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 0 8px; }
+.inspector-head h2 { margin: 0; flex: 1; min-width: 0; }
+.inspector-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 2px 2px 4px; }
+.inspector .xyz { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.inspector .xyz > span:first-child { grid-column: 1 / -1; }
+.inspector .xyz[aria-hidden] > span:first-child { display: none; }
+.inspector .part-card { border-bottom: 0; padding-bottom: 0; }
+
+/* selected part card: first thing in the part inspector */
 .part-card { display: grid; gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .part-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .part-card-head h2 { margin: 0; }
 .part-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
-.part-card-meta p { margin: 0; }
+.part-card-meta { flex-wrap: wrap; row-gap: 4px; }
+.part-card-meta p { margin: 0; white-space: nowrap; }
 .part-copies { display: flex; align-items: center; gap: 6px; }
 .part-card-units { justify-self: start; margin-top: 4px; color: var(--muted); }
 .part-actions { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
 .part-actions > :first-child:not([data-size]) { margin-right: auto; }
-.panel-head h2 .crumb { color: var(--muted); font-weight: 500; }
+:is(.panel-head, .inspector-head) h2 .crumb { color: var(--muted); font-weight: 500; }
 .vp-swatch { display: inline-block; width: 12px; height: 12px; border-radius: var(--corner-sm); flex: none; }
 
 /* Settings menu: label left, control right */
