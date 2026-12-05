@@ -1,5 +1,5 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three';
-import { MeshBVH } from 'three-mesh-bvh';
+import { DoubleSide, Ray, Vector3 } from 'three';
+import { bvhOf } from './bvh';
 import type { Mesh } from './mesh';
 
 export interface ThicknessResult {
@@ -13,14 +13,11 @@ export interface ThicknessResult {
  * Ray-based wall thickness: from each triangle centroid, cast along the inward
  * normal and measure the distance to the first wall hit (BVH accelerated).
  * `range` limits the triangles measured (for splitting work across workers);
- * perTriangle then holds only that range. The BVH is built `indirect`, so the
- * mesh's index buffer is never reordered (triangle ids stay valid).
+ * perTriangle then holds only that range. The mesh's shared BVH (`bvh.ts`) is used,
+ * built once per mesh; it is `indirect`, so triangle ids stay valid.
  */
 export function wallThickness(mesh: Mesh, minWall: number, maxDistance = 50, range?: [number, number], onChunk?: (from: number, values: Float32Array) => void, chunk = 8192): ThicknessResult {
-  const geom = new BufferGeometry();
-  geom.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-  geom.setIndex(new BufferAttribute(mesh.indices, 1));
-  const bvh = new MeshBVH(geom, { indirect: true });
+  const bvh = bvhOf(mesh);
 
   const p = mesh.positions, ix = mesh.indices;
   const [t0, t1] = range ?? [0, ix.length / 3];
@@ -50,6 +47,5 @@ export function wallThickness(mesh: Mesh, minWall: number, maxDistance = 50, ran
     if (d < minWall) thin++;
   }
   if (onChunk && flushed < t1) onChunk(flushed, out.slice(flushed - t0));
-  geom.dispose();
   return { perTriangle: out, thinTriangles: thin, minThickness: min };
 }

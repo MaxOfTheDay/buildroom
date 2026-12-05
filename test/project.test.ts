@@ -88,7 +88,7 @@ describe('build.open', () => {
     });
     const saved = await sampleBuild();
     const { manifest, meshIds } = toManifest(saved);
-    const file = new File([joinChunks(writeProject({ ...manifest, settings: { minWall: 1.1 } }, meshIds.map(meshOf))) as BlobPart], 'Tray.buildroom.3mf');
+    const file = new File([joinChunks(writeProject({ ...manifest, build: { ...manifest.build, settings: undefined }, settings: { minWall: 1.1 } }, meshIds.map(meshOf))) as BlobPart], 'Tray.buildroom.3mf');
 
     // a different build is open when the file comes in
     resetScene();
@@ -101,8 +101,8 @@ describe('build.open', () => {
     expect(Object.values(b.instances).filter((i) => i.locked && i.label?.text === 'A-01')).toHaveLength(1);
     for (const p of Object.values(b.parts)) expect(meshes.info(p.meshId)).toBeDefined();
     expect(st().machine.id).toBe('generic-sls');
-    const { lastOpenedSettings } = await import('../src/core/commands/ops/open');
-    expect(lastOpenedSettings).toEqual({ minWall: 1.1 });
+    // a file from before settings moved into the build kept them beside it: still read
+    expect(b.settings).toMatchObject({ minWall: 1.1, spacing: 3 });
     expect(st().result?.text).toMatch(/^Open Tray A & B \(4 copies\)/);
 
     const { undo } = await import('../src/core/model/store');

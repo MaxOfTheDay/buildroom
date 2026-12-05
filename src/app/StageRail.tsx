@@ -2,7 +2,6 @@ import type { StageId } from '../core/model/types';
 import { STAGES } from '../core/stages/stages';
 import { Icon } from '../ui/icons';
 import { Check } from 'lucide-react';
-import { SeverityCount } from '../ui/components/severity';
 import { useScene } from '../core/model/store';
 import { getTechnology } from '../tech';
 import { useRelease } from './ValidateSection';
@@ -65,7 +64,7 @@ export function StageRail({ stage, onStage }: { stage: StageId; onStage(s: Stage
           <button aria-current={s.id === stage ? 'page' : undefined} onClick={() => onStage(s.id)} aria-keyshortcuts={`Alt+${i + 1}`}>
             <Icon name={s.id} size={22} />
             {s.label}
-            {m?.severity && <SeverityCount severity={m.severity} count={m.count ?? 0} className="rail-mark" />}
+            {m?.severity && (m.count ?? 0) > 0 && <span className={`rail-mark sev ${m.severity}`} role="img" aria-label={m.text}>{m.count}</span>}
             {m?.ok && <span className="rail-mark ok" role="img" aria-label={m.text}><Check className="size-3" strokeWidth={3} /></span>}
             {m && !m.severity && !m.ok && m.count !== undefined && <span className="rail-mark n" aria-label={m.text}>{m.count}</span>}
           </button>

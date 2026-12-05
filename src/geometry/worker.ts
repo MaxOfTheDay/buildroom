@@ -13,6 +13,7 @@ const pool = () => (workers ??= Array.from({ length: Math.max(1, Math.min(6, (na
   () => wrap<ThicknessWorkerApi>(new Worker(new URL('./thickness-worker.ts', import.meta.url), { type: 'module' }))));
 import { analyzeMesh } from './analysis';
 import { wallThickness } from './thickness';
+import { packMesh, packedBuffers, packedBytes } from './bvh';
 import { bounds, transformMesh, type Mesh } from './mesh';
 import { importAny, summarize } from '../io/import';
 import type { ImportOptions } from '../io/formats';
@@ -20,7 +21,7 @@ import { inspectMesh } from './inspect';
 import { repairMesh, type RepairReport } from './repair';
 import { buildLods } from './lod';
 import { subdivide } from './subdivide';
-import { checkPlacement, crossSections, type CrossSections, type PlacementItem, type PlacementReport } from './placement';
+import { checkPlacementAsync, crossSections, type CrossSections, type PlacementItem, type PlacementReport } from './placement';
 import { bakeLinear, type AutoNestOptions, type AutoNestResult, type NestGroup } from '../nesting/auto-nest';
 import type { NestWorkerApi } from '../nesting/nest-worker';
 import { build3mfChunks, type Build3mfRequest } from '../io/adapters/threemf';
@@ -39,6 +40,10 @@ let nesting: Worker | undefined;
 import type { AnalysisSummary, MeshInspection, SourceFormat, Units, Vec3 } from '../core/model/types';
 
 const store = new Map<string, Mesh>();
+/** The overlap check in progress; a new one aborts it. */
+let placementRun = { aborted: false };
+/** Bytes of mesh + BVH copies the wall-thickness pool may hold at once (each worker gets one). */
+const POOL_COPY_BUDGET = 768 * 2 ** 20;
 let seq = 0;
 
 export interface WorkerPart {
@@ -131,12 +136,15 @@ const api = {
     const mesh = store.get(meshId);
     if (!mesh) return false;
     const T = mesh.indices.length / 3;
-    const n = Math.max(1, Math.min(pool().length, Math.ceil(T / 20000)));
+    // the BVH is built once here and copied to each pool worker; each copy holds the mesh and its BVH,
+    // so big meshes get fewer workers to keep the copies within POOL_COPY_BUDGET
+    const first = packMesh(mesh);
+    const n = Math.max(1, Math.min(pool().length, Math.ceil(T / 20000), Math.floor(POOL_COPY_BUDGET / packedBytes(first))));
     const jobs = [];
     for (let k = 0; k < n; k++) {
       const range: [number, number] = [Math.floor((T * k) / n), Math.floor((T * (k + 1)) / n)];
-      const pos = mesh.positions.slice(), idx = mesh.indices.slice();
-      jobs.push(pool()[k].measure(transfer(pos, [pos.buffer as ArrayBuffer]), transfer(idx, [idx.buffer as ArrayBuffer]) as unknown as Uint32Array, minWall, range,
+      const packed = k === 0 ? first : packMesh(mesh);
+      jobs.push(pool()[k].measure(transfer(packed, packedBuffers(packed)), minWall, range,
         proxy((from: number, values: Float32Array) => onChunk(from, transfer(values, [values.buffer as ArrayBuffer])))));
     }
     await Promise.all(jobs);
@@ -153,8 +161,15 @@ const api = {
   /** Take a copy of a mesh made on the main thread (test boxes), so worker queries can use it. */
   adopt(meshId: string, positions: Float32Array, indices: Uint32Array) { if (!store.has(meshId)) store.set(meshId, { positions, indices }); },
   /** Overlaps and too-close pairs between placed copies (see placement.ts). */
-  checkPlacement(items: PlacementItem[], spacing: number): PlacementReport {
-    return checkPlacement(items, spacing, (id) => store.get(id));
+  /**
+   * Runs in slices, so commands are answered between them; a newer check stops the one before
+   * (its result would be dropped anyway). `superseded` tells the caller its result is partial.
+   */
+  async checkPlacement(items: PlacementItem[], spacing: number): Promise<PlacementReport & { superseded?: boolean }> {
+    placementRun.aborted = true;
+    const run = (placementRun = { aborted: false });
+    const r = await checkPlacementAsync(items, spacing, (id) => store.get(id), run);
+    return run.aborted ? { ...r, superseded: true } : r;
   },
   /**
    * Auto-nest in its own worker (terminated to cancel). Meshes are baked with each group's

@@ -25,9 +25,24 @@ export interface Build {
   technology: TechnologyId;          // copied from the machine profile
   /** User-entered values for machine fields the profile leaves at 0 (unknown). */
   machineOverrides: { buildVolume?: { x: number; y: number; z: number } };
+  /** Check and placement settings: part of the build, so they are undoable and saved with it. */
+  settings: BuildSettings;
   parts: Record<Id, Part>;
   instances: Record<Id, Instance>;
   supports: Record<Id, Support>;     // reserved; always empty for polymer PBF
+}
+
+/** What auto-nest may do to a copy's orientation. */
+export type Rotations = 'all' | 'z-only' | 'none';
+/**
+ * Settings that change what the checks say. User values until material profiles supply them; the
+ * defaults are the spike's test values, which the UI labels as starting points.
+ */
+export interface BuildSettings {
+  minWall: number;                   // mm, wall-thickness check
+  spacing: number;                   // mm, used when the machine profile has no minimum spacing
+  rotations: Rotations;              // auto-nest orientation freedom
+  voxel: number;                     // mm, auto-nest grid
 }
 
 export interface Part {              // one source geometry

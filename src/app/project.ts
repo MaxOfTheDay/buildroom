@@ -11,8 +11,6 @@ import { geometryWorker, ensureInWorker, isProjectFile } from '../geometry/clien
 import { abortable } from '../core/commands/abortable';
 import { toManifest } from '../io/project';
 import { safeFileName } from '../io/adapters/names';
-import { lastOpenedSettings } from '../core/commands/ops/open';
-import { applySettings, currentSettings } from './build-settings';
 
 /** Project files end in .buildroom.3mf: still a 3MF for other tools, and told apart from an export at a glance. */
 export const PROJECT_SUFFIX = '.buildroom.3mf';
@@ -57,7 +55,7 @@ function download(blob: Blob, name: string) {
 export async function projectBlob(build: Readonly<Build>, signal?: AbortSignal): Promise<Blob | undefined> {
   const { manifest, meshIds } = toManifest(build);
   await ensureInWorker(meshIds);
-  const chunks = await abortable(geometryWorker().saveProject({ ...manifest, settings: currentSettings() }, meshIds), signal ?? new AbortController().signal);
+  const chunks = await abortable(geometryWorker().saveProject(manifest, meshIds), signal ?? new AbortController().signal);
   return chunks && new Blob(chunks as BlobPart[], { type: 'model/3mf' });
 }
 
@@ -110,7 +108,6 @@ export async function openProject(file: File, handle?: FileHandle): Promise<bool
   const replaced = Object.keys(scene.getState().build.instances).length > 0;
   const ok = await run('build.open', { file });
   if (!ok) return false;
-  applySettings(lastOpenedSettings);
   fileStore.setState({ build: scene.getState().build, at: file.lastModified, name: file.name, handle });
   const r = scene.getState().result;
   if (replaced && r) {
