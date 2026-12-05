@@ -9,10 +9,9 @@ import type { Issue } from '../core/model/types';
 import { showIssue, fix } from './IssuesTray';
 import { getCommand } from '../core/commands/registry';
 
-/** Inspect stage: build health, and the selected part's issues with fixes (mockup "Inspect"). */
+/** Inspect stage: build health and the wall-thickness setting. The selected part's checks are in the selection drawer. */
 export function InspectSection() {
   const build = useScene((s) => s.build);
-  const selection = useScene((s) => s.selection);
   const issues = useIssues((s) => s.issues);
   const pending = useIssues((s) => s.pending);
   const minWall = useIssues((s) => s.minWall);
@@ -24,9 +23,6 @@ export function InspectSection() {
   const fixable = parts.filter((p) => byPart.get(p.id)?.some((i) => i.fixCommandId === 'parts.repair')).map((p) => p.id);
   const attention = parts.filter((p) => byPart.get(p.id)?.some((i) => !i.fixCommandId && i.severity !== 'info') && !fixable.includes(p.id)).length;
   const ready = parts.length - fixable.length - attention;
-  const selPart = selection.length === 1 ? build.parts[build.instances[selection[0]]?.partId] : undefined;
-  const selIssues = selPart ? byPart.get(selPart.id) ?? [] : [];
-  const report = selPart && lastRepairReports.get(selPart.id);
 
   return (
     <>
@@ -60,9 +56,28 @@ export function InspectSection() {
         <p className="muted">{measuring ? 'Measuring walls in the background…' : 'Walls thinner than this are flagged. Check the value for your material and machine; 0.8 mm is only a starting point.'}</p>
         <div className="toolrow"><Button variant="outline" size="sm" onClick={() => setViewMode('thickness')}>Show heatmap</Button></div>
       </section>
-      {selPart && (
+    </>
+  );
+}
+
+function describe(r: { holesFilled: number; flipped: number; removedDegenerate: number; removedDuplicate: number }) {
+  const parts = [r.holesFilled && `${r.holesFilled} hole${r.holesFilled === 1 ? '' : 's'} filled`, r.flipped && `${r.flipped} triangles turned outward`, r.removedDegenerate && `${r.removedDegenerate} empty triangles removed`, r.removedDuplicate && `${r.removedDuplicate} duplicates removed`].filter(Boolean);
+  return parts.length ? parts.join(', ') : 'nothing to change';
+}
+
+/** The selected part's checks with their fixes (selection drawer, Repair tab). */
+export function PartIssues() {
+  const build = useScene((s) => s.build);
+  const selection = useScene((s) => s.selection);
+  const issues = useIssues((s) => s.issues);
+  const partIds = [...new Set(selection.map((id) => build.instances[id]?.partId).filter(Boolean))] as string[];
+  if (partIds.length !== 1) return <p className="muted">Select copies of one part to see its checks.</p>;
+  const selPart = build.parts[partIds[0]];
+  const selIssues = issues.filter((i) => i.partId === selPart.id);
+  const report = lastRepairReports.get(selPart.id);
+  return (
         <section>
-          <h2>{selPart.name}</h2>
+          <h2>Checks</h2>
           {selIssues.length === 0 ? <p className="muted">{report ? `Repaired: ${describe(report)}.` : 'No mesh problems found.'}</p> : selIssues.map((i) => (
             <IssueNote key={i.id} severity={i.severity} title={i.message} action={<>
               {i.fixCommandId && <Button size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)?.label}</Button>}
@@ -71,12 +86,5 @@ export function InspectSection() {
             </>} />
           ))}
         </section>
-      )}
-    </>
   );
-}
-
-function describe(r: { holesFilled: number; flipped: number; removedDegenerate: number; removedDuplicate: number }) {
-  const parts = [r.holesFilled && `${r.holesFilled} hole${r.holesFilled === 1 ? '' : 's'} filled`, r.flipped && `${r.flipped} triangles turned outward`, r.removedDegenerate && `${r.removedDegenerate} empty triangles removed`, r.removedDuplicate && `${r.removedDuplicate} duplicates removed`].filter(Boolean);
-  return parts.length ? parts.join(', ') : 'nothing to change';
 }

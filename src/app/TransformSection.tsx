@@ -13,7 +13,7 @@ const AX = ['X', 'Y', 'Z'] as const;
 const fmt = (v: number, d = 1) => v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
 
 /** Numeric transform for the selection: every gizmo transform has numeric input next to it (CLAUDE.md §8). */
-export function TransformSection() {
+export function TransformSection({ lockable = false }: { lockable?: boolean }) {
   const selection = useScene((s) => s.selection);
   const build = useScene((s) => s.build);
   const [uniform, setUniform] = useState(true);
@@ -27,6 +27,7 @@ export function TransformSection() {
   const part = single ? build.parts[single.partId] : undefined;
   const trs = single ? decompose(single.transform) : undefined;
   const locked = ids.some((id) => build.instances[id].locked);
+  const allLocked = ids.every((id) => build.instances[id].locked);
 
   const setTrs = (cmd: string, patch: (t: NonNullable<typeof trs>) => void) => {
     if (!single || !trs) return;
@@ -48,19 +49,6 @@ export function TransformSection() {
   return (
     <>
       <section>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-          <h2>{part ? part.name : `${ids.length} parts selected`}</h2>
-          <span className="muted">{part ? part.source.fileName : 'Selection'}</span>
-        </div>
-        <div className="grid2">
-          <div><span className="k">Size</span>{size.map((v) => fmt(v)).join(' × ')} mm</div>
-          {part?.analysis && <div><span className="k">Volume</span>{fmt(part.analysis.volume / 1000)} cm³</div>}
-          {part?.analysis && <div><span className="k">Triangles</span>{part.analysis.triangles.toLocaleString()}</div>}
-          {part?.analysis && <div><span className="k">Mesh</span>{part.analysis.watertight ? 'Closed' : `${part.analysis.openEdges} open edges`}</div>}
-          {part && part.unitsDetected === 'unknown' && <div style={{ gridColumn: '1 / -1' }} className="muted">STL has no units; read as millimetres.</div>}
-        </div>
-      </section>
-      <section>
         <h2>Transform</h2>
         {locked && <p className="muted">Locked parts in the selection are not changed.</p>}
         <div className="xyz" aria-hidden="true"><span /><span>X</span><span>Y</span><span>Z</span></div>
@@ -80,6 +68,7 @@ export function TransformSection() {
           <Button variant="outline" size="sm" onClick={() => run('instances.dropToFloor')} title="Lower onto the plate">Drop to plate</Button>
           <Button variant="outline" size="sm" onClick={() => run('instances.duplicate')} title="Ctrl/Cmd+D">Duplicate</Button>
           <Button variant="outline" size="sm" onClick={() => run('instances.delete')} title="Del">Delete</Button>
+          {lockable && <Button variant="outline" size="sm" title="L" onClick={() => run('instances.setLocked', { ids, locked: !allLocked })}>{allLocked ? 'Unlock' : 'Lock'}</Button>}
         </div>
       </section>
     </>
@@ -91,6 +80,36 @@ function Row({ label, unit, values, onSet, step = 1, min }: { label: string; uni
     <div className="xyz">
       <span>{label}</span>
       {AX.map((a, k) => <NumberField key={a} label={`${label} ${a} (${unit})`} unit={unit} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
+    </div>
+  );
+}
+
+/** What is selected: one part's name, file and key numbers, or the size of a multi-selection. */
+export function SelectionInfo() {
+  const selection = useScene((s) => s.selection);
+  const build = useScene((s) => s.build);
+  const ids = selection.filter((id) => build.instances[id]);
+  if (!ids.length) return null;
+  const boxes = ids.map((id) => { const i = build.instances[id]; return instanceBounds(meshes.info(build.parts[i.partId]?.meshId), i.transform); }).filter((b) => !!b);
+  const box = unionBox(boxes);
+  const size = box ? box.max.map((v, k) => v - box.min[k]) : [0, 0, 0];
+  const partIds = new Set(ids.map((id) => build.instances[id].partId));
+  const part = partIds.size === 1 ? build.parts[[...partIds][0]] : undefined;
+  const a = part?.analysis;
+  const facts = [
+    `${size.map((v) => fmt(v)).join(' × ')} mm`,
+    a && `${fmt(a.volume / 1000)} cm³`,
+    a && `${a.triangles.toLocaleString()} triangles`,
+    a && (a.watertight ? 'closed' : `${a.openEdges} open edges`),
+  ].filter(Boolean);
+  return (
+    <div className="selinfo">
+      <div className="flex items-baseline gap-2">
+        <h2 className="truncate" title={part?.name}>{part ? part.name : `${ids.length} copies of ${partIds.size} parts`}</h2>
+        <span className="muted shrink-0">{part ? (ids.length > 1 ? `${ids.length} copies` : part.source.fileName) : ''}</span>
+      </div>
+      <p className="muted">{facts.join(' · ')}</p>
+      {part && part.unitsDetected === 'unknown' && <p className="muted">STL has no units; read as millimetres.</p>}
     </div>
   );
 }
