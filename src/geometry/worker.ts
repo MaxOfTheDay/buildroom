@@ -24,6 +24,8 @@ import { bakeLinear, type AutoNestOptions, type AutoNestResult, type NestGroup }
 import type { NestWorkerApi } from '../nesting/nest-worker';
 import { build3mfChunks, type Build3mfRequest } from '../io/adapters/threemf';
 import { cutMesh, type Axis } from './cut';
+import { AutosaveDb, type SavedBuild } from '../io/autosave-db';
+let autosaveDb: AutosaveDb | undefined;
 import { isProject, readProject, writeProject, type ProjectManifest } from '../io/project';
 import { engrave, findLabelPoint, labelMesh, type LabelFace, type LabelSpec } from './label';
 
@@ -261,6 +263,31 @@ const api = {
     }
     return transfer({ manifest: r.manifest, meshes: out }, buffers);
   },
+  /** Autosave the build to IndexedDB (`io/autosave-db.ts`): new meshes once, the manifest, stale meshes dropped. */
+  async autosave(saved: SavedBuild): Promise<{ wroteMeshes: number }> {
+    return (autosaveDb ??= new AutosaveDb()).save(saved, (id) => store.get(id));
+  },
+  /**
+   * The autosaved build, its meshes kept under their saved ids (so later saves skip them) and returned as GPU
+   * copies. `missing` lists mesh ids that were not stored. Undefined when nothing was saved.
+   */
+  async loadAutosave(): Promise<{ saved: SavedBuild; meshes: ProjectMesh[]; missing: string[] } | undefined> {
+    const r = await (autosaveDb ??= new AutosaveDb()).load();
+    if (!r) return undefined;
+    const out: ProjectMesh[] = [], buffers: ArrayBuffer[] = [];
+    for (const [meshId, mesh] of r.meshes) {
+      store.set(meshId, mesh);
+      const positions = mesh.positions.slice();
+      const lods = (await buildLods(mesh)).map((l, i) => (i === 0 ? l.slice() : l));
+      buffers.push(positions.buffer, ...lods.map((l) => l.buffer as ArrayBuffer));
+      const b = bounds(mesh);
+      out.push({ meshId, positions, lods, bounds: { min: b.min, max: b.max } });
+    }
+    const missing = r.saved.meshIds.filter((id) => !r.meshes.has(id));
+    return transfer({ saved: r.saved, meshes: out, missing }, buffers);
+  },
+  /** Forget the autosaved build. */
+  async clearAutosave() { await (autosaveDb ??= new AutosaveDb()).clear(); },
   /** True when the bytes are a Buildroom project file (reads only its manifest). */
   isProject(buf: ArrayBuffer) { return isProject(buf); },
   /** Forget a mesh (history entry dropped). */

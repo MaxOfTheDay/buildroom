@@ -20,7 +20,7 @@ export interface SceneState {
   jobs: Job[];
   error?: string;
   /** The last announced command result (toast with Undo, brief highlight). `entry` = history length right after it. */
-  result?: { id: number; text: string; entry: number; instances: Id[]; action?: { label: string; run(): void } };
+  result?: { id: number; text: string; entry: number; instances: Id[]; action?: { label: string; run(): void }; undoable?: false };
   /** A command preview on screen, waiting for Apply or Cancel. */
   preview?: { commandId: string; label: string; loading: boolean; message?: string };
 }
@@ -176,6 +176,19 @@ export function goToHistory(done: number) { if (running) queue = queue.then(() =
 
 export const select = (ids: Id[]) => scene.setState({ selection: ids });
 export const setStage = (stage: StageId) => scene.setState({ stage });
+
+/**
+ * Start from a build that is not a change: the autosaved build at startup. No history entry (there is
+ * nothing to undo back to); the history and selection start empty.
+ */
+export function loadBuild(build: Build, extra: Partial<SceneState> = {}) {
+  history.entries = []; history.index = 0;
+  setBuild(build, { selection: [], result: undefined, ...extra });
+}
+/** Show a confirmation in the result toast that is not a command (restore, save). */
+export function announce(text: string, opts: { action?: { label: string; run(): void } } = {}) {
+  scene.setState({ result: { id: ++resultSeq, text, entry: -1, instances: [], undoable: false, action: opts.action } });
+}
 
 /** Tests only: fresh store and history. */
 export function resetScene() {
