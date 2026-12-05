@@ -1,0 +1,28 @@
+{
+  "id": "farsoon-flight-ht601p-4-cams",
+  "vendor": "Farsoon",
+  "model": "Flight HT601P-4-CAMS",
+  "technology": "polymer-pbf",
+  "process": "SLS (4 × fiber laser)",
+  "buildVolume": {
+    "x": 600,
+    "y": 600,
+    "z": 600
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.farsoon-gl.com/products/flight-ht601p-4/",
+  "sourceLabel": "farsoon-gl.com",
+  "sourceStatus": "manufacturer"
+}

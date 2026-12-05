@@ -1,0 +1,29 @@
+{
+  "id": "eos-p-770",
+  "vendor": "EOS",
+  "model": "P 770",
+  "technology": "polymer-pbf",
+  "process": "SLS (2 × CO₂ laser)",
+  "buildVolume": {
+    "x": 700,
+    "y": 380,
+    "z": 580
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.eos.info/polymer-solutions/polymer-printers/data-sheets/sds-eos-p-770",
+  "sourceLabel": "eos.info datasheet",
+  "sourceStatus": "manufacturer",
+  "note": "For PA 2200; depends on material"
+}

@@ -1,0 +1,28 @@
+{
+  "id": "prodways-promaker-p1000",
+  "vendor": "Prodways",
+  "model": "ProMaker P1000",
+  "technology": "polymer-pbf",
+  "process": "SLS (CO₂ laser)",
+  "buildVolume": {
+    "x": 300,
+    "y": 300,
+    "z": 300
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://3dprintingindustry.com/news/prodways-unveils-new-promaker-p1000-x-sls-3d-printer-and-materials-156008/",
+  "sourceLabel": "3D Printing Industry",
+  "sourceStatus": "unconfirmed"
+}

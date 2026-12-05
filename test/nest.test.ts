@@ -21,7 +21,7 @@ beforeEach(() => { resetScene(); clearPlacementCache(); improvements.length = 0;
 const st = () => scene.getState();
 
 async function batch(n: number, volume = { x: 200, y: 200, z: 200 }) {
-  await run('machine.select', { machineId: 'eos-p396' });
+  await run('machine.select', { machineId: 'generic-sls' });
   await run('machine.setBuildVolume', volume);
   await run('debug.addTestBox', { at: [0, 0, 0] });
   const pid = Object.keys(st().build.parts)[0];
@@ -67,6 +67,7 @@ describe('auto-nest', () => {
   });
 
   it('is unavailable without a known build volume', async () => {
+    await run('machine.select', { machineId: 'generic-sls' });
     await run('debug.addTestBox', { at: [0, 0, 0] });
     expect(await run('build.autoNest')).toBe(false);
   });

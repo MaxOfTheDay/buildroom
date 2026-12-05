@@ -1,0 +1,29 @@
+{
+  "id": "hp-jet-fusion-4200",
+  "vendor": "HP",
+  "model": "Jet Fusion 4200",
+  "technology": "polymer-pbf",
+  "process": "Multi Jet Fusion",
+  "buildVolume": {
+    "x": 380,
+    "y": 284,
+    "z": 380
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.machineseeker.ie/hp-jet+fusion+3d+4200/i-22461527",
+  "sourceLabel": "used-machine listing",
+  "sourceStatus": "unconfirmed",
+  "note": "Not on HP's current page"
+}

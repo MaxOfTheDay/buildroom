@@ -10,7 +10,7 @@ const ids = () => Object.keys(st().build.instances);
 const box = (id: string) => instanceBounds(meshes.info(st().build.parts[st().build.instances[id].partId].meshId)!, st().build.instances[id].transform)!;
 
 async function onePart() {
-  await run('machine.select', { machineId: 'eos-p396' });
+  await run('machine.select', { machineId: 'generic-sls' });
   await run('machine.setBuildVolume', { x: 300, y: 300, z: 300 });
   await run('debug.addTestBox', { at: [0, 0, 0] });
   return Object.keys(st().build.parts)[0];

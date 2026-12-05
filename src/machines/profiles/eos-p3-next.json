@@ -1,0 +1,28 @@
+{
+  "id": "eos-p3-next",
+  "vendor": "EOS",
+  "model": "P3 NEXT",
+  "technology": "polymer-pbf",
+  "process": "SLS (CO₂ laser)",
+  "buildVolume": {
+    "x": 340,
+    "y": 340,
+    "z": 600
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.eos.info/polymer-solutions/polymer-printers/eos-p3-next",
+  "sourceLabel": "eos.info product page",
+  "sourceStatus": "manufacturer"
+}

@@ -100,14 +100,19 @@ export interface MachineProfile {
   vendor: string;
   model: string;
   technology: TechnologyId;
-  buildVolume: { x: number; y: number; z: number }; // mm; 0 = unknown
+  process?: string;                  // process name from the source, display only
+  buildVolume: { x: number; y: number; z: number }; // mm; 0 = unknown. Cylinder: x = y = diameter
+  buildVolumeShape?: 'box' | 'cylinder'; // default box
   origin: 'center-bottom' | 'corner-bottom';
   keepOut: { min: Vec3; max: Vec3 }[];
   defaults: { minSpacing: number; layerThickness: number }; // mm; 0 = unknown
   materials: Id[];
   outputs: string[];
   verified: boolean;
-  source?: string;                   // datasheet the numbers were checked against
+  source?: string;                   // URL the build volume comes from
+  sourceLabel?: string;              // short name of that source, e.g. 'eos.info datasheet'
+  sourceStatus?: 'manufacturer' | 'unconfirmed'; // unconfirmed = third-party figure, not on a manufacturer page
+  note?: string;                     // caveat from the research, e.g. the volume depends on the material
 }
 
 // ---------------------------------------------------------------- issues

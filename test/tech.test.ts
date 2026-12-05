@@ -12,11 +12,11 @@ const info: MeshInfo = { id: 'm', triangles: 12, bounds: { min: [-10, -10, 0], m
 
 describe('technology modules', () => {
   it('polymer flags instances outside a known volume, and only then', () => {
-    const b = emptyBuild('eos-p396', 'polymer-pbf');
+    const b = emptyBuild('generic-sls', 'polymer-pbf');
     b.parts.p = { id: 'p', name: 'x', source: { fileName: 'x', format: 'stl' }, unitsDetected: 'mm', meshId: 'm', quantity: 2, analysis: { triangles: 12, volume: 8000, watertight: true, shells: 1, openEdges: 0, flippedTriangles: 0 } };
     b.instances.a = { id: 'a', partId: 'p', transform: translation([0, 0, 0]), locked: false };
     b.instances.b = { id: 'b', partId: 'p', transform: translation([95, 0, 0]), locked: false };
-    const m = getMachine('eos-p396');
+    const m = getMachine('generic-sls');
     const ctx = { info: () => info };
     expect(polymerPbf.validators.flatMap((v) => v(b, m, ctx))).toEqual([]); // unknown volume: nothing to check against
     b.machineOverrides.buildVolume = { x: 200, y: 200, z: 100 };

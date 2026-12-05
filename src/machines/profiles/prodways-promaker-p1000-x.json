@@ -1,0 +1,28 @@
+{
+  "id": "prodways-promaker-p1000-x",
+  "vendor": "Prodways",
+  "model": "ProMaker P1000 X",
+  "technology": "polymer-pbf",
+  "process": "SLS (CO₂ laser)",
+  "buildVolume": {
+    "x": 300,
+    "y": 300,
+    "z": 360
+  },
+  "buildVolumeShape": "box",
+  "origin": "center-bottom",
+  "keepOut": [],
+  "defaults": {
+    "minSpacing": 0,
+    "layerThickness": 0
+  },
+  "materials": [],
+  "outputs": [
+    "3mf-build",
+    "job-summary"
+  ],
+  "verified": false,
+  "source": "https://www.aniwaa.com/product/3d-printers/prodways-promaker-p1000-x/",
+  "sourceLabel": "Aniwaa listing",
+  "sourceStatus": "unconfirmed"
+}
