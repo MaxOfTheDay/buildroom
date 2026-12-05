@@ -7,6 +7,7 @@ import { compose, decompose, translate } from '../core/model/mat4';
 import { NumberField } from '../ui/components/number-field';
 import { ArrowDownToLine, Copy, Lock, LockOpen, Trash2 } from 'lucide-react';
 import { Action } from './Action';
+import { partLabel } from '../core/model/diff';
 import { Checkbox } from '../ui/components/checkbox';
 import { Label } from '../ui/components/label';
 
@@ -107,7 +108,7 @@ export function SelectionInfo() {
   return (
     <div className="selinfo">
       <div className="flex items-baseline gap-2">
-        <h2 className="truncate" title={part?.name}>{part ? part.name : `${ids.length} copies of ${partIds.size} parts`}</h2>
+        <h2 className="truncate" title={part?.name}>{part ? partLabel(part.name) : `${ids.length} copies of ${partIds.size} parts`}</h2>
         <span className="muted shrink-0">{part ? (ids.length > 1 ? `${ids.length} copies` : part.source.fileName) : ''}</span>
       </div>
       <p className="muted">{facts.join(' · ')}</p>

@@ -118,6 +118,10 @@
 .tray-list .name { font-weight: 600; white-space: nowrap; }
 .tray-list .q { color: var(--muted); font-weight: 400; }
 .tray-list .act { text-align: right; width: 1%; white-space: nowrap; }
+.vp-toast-region { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); pointer-events: none; }
+.vp-toast { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: var(--radius); background: var(--vp-panel); border: 1px solid var(--vp-line); color: #fff; font-size: 13px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); animation: toast-in 160ms ease-out; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .vp-toast { animation: none; } }
 .vp-legend { position: absolute; bottom: 40px; left: 16px; display: flex; gap: 16px; font-size: 12px; color: var(--vp-ink); pointer-events: none; }
 .vp-legend span { display: flex; align-items: center; gap: 6px; }
 .vp-legend i { min-width: 10px; width: 10px; height: 10px; border-radius: 3px; display: inline-block; }

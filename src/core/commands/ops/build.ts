@@ -7,6 +7,7 @@ export const renameBuild: Command<{ name: string }> = registerCommand({
   id: 'build.rename',
   palette: 'hidden',
   label: 'Rename build',
+  describe: (_p, _b, after) => `Rename to ${after.name}`,
   stages: ['import', 'inspect', 'place', 'validate', 'export'],
   isAvailable: () => true,
   async apply(ctx, { name }) {

@@ -15,6 +15,7 @@ import { geometryWorker } from '../geometry/client';
 import type { LabelPlacement } from '../core/model/types';
 
 const STATUS = { ok: VP.ok, warning: VP.warning, error: VP.error };
+const FLASH_MS = 900;
 
 const gpuCache = new Map<Id, PartGpu>();
 meshes.onRelease((id) => gpuCache.delete(id));
@@ -44,6 +45,10 @@ export function bindViewport(vp: Viewport) {
   const labels = new LabelLayer((spec) => geometryWorker().labelMesh(spec), () => vp.invalidate());
   vp.scene.add(labels.root);
   const ADDED = VP.added;
+  /** Copies an announced command just changed, tinted briefly so the eye finds what moved (off with reduced motion). */
+  let flash = new Set<Id>();
+  let flashTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastResult: number | undefined;
 
   const sync = (s: SceneState) => {
     const is = issuesStore.getState();
@@ -72,7 +77,8 @@ export function bindViewport(vp: Viewport) {
       const matrix = previews.get(inst.id) ?? moved.get(inst.id) ?? new THREE.Matrix4().fromArray(inst.transform);
       const b = instanceBounds(meshes.info(part.meshId), new Float32Array(matrix.elements));
       const list = byPart.get(part.id) ?? [];
-      list.push({ id: inst.id, matrix, selected: sel.has(inst.id), outside: !!(vol.known && b && outsideVolume(b, vol)), tint: issuesMode ? STATUS[worst.get(part.id) ?? 'ok'] : undefined });
+      list.push({ id: inst.id, matrix, selected: sel.has(inst.id), outside: !!(vol.known && b && outsideVolume(b, vol)),
+        tint: flash.has(inst.id) ? VP.added : issuesMode ? STATUS[worst.get(part.id) ?? 'ok'] : undefined });
       byPart.set(part.id, list);
     }
     const colors = new Map<Id, string>();
@@ -90,8 +96,19 @@ export function bindViewport(vp: Viewport) {
     vp.invalidate();
   };
 
+  const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const unsub = scene.subscribe((s) => {
-    if (prev && s.build === prev.build && s.selection === prev.selection && s.machine === prev.machine) return;
+    const r = s.result;
+    const fresh = r && r.id !== lastResult;
+    if (fresh) {
+      lastResult = r.id;
+      if (!reduced() && r.instances.length) {
+        flash = new Set(r.instances);
+        clearTimeout(flashTimer);
+        flashTimer = setTimeout(() => { flash = new Set(); sync(scene.getState()); }, FLASH_MS);
+      }
+    }
+    if (!fresh && prev && s.build === prev.build && s.selection === prev.selection && s.machine === prev.machine) return;
     prev = s;
     sync(s);
   });
@@ -123,7 +140,7 @@ export function bindViewport(vp: Viewport) {
     },
   });
   return {
-    unbind() { unsub(); unMesh(); unIssues(); unHeat(); setPreviewHost(undefined); vp.scene.remove(labels.root); },
+    unbind() { clearTimeout(flashTimer); unsub(); unMesh(); unIssues(); unHeat(); setPreviewHost(undefined); vp.scene.remove(labels.root); },
     setPreview(m: Map<Id, THREE.Matrix4> | undefined) {
       previews.clear();
       if (m) for (const [k, v] of m) previews.set(k, v);

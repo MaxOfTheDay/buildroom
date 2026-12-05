@@ -6,6 +6,7 @@ import { geometryWorker, meshes } from '../../../geometry/client';
 import { setInspection } from '../../issues/store';
 import { previewHost, type MeshSwap } from '../preview';
 import type { RepairReport } from '../../../geometry/repair';
+import { diffBuilds, whatParts } from '../../model/diff';
 
 export interface RepairParams { partIds: Id[] }
 
@@ -33,6 +34,8 @@ export const repairParts: Command<RepairParams> = registerCommand<RepairParams>(
   id: 'parts.repair',
   palette: 'preview',
   label: 'Repair',
+  announce: true,
+  describe: (_p, before, after) => `Repair ${whatParts(before, diffBuilds(before, after).partsChanged)}`,
   stages: ['inspect'],
   isAvailable: (ctx) => Object.keys(ctx.build.parts).length > 0,
   // selected parts, or every part when nothing is selected (the palette)

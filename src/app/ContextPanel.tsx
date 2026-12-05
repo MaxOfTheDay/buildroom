@@ -19,6 +19,7 @@ import { startPreview } from '../core/commands/preview';
 import { getCommand } from '../core/commands/registry';
 import { useIssues } from '../core/issues/store';
 import { STAGES, EDIT_STAGES } from '../core/stages/stages';
+import { partLabel } from '../core/model/diff';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
 import { ValidateSection, useRelease } from './ValidateSection';
@@ -253,7 +254,7 @@ function PartsSection({ empty, stage }: { empty: string; stage: StageId }) {
           return (
             <li key={p.id} className={picked ? 'picked' : ''}>
               <span className="sev">{sev && <SeverityIcon severity={sev} className="size-3.5" />}</span>
-              <button className="name rounded-sm hover:text-accent-text" title={p.name} aria-pressed={picked} onClick={() => select(own.map((i) => i.id))}>{p.name.replace(/_/g, ' ')}</button>
+              <button className="name rounded-sm hover:text-accent-text" title={p.name} aria-pressed={picked} onClick={() => select(own.map((i) => i.id))}>{partLabel(p.name)}</button>
               {locked > 0 && <span className="q inline-flex items-center gap-0.5" title={`${locked} locked`} aria-label={`${locked} locked`}><Lock className="size-3" />{locked}</span>}
               {editable ? (
                 <span className="qty">

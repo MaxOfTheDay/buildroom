@@ -5,6 +5,7 @@ import { translate } from '../../model/mat4';
 import { instanceBounds, type Box } from '../../model/bounds';
 import { placeOnPlate } from '../../model/arrange';
 import { effectiveVolume } from '../../../machines';
+import { whatCopies, partLabel } from '../../model/diff';
 
 export interface QuantityParams { partId: Id; quantity: number }
 
@@ -18,6 +19,8 @@ export const setQuantity: Command<QuantityParams> = registerCommand<QuantityPara
   palette: 'panel',
   label: 'Set quantity',
   stages: ['import', 'inspect', 'place'],
+  describe: ({ partId, quantity }, before) => `${partLabel(before.parts[partId]?.name ?? 'Part')} × ${Object.values(before.instances).filter((i) => i.partId === partId).length} → ${quantity}`,
+  mergeKey: ({ partId }) => partId,
   isAvailable: (ctx) => Object.keys(ctx.build.parts).length > 0,
   async apply(ctx, { partId, quantity }) {
     const part = ctx.build.parts[partId];
@@ -61,6 +64,7 @@ export const setLocked: Command<LockParams> = registerCommand<LockParams>({
   id: 'instances.setLocked',
   label: 'Lock or unlock',
   shortcut: 'L',
+  describe: ({ ids, locked }, before) => `${locked ? 'Lock' : 'Unlock'} ${whatCopies(before, ids)}`,
   stages: ['place'],
   isAvailable: (ctx) => ctx.selection.length > 0,
   defaultParams: (ctx) => ({ ids: ctx.selection, locked: !ctx.selection.every((id) => ctx.build.instances[id]?.locked) }),
