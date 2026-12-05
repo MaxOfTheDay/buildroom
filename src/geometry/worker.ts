@@ -19,6 +19,7 @@ import { inspectMesh } from './inspect';
 import { repairMesh, type RepairReport } from './repair';
 import { buildLods } from './lod';
 import { subdivide } from './subdivide';
+import { checkPlacement, type PlacementItem, type PlacementReport } from './placement';
 import type { AnalysisSummary, MeshInspection, SourceFormat, Units, Vec3 } from '../core/model/types';
 
 const store = new Map<string, Mesh>();
@@ -129,6 +130,12 @@ const api = {
     const out = new Float32Array(m.indices.length * 3);
     for (let i = 0; i < m.indices.length; i++) { const v = m.indices[i] * 3; out[i * 3] = m.positions[v]; out[i * 3 + 1] = m.positions[v + 1]; out[i * 3 + 2] = m.positions[v + 2]; }
     return transfer(out, [out.buffer]);
+  },
+  /** Take a copy of a mesh made on the main thread (test boxes), so worker queries can use it. */
+  adopt(meshId: string, positions: Float32Array, indices: Uint32Array) { if (!store.has(meshId)) store.set(meshId, { positions, indices }); },
+  /** Overlaps and too-close pairs between placed copies (see placement.ts). */
+  checkPlacement(items: PlacementItem[], spacing: number): PlacementReport {
+    return checkPlacement(items, spacing, (id) => store.get(id));
   },
   /** Forget a mesh (history entry dropped). */
   release(meshId: string) { store.delete(meshId); },

@@ -6,6 +6,8 @@ import { InspectSection } from './InspectSection';
 import { TransformSection } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
 import { NumberField } from '../ui/NumberField';
+import { usePlaceSettings, placeSettings, effectiveSpacing, DEFAULT_SPACING } from '../core/place/settings';
+import { useIssues } from '../core/issues/store';
 
 const EMPTY: Record<StageId, string> = {
   machine: 'Pick the machine you are preparing this build for.',
@@ -36,12 +38,24 @@ export function ContextPanel({ stage }: { stage: StageId }) {
 function ArrangeSection() {
   const any = useScene((s) => Object.keys(s.build.instances).length > 0);
   const n = useScene((s) => s.selection.length);
+  const machine = useScene((s) => s.machine);
+  usePlaceSettings((s) => s.spacing);
+  const spacing = effectiveSpacing(machine);
+  const checking = useIssues((s) => s.checkingPlacement);
+  const found = useIssues((s) => s.issues.filter((i) => i.kind === 'collision' || i.kind === 'spacing').length);
   if (!any) return null;
   return (
     <section>
-      <h2>Arrange</h2>
-      <p className="muted">Lays parts out on the plate without overlaps, keeping their orientation. Automatic 3D packing comes in the Place milestone.</p>
-      <div className="toolrow"><button className="btn" onClick={() => run('instances.arrange')}>{n ? `Arrange ${n} selected` : 'Arrange all on plate'}</button></div>
+      <h2>Placement</h2>
+      <div className="field-row">
+        <label>Minimum spacing</label>
+        {spacing.source === 'machine'
+          ? <span>{spacing.value} mm <span className="muted">(machine profile)</span></span>
+          : <><NumberField label="Minimum spacing in mm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => placeSettings.setState({ spacing: v })} /><span className="muted">mm</span></>}
+      </div>
+      {spacing.source === 'user' && <p className="muted">The machine profile has no spacing yet. {DEFAULT_SPACING} mm is a starting point; use your material's guidance.</p>}
+      <p className="muted">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'problem' : 'problems'}, listed under Issues.` : 'No overlaps; every part keeps the minimum spacing.'}</p>
+      <div className="toolrow"><button className="btn" onClick={() => run('instances.arrange')}>{n ? `Arrange ${n} selected on plate` : 'Arrange all on plate'}</button></div>
     </section>
   );
 }

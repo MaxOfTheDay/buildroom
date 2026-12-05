@@ -1,0 +1,49 @@
+import { describe, expect, it, beforeEach } from 'vitest';
+import { checkPlacement, clearPlacementCache } from '../src/geometry/placement';
+import { boxMesh } from '../src/geometry/client';
+import type { Mesh } from '../src/geometry/mesh';
+
+const T = (x: number, y = 0, z = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+const meshes: Record<string, Mesh> = { cube: boxMesh(10, 10, 10), small: boxMesh(2, 2, 2) };
+// hollow box: outer 20 mm, inner cavity 16 mm (inner faces wound inwards)
+{
+  const o = boxMesh(20, 20, 20), i = boxMesh(16, 16, 16);
+  const ip = i.positions.map((v, k) => (k % 3 === 2 ? v + 2 : v));
+  const ii = new Uint32Array(i.indices.length);
+  for (let t = 0; t < ii.length; t += 3) { ii[t] = i.indices[t] + 8; ii[t + 1] = i.indices[t + 2] + 8; ii[t + 2] = i.indices[t + 1] + 8; }
+  meshes.hollow = { positions: Float32Array.from([...o.positions, ...ip]), indices: Uint32Array.from([...o.indices, ...ii]) };
+}
+const get = (id: string) => meshes[id];
+beforeEach(clearPlacementCache);
+
+describe('placement check', () => {
+  it('finds overlaps, too-close pairs and leaves spaced parts alone', () => {
+    const r = checkPlacement([
+      { id: 'a', meshId: 'cube', matrix: T(0) },
+      { id: 'b', meshId: 'cube', matrix: T(8) },     // overlaps a by 2 mm
+      { id: 'c', meshId: 'cube', matrix: T(30) },    // 10 mm gap to d? d at 41.5 → 1.5 mm gap
+      { id: 'd', meshId: 'cube', matrix: T(41.5) },
+      { id: 'e', meshId: 'cube', matrix: T(100) },
+    ], 3, get);
+    const by = Object.fromEntries(r.pairs.map((p) => [`${p.a}${p.b}`, p]));
+    expect(by.ab.kind).toBe('collision');
+    expect(by.cd.kind).toBe('spacing');
+    expect(by.cd.distance).toBeCloseTo(1.5, 3);
+    expect(by.cd.point[0]).toBeCloseTo(35.75, 3);
+    expect(r.pairs).toHaveLength(2);
+  });
+
+  it('flags a part buried in solid material but allows one inside a cavity', () => {
+    const solid = checkPlacement([{ id: 'a', meshId: 'cube', matrix: T(0) }, { id: 'b', meshId: 'small', matrix: T(0, 0, 4) }], 1, get);
+    expect(solid.pairs.map((p) => p.kind)).toEqual(['collision']);
+    const cavity = checkPlacement([{ id: 'h', meshId: 'hollow', matrix: T(0) }, { id: 's', meshId: 'small', matrix: T(0, 0, 9) }], 1, get);
+    expect(cavity.pairs).toEqual([]);
+  });
+
+  it('re-uses baked copies until the transform changes', () => {
+    const items = [{ id: 'a', meshId: 'cube', matrix: T(0) }, { id: 'b', meshId: 'cube', matrix: T(20) }];
+    expect(checkPlacement(items, 3, get).pairs).toEqual([]);
+    items[1].matrix = T(11);
+    expect(checkPlacement(items, 3, get).pairs.map((p) => p.kind)).toEqual(['spacing']);
+  });
+});

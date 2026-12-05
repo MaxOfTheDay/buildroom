@@ -10,7 +10,7 @@ export const polymerPbf: TechnologyModule = {
   id: 'polymer-pbf',
   label: 'Polymer powder bed fusion',
   stages: ['machine', 'import', 'inspect', 'place', 'validate', 'export'],
-  placement: { mode: 'volume-3d', autoPlaceCommandId: 'instances.arrange' },
+  placement: { mode: 'volume-3d', autoPlaceCommandId: 'instances.arrange', checkSpacing: true },
   validators: [
     // every instance inside the build volume (needs a known volume)
     (build, machine, ctx) => {
