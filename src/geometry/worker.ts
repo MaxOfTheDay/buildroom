@@ -24,6 +24,9 @@ import { bakeLinear, type AutoNestOptions, type AutoNestResult, type NestGroup }
 import type { NestWorkerApi } from '../nesting/nest-worker';
 import { build3mfChunks, type Build3mfRequest } from '../io/adapters/threemf';
 import { cutMesh, type Axis } from './cut';
+import { AutosaveDb, type SavedBuild } from '../io/autosave-db';
+let autosaveDb: AutosaveDb | undefined;
+import { isProject, readProject, writeProject, type ProjectManifest } from '../io/project';
 import { engrave, findLabelPoint, labelMesh, type LabelFace, type LabelSpec } from './label';
 
 export interface AutoNestRequest {
@@ -237,12 +240,67 @@ const api = {
     // fflate may hand out several views of one buffer: transfer each buffer once
     return transfer(chunks, [...new Set(chunks.map((c) => c.buffer as ArrayBuffer))]);
   },
+  /** Buildroom project file of the build (`io/project.ts`): meshes come from the store, by index. Chunks, transferred. */
+  saveProject(manifest: Omit<ProjectManifest, 'meshes'>, meshIds: string[]): Uint8Array[] {
+    const list = meshIds.map((id) => { const m = store.get(id); if (!m) throw new Error('A part\'s mesh is missing'); return m; });
+    const chunks = writeProject(manifest, list);
+    return transfer(chunks, [...new Set(chunks.map((c) => c.buffer as ArrayBuffer))]);
+  },
+  /** Read a project file: keep its meshes and return GPU copies, in the manifest's mesh order. Undefined for a plain 3MF. */
+  async openProject(buf: ArrayBuffer): Promise<{ manifest: ProjectManifest; meshes: ProjectMesh[] } | undefined> {
+    const r = readProject(buf);
+    if (!r) return undefined;
+    const out: ProjectMesh[] = [];
+    const buffers: ArrayBuffer[] = [];
+    for (const mesh of r.meshes) {
+      const meshId = `mesh_w${(seq++).toString(36)}_${Date.now().toString(36)}`;
+      store.set(meshId, mesh);
+      const positions = mesh.positions.slice();
+      const lods = (await buildLods(mesh)).map((l, i) => (i === 0 ? l.slice() : l));
+      buffers.push(positions.buffer, ...lods.map((l) => l.buffer as ArrayBuffer));
+      const b = bounds(mesh);
+      out.push({ meshId, positions, lods, bounds: { min: b.min, max: b.max }, analysis: summarizeIf(r.manifest, out.length, mesh) });
+    }
+    return transfer({ manifest: r.manifest, meshes: out }, buffers);
+  },
+  /** Autosave the build to IndexedDB (`io/autosave-db.ts`): new meshes once, the manifest, stale meshes dropped. */
+  async autosave(saved: SavedBuild): Promise<{ wroteMeshes: number }> {
+    return (autosaveDb ??= new AutosaveDb()).save(saved, (id) => store.get(id));
+  },
+  /**
+   * The autosaved build, its meshes kept under their saved ids (so later saves skip them) and returned as GPU
+   * copies. `missing` lists mesh ids that were not stored. Undefined when nothing was saved.
+   */
+  async loadAutosave(): Promise<{ saved: SavedBuild; meshes: ProjectMesh[]; missing: string[] } | undefined> {
+    const r = await (autosaveDb ??= new AutosaveDb()).load();
+    if (!r) return undefined;
+    const out: ProjectMesh[] = [], buffers: ArrayBuffer[] = [];
+    for (const [meshId, mesh] of r.meshes) {
+      store.set(meshId, mesh);
+      const positions = mesh.positions.slice();
+      const lods = (await buildLods(mesh)).map((l, i) => (i === 0 ? l.slice() : l));
+      buffers.push(positions.buffer, ...lods.map((l) => l.buffer as ArrayBuffer));
+      const b = bounds(mesh);
+      out.push({ meshId, positions, lods, bounds: { min: b.min, max: b.max } });
+    }
+    const missing = r.saved.meshIds.filter((id) => !r.meshes.has(id));
+    return transfer({ saved: r.saved, meshes: out, missing }, buffers);
+  },
+  /** Forget the autosaved build. */
+  async clearAutosave() { await (autosaveDb ??= new AutosaveDb()).clear(); },
+  /** True when the bytes are a Buildroom project file (reads only its manifest). */
+  isProject(buf: ArrayBuffer) { return isProject(buf); },
   /** Forget a mesh (history entry dropped). */
   release(meshId: string) { store.delete(meshId); },
   meshCount: () => store.size,
 };
 
 export type GeometryApi = typeof api;
+export interface ProjectMesh { meshId: string; positions: Float32Array; lods: Uint32Array[]; bounds: { min: Vec3; max: Vec3 }; analysis?: AnalysisSummary }
+/** A part saved without an analysis summary gets one now (files from older versions, parts saved mid-import). */
+function summarizeIf(m: ProjectManifest, k: number, mesh: Mesh): AnalysisSummary | undefined {
+  return m.build.parts.some((p) => p.mesh === k && !p.analysis) ? summarize(mesh) : undefined;
+}
 /** Keep a derived mesh (scale, cut, label) and return GPU copies plus its inspection, like repair does. */
 async function storeDerived(mesh: Mesh): Promise<{ part: WorkerPart; inspection: MeshInspection }> {
   const newId = `mesh_w${(seq++).toString(36)}_${Date.now().toString(36)}`;
