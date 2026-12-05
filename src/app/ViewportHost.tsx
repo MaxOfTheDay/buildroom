@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewport';
 import { ViewTriad } from './ViewTriad';
+import { PartMenu } from './PartMenu';
+import { LockBadges } from './LockBadges';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { bindViewport } from '../viewport/bind';
 import { PreviewBar } from './PreviewBar';
@@ -43,6 +45,7 @@ export function ViewportHost() {
   const viewMode = useIssues((s) => s.viewMode);
   const editing = useScene((s) => isEditStage(s.stage));
   const [vpReady, setVpReady] = useState<Viewport>();
+  const [interReady, setInterReady] = useState<Interaction>();
   /** A standard view of the selection, or of the whole volume when nothing is selected. */
   // the first parts in an empty build: frame the plate and the parts, not the whole volume
   useEffect(() => {
@@ -70,6 +73,7 @@ export function ViewportHost() {
       binding = bindViewport(vp);
       const inter = new Interaction(vp, binding);
       activeInteraction = inter;
+      setInterReady(inter);
       setMode(inter.mode);
       inter.onChange(() => setMode(inter.mode));
       cleanup.push(() => inter.dispose(), installViewportShortcuts(vp, inter));
@@ -132,6 +136,8 @@ export function ViewportHost() {
           </Tooltip>
         </div>
       )}
+      {vpReady && interReady && <PartMenu vp={vpReady} inter={interReady} />}
+      {vpReady && <LockBadges vp={vpReady} />}
       {vpReady && !empty && <ViewTriad vp={vpReady} onView={goView} />}
       {!empty && vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>}
       {viewMode === 'issues' && <div className="vp-legend"><span><i style={{ background: 'var(--vp-error)' }} />Error</span><span><i style={{ background: 'var(--vp-warning)' }} />Warning</span><span><i style={{ background: 'var(--vp-problem)' }} />Problem area</span><span><i style={{ background: 'var(--vp-selected)' }} />Selected</span></div>}

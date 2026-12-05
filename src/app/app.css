@@ -122,6 +122,8 @@
 .vp-toast { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: var(--radius); background: var(--vp-panel); border: 1px solid var(--vp-line); color: #fff; font-size: 13px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); animation: toast-in 160ms ease-out; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .vp-toast { animation: none; } }
+.vp-lock { position: absolute; transform: translate(-50%, -130%); display: grid; place-items: center; width: 18px; height: 18px; border-radius: 9px; background: var(--vp-panel); border: 1px solid var(--vp-line); color: var(--vp-ink); pointer-events: none; }
+.vp-lock svg { width: 11px; height: 11px; }
 .vp-triad { position: absolute; right: 14px; bottom: 34px; overflow: visible; }
 .vp-triad-end { cursor: pointer; outline: none; }
 .vp-triad-end:focus-visible circle { stroke: #fff; stroke-width: 2; }
