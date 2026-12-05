@@ -210,3 +210,7 @@
 .part-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .part-card-head h2 { margin: 0; }
 .part-card-units { justify-self: start; margin-top: 4px; color: var(--warn); border-color: var(--warn-border); }
+
+/* Settings menu: label left, control right */
+.settings-menu { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }

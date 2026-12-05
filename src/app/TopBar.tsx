@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Check, History, Redo2, Search, Settings, Undo2 } from 'lucide-react';
+import { Check, History, Redo2, Search, Undo2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Icon } from '../ui/icons';
 import { useScene, undo, redo, setStage, goToHistory, run } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
+import { SettingsMenu } from './SettingsMenu';
 import { openPalette } from './CommandPalette';
-import { useTheme } from '../ui/theme';
 import { Button } from '../ui/components/button';
 import { Kbd } from '../ui/components/kbd';
 import { SeverityCount } from '../ui/components/severity';
@@ -118,32 +118,5 @@ function BuildName() {
         <TooltipContent>Not saved: builds are not kept yet, so a reload starts a new one</TooltipContent>
       </Tooltip>
     </div>
-  );
-}
-
-/** Settings that are not part of the build: theme for now (also in the palette). */
-function SettingsMenu() {
-  const [theme, setTheme] = useTheme();
-  return (
-    <Popover>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Settings"><Settings /></Button>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent>Theme and other settings</TooltipContent>
-      </Tooltip>
-      <PopoverContent align="end" className="w-48 p-1.5">
-        <div className="menu" role="group" aria-label="Theme">
-          <div className="menu-label">Theme</div>
-          {(['dark', 'light'] as const).map((t) => (
-            <button key={t} role="menuitemradio" aria-checked={theme === t} onClick={() => setTheme(t)}>
-              <Check className={theme === t ? '' : 'invisible'} />{t === 'dark' ? 'Dark' : 'Light'}
-            </button>
-          ))}
-        </div>
-      </PopoverContent>
-    </Popover>
   );
 }
