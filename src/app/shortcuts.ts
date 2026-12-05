@@ -3,7 +3,7 @@ import type { Viewport } from '../viewport/viewport';
 import { cancelPreview } from '../core/commands/preview';
 import type { Interaction } from '../viewport/interaction';
 import { isEditStage } from '../core/stages/stages';
-import { openTool, closeTool, drawerStore, setEditMode } from './drawer';
+import { openTool, closeTool, drawerStore, setEditMode, startRename } from './drawer';
 import { saveBuild } from './project';
 
 export type ShortcutHandler = (e: KeyboardEvent) => boolean;
@@ -36,6 +36,12 @@ export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
     if (mod && k === 'd') { if (editing) void run('instances.duplicate'); return true; }
     if (mod && k === 'a') { select(Object.keys(scene.getState().build.instances)); return true; }
     if (mod || e.altKey) return false;
+    if (e.key === 'F2') {
+      const s = scene.getState(), parts = new Set(s.selection.map((id) => s.build.instances[id]?.partId).filter(Boolean));
+      if (parts.size !== 1) return false;
+      startRename([...parts][0] as string);
+      return true;
+    }
     if (k === 'v') { setEditMode('select'); return true; }
     if (k === 'w') { setEditMode('translate'); return true; }
     if (k === 'e') { setEditMode('rotate'); return true; }

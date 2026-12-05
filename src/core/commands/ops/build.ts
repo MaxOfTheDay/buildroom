@@ -17,6 +17,22 @@ export const renameBuild: Command<{ name: string }> = registerCommand({
   },
 });
 
+/** Names a part (parts list, right-click menu, part card). The name is used in the 3MF and the job sheet. */
+export const renamePart: Command<{ partId: string; name: string }> = registerCommand({
+  id: 'parts.rename',
+  palette: 'hidden',
+  label: 'Rename part',
+  describe: ({ name }) => `Rename part to ${name.trim()}`,
+  stages: ['import', 'inspect', 'place', 'validate', 'export'],
+  isAvailable: () => true,
+  async apply(ctx, { partId, name }) {
+    const n = name.trim().slice(0, 120);
+    const part = ctx.build.parts[partId];
+    if (!part || !n || n === part.name) return [];
+    return edit(ctx.build, (d) => { d.parts[partId].name = n; });
+  },
+});
+
 /** Start an empty build on the same machine (top bar menu, palette). Undo brings the previous build back. */
 export const newBuild: Command = registerCommand({
   id: 'build.new',

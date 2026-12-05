@@ -15,7 +15,6 @@ import { toManifest, fromManifest, type ProjectManifest } from '../io/project';
 import type { SavedBuild } from '../io/autosave-db';
 import type { ProjectMesh } from '../geometry/worker';
 import { MACHINES } from '../machines';
-import { applySettings, currentSettings, onSettingsChange } from './build-settings';
 
 export type AutosaveStatus = 'starting' | 'saving' | 'saved' | 'error' | 'other-tab' | 'off';
 export interface AutosaveState { status: AutosaveStatus; savedAt?: number; message?: string }
@@ -51,13 +50,12 @@ export async function restore(backend: AutosaveBackend): Promise<boolean> {
   if (scene.getState().build !== before) return false;
   if (!r || r.saved.manifest.build.parts.length === 0) {
     // an empty saved build still keeps its name and machine
-    if (r && r.saved.manifest.build.machineId) { loadBuild(restoredBuild(r.saved, new Set()).build); applySettings(r.saved.manifest.settings); }
+    if (r && r.saved.manifest.build.machineId) loadBuild(restoredBuild(r.saved, new Set()).build);
     return false;
   }
   for (const m of r.meshes) meshes.add(m.meshId, m.positions, m.lods, m.bounds);
   const { build, lost } = restoredBuild(r.saved, new Set(r.meshes.map((m) => m.meshId)));
   loadBuild(build);
-  applySettings(r.saved.manifest.settings);
   announce(`Restored ${build.name}, saved ${timeOf(r.saved.savedAt)}${lost ? `. ${lost} part${lost === 1 ? '' : 's'} could not be restored` : ''}`,
     { action: { label: 'Start new', run: () => void run('build.new') } });
   return true;
@@ -80,19 +78,18 @@ export function startAutosave({ backend = workerBackend, delayMs = 800, lock = t
       autosaveStore.setState({ status: 'error', message: `Could not restore the last build: ${e instanceof Error ? e.message : String(e)}` });
     }
     if (stopped) return;
-    let saving = false, again = false, settingsChanged = false;
+    let saving = false, again = false;
     let last: Build | undefined = scene.getState().build;
     if (autosaveStore.getState().status !== 'error') autosaveStore.setState({ status: 'saved', savedAt: Date.now(), message: undefined });
     const save = async () => {
       if (saving) { again = true; return; }
       const build = scene.getState().build;
-      if (build === last && !settingsChanged) return;
-      settingsChanged = false;
+      if (build === last) return;
       saving = true;
       autosaveStore.setState({ status: 'saving' });
       try {
         const { manifest, meshIds } = toManifest(build);
-        await backend.save({ manifest: { ...manifest, settings: currentSettings() }, meshIds, savedAt: Date.now() });
+        await backend.save({ manifest, meshIds, savedAt: Date.now() }); // settings travel inside the build
         last = build;
         autosaveStore.setState({ status: 'saved', savedAt: Date.now(), message: undefined });
       } catch (e) {
@@ -109,8 +106,7 @@ export function startAutosave({ backend = workerBackend, delayMs = 800, lock = t
       timer = setTimeout(() => void save(), delayMs);
     };
     const unBuild = scene.subscribe((s, prev) => { if (s.build !== prev.build) changed(); });
-    const unSettings = onSettingsChange(() => { settingsChanged = true; changed(); });
-    unsub = () => { unBuild(); unSettings(); };
+    unsub = unBuild;
     // ask the browser not to evict the build under storage pressure (granted silently or not at all)
     void navigator.storage?.persist?.().catch(() => false);
   };

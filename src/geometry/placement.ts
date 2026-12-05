@@ -9,9 +9,10 @@
  * of one inside the other by ray parity, so a small part inside a hollow part's cavity is fine),
  * then the closest distance, always measured in world millimetres.
  */
-import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Ray, Triangle, Vector3 } from 'three';
-import { MeshBVH, type ExtendedTriangle } from 'three-mesh-bvh';
+import { Box3, BufferGeometry, DoubleSide, Matrix4, Ray, Triangle, Vector3 } from 'three';
+import type { MeshBVH, ExtendedTriangle } from 'three-mesh-bvh';
 import type { Mesh } from './mesh';
+import { bvhOf } from './bvh';
 import type { Vec3 } from '../core/model/types';
 
 export interface PlacementItem { id: string; meshId: string; matrix: number[] }
@@ -35,11 +36,8 @@ const TOLERANCE = 1e-3;
 function sharedFor(meshId: string, mesh: Mesh): Shared {
   const hit = shared.get(meshId);
   if (hit && hit.mesh === mesh) return hit;
-  const geom = new BufferGeometry();
-  geom.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-  geom.setIndex(new BufferAttribute(mesh.indices, 1));
-  const bvh = new MeshBVH(geom, { indirect: true });
-  const s: Shared = { mesh, geom, bvh };
+  const bvh = bvhOf(mesh); // the mesh's shared BVH (bvh.ts), also used by wall thickness and labels
+  const s: Shared = { mesh, geom: bvh.geometry, bvh };
   shared.set(meshId, s);
   return s;
 }

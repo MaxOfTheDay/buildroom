@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDownToLine, Copy, Lock, LockOpen, Scaling, Scan, Trash2, Wrench } from 'lucide-react';
+import { ArrowDownToLine, Copy, Lock, LockOpen, Pencil, Scaling, Scan, Scissors, Trash2, Wrench } from 'lucide-react';
 import { Popover, PopoverAnchor, PopoverContent } from '../ui/components/popover';
 import { Kbd } from '../ui/components/kbd';
 import { run, scene, select } from '../core/model/store';
 import { isEditStage } from '../core/stages/stages';
 import { issuesStore } from '../core/issues/store';
 import { formatShortcut } from './palette-format';
-import { openTool } from './drawer';
+import { startPreview } from '../core/commands/preview';
+import { openTool, startRename } from './drawer';
+import { activeInteraction, activeViewport } from './ViewportHost';
 import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
 
@@ -43,11 +45,18 @@ export function PartMenu({ vp, inter }: { vp: Viewport; inter: Interaction }) {
     return () => { el.removeEventListener('pointerdown', onDown); box.removeEventListener('contextmenu', onContext, true); el.removeEventListener('pointerup', onUp); };
   }, [vp, inter]);
 
-  const close = () => setAt(undefined);
-  const items = at ? menuItems(vp, inter) : [];
+  return <ActionMenu at={at} onClose={() => setAt(undefined)} />;
+}
+
+/**
+ * The actions for the selection as a menu at a point: on a part in the viewport (absolute, in the viewport box)
+ * or on a row of the parts list (fixed, in the window). One list of items, so both menus stay the same.
+ */
+export function ActionMenu({ at, onClose, fixed }: { at?: { x: number; y: number }; onClose(): void; fixed?: boolean }) {
+  const items = at ? menuItems() : [];
   return (
-    <Popover open={!!at} onOpenChange={(o) => { if (!o) close(); }}>
-      <PopoverAnchor asChild><span style={{ position: 'absolute', left: at?.x ?? 0, top: at?.y ?? 0, width: 1, height: 1, pointerEvents: 'none' }} /></PopoverAnchor>
+    <Popover open={!!at} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <PopoverAnchor asChild><span style={{ position: fixed ? 'fixed' : 'absolute', left: at?.x ?? 0, top: at?.y ?? 0, width: 1, height: 1, pointerEvents: 'none' }} /></PopoverAnchor>
       <PopoverContent align="start" side="right" sideOffset={4} className="w-56 p-1.5" onContextMenu={(e) => e.preventDefault()} onCloseAutoFocus={(e) => e.preventDefault()}>
         <div className="menu" role="menu" aria-label="Actions for the selection"
           onKeyDown={(e) => {
@@ -58,7 +67,7 @@ export function PartMenu({ vp, inter }: { vp: Viewport; inter: Interaction }) {
             list[(i + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length]?.focus();
           }}>
           {items.map((it) => (
-            <button key={it.label} role="menuitem" onClick={() => { close(); it.run(); }}>
+            <button key={it.label} role="menuitem" onClick={() => { onClose(); it.run(); }}>
               {it.icon}{it.label}{it.keys && <Kbd className="ml-auto">{formatShortcut(it.keys)}</Kbd>}
             </button>
           ))}
@@ -68,22 +77,26 @@ export function PartMenu({ vp, inter }: { vp: Viewport; inter: Interaction }) {
   );
 }
 
-function menuItems(vp: Viewport, inter: Interaction): Item[] {
+function menuItems(): Item[] {
   const s = scene.getState();
   const ids = s.selection.filter((id) => s.build.instances[id]);
-  const frame: Item = { label: 'Frame', keys: 'F', icon: <Scan />, run: () => vp.frameBox(inter.selectionBox()) };
-  if (!isEditStage(s.stage)) return [frame]; // review stages: look, don't edit
+  const frame: Item = { label: 'Frame', keys: 'F', icon: <Scan />, run: () => { if (activeInteraction) activeViewport?.frameBox(activeInteraction.selectionBox()); } };
+  const partIdsAll = [...new Set(ids.map((id) => s.build.instances[id].partId))];
+  const rename: Item[] = partIdsAll.length === 1 ? [{ label: 'Rename', keys: 'F2', icon: <Pencil />, run: () => startRename(partIdsAll[0]) }] : [];
+  if (!isEditStage(s.stage)) return [frame, ...rename]; // review stages: look, don't edit
   const allLocked = ids.every((id) => s.build.instances[id].locked);
   const partIds = new Set(ids.map((id) => s.build.instances[id].partId));
   const repairable = issuesStore.getState().issues.some((i) => i.fixCommandId === 'parts.repair' && i.partId && partIds.has(i.partId));
   const out: Item[] = [
     frame,
+    ...rename,
     { label: 'Duplicate', keys: 'Mod+D', icon: <Copy />, run: () => void run('instances.duplicate') },
     { label: 'Drop to plate', icon: <ArrowDownToLine />, run: () => void run('instances.dropToFloor') },
     { label: allLocked ? 'Unlock' : 'Lock', keys: 'L', icon: allLocked ? <LockOpen /> : <Lock />, run: () => void run('instances.setLocked', { ids, locked: !allLocked }) },
     { label: 'Scale part…', keys: 'R', icon: <Scaling />, run: () => openTool('scale') },
+    { label: 'Cut…', keys: 'C', icon: <Scissors />, run: () => openTool('cut') },
   ];
-  if (repairable) out.push({ label: 'Repair', icon: <Wrench />, run: () => void run('parts.repair', { partIds: [...partIds] }) });
+  if (repairable) out.push({ label: 'Repair…', icon: <Wrench />, run: () => void startPreview('parts.repair', { partIds: [...partIds] }) });
   out.push({ label: 'Remove', keys: 'Delete', icon: <Trash2 />, run: () => void run('instances.delete') });
   return out;
 }
