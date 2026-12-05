@@ -4,7 +4,7 @@ import type { Id, Issue, MeshInspection } from '../model/types';
 import { scene } from '../model/store';
 import { meshes, geometryWorker } from '../../geometry/client';
 import { meshIssues, severityRank } from './mesh-issues';
-import { queueThickness, remeasureAll, dropThickness, setThicknessFilter } from './thickness';
+import { queueThickness, rethreshold, dropThickness, setThicknessFilter } from './thickness';
 import { getTechnology } from '../../tech';
 import { startPlacementChecks } from './placement';
 
@@ -108,5 +108,5 @@ export const focusIssue = (id: Id | undefined) => issuesStore.setState({ focused
 export function setMinWall(minWall: number) {
   if (!(minWall > 0) || minWall === issuesStore.getState().minWall) return;
   issuesStore.setState({ minWall });
-  remeasureAll(Object.values(scene.getState().build.parts).map((p) => p.meshId));
+  rethreshold([...inspections.keys()], minWall);
 }

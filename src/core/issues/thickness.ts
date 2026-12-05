@@ -1,6 +1,8 @@
 /**
  * Runs wall-thickness measurement for every part's mesh, one mesh at a time, each split
  * across the worker pool. Results arrive in chunks: the issue and the heatmap update as they come.
+ * The measured distances do not depend on the minimum wall: changing it only re-thresholds
+ * (`rethreshold`), it never measures again.
  */
 import { proxy } from 'comlink';
 import type { Id } from '../model/types';
@@ -23,22 +25,39 @@ export function dropThickness(meshId: Id) {
   if (!queued.delete(meshId)) return;
   queue.splice(queue.indexOf(meshId), 1);
 }
-let generation = 0;
+/** The run in progress: its values so far and its thin list, re-thresholded with the others. */
+let active: { meshId: Id; perTriangle: Float32Array; thin: number[] } | undefined;
 
 export function queueThickness(meshId: Id) {
   if (queued.has(meshId) || current === meshId || !meshId.startsWith('mesh_w')) return;
   const r = getInspection(meshId);
-  if (r?.thickness && r.thickness.minWall === issuesStore.getState().minWall && r.thickness.done >= 1) return;
+  if (r?.thickness && r.thickness.done >= 1) return;
   queued.add(meshId);
   queue.push(meshId);
   void pump();
 }
 
-/** Minimum wall changed: measure everything again. */
-export function remeasureAll(meshIds: Id[]) {
-  generation++;
-  queue.length = 0; queued.clear();
-  for (const id of meshIds) queueThickness(id);
+/** Triangles thinner than `minWall` (NaN = not measured yet, Infinity = no opposite wall). */
+export function thinTriangles(perTriangle: Float32Array, minWall: number): number[] {
+  const thin: number[] = [];
+  for (let i = 0; i < perTriangle.length; i++) if (perTriangle[i] < minWall) thin.push(i);
+  return thin;
+}
+
+/**
+ * Minimum wall changed: recount thin triangles from the values already measured (and the run in
+ * progress), and let the heatmaps repaint every mesh. Nothing is measured again.
+ */
+export function rethreshold(meshIds: Iterable<Id>, minWall: number) {
+  if (active) active.thin = thinTriangles(active.perTriangle, minWall);
+  for (const meshId of meshIds) {
+    const r = getInspection(meshId);
+    const t = r?.thickness;
+    if (!t) continue;
+    const thin = active?.meshId === meshId ? active.thin : thinTriangles(t.perTriangle, minWall);
+    setThickness(meshId, { ...t, minWall, thin: Uint32Array.from(thin) });
+    for (const fn of listeners) fn(meshId, 0, t.perTriangle, minWall);
+  }
 }
 
 async function pump() {
@@ -49,33 +68,34 @@ async function pump() {
       const meshId = queue.shift()!;
       queued.delete(meshId);
       if (!wanted(meshId)) continue; // left the build (undo, cancelled preview) while it waited
-      const gen = generation;
-      const minWall = issuesStore.getState().minWall;
+
       const T = meshes.info(meshId)?.triangles ?? 0;
       if (!T) continue;
       current = meshId;
       const perTriangle = new Float32Array(T).fill(NaN);
-      const thin: number[] = [];
+      const run = { meshId, perTriangle, thin: [] as number[] };
+      active = run;
       let measured = 0, lastPush = 0;
       const push = (force = false) => {
         const now = performance.now();
         if (!force && now - lastPush < 150) return;
         lastPush = now;
-        setThickness(meshId, { minWall, perTriangle, done: measured / T, thin: Uint32Array.from(thin) });
+        setThickness(meshId, { minWall: issuesStore.getState().minWall, perTriangle, done: measured / T, thin: Uint32Array.from(run.thin) });
       };
       issuesStore.setState({ measuring: issuesStore.getState().measuring + 1 });
       try {
-        await geometryWorker().thicknessPooled(meshId, minWall, proxy((from: number, values: Float32Array) => {
-          if (gen !== generation) return;
+        await geometryWorker().thicknessPooled(meshId, issuesStore.getState().minWall, proxy((from: number, values: Float32Array) => {
+          const minWall = issuesStore.getState().minWall;
           perTriangle.set(values, from);
-          for (let i = 0; i < values.length; i++) if (values[i] < minWall) thin.push(from + i);
+          for (let i = 0; i < values.length; i++) if (values[i] < minWall) run.thin.push(from + i);
           measured += values.length;
           for (const fn of listeners) fn(meshId, from, values, minWall);
           push();
         }));
-        if (gen === generation) push(true);
+        push(true);
       } finally {
         current = undefined;
+        active = undefined;
         issuesStore.setState({ measuring: issuesStore.getState().measuring - 1 });
       }
     }
