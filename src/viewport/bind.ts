@@ -9,7 +9,7 @@ import type { InstanceDraw, PartGpu } from './parts';
 import { colourSource } from './view-modes';
 import { issuesStore, type IssuesState } from '../core/issues/store';
 import { setPreviewHost, type MeshSwap } from '../core/commands/preview';
-import { initHeatmaps } from './heatmap';
+import { initHeatmaps, setHeatMinWall } from './heatmap';
 import { LabelLayer } from './labels';
 import { VP } from './colors';
 import { geometryWorker } from '../geometry/client';
@@ -56,6 +56,7 @@ export function bindViewport(vp: Viewport) {
     const render = colourSource(is.colour).render;
     const issuesMode = render === 'issues';
     vp.parts.heatmap = render === 'heatmap';
+    setHeatMinWall(is.minWall);
     vp.parts.look = is.draw;
     let topZ = 0;
     const worst = new Map<Id, 'warning' | 'error'>();

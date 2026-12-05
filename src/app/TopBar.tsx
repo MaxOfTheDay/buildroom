@@ -55,7 +55,7 @@ export function TopBar() {
       <IconAction label="Search commands" tip="Search commands and parts" keys={`${MOD}K`} onClick={openPalette}><Search /></IconAction>
       <SettingsMenu />
       {/* the build's end goal: primary once pre-flight is green, otherwise it carries what blocks release */}
-      <Button variant={hasParts && release.ready ? 'default' : 'outline'} disabled={!hasParts} onClick={() => setStage('export')}
+      <Button variant="outline" disabled={!hasParts} onClick={() => setStage('export')}
         aria-label={hasParts && !release.ready && release.errors ? `Export, ${release.errors} ${release.errors === 1 ? 'error blocks' : 'errors block'} release` : 'Export'}>
         Export
       </Button>

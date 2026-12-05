@@ -8,11 +8,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/components/tooltip
  */
 export function Hint({ children, corner = false, label = 'More about this', className }: { children: React.ReactNode; corner?: boolean; label?: string; className?: string }) {
   return (
-    <Tooltip>
+    // the only hoverable tooltip: an explanation the reader may move onto to keep open (WCAG 1.4.13)
+    <Tooltip disableHoverableContent={false}>
       <TooltipTrigger asChild>
         <button type="button" aria-label={label} className={cn('hint', corner && 'hint-corner', className)}><Info /></button>
       </TooltipTrigger>
-      <TooltipContent className="max-w-64 text-pretty">{children}</TooltipContent>
+      <TooltipContent className="pointer-events-auto max-w-64 text-pretty">{children}</TooltipContent>
     </Tooltip>
   );
 }

@@ -6,24 +6,19 @@ import { useFileDragging } from './drop';
 import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
 import { useScene, run, select, scene } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
-import { isEditStage } from '../core/stages/stages';
 import { partLabel } from '../core/model/diff';
 import { loadSampleManifest, type SampleEntry, type SampleIcon } from '../io/samples';
 import { loadSamples } from './samples';
 import { addFiles } from './project';
 import { Button } from '../ui/components/button';
-import { Kbd } from '../ui/components/kbd';
-import { NumberField } from '../ui/components/number-field';
 import { SeverityIcon } from '../ui/components/severity';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger, TruncatedTooltip } from '../ui/components/tooltip';
 import { formatShortcut } from './palette-format';
 import { ACCEPT } from '../io/formats';
+import { PaneHandle, usePane, type PaneSpec } from './Pane';
 
-const KEY = 'buildroom.parts';
-const WIDTH_KEY = 'buildroom.partsWidth';
-const MIN_W = 168, MAX_W = 420, DEFAULT_W = 216;
-const loadWidth = () => { const w = Number(localStorage.getItem(WIDTH_KEY)); return w >= MIN_W && w <= MAX_W ? w : DEFAULT_W; };
+const PANE: PaneSpec = { id: 'parts', min: 168, max: 420, initial: 216, label: 'parts list' };
 
 /** A long name keeps its start and its end ("Oddball Christ…Bauble"): the start shrinks, the last characters stay. */
 function MiddleName({ name }: { name: string }) {
@@ -45,20 +40,19 @@ export function openFiles() {
 
 /**
  * The parts of the build, in every stage, between the rail and the viewport: status, name, copies and lock.
- * Click selects the part's copies; the stepper shows on hover in edit stages. "Add" opens files or samples.
+ * Click selects the part's copies. Rows show, they don't edit: nothing appears or moves on hover (copies are set on
+ * the part card), and the name's tooltip shows only when the name is cut off. "Add" opens files or samples.
  */
 export function PartsColumn() {
-  const [hidden, setHidden] = useState(() => localStorage.getItem(KEY) === 'hidden');
-  useEffect(() => { localStorage.setItem(KEY, hidden ? 'hidden' : 'shown'); }, [hidden]);
-  const [width, setWidth] = useState(loadWidth);
-  useEffect(() => { localStorage.setItem(WIDTH_KEY, String(width)); }, [width]);
+  const [pane, setPane] = usePane(PANE);
+  const hidden = pane.hidden;
+  const setHidden = (h: boolean) => setPane({ ...pane, hidden: h });
   const dragging = useFileDragging();
   const rename = useRename();
   const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
   const parts = useScene((s) => s.build.parts);
   const instances = useScene((s) => s.build.instances);
   const selection = useScene((s) => s.selection);
-  const editable = useScene((s) => isEditStage(s.stage));
   const error = useScene((s) => s.error);
   const issues = useIssues((s) => s.issues);
   const list = Object.values(parts);
@@ -80,8 +74,8 @@ export function PartsColumn() {
     return own.some((i) => i.severity === 'error') ? 'error' : own.some((i) => i.severity === 'warning') ? 'warning' : undefined;
   };
   return (
-    <aside className={`parts-col${dragging ? ' dropping' : ''}`} aria-label="Parts" style={{ flexBasis: width }}>
-      <WidthHandle width={width} set={setWidth} />
+    <aside className={`parts-col${dragging ? ' dropping' : ''}`} aria-label="Parts" style={{ flexBasis: pane.size }}>
+      <PaneHandle spec={PANE} edge="right" state={pane} set={setPane} />
       <header>
         <h2>Parts{list.length > 0 && <span className="muted"> {list.length}</span>}</h2>
         <AddMenu />
@@ -89,7 +83,7 @@ export function PartsColumn() {
       </header>
       {error && (
         <div className="parts-col-error" role="alert">
-          <SeverityIcon severity="error" className="size-3.5" /><span>{error}</span>
+          <SeverityIcon severity="error" className="size-3.5" /><span className="selectable">{error}</span>
           <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={() => scene.setState({ error: undefined })}><X /></Button>
         </div>
       )}
@@ -111,23 +105,13 @@ export function PartsColumn() {
               onContextMenu={(e) => { e.preventDefault(); if (!picked) select(own.map((i) => i.id)); setMenuAt({ x: e.clientX, y: e.clientY }); }}>
               <span className="sev">{sev && <SeverityIcon severity={sev} className="size-3.5" />}</span>
               {rename.partId === p.id && rename.where === 'list' ? <RenameField partId={p.id} className="flex-1" /> : (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button className="name" aria-pressed={picked} aria-label={label} onClick={pick} onDoubleClick={() => startRename(p.id, 'list')}
-                      onKeyDown={(e) => { if (e.key === 'F2') { e.preventDefault(); e.stopPropagation(); startRename(p.id, 'list'); } }}><MiddleName name={label} /></button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">{label}<Kbd>F2</Kbd></TooltipContent>
-                </Tooltip>
+                <TruncatedTooltip content={label}>
+                  <button className="name" aria-pressed={picked} aria-label={label} onClick={pick} onDoubleClick={() => startRename(p.id, 'list')}
+                    onKeyDown={(e) => { if (e.key === 'F2') { e.preventDefault(); e.stopPropagation(); startRename(p.id, 'list'); } }}><MiddleName name={label} /></button>
+                </TruncatedTooltip>
               )}
               {locked > 0 && <span className="lk" title={`${locked} locked`} aria-label={`${locked} locked`}><Lock className="size-3" /></span>}
               {own.length > 1 && <span className="q" aria-label={`${own.length} copies`}>×{own.length}</span>}
-              {editable && rename.partId !== p.id && (
-                <span className="qty">
-                  <Button variant="ghost" size="icon-xs" aria-label={`Fewer ${p.name}`} disabled={own.length <= 1} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length - 1 })}>−</Button>
-                  <NumberField label={`Quantity of ${p.name}`} size="sm" className="w-9" value={own.length} digits={0} min={1} max={5000} onCommit={(v) => run('parts.setQuantity', { partId: p.id, quantity: Math.round(v) })} />
-                  <Button variant="ghost" size="icon-xs" aria-label={`More ${p.name}`} onClick={() => run('parts.setQuantity', { partId: p.id, quantity: own.length + 1 })}>+</Button>
-                </span>
-              )}
             </li>
           );
         })}</ul>
@@ -136,29 +120,6 @@ export function PartsColumn() {
       <ActionMenu at={menuAt} fixed onClose={() => setMenuAt(undefined)} />
       {import.meta.env.DEV && <div className="toolrow"><Button variant="outline" size="xs" onClick={() => run('debug.addTestBox')}>Add test box</Button></div>}
     </aside>
-  );
-}
-
-/** Drag the column's right edge to resize it (remembered); double-click resets, arrow keys step 16 px. */
-function WidthHandle({ width, set }: { width: number; set(w: number): void }) {
-  const clamp = (w: number) => Math.min(MAX_W, Math.max(MIN_W, Math.round(w)));
-  const onDown = (e: React.PointerEvent) => {
-    e.preventDefault();
-    const x0 = e.clientX, w0 = width;
-    const move = (ev: PointerEvent) => set(clamp(w0 + ev.clientX - x0));
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  };
-  return (
-    <div className="parts-col-handle" role="separator" aria-orientation="vertical" aria-label="Resize the parts list (double-click resets)" tabIndex={0}
-      aria-valuenow={width} aria-valuemin={MIN_W} aria-valuemax={MAX_W} title="Drag to resize · double-click to reset" onPointerDown={onDown} onDoubleClick={() => set(DEFAULT_W)}
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowRight') set(clamp(width + 16));
-        else if (e.key === 'ArrowLeft') set(clamp(width - 16));
-        else return;
-        e.preventDefault();
-      }} />
   );
 }
 

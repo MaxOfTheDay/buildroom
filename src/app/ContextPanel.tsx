@@ -3,7 +3,10 @@ import { useSettings } from '../core/settings';
 import { fmtLength } from '../core/units';
 import { LengthField } from './LengthField';
 import { ArrowRight, Boxes, ChevronLeft, LayoutGrid, PanelRightClose, Pencil } from 'lucide-react';
-import { PanelHandle, PanelReopen, usePanelSize } from './PanelResizer';
+import { PanelReopen } from './PanelResizer';
+import { PaneHandle, usePane, type PaneSpec } from './Pane';
+
+const PANE: PaneSpec = { id: 'panel', min: 300, max: 560, initial: 360, label: 'panel' };
 import { Action } from './Action';
 import type { Issue, StageId } from '../core/model/types';
 import { useScene, context, setStage } from '../core/model/store';
@@ -26,6 +29,7 @@ import { toolLabel, toolApplies, PartActions } from './PartStrip';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
 import { ValidateSection, useRelease } from './ValidateSection';
+import { PartCopies } from './PartCopies';
 import { ExportSection } from './ExportSection';
 import { ScaleSection } from './ScaleSection';
 import { CutSection } from './CutSection';
@@ -42,16 +46,16 @@ export function ContextPanel({ stage }: { stage: StageId }) {
   // each stage opens at its own top, not at the previous stage's scroll position
   useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [stage]);
   const label = STAGES.find((s) => s.id === stage)?.label ?? stage;
-  const [size, setSize] = usePanelSize();
+  const [size, setSize] = usePane(PANE);
   const { tool } = useDrawerRequest();
   const hasSelection = useScene((s) => s.selection.some((id) => s.build.instances[id]));
   const toolOpen = !!tool && hasSelection && EDIT_STAGES.includes(stage) && toolApplies(tool);
-  if (size.collapsed) return <PanelReopen onOpen={() => setSize({ ...size, collapsed: false })} />;
+  if (size.hidden) return <PanelReopen onOpen={() => setSize({ ...size, hidden: false })} />;
   return (
-    <aside className="panel" aria-label={`${label} panel`} style={{ flexBasis: size.width }}>
-      <PanelHandle state={size} set={setSize} />
-      {toolOpen ? <ToolView tool={tool} stage={stage} onHide={() => setSize({ ...size, collapsed: true })} /> : <>
-      <StageHeader stage={stage} label={label} onHide={() => setSize({ ...size, collapsed: true })} />
+    <aside className="panel" aria-label={`${label} panel`} style={{ flexBasis: size.size }}>
+      <PaneHandle spec={PANE} edge="left" state={size} set={setSize} />
+      {toolOpen ? <ToolView tool={tool} stage={stage} onHide={() => setSize({ ...size, hidden: true })} /> : <>
+      <StageHeader stage={stage} label={label} onHide={() => setSize({ ...size, hidden: true })} />
       <div className="panel-body" ref={body}>
         {benchMode() && <BenchSection />}
         {stage === 'machine' ? <MachinePanel /> : <>
@@ -83,7 +87,7 @@ function StageHeader({ stage, label, onHide }: { stage: StageId; label: string; 
         <h2>{label}</h2>
         <p className="status" role="status">{status.severity && <SeverityIcon severity={status.severity} className="size-3.5" />}<span>{status.text}</span></p>
       </div>
-      {stage === 'machine' ? next && <Button size="sm" variant={primary ? 'default' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>
+      {stage === 'machine' ? next && <Button size="sm" variant={primary ? 'primary' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>
         : <NextStepButton stage={stage} />}
       <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
     </header>
@@ -170,7 +174,7 @@ function PartCard({ stage }: { stage: StageId }) {
         </>}
         {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
-      <p className="muted">{sum.size}</p>
+      <div className="part-card-meta"><p className="muted">{sum.size}</p><PartCopies stage={stage} /></div>
       {sum.units && <Badge variant="outline" className="part-card-units" title={sum.units.text}>{sum.units.chip}</Badge>}
       <PartActions />
     </section>

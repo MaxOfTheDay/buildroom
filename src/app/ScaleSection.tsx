@@ -52,7 +52,7 @@ export function ScaleSection() {
       <div className="toolrow mt-2">
         {readAsInches
           ? <Button size="sm" variant="outline" onClick={() => show([100 / 25.4, 100 / 25.4, 100 / 25.4])}>Read as millimetres</Button>
-          : <Button size="sm" variant={partIds.some((p) => tinyParts.split(',').includes(p)) ? 'default' : 'outline'} onClick={() => show([2540, 2540, 2540])}>From inches</Button>}
+          : <Button size="sm" variant={!preview && partIds.some((p) => tinyParts.split(',').includes(p)) ? 'primary' : 'outline'} onClick={() => show([2540, 2540, 2540])}>From inches</Button>}
         <Button size="sm" variant="outline" onClick={() => show([1000, 1000, 1000])}>From centimetres</Button>
         {preview?.commandId === 'parts.scale' && <Button size="sm" variant="ghost" onClick={() => show([100, 100, 100])}>Reset</Button>}
       </div>
