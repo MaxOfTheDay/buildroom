@@ -46,7 +46,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | Command, Dialog | `command.tsx` (cmdk), `dialog.tsx` | The command palette only (`src/app/CommandPalette.tsx`). Operations never open a dialog: their parameters live in the context panel. |
 | Collapsible | `collapsible.tsx` | Issues tray, advanced parameter groups. |
 | Popover | `popover.tsx` | Small anchored menus that are not operations: history list, machine picker. |
-| Tabs | `tabs.tsx` | Tools in the selection drawer. Active tab = selected fill, not primary. |
+| Tabs | `tabs.tsx` | Switching views inside a panel section. Active tab = selected fill, not primary. Part tools are not tabs: they sit in the floating part toolbar. |
 | SeverityIcon, SeverityCount, IssueNote | `severity.tsx` | Issue states (below). |
 | Action | `src/app/Action.tsx` | Panel action: leading lucide icon + verb, tooltip with the explanation and the key chip. Shortcuts are shown this way only (and in the palette), never as `(L)` in a label or a `title`. |
 | Result toast | `src/app/ResultToast.tsx` | Confirms an announced command with Undo; it is the polite live region for results. |

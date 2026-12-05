@@ -3,7 +3,7 @@ import type { Viewport } from '../viewport/viewport';
 import { cancelPreview } from '../core/commands/preview';
 import type { Interaction } from '../viewport/interaction';
 import { isEditStage } from '../core/stages/stages';
-import { openTool } from './drawer';
+import { openTool, closeTool, drawerStore } from './drawer';
 
 export type ShortcutHandler = (e: KeyboardEvent) => boolean;
 const handlers: ShortcutHandler[] = [];
@@ -43,7 +43,7 @@ export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
     const view = ({ '0': 'iso', '7': 'top', '1': 'front', '3': 'right' } as const)[e.key as '0' | '7' | '1' | '3'];
     if (view) { vp.view(view, scene.getState().selection.length ? inter.selectionBox() : undefined); return true; }
     if (e.key === 'Delete' || e.key === 'Backspace') { if (editing) void run('instances.delete'); return true; }
-    if (e.key === 'Escape') { if (scene.getState().preview) cancelPreview(); else select([]); return true; }
+    if (e.key === 'Escape') { if (scene.getState().preview) cancelPreview(); else if (drawerStore.getState().tool) closeTool(); else select([]); return true; }
     return false;
   });
 }

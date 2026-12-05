@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Boxes, LayoutGrid, Lock, PanelRightClose, X } from 'lucide-react';
+import { ArrowRight, Boxes, ChevronLeft, LayoutGrid, Lock, PanelRightClose } from 'lucide-react';
 import { PanelHandle, PanelReopen, usePanelSize } from './PanelResizer';
 import { Action } from './Action';
 import type { Issue, StageId } from '../core/model/types';
@@ -8,19 +8,19 @@ import { MachinePanel } from './MachinePicker';
 import { ImportSection } from './ImportSection';
 import { SamplesSection } from './SamplesSection';
 import { InspectSection, PartIssues } from './InspectSection';
-import { SelectionInfo, TransformSection } from './TransformSection';
+import { TransformSection, useSelectionSummary } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
 import { Button } from '../ui/components/button';
 import { NumberField } from '../ui/components/number-field';
 import { SeverityIcon } from '../ui/components/severity';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/components/tabs';
 import { usePlaceSettings, placeSettings, effectiveSpacing, DEFAULT_SPACING, type Rotations } from '../core/place/settings';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { startPreview } from '../core/commands/preview';
 import { getCommand } from '../core/commands/registry';
 import { useIssues } from '../core/issues/store';
 import { STAGES, EDIT_STAGES } from '../core/stages/stages';
-import { useDrawerRequest, type Tool } from './drawer';
+import { useDrawerRequest, closeTool, type Tool } from './drawer';
+import { STAGE_TOOLS, TOOL_INFO } from './PartToolbar';
 import { partLabel } from '../core/model/diff';
 import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
@@ -47,20 +47,9 @@ const SELECT_HINT: Partial<Record<StageId, string>> = {
   place: 'Select copies to move, lock or label them. Shift+drag in the viewport selects several.',
 };
 
-/** Stages where the selection can be edited; Validate and Export review the build. */
-
-/** Tools offered for a selection, per stage; the first one opens. */
-const TOOLS: Partial<Record<StageId, Tool[]>> = {
-  import: ['move', 'scale'],
-  inspect: ['repair', 'scale', 'cut', 'move'],
-  place: ['move', 'label', 'scale', 'cut'],
-};
-const TOOL_LABEL: Record<Tool, string> = { repair: 'Checks', move: 'Move', scale: 'Scale', cut: 'Cut', label: 'Label' };
-
 /**
- * The context panel has the same three parts in every stage: a header (stage, one-line status, Continue),
- * the stage's own body (its sections, then the parts outline), and a selection drawer that opens only
- * while something is selected and holds the tools for it as tabs.
+ * The context panel shows one thing at a time: the stage (header with status and Continue, its sections,
+ * the parts outline) or, once a tool is picked from the part toolbar, that tool for the selection.
  */
 export function ContextPanel({ stage }: { stage: StageId }) {
   const body = useRef<HTMLDivElement>(null);
@@ -69,10 +58,14 @@ export function ContextPanel({ stage }: { stage: StageId }) {
   const label = STAGES.find((s) => s.id === stage)?.label ?? stage;
   const hasParts = useScene((s) => Object.keys(s.build.parts).length > 0);
   const [size, setSize] = usePanelSize();
+  const { tool } = useDrawerRequest();
+  const hasSelection = useScene((s) => s.selection.some((id) => s.build.instances[id]));
+  const toolOpen = !!tool && hasSelection && EDIT_STAGES.includes(stage) && !!STAGE_TOOLS[stage]?.includes(tool);
   if (size.collapsed) return <PanelReopen onOpen={() => setSize({ ...size, collapsed: false })} />;
   return (
     <aside className="panel" aria-label={`${label} panel`} style={{ flexBasis: size.width }}>
       <PanelHandle state={size} set={setSize} />
+      {toolOpen ? <ToolView tool={tool} stage={stage} onHide={() => setSize({ ...size, collapsed: true })} /> : <>
       <StageHeader stage={stage} label={label} onHide={() => setSize({ ...size, collapsed: true })} />
       <div className="panel-body" ref={body}>
         {benchMode() && <BenchSection />}
@@ -87,7 +80,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
           {stage === 'import' && <SamplesSection compact={hasParts} />}
         </>}
       </div>
-      {EDIT_STAGES.includes(stage) && <SelectionDrawer key={stage} stage={stage} />}
+      </>}
     </aside>
   );
 }
@@ -153,35 +146,24 @@ function useStageStatus(stage: StageId): { text: string; severity?: Issue['sever
   }
 }
 
-/** Tools for the current selection, as tabs. Opens with the stage's main tool; closing it clears the selection. */
-function SelectionDrawer({ stage }: { stage: StageId }) {
-  const selection = useScene((s) => s.selection);
-  const instances = useScene((s) => s.build.instances);
-  const tools = TOOLS[stage] ?? ['move'];
-  const [tool, setTool] = useState<Tool>(tools[0]);
-  const request = useDrawerRequest();
-  // a shortcut or the palette asked for a tab (R = Scale part)
-  useEffect(() => { if (request.tool && tools.includes(request.tool)) setTool(request.tool); }, [request.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ids = selection.filter((id) => instances[id]);
-  if (!ids.length) return null;
-  const body = (t: Tool) => t === 'repair' ? <PartIssues /> : t === 'move' ? <TransformSection lockable={stage === 'place'} />
-    : t === 'scale' ? <ScaleSection /> : t === 'cut' ? <CutSection /> : <LabelSection />;
-  return (
-    <section className="drawer" aria-label="Selection">
-      <div className="drawer-head">
-        <div className="min-w-0 flex-1"><SelectionInfo /></div>
-        <Button variant="ghost" size="icon-xs" aria-label="Clear selection" title="Clear selection (Esc)" onClick={() => select([])}><X /></Button>
+/** The panel as one tool for the selection: back to the stage, the tool's title and size, then its settings. */
+function ToolView({ tool, stage, onHide }: { tool: Tool; stage: StageId; onHide(): void }) {
+  const sum = useSelectionSummary();
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => { back.current?.focus({ preventScroll: true }); }, [tool]);
+  const body = tool === 'repair' ? <PartIssues /> : tool === 'move' ? <TransformSection lockable={stage === 'place'} />
+    : tool === 'scale' ? <ScaleSection /> : tool === 'cut' ? <CutSection /> : <LabelSection />;
+  return <>
+    <header className="panel-head">
+      <Button ref={back} variant="ghost" size="icon-xs" aria-label={`Back to ${STAGES.find((s) => s.id === stage)?.label ?? 'the stage'}`} title="Back (Esc)" onClick={closeTool}><ChevronLeft /></Button>
+      <div className="min-w-0 flex-1">
+        <h2 className="truncate">{TOOL_INFO[tool].label}</h2>
+        <p className="status truncate" title={sum ? [sum.size, ...sum.facts, sum.units].filter(Boolean).join(' · ') : undefined}>{sum ? `${sum.title} · ${sum.size}` : ''}</p>
       </div>
-      {tools.length === 1 ? body(tools[0]) : (
-        <Tabs value={tool} onValueChange={(v) => setTool(v as Tool)}>
-          <TabsList aria-label="Tools for the selection">
-            {tools.map((t) => <TabsTrigger key={t} value={t}>{TOOL_LABEL[t]}</TabsTrigger>)}
-          </TabsList>
-          {tools.map((t) => <TabsContent key={t} value={t}>{body(t)}</TabsContent>)}
-        </Tabs>
-      )}
-    </section>
-  );
+      <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
+    </header>
+    <div className="panel-body tool-body" onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) { e.stopPropagation(); closeTool(); } }}>{body}</div>
+  </>;
 }
 
 function ArrangeSection() {
