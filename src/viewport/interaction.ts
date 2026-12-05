@@ -49,6 +49,7 @@ export class Interaction {
     Object.assign(this.boxEl.style, { position: 'absolute', border: `1px solid ${VP.selected}`, background: `${VP.selected}1f`, pointerEvents: 'none', display: 'none' });
     vp.container.append(this.boxEl);
     dom.addEventListener('pointerdown', this.onDown);
+    dom.addEventListener('dblclick', this.onDoubleClick);
 
     let prevSel: Id[] | undefined, prevBuild: unknown, prevStage: unknown;
     this.unsub = scene.subscribe((s) => {
@@ -72,6 +73,7 @@ export class Interaction {
     this.unsub();
     const dom = this.vp.renderer.domElement;
     dom.removeEventListener('pointerdown', this.onDown);
+    dom.removeEventListener('dblclick', this.onDoubleClick);
     this.gizmo.detach();
     this.gizmo.dispose();
     this.boxEl.remove();
@@ -196,6 +198,14 @@ export class Interaction {
     this.cancelled = true;
     (this.gizmo as unknown as { pointerUp(p: null): void }).pointerUp(null); // fires mouseUp → commit()
   }
+
+  /** Double-click focuses: on a copy, select it and frame it; on empty space, frame every copy. */
+  private onDoubleClick = (e: MouseEvent) => {
+    if (e.button !== 0 || e.shiftKey || this.gizmo.dragging) return;
+    const hit = this.pick(e.clientX, e.clientY);
+    if (hit) { select([hit]); this.vp.frameBox(this.boxOf([hit])); }
+    else this.vp.frameBox(this.allBox());
+  };
 
   /** The nearest copy under a point (client coordinates). */
   pick(clientX: number, clientY: number): Id | undefined { return this.pickAll(clientX, clientY)[0]; }
