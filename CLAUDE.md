@@ -68,6 +68,8 @@ test/
 
 **Status (2026-12-05):** spikes done (see `SPIKES.md`). M1 in progress on branch `m1-foundation`:
 - App shell (`npm run dev`): top bar, stage rail, viewport area, context panel, issues tray (`src/app/`, tokens in `src/ui/tokens.css`).
+- Core model in `src/core/model/types.ts`; scene store + command runner in `src/core/model/store.ts` (zustand vanilla store, Immer patches); history in `src/core/commands/history.ts`; commands in `src/core/commands/ops/`, registered via `src/core/commands/index.ts`.
+- Machine profiles: `src/machines/schema.ts` (zod), `src/machines/profiles/*.json`, loaded by `src/machines/index.ts`.
 - Headless smoke check of the built app: `npx vite build && npx tsx scripts/smoke.ts /tmp/shot.png`.
 
 ## 4. Scene model

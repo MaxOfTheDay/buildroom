@@ -1,0 +1,92 @@
+import { createStore } from 'zustand/vanilla';
+import { useStore } from 'zustand';
+import type { Build, Command, CommandContext, GeometryClient, Id, MachineProfile, StageId } from './types';
+import { emptyBuild } from './build';
+import { History, applyWithInverse } from '../commands/history';
+import { getCommand } from '../commands/registry';
+import { DEFAULT_MACHINE_ID, getMachine } from '../../machines';
+
+export interface Job { id: number; label: string; fraction: number; message?: string; abort: AbortController }
+
+export interface SceneState {
+  build: Build;
+  machine: MachineProfile;          // resolved from build.machineId
+  selection: Id[];                  // instance ids (UI state, not undoable)
+  stage: StageId;
+  historyLabels: { label: string; undone: boolean }[];
+  canUndo: boolean;
+  canRedo: boolean;
+  jobs: Job[];
+  error?: string;
+}
+
+const history = new History();
+let geometry: GeometryClient = { info: () => undefined };
+export const setGeometryClient = (g: GeometryClient) => { geometry = g; };
+export const getGeometryClient = () => geometry;
+
+const initial = (): SceneState => {
+  const machine = getMachine(DEFAULT_MACHINE_ID);
+  return { build: emptyBuild(machine.id, machine.technology), machine, selection: [], stage: 'import', historyLabels: [], canUndo: false, canRedo: false, jobs: [] };
+};
+
+/** The scene store. Only the command runner and undo/redo change `build`. */
+export const scene = createStore<SceneState>()(initial);
+export const useScene = <T>(sel: (s: SceneState) => T): T => useStore(scene, sel);
+
+function setBuild(build: Build, extra: Partial<SceneState> = {}) {
+  const machine = build.machineId === scene.getState().machine.id ? scene.getState().machine : getMachine(build.machineId);
+  const selection = (extra.selection ?? scene.getState().selection).filter((id) => build.instances[id]);
+  scene.setState({
+    build, machine, selection, ...extra,
+    canUndo: history.canUndo, canRedo: history.canRedo,
+    historyLabels: history.entries.map((e, i) => ({ label: e.label, undone: i >= history.index })),
+  });
+}
+
+let jobSeq = 0;
+export function context(signal = new AbortController().signal, onProgress?: (f: number, m?: string) => void): CommandContext {
+  const s = scene.getState();
+  return { build: s.build, selection: s.selection, machine: s.machine, geometry, signal, progress: onProgress ?? (() => {}) };
+}
+
+/** Run a registered command: apply → patches → history entry. Returns false when unavailable or cancelled. */
+export async function run<P>(cmdOrId: Command<P> | string, params?: P): Promise<boolean> {
+  const cmd = typeof cmdOrId === 'string' ? getCommand(cmdOrId) : cmdOrId;
+  if (!cmd) throw new Error(`Unknown command ${String(cmdOrId)}`);
+  const abort = new AbortController();
+  const job: Job = { id: ++jobSeq, label: cmd.label, fraction: 0, abort };
+  const progress = (fraction: number, message?: string) => {
+    job.fraction = fraction; job.message = message;
+    scene.setState({ jobs: scene.getState().jobs.map((j) => (j.id === job.id ? { ...job } : j)) });
+  };
+  const ctx = context(abort.signal, progress);
+  if (!cmd.isAvailable(ctx)) return false;
+  const p = (params ?? cmd.defaultParams?.(ctx)) as P;
+  scene.setState({ jobs: [...scene.getState().jobs, job], error: undefined });
+  try {
+    const forward = await cmd.apply(ctx, p);
+    if (abort.signal.aborted || forward.length === 0) return false;
+    const { build, inverse } = applyWithInverse(scene.getState().build, forward);
+    history.push({ commandId: cmd.id, label: cmd.label, forward, inverse });
+    setBuild(build, { selection: cmd.selectAfter?.(ctx, p, forward) });
+    return true;
+  } catch (e) {
+    if (!abort.signal.aborted) scene.setState({ error: `${cmd.label} failed: ${e instanceof Error ? e.message : String(e)}` });
+    return false;
+  } finally {
+    scene.setState({ jobs: scene.getState().jobs.filter((j) => j.id !== job.id) });
+  }
+}
+
+export function undo() { const b = history.undo(scene.getState().build); if (b) setBuild(b); }
+export function redo() { const b = history.redo(scene.getState().build); if (b) setBuild(b); }
+
+export const select = (ids: Id[]) => scene.setState({ selection: ids });
+export const setStage = (stage: StageId) => scene.setState({ stage });
+
+/** Tests only: fresh store and history. */
+export function resetScene() {
+  history.entries = []; history.index = 0;
+  scene.setState(initial(), true);
+}

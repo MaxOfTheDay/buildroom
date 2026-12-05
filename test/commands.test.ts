@@ -1,0 +1,41 @@
+import { describe, expect, it, beforeEach } from 'vitest';
+import '../src/core/commands';
+import { scene, run, undo, redo, resetScene } from '../src/core/model/store';
+
+beforeEach(resetScene);
+
+describe('command history', () => {
+  it('applies, undoes and redoes a command', async () => {
+    expect(await run('debug.addTestBox')).toBe(true);
+    expect(await run('debug.addTestBox')).toBe(true);
+    const s = scene.getState();
+    expect(Object.keys(s.build.instances)).toHaveLength(2);
+    expect(s.selection).toHaveLength(1);
+    undo();
+    expect(Object.keys(scene.getState().build.instances)).toHaveLength(1);
+    expect(scene.getState().canRedo).toBe(true);
+    undo();
+    expect(Object.keys(scene.getState().build.parts)).toHaveLength(0);
+    expect(scene.getState().canUndo).toBe(false);
+    redo(); redo();
+    expect(Object.keys(scene.getState().build.instances)).toHaveLength(2);
+    expect(scene.getState().historyLabels.map((h) => h.undone)).toEqual([false, false]);
+  });
+
+  it('drops the redo branch on a new command', async () => {
+    await run('debug.addTestBox');
+    await run('debug.addTestBox');
+    undo();
+    await run('debug.addTestBox');
+    expect(scene.getState().canRedo).toBe(false);
+    expect(scene.getState().historyLabels).toHaveLength(2);
+  });
+
+  it('never mutates a previous build object', async () => {
+    await run('debug.addTestBox');
+    const before = scene.getState().build;
+    const snapshot = JSON.stringify(Object.keys(before.instances));
+    await run('debug.addTestBox');
+    expect(JSON.stringify(Object.keys(before.instances))).toBe(snapshot);
+  });
+});
