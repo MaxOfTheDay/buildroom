@@ -122,11 +122,6 @@
     "br(style-positions-only)": 4,
     "eslint(no-unused-vars)": 1
   },
-  "src/app/app.css": {
-    "stylelint(color-no-hex)": 3,
-    "stylelint(declaration-property-value-allowed-list)": 66,
-    "stylelint(function-disallowed-list)": 7
-  },
   "src/core/model/arrange.ts": {
     "unicorn(no-new-array)": 1
   },

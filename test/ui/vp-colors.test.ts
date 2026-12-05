@@ -8,7 +8,7 @@ const token = (name: string) => css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F
 describe('viewport colours', () => {
   it('match the --vp-* tokens the legends read', () => {
     expect(token('vp-bg')).toBe(VP.bg);
-    for (const k of ['selected', 'error', 'warning', 'problem', 'added'] as const) expect(token(`vp-${k}`), k).toBe(VP[k]);
+    for (const k of ['selected', 'error', 'warning', 'affected', 'added'] as const) expect(token(`vp-${k}`), k).toBe(VP[k]);
   });
   it('keep part shades neutral (no hue: hue is for state)', () => {
     for (const c of VP.parts) {

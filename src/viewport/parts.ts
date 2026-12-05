@@ -81,7 +81,7 @@ const MOVE_PX = [600, 140];
 
 export interface PartGpu { positions: Float32Array; lods: Uint32Array[]; center: THREE.Vector3; radius: number }
 export interface InstanceDraw { id: Id; matrix: THREE.Matrix4; selected: boolean; outside: boolean; hidden?: boolean; tint?: string }
-const HIGHLIGHT: string = VP.problem;
+const HIGHLIGHT: string = VP.affected;
 
 /** How the parts are drawn outside the heatmap. */
 export type PartLook = 'solid' | 'wireframe' | 'xray';
