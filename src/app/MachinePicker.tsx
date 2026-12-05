@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { useSettings } from '../core/settings';
+import { LengthField } from './LengthField';
 import { useScene, run, setStage } from '../core/model/store';
 import { Check, ChevronDown } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../ui/components/command';
 import { effectiveVolume, machineName as name, machinesByVendor, volumeLabel } from '../machines';
-import { NumberField } from '../ui/components/number-field';
 import { Button } from '../ui/components/button';
 import { IssueNote, SeverityIcon } from '../ui/components/severity';
 import type { MachineProfile } from '../core/model/types';
@@ -20,6 +21,7 @@ function Unconfirmed() {
 export function useVolume() {
   const machine = useScene((s) => s.machine);
   const override = useScene((s) => s.build.machineOverrides.buildVolume);
+  useSettings((s) => s.displayUnits); // labels follow the display units
   return { machine, vol: effectiveVolume(machine, override) };
 }
 
@@ -147,7 +149,7 @@ function VolumeFields({ size, onSet }: { size: { x: number; y: number; z: number
       <div className="xyz">
         <span>Size</span>
         {(['x', 'y', 'z'] as const).map((k) => (
-          <NumberField key={k} label={`Build volume ${k.toUpperCase()}`} unit="mm" value={size[k]} digits={1} min={0} onCommit={(v) => onSet(k, v)} />
+          <LengthField key={k} label={`Build volume ${k.toUpperCase()}`} value={size[k]} digits={1} min={0} onCommit={(v) => onSet(k, v)} />
         ))}
       </div>
     </>

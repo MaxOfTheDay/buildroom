@@ -1,4 +1,5 @@
 import { createStore } from 'zustand/vanilla';
+import { settings } from '../settings';
 import { useStore } from 'zustand';
 import type { Id, Issue, MeshInspection } from '../model/types';
 import { scene } from '../model/store';
@@ -94,6 +95,7 @@ export function startIssues() {
   let prev: unknown;
   let prevMachine: unknown;
   scene.subscribe((s) => { if (s.build === prev && s.machine === prevMachine) return; prev = s.build; prevMachine = s.machine; ensureInspected(); recompute(); });
+  settings.subscribe((a, b) => { if (a.displayUnits !== b.displayUnits) recompute(); }); // messages quote lengths
   ensureInspected();
   recompute();
   startPlacementChecks((found, checking) => {

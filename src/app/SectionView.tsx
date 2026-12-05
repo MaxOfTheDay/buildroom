@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { LengthField } from './LengthField';
 import * as THREE from 'three/webgpu';
 import { ArrowLeftRight, X } from 'lucide-react';
 import { useScene } from '../core/model/store';
 import { Button } from '../ui/components/button';
 import { Kbd } from '../ui/components/kbd';
-import { NumberField } from '../ui/components/number-field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { AXIS_COLOR, SECTION_AXES, SectionPlanes, sectionClip, type SectionAxis } from '../viewport/section';
 import type { Viewport } from '../viewport/viewport';
@@ -94,7 +94,7 @@ export function SectionStrip() {
           </button>
         </Tip>
       </div>
-      {s.mode === 'slice' && <NumberField label="Slice thickness" unit="mm" size="sm" className="w-20" value={s.thickness} digits={1} step={0.5} min={0.1} max={100} onCommit={(v) => sectionStore.setState({ thickness: v })} />}
+      {s.mode === 'slice' && <LengthField label="Slice thickness" size="sm" className="w-20" value={s.thickness} digits={1} step={0.5} min={0.1} max={100} onCommit={(v) => sectionStore.setState({ thickness: v })} />}
       <span className="vp-sep" aria-hidden="true" />
       <Tip text="Section off" k="S">
         <button aria-label="Section off" className="vp-icon-btn" onClick={() => sectionStore.setState({ open: false })}><X /></button>
@@ -179,7 +179,7 @@ function EditPos({ a, value, done }: { a: SectionAxis; value: number; done(): vo
   return (
     <span ref={ref} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) done(); }}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); done(); } }}>
-      <NumberField label={`${a.toUpperCase()} plane position`} unit="mm" size="sm" className="w-24" value={value} digits={1}
+      <LengthField label={`${a.toUpperCase()} plane position`} size="sm" className="w-24" value={value} digits={1}
         onCommit={(v) => { setPlane(a, { pos: v }); done(); }} />
     </span>
   );

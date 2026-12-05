@@ -3,6 +3,7 @@
  * worker). Locked copies stay where they are and are packed around. The preview shows the
  * best packing so far and keeps improving; Apply commits the one on screen.
  */
+import { fmtLength } from '../../units';
 import type { Command, CommandContext, Id, PreviewHandle } from '../../model/types';
 import { edit } from '../../model/build';
 import { registerCommand } from '../registry';
@@ -60,7 +61,7 @@ function request(ctx: CommandContext, params: NestParams, budget: number): AutoN
 
 const describe = (r: AutoNestResult) =>
   `${r.unplaced.length ? `${r.unplaced.length} ${r.unplaced.length === 1 ? 'copy does' : 'copies do'} not fit. ` : 'Everything fits. '}` +
-  `Build height ${r.buildHeight.toFixed(0)} mm, packing density ${(r.density * 100).toFixed(1)}%` +
+  `Build height ${fmtLength(r.buildHeight, 0)}, packing density ${(r.density * 100).toFixed(1)}%` +
   `${r.pass < r.passes ? ` (pass ${r.pass} of ${r.passes}, still improving…)` : '.'}`;
 
 /** Best result per build, from the preview: Apply commits exactly what is on screen. */

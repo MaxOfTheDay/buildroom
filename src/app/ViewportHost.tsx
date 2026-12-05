@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { settings, type AppSettings } from '../core/settings';
+import { settings, useSettings, type AppSettings } from '../core/settings';
+import { fmtLen, fmtLength } from '../core/units';
 import { Viewport, type CameraView, type ViewportStats } from '../viewport/viewport';
 import { ViewTriad } from './ViewTriad';
 import { PartMenu } from './PartMenu';
@@ -184,10 +185,11 @@ export function ViewportHost() {
 function ThicknessLegend() {
   const minWall = useIssues((s) => s.minWall);
   const measuring = useIssues((s) => s.measuring);
+  useSettings((s) => s.displayUnits);
   return (
     <div className="vp-legend">
-      <span><i style={{ background: HEAT_LEGEND.thin }} />Below {minWall} mm</span>
-      <span><i style={{ width: 60, background: `linear-gradient(90deg, ${HEAT_LEGEND.lo}, ${HEAT_LEGEND.hi})` }} />{minWall} to {+(minWall * 3).toFixed(2)} mm and thicker</span>
+      <span><i style={{ background: HEAT_LEGEND.thin }} />Below {fmtLength(minWall, 2)}</span>
+      <span><i style={{ width: 60, background: `linear-gradient(90deg, ${HEAT_LEGEND.lo}, ${HEAT_LEGEND.hi})` }} />{fmtLen(minWall, 2)} to {fmtLength(minWall * 3, 2)} and thicker</span>
       <span><i style={{ background: HEAT_LEGEND.unknown }} />{measuring ? 'Measuring…' : 'Not measured'}</span>
     </div>
   );

@@ -1,4 +1,5 @@
 import type { MachineProfile, Vec3 } from '../core/model/types';
+import { fmtLengths } from '../core/units';
 import type { Box } from '../core/model/bounds';
 import { parseMachineProfile } from './schema';
 
@@ -71,4 +72,4 @@ export function outsideVolume(b: Box, v: EffectiveVolume, tol = 1e-3): boolean {
 
 export const machineName = (m: MachineProfile) => (m.vendor === 'Generic' ? `Generic ${m.model}` : `${m.vendor} ${m.model}`);
 export const volumeLabel = (v: { x: number; y: number; z: number }, shape: 'box' | 'cylinder' = 'box') =>
-  shape === 'cylinder' ? `Ø${v.x} × ${v.z} mm` : `${v.x} × ${v.y} × ${v.z} mm`;
+  shape === 'cylinder' ? `Ø${fmtLengths([v.x, v.z])}` : fmtLengths([v.x, v.y, v.z]);

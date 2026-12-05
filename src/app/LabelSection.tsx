@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { LengthField } from './LengthField';
 import { scene, useScene } from '../core/model/store';
 import { startPreview, cancelPreview } from '../core/commands/preview';
 import type { LabelFace, LabelParams } from '../core/commands/ops/label';
@@ -37,8 +38,8 @@ export function LabelSection() {
       <ToggleGroup type="single" variant="outline" size="sm" aria-label="Side of the part" value={p.face} className="mt-2 flex-wrap" onValueChange={(v) => { if (v) update({ face: v as LabelFace }); }}>
         {FACES.map(([f, l]) => <ToggleGroupItem key={f} value={f}>{l}</ToggleGroupItem>)}
       </ToggleGroup>
-      <div className="field-row mt-2"><label>Text height</label><NumberField size="sm" label="Label text height" unit="mm" value={p.height} digits={1} step={0.5} min={1} max={100} onCommit={(v) => update({ height: v })} /></div>
-      <div className="field-row mt-2"><label>Depth</label><NumberField size="sm" label="Engraving depth" unit="mm" value={p.depth} digits={2} step={0.1} min={0.1} max={5} onCommit={(v) => update({ depth: v })} /></div>
+      <div className="field-row mt-2"><label>Text height</label><LengthField size="sm" label="Label text height" value={p.height} digits={1} step={0.5} min={1} max={100} onCommit={(v) => update({ height: v })} /></div>
+      <div className="field-row mt-2"><label>Depth</label><LengthField size="sm" label="Engraving depth" value={p.depth} digits={2} step={0.1} min={0.1} max={5} onCommit={(v) => update({ depth: v })} /></div>
       <div className="field-row mt-2"><label>First number</label><NumberField size="sm" label="First label number" value={p.start ?? 1} digits={0} min={0} max={99999} onCommit={(v) => update({ start: v })} /></div>
       <div className="toolrow mt-2">
         <Button size="sm" variant="outline" onClick={() => update({}, true)}>Preview labels</Button>

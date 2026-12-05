@@ -28,6 +28,8 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
   );
 }
 
+const UNITS = [{ id: 'mm', label: 'mm' }, { id: 'in', label: 'inch' }] as const;
+
 /** Settings that are not part of the build: they stay on this device (src/core/settings.ts; theme in src/ui/theme.ts). */
 export function SettingsMenu() {
   const [theme, setTheme] = useTheme();
@@ -51,6 +53,12 @@ export function SettingsMenu() {
             <SelectTrigger size="sm" className="w-36" aria-label="Mouse navigation"><SelectValue /></SelectTrigger>
             <SelectContent>{NAVIGATION.map((n) => <SelectItem key={n} value={n}>{NAV_HELP[n].label}</SelectItem>)}</SelectContent>
           </Select>
+        </Row>
+        <Row label="Show lengths in">
+          <Choice label="Show lengths in" value={s.displayUnits} options={UNITS} onChange={(v) => setSetting('displayUnits', v)} />
+        </Row>
+        <Row label="Files without units" hint="STL, OBJ and similar files carry no units. Parts from them are read in this unit and marked as assumed; Scale part can still change them.">
+          <Choice label="Files without units" value={s.unitlessFiles} options={UNITS} onChange={(v) => setSetting('unitlessFiles', v)} />
         </Row>
       </PopoverContent>
     </Popover>

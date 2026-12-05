@@ -1,4 +1,7 @@
 import { useEffect, useRef } from 'react';
+import { useSettings } from '../core/settings';
+import { fmtLength } from '../core/units';
+import { LengthField } from './LengthField';
 import { ArrowRight, Boxes, ChevronLeft, LayoutGrid, PanelRightClose } from 'lucide-react';
 import { PanelHandle, PanelReopen, usePanelSize } from './PanelResizer';
 import { Action } from './Action';
@@ -10,7 +13,6 @@ import { Badge } from '../ui/components/badge';
 import { TransformSection, useSelectionSummary } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
 import { Button } from '../ui/components/button';
-import { NumberField } from '../ui/components/number-field';
 import { SeverityIcon } from '../ui/components/severity';
 import { usePlaceSettings, placeSettings, effectiveSpacing, DEFAULT_SPACING, type Rotations } from '../core/place/settings';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
@@ -136,7 +138,7 @@ function ToolView({ tool, stage, onHide }: { tool: Tool; stage: StageId; onHide(
       <Button ref={back} variant="ghost" size="icon-xs" aria-label={`Back to ${STAGES.find((s) => s.id === stage)?.label ?? 'the stage'}`} title="Back (Esc)" onClick={closeTool}><ChevronLeft /></Button>
       <div className="min-w-0 flex-1">
         <h2 className="truncate">{TOOL_INFO[tool].label}</h2>
-        <p className="status truncate" title={sum ? [sum.size, ...sum.facts, sum.units].filter(Boolean).join(' · ') : undefined}>{sum ? `${sum.title} · ${sum.size}` : ''}</p>
+        <p className="status truncate" title={sum ? [sum.size, ...sum.facts, sum.units?.text].filter(Boolean).join(' · ') : undefined}>{sum ? `${sum.title} · ${sum.size}` : ''}</p>
       </div>
       <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
     </header>
@@ -161,7 +163,7 @@ function PartCard({ stage }: { stage: StageId }) {
         {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
       <p className="muted">{sum.size}</p>
-      {sum.units && <Badge variant="outline" className="part-card-units" title={sum.units}>mm assumed</Badge>}
+      {sum.units && <Badge variant="outline" className="part-card-units" title={sum.units.text}>{sum.units.chip}</Badge>}
     </section>
     {hasIssues && <PartIssues />}
     {EDIT_STAGES.includes(stage) && mode !== 'select' && <TransformSection lockable={stage === 'place'} />}
@@ -169,6 +171,7 @@ function PartCard({ stage }: { stage: StageId }) {
 }
 
 function ArrangeSection() {
+  useSettings((s) => s.displayUnits);
   const any = useScene((s) => Object.keys(s.build.instances).length > 0);
   const n = useScene((s) => s.selection.length);
   const machine = useScene((s) => s.machine);
@@ -196,10 +199,10 @@ function ArrangeSection() {
       {!canNest && <p className="muted">Needs a build volume: set one under Machine.</p>}
       <p className="muted" role="status">{checking ? 'Checking parts for overlaps…' : found ? `${found} overlap or spacing ${found === 1 ? 'problem' : 'problems'}` : 'No overlaps, spacing kept.'}</p>
       <div className="field-row">
-        <label htmlFor="min-spacing" className="inline-flex items-center gap-1">Minimum spacing{spacing.source === 'user' && <Hint>A starting point: the machine profile has no spacing yet ({DEFAULT_SPACING} mm default). Use your material's guidance.</Hint>}</label>
+        <label htmlFor="min-spacing" className="inline-flex items-center gap-1">Minimum spacing{spacing.source === 'user' && <Hint>A starting point: the machine profile has no spacing yet ({fmtLength(DEFAULT_SPACING)} default). Use your material's guidance.</Hint>}</label>
         {spacing.source === 'machine'
-          ? <span>{spacing.value} mm <span className="muted">(machine profile)</span></span>
-          : <NumberField id="min-spacing" label="Minimum spacing" unit="mm" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => placeSettings.setState({ spacing: v })} />}
+          ? <span>{fmtLength(spacing.value)} <span className="muted">(machine profile)</span></span>
+          : <LengthField id="min-spacing" label="Minimum spacing" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => placeSettings.setState({ spacing: v })} />}
       </div>
       <div className="field-row auto">
         <span id="nest-turns" className="text-muted-foreground">Turn parts</span>

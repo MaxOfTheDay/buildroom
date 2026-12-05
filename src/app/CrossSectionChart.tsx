@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { useSettings } from '../core/settings';
+import { fmtArea, fmtLen, fmtLength, metricText } from '../core/units';
 import { useScene } from '../core/model/store';
 import { useStats } from '../core/place/stats';
 import { useBuildMetrics } from './BuildMetrics';
@@ -11,6 +13,7 @@ const W = 280, H = 150, PAD_L = 34, PAD_B = 18, PAD_T = 6, PAD_R = 6;
  */
 function CrossSectionChart() {
   const cs = useStats((s) => s.crossSection);
+  useSettings((s) => s.displayUnits);
   const build = useScene((s) => s.build);
   const [hover, setHover] = useState<number | undefined>();
   const fresh = cs && cs.build === build ? cs : undefined;
@@ -30,7 +33,7 @@ function CrossSectionChart() {
   const k = hover;
   return (
     <figure className="xsection" aria-label="Part cross-section per height">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Cross-section per height, up to ${geom.top.toFixed(0)} mm; peak ${(geom.peak / 100).toFixed(0)} cm²`}
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Cross-section per height, up to ${fmtLength(geom.top, 0)}; peak ${fmtArea(geom.peak, 0)}`}
         onMouseLeave={() => setHover(undefined)}
         onMouseMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
@@ -41,9 +44,9 @@ function CrossSectionChart() {
         <line className="axis" x1={PAD_L} y1={H - PAD_B} x2={W - PAD_R} y2={H - PAD_B} />
         <line className="axis" x1={PAD_L} y1={PAD_T} x2={PAD_L} y2={H - PAD_B} />
         <text className="tick" x={PAD_L - 4} y={H - PAD_B} textAnchor="end" dominantBaseline="middle">0</text>
-        <text className="tick" x={PAD_L - 4} y={PAD_T + 4} textAnchor="end" dominantBaseline="middle">{geom.top.toFixed(0)}</text>
+        <text className="tick" x={PAD_L - 4} y={PAD_T + 4} textAnchor="end" dominantBaseline="middle">{fmtLen(geom.top, 0)}</text>
         <text className="tick" x={PAD_L} y={H - 4}>0</text>
-        <text className="tick" x={W - PAD_R} y={H - 4} textAnchor="end">{(geom.peak / 100).toFixed(0)} cm²</text>
+        <text className="tick" x={W - PAD_R} y={H - 4} textAnchor="end">{fmtArea(geom.peak, 0)}</text>
         <path className="area" d={geom.fill} />
         <path className="line" d={geom.line} />
         {k !== undefined && <>
@@ -53,7 +56,7 @@ function CrossSectionChart() {
         <rect x={PAD_L} y={PAD_T} width={W - PAD_L - PAD_R} height={H - PAD_B - PAD_T} fill="transparent" />
       </svg>
       <figcaption className="muted">{k !== undefined
-        ? `At ${(k * geom.step).toFixed(0)}–${((k + 1) * geom.step).toFixed(0)} mm: ${(geom.areas[k] / 100).toFixed(1)} cm² of parts`
+        ? `At ${fmtLen(k * geom.step, 0)}–${fmtLength((k + 1) * geom.step, 0)}: ${fmtArea(geom.areas[k])} of parts`
         : 'Part area per layer, by height'}</figcaption>
     </figure>
   );
@@ -63,12 +66,13 @@ function CrossSectionChart() {
 /** Place panel: the detail behind the top bar numbers (which stay up there only). The top bar metrics open it. */
 export function BuildSection() {
   const metrics = useBuildMetrics().filter((m) => m.detail);
+  useSettings((s) => s.displayUnits);
   if (!metrics.length) return null;
   return (
     <section id="build-section" tabIndex={-1} aria-label="Build detail">
       <h2>Build detail</h2>
       <dl className="metric-list">
-        {metrics.map((m) => <div key={m.id}><dt>{m.label}</dt><dd>{m.value.toLocaleString(undefined, { maximumFractionDigits: m.digits ?? 0 })}{m.unit && ` ${m.unit}`}</dd></div>)}
+        {metrics.map((m) => <div key={m.id}><dt>{m.label}</dt><dd>{metricText(m)}</dd></div>)}
       </dl>
       <CrossSectionChart />
     </section>
