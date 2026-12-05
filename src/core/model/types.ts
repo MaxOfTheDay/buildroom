@@ -187,3 +187,19 @@ export interface TechnologyModule {
   metrics(build: Readonly<Build>, machine: MachineProfile, ctx: MetricsContext): BuildMetric[];
   supportGeneratorCommandId?: string; // metal / VPP only
 }
+
+/** Writes the build in a target format (3MF build, job summary; machine-native formats later). */
+export interface ExportContext {
+  machine: MachineProfile;
+  signal: AbortSignal;
+  progress(fraction: number, message?: string): void;
+  info(meshId: Id): MeshInfo | undefined;
+}
+export interface OutputAdapter {
+  id: string;                        // '3mf-build', 'job-summary', later 'eos-native', ...
+  label: string;
+  description: string;               // one sentence, shown in the Export panel
+  technologies: TechnologyId[];
+  export(build: Readonly<Build>, ctx: ExportContext): Promise<{ fileName: string; blob: Blob }[]>;
+}
+

@@ -22,6 +22,7 @@ import { subdivide } from './subdivide';
 import { checkPlacement, crossSections, type CrossSections, type PlacementItem, type PlacementReport } from './placement';
 import { bakeLinear, type AutoNestOptions, type AutoNestResult, type NestGroup } from '../nesting/auto-nest';
 import type { NestWorkerApi } from '../nesting/nest-worker';
+import { build3mf, type Build3mfRequest } from '../io/adapters/threemf';
 
 export interface AutoNestRequest {
   groups: { meshId: string; linear: number[]; instanceIds: string[]; volume: number }[];
@@ -181,6 +182,11 @@ const api = {
   crossSections(items: PlacementItem[], step: number): CrossSections {
     const r = crossSections(items, step, (id) => store.get(id));
     return transfer(r, [r.areas.buffer as ArrayBuffer]);
+  },
+  /** Zipped 3MF build package of stored meshes (transferred). */
+  export3mf(req: Build3mfRequest): Uint8Array {
+    const bytes = build3mf(req, (id) => store.get(id));
+    return transfer(bytes, [bytes.buffer as ArrayBuffer]);
   },
   /** Forget a mesh (history entry dropped). */
   release(meshId: string) { store.delete(meshId); },

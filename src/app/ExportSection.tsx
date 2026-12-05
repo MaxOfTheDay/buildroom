@@ -1,0 +1,75 @@
+import { useState } from 'react';
+import { Download } from 'lucide-react';
+import { useScene, setStage } from '../core/model/store';
+import { meshes } from '../geometry/client';
+import { adaptersFor } from '../io/adapters';
+import type { OutputAdapter } from '../core/model/types';
+import { Button } from '../ui/components/button';
+import { Checkbox } from '../ui/components/checkbox';
+import { Label } from '../ui/components/label';
+import { IssueNote } from '../ui/components/severity';
+import { useRelease } from './ValidateSection';
+
+function download(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Export stage: the machine's output adapters. Release needs a green pre-flight, unless the user overrides it. */
+export function ExportSection() {
+  const build = useScene((s) => s.build);
+  const machine = useScene((s) => s.machine);
+  const release = useRelease();
+  const [override, setOverride] = useState(false);
+  const [busy, setBusy] = useState<string | undefined>();
+  const [done, setDone] = useState<string[]>([]);
+  const [error, setError] = useState<string | undefined>();
+  const adapters = adaptersFor(build, machine.outputs);
+  const allowed = release.ready || (override && Object.keys(build.instances).length > 0);
+
+  const run = async (list: OutputAdapter[]) => {
+    setError(undefined);
+    for (const a of list) {
+      setBusy(a.id);
+      try {
+        const files = await a.export(build, { machine, signal: new AbortController().signal, progress: () => {}, info: (id) => meshes.info(id) });
+        for (const f of files) download(f.blob, f.fileName);
+        setDone((d) => [...d, ...files.map((f) => f.fileName)]);
+      } catch (e) {
+        setError(`${a.label} failed: ${e instanceof Error ? e.message : String(e)}`);
+        break;
+      } finally { setBusy(undefined); }
+    }
+  };
+
+  return (
+    <section>
+      <h2>Export</h2>
+      {!release.ready && (
+        <IssueNote severity={release.running ? 'info' : 'error'} title={release.running ? 'Checks are still running' : 'The build has errors'}
+          action={<Button size="xs" variant="outline" onClick={() => setStage('validate')}>Go to Validate</Button>}>
+          {release.running ? 'Wait for the pre-flight checks to finish, or export anyway.' : `${release.errors} ${release.errors === 1 ? 'error blocks' : 'errors block'} release. Fix them first, or export anyway for a test.`}
+        </IssueNote>
+      )}
+      {!release.ready && Object.keys(build.instances).length > 0 && (
+        <div className="mt-3 flex items-center gap-2"><Checkbox id="export-anyway" checked={override} onCheckedChange={(c) => setOverride(c === true)} /><Label htmlFor="export-anyway" className="text-xs font-normal text-muted-foreground">Export anyway</Label></div>
+      )}
+      {adapters.length === 0 ? <p className="empty">This machine profile lists no output formats.</p> : (
+        <ul className="export-list">
+          {adapters.map((a) => (
+            <li key={a.id}>
+              <div className="min-w-0 flex-1"><div className="font-semibold">{a.label}</div><div className="muted">{a.description}</div></div>
+              <Button size="sm" variant="outline" disabled={!allowed || !!busy} onClick={() => void run([a])} aria-label={`Download ${a.label}`}><Download />{busy === a.id ? 'Writing…' : 'Download'}</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {adapters.length > 1 && <div className="toolrow"><Button disabled={!allowed || !!busy} onClick={() => void run(adapters)}>Download all</Button></div>}
+      {error && <IssueNote severity="error" className="mt-3">{error}</IssueNote>}
+      {done.length > 0 && <p className="muted mt-3">Downloaded {done.join(', ')}.</p>}
+    </section>
+  );
+}

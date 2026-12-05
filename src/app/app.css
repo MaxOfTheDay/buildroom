@@ -101,3 +101,5 @@
 .preflight { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
 .preflight > li { display: flex; gap: 10px; align-items: flex-start; }
 .preflight > li > svg { margin-top: 2px; }
+.export-list { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+.export-list > li { display: flex; gap: 10px; align-items: center; }
