@@ -33,8 +33,8 @@ Individual geometry operations are replaceable; the shell, scene model and comma
 | Robust booleans / cut | `manifold-3d` (WASM) | Requires manifold input → repair first |
 | Mesh analysis / repair | Own typed-array implementation in `geometry/` | No `Map`/string keys in hot paths (10× slower, measured). Replaceable later by a commercial kernel |
 | 3MF | `fflate` (zip) + own XML read/write | Core 3MF spec + production extension where needed |
-| STL / OBJ | Own STL parser; Three.js `OBJLoader` in worker | Binary and ASCII STL |
-| STEP (later) | `occt-import-js` (LGPL, WASM) | Milestone after M4 |
+| Mesh import | Own parsers in the worker: STL, OBJ, PLY, OFF, AMF, glTF/GLB, Collada, X3D, VRML, 3DS; zip/gzip via `fflate` | One registry (`src/io/formats.ts`) |
+| CAD import | `occt-import-js` (Open CASCADE, LGPL-2.1, WASM): STEP, IGES, BREP | Lazy-loaded on the first CAD file |
 | State | Zustand (UI state) + scene store with Immer patches (history) | |
 | Tests | Vitest (unit, geometry), Playwright (flows) | `playwright-core` + system Chrome for headless checks |
 
@@ -54,7 +54,8 @@ src/
   geometry/       worker entry + algorithms: analysis, repair, cut, label, scale, thickness
   nesting/        3D nesting (worker)
   io/
-    importers/    stl, 3mf, obj (step later)
+    formats.ts    the supported file types (main-thread safe: accept list, messages)
+    importers/    one reader per format (stl, 3mf, obj, ply, off, amf, gltf, dae, x3d/vrml, 3ds, cad) + common.ts
     adapters/     output adapters: 3mf-build, job-summary (machine-native later)
   tech/
     polymer-pbf/  v1 technology module
@@ -76,6 +77,7 @@ test/
 - Machine profiles: `src/machines/schema.ts` (zod), `src/machines/profiles/*.json` (generic SLS with unknown volume, plus 36 polymer PBF machines generated from `docs/research/sls-build-volumes.csv` by `npx tsx scripts/machines-from-csv.ts`; only build volume, shape (box/cylinder) and source come from the table, everything else 0, all `verified: false`; `sourceStatus: 'unconfirmed'` marks third-party figures), loaded by `src/machines/index.ts` (default EOS P 396). Picker in the top bar and the Machine stage, grouped by vendor; `machine.select` and `machine.setBuildVolume` are commands.
 - Viewport (`src/viewport/`): `viewport.ts` (WebGPU/WebGL2 renderer, render on demand via `invalidate()`, adaptive quality while interacting (`quality.ts`: sharp by default, pixel ratio and LOD drop only when the median frame is slow, floor 60% of the device ratio, every gesture starts sharp), `?stats` overlay), `parts.ts` (instanced parts per LOD level), `bind.ts` (store → viewport sync). Hosted by `src/app/ViewportHost.tsx`. `?debug` exposes `window.__buildroom` for smoke tests.
 - Import: `src/io/import.ts` (format detection, re-centring, analysis summary; runs in the worker), `src/geometry/worker.ts` keeps canonical meshes and transfers GPU copies, `src/geometry/client.ts` (main-thread mesh registry + worker proxy). Command `parts.import`; parts without a file placement go to the first free spot on the plate (`src/core/model/arrange.ts`).
+- Import formats: `src/io/formats.ts` lists every format (label, extensions, mesh/cad) and feeds the file dialog's accept list, the empty-viewport hint, the palette keywords and the unsupported-file message. `src/io/import.ts` maps each format to its reader in `src/io/importers/` (readers return raw parts in mm, Z up; `finish()` re-centres and summarises), sniffs content when the extension is missing, and `importAny` opens zip/gzip and reads every model inside (glTF buffers resolved from the same zip). Y-up formats (glTF, Collada, X3D, VRML) are turned to Z-up; metre formats to mm unless the part would exceed 5 m (then read as mm, with a warning). One part per object/node/body, transforms baked in; only 3MF items and AMF constellations keep file placements. STEP/IGES/BREP: `importers/cad.ts` (occt-import-js WASM, fetched on the first CAD file; tessellation quality Coarse/Normal/Fine in Settings, `src/io/import-settings.ts`; parts named after their STEP product). Fixtures: `test/fixtures/formats/` from `spikes/geometry/make-format-fixtures.ts` (part of `npm run fixtures`); CAD tests use occt-import-js's own sample files. Each part keeps its own source file and format (`WorkerPart.source`), so a zip can hold mixed formats.
 - 3MF: `src/io/importers/3mf.ts` (fflate + attribute scanner, no DOMParser in workers): units, components (flattened, incl. production `p:path`), one part per object, one instance per build item. Fixtures `Batch_tray.3mf`, `Assembly_cm.3mf` from `spikes/geometry/make-3mf-fixtures.ts` (part of `npm run fixtures`).
 - LOD: `src/geometry/lod.ts` (meshoptimizer, levels share the vertex buffer; ≥2,000-triangle parts get up to 2 coarser levels at 25% and 6%), built in the worker at import. The viewport picks a level per instance from its size on screen, one level coarser while interacting; selected parts stay at full detail. `?stats` overlay has a Detail override.
 - Selection + gizmo: `src/viewport/interaction.ts` (click / Shift+click / Shift+drag box; TransformControls drag is a viewport-only preview and commits one `instances.move|rotate|scale` command on release). Numeric transform in `src/app/TransformSection.tsx`. Other commands: `instances.delete`, `instances.duplicate`, `instances.dropToFloor` (exact, from the worker mesh), `instances.arrange` (2D, no overlaps; previewed from the Place panel and the palette). Shortcuts in `src/app/shortcuts.ts`.
@@ -117,7 +119,7 @@ interface Build {
 interface Part {                     // one source geometry
   id: Id;
   name: string;
-  source: { fileName: string; format: 'stl' | '3mf' | 'obj' | 'step' };
+  source: { fileName: string; format: SourceFormat };   // stl, 3mf, obj, ply, off, amf, gltf, dae, x3d, wrl, 3ds, step, iges, brep
   unitsDetected: 'mm' | 'cm' | 'in' | 'unknown';
   meshId: Id;                        // geometry lives in the geometry store, not in React state
   analysis?: AnalysisSummary;
@@ -332,3 +334,4 @@ interface OutputAdapter {
 | 2026-12-05 | Part tools float next to the selection; picking one turns the context panel into that tool (back with Esc or ‹). Replaces the selection drawer with tabs | Max: the drawer that popped up on a click was unclear (where and why). Tools now appear where the eye is and the panel shows one thing at a time. Facts moved to the name's tooltip and the tool header |
 | 2026-12-05 | Parts column between the rail and the viewport in every stage; "Add" (files, samples, Ctrl+O) replaces the Import stage | Max: a common parts list and import as "add part". Parts are what you work on in every stage and you add them throughout a build, so neither belongs to one stage |
 | 2026-12-05 | Top bar: build and machine left, actions right, nothing else (volume to the machine tooltip, metrics to the viewport corner in Place/Validate/Export, search and history as icons, "Not saved" as a dot). Panel text pass: explanations moved into ⓘ hints | Max: less is more, should be intuitive without reading. The bar is glanced at constantly, so it holds only what applies everywhere |
+| 2026-12-05 | Import formats behind one registry (`src/io/formats.ts`): STL, 3MF, OBJ, PLY, OFF, AMF, glTF/GLB, Collada, X3D, VRML, 3DS with own worker parsers (no new dependency), zip/gzip via fflate, STEP/IGES/BREP via `occt-import-js` 0.0.23 (LGPL-2.1, Open CASCADE as a separate WASM module, ~7.6 MB, 3.1 MB gzipped, loaded only on the first CAD file). One part per object/node/body with transforms baked in; Y-up formats turned Z-up; metres to mm unless the part would exceed 5 m | Max: "as many imports as possible". Own parsers keep the worker free of DOM-dependent loaders (Three.js Collada/AMF/X3D loaders need DOMParser). LGPL is allowed via WASM linking (§1.7). Draco/meshopt-compressed glTF, PROTOs, Inline and VRML 1.0 are refused or skipped with a plain message |
