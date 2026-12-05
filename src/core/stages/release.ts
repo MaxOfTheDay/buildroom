@@ -11,7 +11,7 @@ export type CheckState = 'ok' | 'error' | 'warning' | 'running' | 'pending';
 export interface ReleaseCheck { id: string; label: string; state: CheckState; detail: string; issues: Issue[] }
 export interface ReleaseStatus { ready: boolean; running: boolean; checks: ReleaseCheck[]; errors: number; warnings: number }
 
-const MESH_KINDS = new Set(['open-edges', 'non-manifold', 'flipped-normals', 'degenerate', 'thin-wall', 'units']);
+const MESH_KINDS = new Set(['open-edges', 'non-manifold', 'flipped-normals', 'degenerate', 'thin-wall', 'units', 'check-failed']);
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
