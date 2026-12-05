@@ -43,12 +43,12 @@ const file = (f: string) => { const b = readFileSync(`test/fixtures/${f}`); retu
 const call = <T>(name: string, ...args: unknown[]) => (api[name] as (...a: unknown[]) => Promise<T>)(...args);
 
 describe('geometry worker transfer lists', () => {
-  it('import, inspect, expand, scale, cut, repair, cross-sections and export transfer exactly their own buffers', async () => {
+  it('import, inspect, heat textures, scale, cut, repair, cross-sections and export transfer exactly their own buffers', async () => {
     const imp = await call<{ parts: { meshId: string }[] }>('importFile', file('broken_Bracket_holes.stl'), 'broken_Bracket_holes.stl');
     const id = imp.parts[0].meshId;
     await checkTransfer(imp, id);
     await checkTransfer(await call('inspect', id), id);
-    await checkTransfer(await call('expand', id), id);
+    await checkTransfer(await call('heatTextures', id), id);
     await checkTransfer(await call('scale', id, [2, 1, 1]), id);
     const clean = await call<{ parts: { meshId: string }[] }>('importFile', file('Knob.stl'), 'Knob.stl');
     await checkTransfer(await call('cut', clean.parts[0].meshId, 'z', 5), clean.parts[0].meshId);
