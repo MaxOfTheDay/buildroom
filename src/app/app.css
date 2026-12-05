@@ -1,5 +1,13 @@
 .app { height: 100%; display: flex; flex-direction: column; }
 
+/* Presses and text: the shell is an app, not a page. Clicks, double-clicks and Shift+clicks never select its
+   labels; fields stay editable and text worth copying opts in with .selectable. While a press is followed
+   (startDrag, src/ui/pointer-drag.ts) nothing anywhere is selected and its cursor shows everywhere. */
+.app { user-select: none; }
+.app :is(input, textarea, [contenteditable="true"], .selectable) { user-select: text; }
+.dragging, .dragging * { user-select: none !important; }
+.dragging[style*="--drag-cursor"], .dragging[style*="--drag-cursor"] * { cursor: var(--drag-cursor) !important; }
+
 /* top bar */
 .topbar { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; }

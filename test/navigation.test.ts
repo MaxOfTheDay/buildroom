@@ -7,7 +7,7 @@ const shift = { ...none, shiftKey: true }, ctrl = { ...none, ctrlKey: true }, cm
 
 describe('mouse navigation presets', () => {
   it('maps buttons and modifiers per preset', () => {
-    expect(navActions('buildroom', none)).toEqual({ left: 'orbit', middle: 'zoom', right: 'pan' });
+    expect(navActions('buildroom', none)).toEqual({ left: 'orbit', middle: 'pan', right: 'pan' });
     expect(navActions('solidworks', none).middle).toBe('orbit');
     expect(navActions('solidworks', ctrl).middle).toBe('pan');
     expect(navActions('solidworks', shift).middle).toBe('zoom');

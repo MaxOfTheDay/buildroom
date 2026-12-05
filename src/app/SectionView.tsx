@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/toolti
 import { AXIS_COLOR, SECTION_AXES, SectionPlanes, sectionClip, type SectionAxis } from '../viewport/section';
 import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
+import { startDrag } from '../ui/pointer-drag';
 import { sectionStore, setPlane, setSectionMode, toggleSection, useSection } from './section';
 import { addShortcut } from './shortcuts';
 
@@ -98,7 +99,6 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
   const build = useScene((st) => st.build);
   const [spots, setSpots] = useState<{ a: SectionAxis; x: number; y: number; dir: [number, number] }[]>([]);
   const [editing, setEditing] = useState<SectionAxis>();
-  const drag = useRef<{ a: SectionAxis; x0: number; y0: number; p0: number; dir: [number, number] } | undefined>(undefined);
 
   useEffect(() => {
     if (!s.open) { setSpots([]); return; }
@@ -126,24 +126,22 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
   }, [s, build, vp, inter]);
 
   const onDown = (e: React.PointerEvent, spot: (typeof spots)[number]) => {
+    if (e.button !== 0) return;
     e.preventDefault();
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    drag.current = { a: spot.a, x0: e.clientX, y0: e.clientY, p0: s.axes[spot.a].pos, dir: spot.dir };
-  };
-  const onMove = (e: React.PointerEvent) => {
-    const d = drag.current;
-    if (!d) return;
-    const len2 = d.dir[0] ** 2 + d.dir[1] ** 2;
+    const { a, dir } = spot, p0 = s.axes[a].pos;
+    const len2 = dir[0] ** 2 + dir[1] ** 2;
     if (len2 < 1e-6) return;
-    const mm = ((e.clientX - d.x0) * d.dir[0] + (e.clientY - d.y0) * d.dir[1]) / len2;
-    setPlane(d.a, { pos: Math.round((d.p0 + mm) * 10) / 10 });
+    startDrag(e, {
+      cursor: 'grabbing',
+      move: ({ dx, dy }) => setPlane(a, { pos: Math.round((p0 + (dx * dir[0] + dy * dir[1]) / len2) * 10) / 10 }),
+      end: ({ cancelled }) => { if (cancelled) setPlane(a, { pos: p0 }); },
+    });
   };
-  const onUp = () => { drag.current = undefined; };
 
   return <>{spots.map((sp) => (
     <div key={sp.a} className="vp-plane-handle" style={{ left: sp.x, top: sp.y, '--axis': AXIS_COLOR[sp.a] } as React.CSSProperties}>
       <span role="slider" tabIndex={0} aria-label={`${sp.a.toUpperCase()} plane position`} aria-valuenow={s.axes[sp.a].pos} className="knob"
-        onPointerDown={(e) => onDown(e, sp)} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+        onPointerDown={(e) => onDown(e, sp)}
         onKeyDown={(e) => {
           const step = e.shiftKey ? 10 : 1;
           if (e.key === 'ArrowUp' || e.key === 'ArrowRight') setPlane(sp.a, { pos: s.axes[sp.a].pos + step });

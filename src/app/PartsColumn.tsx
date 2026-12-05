@@ -20,6 +20,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { formatShortcut } from './palette-format';
 import { ACCEPT } from '../io/formats';
+import { startDrag } from '../ui/pointer-drag';
 
 const KEY = 'buildroom.parts';
 const WIDTH_KEY = 'buildroom.partsWidth';
@@ -95,7 +96,7 @@ export function PartsColumn() {
       </header>
       {error && (
         <div className="parts-col-error" role="alert">
-          <SeverityIcon severity="error" className="size-3.5" /><span>{error}</span>
+          <SeverityIcon severity="error" className="size-3.5" /><span className="selectable">{error}</span>
           <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={() => scene.setState({ error: undefined })}><X /></Button>
         </div>
       )}
@@ -149,12 +150,9 @@ export function PartsColumn() {
 function WidthHandle({ width, set }: { width: number; set(w: number): void }) {
   const clamp = (w: number) => Math.min(MAX_W, Math.max(MIN_W, Math.round(w)));
   const onDown = (e: React.PointerEvent) => {
-    e.preventDefault();
-    const x0 = e.clientX, w0 = width;
-    const move = (ev: PointerEvent) => set(clamp(w0 + ev.clientX - x0));
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    if (e.button !== 0) return;
+    const w0 = width;
+    startDrag(e, { cursor: 'col-resize', move: ({ dx }) => set(clamp(w0 + dx)), end: ({ cancelled }) => { if (cancelled) set(w0); } });
   };
   return (
     <div className="parts-col-handle" role="separator" aria-orientation="vertical" aria-label="Resize the parts list (double-click resets)" tabIndex={0}

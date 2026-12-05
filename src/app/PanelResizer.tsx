@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PanelRightOpen } from 'lucide-react';
+import { startDrag } from '../ui/pointer-drag';
 
 const KEY = 'buildroom.panel';
 const MIN = 300, MAX = 560, DEFAULT = 360;
@@ -18,12 +19,13 @@ export function usePanelSize() {
 
 export function PanelHandle({ state, set }: { state: PanelState; set(s: PanelState): void }) {
   const onDown = (e: React.PointerEvent) => {
-    e.preventDefault();
-    const x0 = e.clientX, w0 = state.width;
-    const move = (ev: PointerEvent) => set({ width: Math.min(MAX, Math.max(MIN, w0 + (x0 - ev.clientX))), collapsed: false });
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    if (e.button !== 0) return;
+    const w0 = state.width;
+    startDrag(e, {
+      cursor: 'col-resize',
+      move: ({ dx }) => set({ width: Math.min(MAX, Math.max(MIN, w0 - dx)), collapsed: false }),
+      end: ({ cancelled }) => { if (cancelled) set({ width: w0, collapsed: false }); },
+    });
   };
   return (
     <div className="panel-handle" role="separator" aria-orientation="vertical" aria-label="Resize the panel (Enter hides it)" tabIndex={0}
