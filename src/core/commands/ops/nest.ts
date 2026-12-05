@@ -80,6 +80,19 @@ const describe = (r: AutoNestResult) =>
 let shown: { build: unknown; key: string; result: AutoNestResult } | undefined;
 const settingsKey = (ctx: CommandContext, p: NestParams) => JSON.stringify([ctx.build.settings, effectiveSpacing(ctx.machine, ctx.build.settings), p.selectionOnly ? ctx.selection : null]);
 
+/**
+ * Why auto-nest can't run now, or null when it can. The Place panel says this reason, so a build whose every copy
+ * is locked is not told it lacks a build volume.
+ */
+export function autoNestBlocker(ctx: Pick<CommandContext, 'build' | 'machine'>): 'technology' | 'volume' | 'nothing' | 'locked' | null {
+  if (getTechnology(ctx.build.technology)?.placement.mode !== 'volume-3d') return 'technology';
+  if (!effectiveVolume(ctx.machine, ctx.build.machineOverrides.buildVolume).known) return 'volume';
+  const copies = Object.values(ctx.build.instances);
+  if (!copies.length) return 'nothing';
+  if (!copies.some((i) => !i.locked)) return 'locked';
+  return null;
+}
+
 export const autoNest: Command<NestParams> = registerCommand<NestParams>({
   id: 'build.autoNest',
   palette: 'preview',
@@ -88,7 +101,7 @@ export const autoNest: Command<NestParams> = registerCommand<NestParams>({
   describe: (_p, before, after) => `Auto-nest ${whatCopies(before, diffBuilds(before, after).changed)}`,
   stages: ['place'],
   // 3D nesting fills the volume: only for technologies that place that way (not plate-2d)
-  isAvailable: (ctx) => getTechnology(ctx.build.technology)?.placement.mode === 'volume-3d' && effectiveVolume(ctx.machine, ctx.build.machineOverrides.buildVolume).known && Object.values(ctx.build.instances).some((i) => !i.locked),
+  isAvailable: (ctx) => autoNestBlocker(ctx) === null,
   defaultParams: () => ({}),
   async preview(ctx, params): Promise<PreviewHandle> {
     const abort = new AbortController();
