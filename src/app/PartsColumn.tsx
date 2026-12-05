@@ -11,6 +11,7 @@ import { partLabel } from '../core/model/diff';
 import { loadSampleManifest, type SampleEntry, type SampleIcon } from '../io/samples';
 import { loadSamples } from './samples';
 import { addShortcut } from './shortcuts';
+import { addFiles } from './project';
 import { Button } from '../ui/components/button';
 import { Kbd } from '../ui/components/kbd';
 import { NumberField } from '../ui/components/number-field';
@@ -32,13 +33,13 @@ function MiddleName({ name }: { name: string }) {
 }
 const ICONS: Record<SampleIcon, LucideIcon> = { bauble: CircleDot, star: Star, tree: TreePine, snowflake: Snowflake, gingerbread: Cookie, bell: Bell, 'candy-cane': CandyCane, gift: Gift };
 
-/** Open the file dialog and add the chosen files as parts (Add, Ctrl+O, the palette). */
+/** Open the file dialog and add the chosen files as parts (Add, Ctrl+O, the palette); a saved build opens as the build. */
 export function openFiles() {
   const input = document.createElement('input');
   input.type = 'file';
   input.multiple = true;
   input.accept = '.stl,.3mf';
-  input.onchange = () => { const files = [...(input.files ?? [])]; if (files.length) void run('parts.import', { files }); };
+  input.onchange = () => { const files = [...(input.files ?? [])]; if (files.length) void addFiles(files); };
   input.click();
 }
 

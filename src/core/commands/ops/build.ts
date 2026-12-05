@@ -1,5 +1,5 @@
 import type { Command } from '../../model/types';
-import { edit } from '../../model/build';
+import { edit, emptyBuild } from '../../model/build';
 import { registerCommand } from '../registry';
 
 /** Names the build (top bar). Used as the 3MF title and for export file names. */
@@ -31,4 +31,20 @@ export const renamePart: Command<{ partId: string; name: string }> = registerCom
     if (!part || !n || n === part.name) return [];
     return edit(ctx.build, (d) => { d.parts[partId].name = n; });
   },
+});
+
+/** Start an empty build on the same machine (top bar menu, palette). Undo brings the previous build back. */
+export const newBuild: Command = registerCommand({
+  id: 'build.new',
+  label: 'New build',
+  stages: ['machine', 'import', 'inspect', 'place', 'validate', 'export'],
+  announce: true,
+  isAvailable: (ctx) => Object.keys(ctx.build.parts).length > 0 || ctx.build.name !== emptyBuild(ctx.build.machineId, ctx.build.technology).name,
+  async apply(ctx) {
+    const next = emptyBuild(ctx.build.machineId, ctx.build.technology);
+    return edit(ctx.build, (d) => {
+      d.id = next.id; d.name = next.name; d.parts = {}; d.instances = {}; d.supports = {};
+    });
+  },
+  selectAfter: () => [],
 });

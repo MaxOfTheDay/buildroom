@@ -4,6 +4,7 @@ import { cancelPreview } from '../core/commands/preview';
 import type { Interaction } from '../viewport/interaction';
 import { isEditStage } from '../core/stages/stages';
 import { openTool, closeTool, drawerStore, setEditMode, startRename } from './drawer';
+import { saveBuild } from './project';
 
 export type ShortcutHandler = (e: KeyboardEvent) => boolean;
 const handlers: ShortcutHandler[] = [];
@@ -19,6 +20,7 @@ export function installShortcuts() {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); void saveBuild(); return; } // save the build (app/project.ts)
     for (const h of handlers) if (h(e)) { e.preventDefault(); return; }
   };
   window.addEventListener('keydown', onKey);

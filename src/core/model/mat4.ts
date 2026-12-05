@@ -22,5 +22,8 @@ export function compose(t: Trs): Mat4 {
 }
 
 /** a · b */
+/** Determinant of the linear (3×3) part of a column-major 4×4 matrix: how much it scales volume. */
+export const linearDet = (m: ArrayLike<number>) =>
+  m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2]);
 export const multiply = (a: ArrayLike<number>, b: ArrayLike<number>): Mat4 => toMat4(toMatrix4(a).multiply(toMatrix4(b)));
 export const translate = (m: ArrayLike<number>, d: Vec3): Mat4 => { const o = new Float32Array(Array.from(m)); o[12] += d[0]; o[13] += d[1]; o[14] += d[2]; return o; };

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import { run } from '../core/model/store';
+import { addFiles } from './project';
 
 /** True while files are dragged over the window: the parts list and the viewport show where they go. */
 const dropStore = createStore<{ dragging: boolean }>()(() => ({ dragging: false }));
@@ -29,7 +29,7 @@ export function useWindowFileDrop() {
       e.preventDefault();
       depth = 0; set(false);
       const files = [...(e.dataTransfer?.files ?? [])];
-      if (files.length) void run('parts.import', { files });
+      if (files.length) void addFiles(files); // a project file opens, anything else is added as parts
     };
     window.addEventListener('dragstart', start);
     window.addEventListener('dragend', end);
