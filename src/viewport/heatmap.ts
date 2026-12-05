@@ -11,9 +11,11 @@ import type { Id } from '../core/model/types';
 import { geometryWorker, meshes } from '../geometry/client';
 import { getInspection } from '../core/issues/store';
 import { onThicknessChunk } from '../core/issues/thickness';
+import { VP } from './colors';
 import { HEAT_TEX_WIDTH as W, encodeHeat, valueTexels } from '../geometry/heat-textures';
 
-export const HEAT_LEGEND = { thin: '#e8452c', lo: '#f7e463', hi: '#4fc1c6', unknown: '#5e6676' };
+/** Thin = the problem-area red (one red per meaning, docs/design-system.md viewport rules). */
+export const HEAT_LEGEND = { thin: VP.affected as string, lo: '#f7e463', hi: '#4fc1c6', unknown: '#5e6676' };
 const rgb = (hex: string) => { const c = new THREE.Color(hex); return vec3(c.r, c.g, c.b); };
 
 /** The minimum wall the colours are measured against (the issues store's value, set by bind.ts). */

@@ -15,7 +15,7 @@ import { VP } from './colors';
 import { geometryWorker } from '../geometry/client';
 import type { LabelPlacement } from '../core/model/types';
 
-const STATUS = { ok: VP.ok, warning: VP.warning, error: VP.error };
+const STATUS = { ok: VP.ok, warning: VP.warningTint, error: VP.errorTint };
 const FLASH_MS = 900;
 
 const gpuCache = new Map<Id, PartGpu>();
