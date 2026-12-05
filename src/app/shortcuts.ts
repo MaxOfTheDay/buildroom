@@ -23,7 +23,7 @@ export function installShortcuts() {
   return () => window.removeEventListener('keydown', onKey);
 }
 
-/** Viewport shortcuts (CLAUDE.md §8): W/E/R gizmo mode, F frame, Del delete, Mod+D duplicate, Esc clear, Mod+A all. */
+/** Viewport shortcuts (CLAUDE.md §8): W/E/R gizmo mode, F frame, Del delete, Mod+D duplicate, Esc clear, Mod+A all, L lock. */
 export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
   return addShortcut((e) => {
     const mod = e.ctrlKey || e.metaKey;
@@ -34,6 +34,7 @@ export function installViewportShortcuts(vp: Viewport, inter: Interaction) {
     if (k === 'w') { inter.setMode('translate'); return true; }
     if (k === 'e') { inter.setMode('rotate'); return true; }
     if (k === 'r') { inter.setMode('scale'); return true; }
+    if (k === 'l' && scene.getState().selection.length) { void run('instances.setLocked'); return true; }
     if (k === 'f') { vp.frameBox(inter.selectionBox()); return true; }
     if (e.key === 'Delete' || e.key === 'Backspace') { void run('instances.delete'); return true; }
     if (e.key === 'Escape') { if (scene.getState().preview) cancelPreview(); else select([]); return true; }

@@ -33,6 +33,7 @@ export function NumberField({
   const [text, setText] = React.useState(shown);
   const [focused, setFocused] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const handled = React.useRef(false); // Enter/Escape already handled: the blur that follows must not commit again
   React.useEffect(() => { if (!focused) { setText(shown); setError(null); } }, [shown, focused]);
 
   /** Returns true when the text was accepted (committed or unchanged). */
@@ -72,12 +73,12 @@ export function NumberField({
         placeholder={placeholder}
         disabled={disabled}
         className="h-full w-full min-w-0 bg-transparent px-2 text-right text-sm tabular-nums outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
-        onFocus={(e) => { setFocused(true); e.currentTarget.select(); }}
-        onBlur={() => { setFocused(false); if (!commit(text)) revert(); }}
+        onFocus={(e) => { setFocused(true); handled.current = false; e.currentTarget.select(); }}
+        onBlur={() => { setFocused(false); if (!handled.current && !commit(text)) revert(); handled.current = false; }}
         onChange={(e) => { setText(e.target.value); if (error) setError(null); }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') { if (commit(text)) e.currentTarget.blur(); }
-          else if (e.key === 'Escape') { revert(); e.currentTarget.blur(); }
+          if (e.key === 'Enter') { if (commit(text)) { handled.current = true; e.currentTarget.blur(); } }
+          else if (e.key === 'Escape') { revert(); handled.current = true; e.currentTarget.blur(); }
           else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault();
             const base = parseNumber(text) ?? (Number.isFinite(value) ? value : 0);
