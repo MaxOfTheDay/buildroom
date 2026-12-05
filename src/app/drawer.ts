@@ -9,7 +9,9 @@ export type Tool = 'scale' | 'cut' | 'label';
  * and the edit mode (what a drag on the selection does). The part strip, shortcuts (R = Scale part),
  * the right-click menu and the palette set them; the viewport follows `mode`.
  */
-export const drawerStore = createStore<{ tool?: Tool; nonce: number; mode: GizmoMode }>()(() => ({ nonce: 0, mode: 'select' }));
+export const drawerStore = createStore<{ tool?: Tool; nonce: number; mode: GizmoMode; unitsAsk: number }>()(() => ({ nonce: 0, mode: 'select', unitsAsk: 0 }));
+/** Show the selected part's File units choice (issue fix, next step): the parts column opens and the choice takes focus. */
+export const askFileUnits = () => drawerStore.setState((s) => ({ unitsAsk: s.unitsAsk + 1 }));
 export const openTool = (tool: Tool) => drawerStore.setState((s) => ({ tool, nonce: s.nonce + 1 }));
 export const closeTool = () => drawerStore.setState({ tool: undefined });
 export const setEditMode = (mode: GizmoMode) => drawerStore.setState({ mode });
