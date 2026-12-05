@@ -195,3 +195,20 @@
 .hint svg { width: 14px; height: 14px; }
 .hint:hover, .hint:focus-visible { color: var(--ink); outline: none; background: var(--line-soft); }
 .hint-corner { position: absolute; top: 0; right: 0; }
+/* section view: strip under the view cluster, plane handles in the scene */
+.vp-section { top: 58px; right: 16px; gap: 3px; box-shadow: 0 8px 20px rgb(0 0 0 / 0.35); }
+.vp-section button { display: inline-grid; place-items: center; border: 0; background: none; color: var(--vp-ink); cursor: pointer; }
+.vp-icon-btn { width: 28px; height: 28px; border-radius: 6px; }
+.vp-icon-btn:hover { background: var(--vp-line); color: #fff; }
+.vp-icon-btn[aria-checked='true'] { background: var(--primary); color: var(--primary-foreground); }
+.vp-icon-btn svg { width: 16px; height: 16px; }
+.vp-axis-chip { display: inline-flex; align-items: center; height: 28px; border-radius: 14px; border: 1px solid var(--vp-line); color: var(--vp-muted); padding: 0 2px; }
+.vp-axis-chip button { height: 24px; min-width: 24px; padding: 0 6px; border-radius: 12px; font-weight: 700; font-size: 12px; color: inherit; }
+.vp-axis-chip button svg { width: 13px; height: 13px; }
+.vp-axis-chip button[aria-label^='Flip'][aria-pressed='true'] { background: color-mix(in srgb, var(--axis) 35%, transparent); }
+.vp-axis-chip.on { border-color: var(--axis); color: #fff; background: color-mix(in srgb, var(--axis) 22%, transparent); }
+.vp-plane-handle { position: absolute; z-index: 2; display: flex; align-items: center; gap: 6px; transform: translate(-9px, -50%); }
+.vp-plane-handle .knob { width: 18px; height: 18px; border-radius: 9px; background: var(--axis); border: 2px solid #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 0.5); cursor: grab; touch-action: none; }
+.vp-plane-handle .knob:active { cursor: grabbing; }
+.vp-plane-handle .knob:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.vp-plane-handle .tag { border: 0; border-radius: 10px; padding: 2px 8px; font-size: 11.5px; font-weight: 700; background: var(--axis); color: #0e1115; cursor: text; font-variant-numeric: tabular-nums; }
