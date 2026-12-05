@@ -16,12 +16,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Tooltip, TooltipContent, TooltipTrigger, TruncatedTooltip } from '../ui/components/tooltip';
 import { formatShortcut } from './palette-format';
 import { ACCEPT } from '../io/formats';
-import { startDrag } from '../ui/pointer-drag';
+import { PaneHandle, usePane, type PaneSpec } from './Pane';
 
-const KEY = 'buildroom.parts';
-const WIDTH_KEY = 'buildroom.partsWidth';
-const MIN_W = 168, MAX_W = 420, DEFAULT_W = 216;
-const loadWidth = () => { const w = Number(localStorage.getItem(WIDTH_KEY)); return w >= MIN_W && w <= MAX_W ? w : DEFAULT_W; };
+const PANE: PaneSpec = { id: 'parts', min: 168, max: 420, initial: 216, label: 'parts list' };
 
 /** A long name keeps its start and its end ("Oddball Christ…Bauble"): the start shrinks, the last characters stay. */
 function MiddleName({ name }: { name: string }) {
@@ -47,10 +44,9 @@ export function openFiles() {
  * the part card), and the name's tooltip shows only when the name is cut off. "Add" opens files or samples.
  */
 export function PartsColumn() {
-  const [hidden, setHidden] = useState(() => localStorage.getItem(KEY) === 'hidden');
-  useEffect(() => { localStorage.setItem(KEY, hidden ? 'hidden' : 'shown'); }, [hidden]);
-  const [width, setWidth] = useState(loadWidth);
-  useEffect(() => { localStorage.setItem(WIDTH_KEY, String(width)); }, [width]);
+  const [pane, setPane] = usePane(PANE);
+  const hidden = pane.hidden;
+  const setHidden = (h: boolean) => setPane({ ...pane, hidden: h });
   const dragging = useFileDragging();
   const rename = useRename();
   const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
@@ -78,8 +74,8 @@ export function PartsColumn() {
     return own.some((i) => i.severity === 'error') ? 'error' : own.some((i) => i.severity === 'warning') ? 'warning' : undefined;
   };
   return (
-    <aside className={`parts-col${dragging ? ' dropping' : ''}`} aria-label="Parts" style={{ flexBasis: width }}>
-      <WidthHandle width={width} set={setWidth} />
+    <aside className={`parts-col${dragging ? ' dropping' : ''}`} aria-label="Parts" style={{ flexBasis: pane.size }}>
+      <PaneHandle spec={PANE} edge="right" state={pane} set={setPane} />
       <header>
         <h2>Parts{list.length > 0 && <span className="muted"> {list.length}</span>}</h2>
         <AddMenu />
@@ -124,26 +120,6 @@ export function PartsColumn() {
       <ActionMenu at={menuAt} fixed onClose={() => setMenuAt(undefined)} />
       {import.meta.env.DEV && <div className="toolrow"><Button variant="outline" size="xs" onClick={() => run('debug.addTestBox')}>Add test box</Button></div>}
     </aside>
-  );
-}
-
-/** Drag the column's right edge to resize it (remembered); double-click resets, arrow keys step 16 px. */
-function WidthHandle({ width, set }: { width: number; set(w: number): void }) {
-  const clamp = (w: number) => Math.min(MAX_W, Math.max(MIN_W, Math.round(w)));
-  const onDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
-    const w0 = width;
-    startDrag(e, { cursor: 'col-resize', move: ({ dx }) => set(clamp(w0 + dx)), end: ({ cancelled }) => { if (cancelled) set(w0); } });
-  };
-  return (
-    <div className="parts-col-handle" role="separator" aria-orientation="vertical" aria-label="Resize the parts list (double-click resets)" tabIndex={0}
-      aria-valuenow={width} aria-valuemin={MIN_W} aria-valuemax={MAX_W} title="Drag to resize · double-click to reset" onPointerDown={onDown} onDoubleClick={() => set(DEFAULT_W)}
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowRight') set(clamp(width + 16));
-        else if (e.key === 'ArrowLeft') set(clamp(width - 16));
-        else return;
-        e.preventDefault();
-      }} />
   );
 }
 

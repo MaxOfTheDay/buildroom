@@ -7,7 +7,7 @@ import * as THREE from 'three/webgpu';
 import { uniform, positionWorld, vec3, float, mix, step, max, fract, length, select, clamp } from 'three/tsl';
 import { HEIGHT_RAMP } from './view-modes';
 import type { Id } from '../core/model/types';
-import { heatGeometry } from './heatmap';
+import { heatDraw } from './heatmap';
 
 import { VP, VP_SCENE, type VpScheme } from './colors';
 
@@ -104,7 +104,6 @@ class PartDraw {
   private scales: number[] = [];
   private highlight?: THREE.InstancedMesh;
   private heat?: THREE.InstancedMesh;
-  private heatMaterial?: THREE.MeshStandardMaterial;
   private tints: (THREE.Color | undefined)[] = [];
 
   constructor(readonly root: THREE.Group, readonly gpu: PartGpu, colorIndex: number, readonly meshId: Id) {
@@ -231,18 +230,31 @@ class PartDraw {
   /** Detail level a level mesh or its section cap draws, or -1. */
   levelOf(o: THREE.Object3D) { const l = this.levels.indexOf(o as THREE.InstancedMesh); return l >= 0 ? l : this.caps.indexOf(o as THREE.InstancedMesh); }
 
-  /** Thickness heatmap: full-detail triangle soup with per-triangle colours (no LOD in this mode). */
+  /**
+   * Thickness heatmap: full detail, drawn by vertex pulling (heatmap.ts), no LOD in this mode. Picking uses the
+   * part's own full-detail mesh with the heatmap's instance matrices, since the heatmap mesh has no vertex buffer.
+   */
   private updateHeat(): number {
-    const g = heatGeometry(this.meshId);
-    if (!g) return -1; // until the soup arrives, keep drawing the normal mesh
+    const hd = heatDraw(this.meshId);
+    if (!hd) return -1; // until the textures arrive, keep drawing the normal mesh
     for (const m of this.levels) m.count = 0;
     if (this.highlight) this.highlight.count = 0;
-    if (!this.heat || this.heat.geometry !== g || this.heat.instanceMatrix.count < this.instances.length) {
+    if (!this.heat || this.heat.geometry !== hd.geometry || this.heat.instanceMatrix.count < this.instances.length) {
       if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); }
-      this.heatMaterial ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, flatShading: true });
-      this.heat = new THREE.InstancedMesh(g, this.heatMaterial, Math.max(4, this.instances.length));
-      this.heat.frustumCulled = false;
-      this.root.add(this.heat);
+      const heat = new THREE.InstancedMesh(hd.geometry, hd.material, Math.max(4, this.instances.length));
+      heat.frustumCulled = false;
+      const picker = new THREE.InstancedMesh(this.geoms[0], this.material, 1);
+      picker.instanceMatrix = heat.instanceMatrix;
+      heat.raycast = (rc, hits) => {
+        picker.count = heat.count;
+        picker.matrixWorld.copy(heat.matrixWorld);
+        picker.boundingSphere = null;
+        const own: THREE.Intersection[] = [];
+        picker.raycast(rc, own);
+        for (const h of own) hits.push({ ...h, object: heat });
+      };
+      this.heat = heat;
+      this.root.add(heat);
     }
     const h = this.heat;
     h.visible = true;
@@ -251,7 +263,7 @@ class PartDraw {
     h.count = n;
     h.instanceMatrix.needsUpdate = true;
     h.boundingSphere = null;
-    return n * (g.getAttribute('position').count / 3);
+    return n * hd.triangles;
   }
 
   /** Overlay triangles (issue locations) on every instance of this part, drawn on top. */
@@ -279,8 +291,7 @@ class PartDraw {
 
   dispose() {
     this.setHighlight(undefined);
-    if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); }
-    this.heatMaterial?.dispose();
+    if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); } // geometry and material belong to heatmap.ts
     this.setCaps(false);
     for (const m of this.levels) { this.root.remove(m); m.dispose(); }
     for (const g of this.geoms) g.dispose();
