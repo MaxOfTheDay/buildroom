@@ -43,6 +43,8 @@ export class Viewport {
   readonly parts: PartLayer;
   readonly overlay = new THREE.Group();   // gizmo, highlights: drawn on top of parts
   private volumeGroup = new THREE.Group();
+  private hemi = new THREE.HemisphereLight();
+  private key = new THREE.DirectionalLight();
   private scheduled = 0;
   private restTimer = 0;
   /** Pixel ratio at rest; set by the quality setting (`setQuality`). */
@@ -77,14 +79,17 @@ export class Viewport {
     this.renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL });
     this.renderer.setPixelRatio(this.basePixelRatio);
     container.prepend(this.renderer.domElement);
+    this.applyScheme();
 
-    this.scene.background = new THREE.Color(VP_SCENE.dark.bg);
+    // no scene background: the canvas is cleared transparent and its CSS gradient shows through (free: no draw)
+    this.renderer.setClearColor(0x000000, 0);
     this.camera.up.set(0, 0, 1);
     this.camera.position.set(700, -900, 650);
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#3a3f48', 1.5));
-    const head = new THREE.DirectionalLight('#ffffff', 1.8);
-    head.position.set(0.3, 0.5, 1); // headlight: follows the camera
-    this.camera.add(head);
+    // sky along +Z (Z is up here; three's default is +Y, which lit the back wall instead of the tops)
+    this.hemi.position.set(0, 0, 1);
+    this.scene.add(this.hemi);
+    this.key.position.set(-0.35, 0.6, 1); // follows the camera: from above and a little left, so tops and sides differ
+    this.camera.add(this.key);
     this.scene.add(this.camera);
     this.scene.add(this.volumeGroup);
     this.parts = new PartLayer(() => this.invalidate());
@@ -184,10 +189,20 @@ export class Viewport {
   setScheme(s: VpScheme) {
     if (s === this.scheme) return;
     this.scheme = s;
-    (this.scene.background as THREE.Color).set(VP_SCENE[s].bg);
-    setPartScheme(s);
+    this.applyScheme();
     if (this.lastVolume) this.drawVolume(this.lastVolume);
     this.invalidate();
+  }
+
+  /** Backdrop gradient, lights and part shades of the current scheme (colors.ts `VP_SCENE`). */
+  private applyScheme() {
+    const C = VP_SCENE[this.scheme];
+    this.renderer.domElement.style.background = `linear-gradient(${C.bgTop}, ${C.bg})`;
+    this.hemi.color.set(C.sky);
+    this.hemi.groundColor.set(C.ground);
+    this.hemi.intensity = C.hemi;
+    this.key.intensity = C.key;
+    setPartScheme(this.scheme);
   }
 
   /** The build volume as drawn (a stand-in while unknown). */
@@ -205,6 +220,7 @@ export class Viewport {
     for (const c of [...this.volumeGroup.children]) {
       this.volumeGroup.remove(c);
       (c as THREE.Mesh).geometry?.dispose();
+      ((c as THREE.Mesh).material as THREE.Material | undefined)?.dispose();
     }
     const known = v.known;
     const sx = known ? v.size.x : 400, sy = known ? v.size.y : 400;
@@ -219,22 +235,26 @@ export class Viewport {
       return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity }));
     };
     this.volumeGroup.add(lines(minor, C.gridMinor, known ? 1 : 0.6), lines(major, C.gridMajor, known ? 1 : 0.6));
+    // the plate's outline: the strongest line of the plate, so its extent reads at any zoom
+    const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2;
+    if (!(known && v.shape === 'cylinder')) this.volumeGroup.add(lines([x0, y0, 0.05, x1, y0, 0.05, x1, y0, 0.05, x1, y1, 0.05, x1, y1, 0.05, x0, y1, 0.05, x0, y1, 0.05, x0, y0, 0.05], C.plateEdge, known ? 1 : 0.6));
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy), new THREE.MeshBasicMaterial({ color: C.plate, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
     plate.position.set(cx, cy, -0.05);
     this.volumeGroup.add(plate);
     if (known && v.shape === 'cylinder') {
       // circles at the bottom and top, plus four vertical edges
       const r = v.size.x / 2, n = 96, pts: number[] = [];
-      for (const z of [0, v.size.z]) for (let k = 0; k < n; k++) {
+      const circle = (z: number) => { const ring: number[] = []; for (let k = 0; k < n; k++) {
         const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
-        pts.push(cx + r * Math.cos(a0), cy + r * Math.sin(a0), z, cx + r * Math.cos(a1), cy + r * Math.sin(a1), z);
-      }
+        ring.push(cx + r * Math.cos(a0), cy + r * Math.sin(a0), z, cx + r * Math.cos(a1), cy + r * Math.sin(a1), z);
+      } return ring; };
       for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; pts.push(cx + r * Math.cos(a), cy + r * Math.sin(a), 0, cx + r * Math.cos(a), cy + r * Math.sin(a), v.size.z); }
-      this.volumeGroup.add(lines(pts, C.edges));
+      this.volumeGroup.add(lines(circle(0.05), C.plateEdge), lines([...circle(v.size.z), ...pts], C.edges, C.volumeOpacity));
     } else if (known) {
-      const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(v.size.x, v.size.y, v.size.z)), new THREE.LineBasicMaterial({ color: C.edges }));
-      box.position.set(cx, cy, v.size.z / 2);
-      this.volumeGroup.add(box);
+      // walls and top fainter than the plate outline: the plate is where parts sit, the walls only bound them
+      const z1 = v.size.z;
+      this.volumeGroup.add(lines([x0, y0, 0, x0, y0, z1, x1, y0, 0, x1, y0, z1, x1, y1, 0, x1, y1, z1, x0, y1, 0, x0, y1, z1,
+        x0, y0, z1, x1, y0, z1, x1, y0, z1, x1, y1, z1, x1, y1, z1, x0, y1, z1, x0, y1, z1, x0, y0, z1], C.edges, C.volumeOpacity));
     }
     this.volumeBox.set(new THREE.Vector3(cx - sx / 2, cy - sy / 2, 0), new THREE.Vector3(cx + sx / 2, cy + sy / 2, known ? v.size.z : 200));
     // the front edge (−Y): a brighter line with a small arrow pointing out, so the plate reads like the machine
