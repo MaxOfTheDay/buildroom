@@ -1,0 +1,71 @@
+import { useEffect, useState } from 'react';
+
+/**
+ * Docked panes (parts column, context panel, issues tray, and any future one) all size the same way: a handle on
+ * the edge that faces the viewport drags, arrow keys step 16 px, a double-click resets, Enter hides. The size is
+ * remembered per pane and never follows the pane's content (a list inside scrolls). The viewport crops when a pane
+ * changes (src/viewport/lens.ts), so no pane needs its own camera handling.
+ */
+export interface PaneSpec {
+  /** Storage key suffix: `buildroom.pane.<id>`. */
+  id: string;
+  min: number;
+  max: number;
+  initial: number;
+  /** Names the pane in the handle's accessible label ("Resize the parts list"). */
+  label: string;
+}
+export interface PaneState { size: number; hidden: boolean }
+
+const key = (id: string) => `buildroom.pane.${id}`;
+const clamp = (spec: PaneSpec, n: number) => Math.min(spec.max, Math.max(spec.min, Math.round(n)));
+
+export function loadPane(spec: PaneSpec): PaneState {
+  try {
+    const v = JSON.parse(localStorage.getItem(key(spec.id)) ?? '') as Partial<PaneState>;
+    if (typeof v.size === 'number') return { size: clamp(spec, v.size), hidden: !!v.hidden };
+  } catch { /* first visit or private mode */ }
+  return { size: spec.initial, hidden: false };
+}
+
+/** The pane's size and hidden state, remembered. */
+export function usePane(spec: PaneSpec) {
+  const [state, setState] = useState(() => loadPane(spec));
+  useEffect(() => { try { localStorage.setItem(key(spec.id), JSON.stringify(state)); } catch { /* private mode */ } }, [spec.id, state]);
+  return [state, setState] as const;
+}
+
+/** Which edge of the pane the handle sits on: the one facing the viewport. */
+export type PaneEdge = 'left' | 'right' | 'top' | 'bottom';
+/** +1 when moving the pointer along +x (left/right) or +y (top/bottom) grows the pane. */
+const GROW: Record<PaneEdge, 1 | -1> = { right: 1, bottom: 1, left: -1, top: -1 };
+const GROW_KEY: Record<PaneEdge, string> = { right: 'ArrowRight', left: 'ArrowLeft', top: 'ArrowUp', bottom: 'ArrowDown' };
+const SHRINK_KEY: Record<PaneEdge, string> = { right: 'ArrowLeft', left: 'ArrowRight', top: 'ArrowDown', bottom: 'ArrowUp' };
+
+export function PaneHandle({ spec, edge, state, set }: { spec: PaneSpec; edge: PaneEdge; state: PaneState; set(s: PaneState): void }) {
+  const vertical = edge === 'left' || edge === 'right';
+  const onDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const p0 = vertical ? e.clientX : e.clientY, s0 = state.size;
+    const move = (ev: PointerEvent) => set({ size: clamp(spec, s0 + GROW[edge] * ((vertical ? ev.clientX : ev.clientY) - p0)), hidden: false });
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+  return (
+    <div className="pane-handle" data-edge={edge} tabIndex={0}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a focusable window splitter (WAI-ARIA); <hr> takes no focus or value
+      role="separator"
+      aria-orientation={vertical ? 'vertical' : 'horizontal'} aria-label={`Resize the ${spec.label} (double-click resets, Enter hides)`}
+      aria-valuenow={state.size} aria-valuemin={spec.min} aria-valuemax={spec.max}
+      onPointerDown={onDown} onDoubleClick={() => set({ size: spec.initial, hidden: false })}
+      onKeyDown={(e) => {
+        if (e.key === GROW_KEY[edge]) set({ size: clamp(spec, state.size + 16), hidden: false });
+        else if (e.key === SHRINK_KEY[edge]) set({ size: clamp(spec, state.size - 16), hidden: false });
+        else if (e.key === 'Enter') set({ ...state, hidden: true });
+        else return;
+        e.preventDefault();
+      }} />
+  );
+}
