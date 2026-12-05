@@ -231,6 +231,8 @@
 .vp-plane-handle .knob:focus-visible { outline: 2px solid var(--vp-strong); outline-offset: 2px; }
 .vp-plane-handle .tag { border: 1px solid var(--vp-line); border-radius: var(--corner-sm); padding: 1px 6px; font-size: var(--type-xs); font-weight: 600; background: var(--vp-panel); color: var(--vp-ink); cursor: text; font-variant-numeric: tabular-nums; }
 .vp-plane-handle .tag b { color: var(--axis); font-weight: 700; }
+/* pinned: the plane is off screen here, the handle waits at the edge (still drags the plane) */
+.vp-plane-handle.pinned .knob { background: var(--vp-panel); border: 2px dashed var(--axis); }
 
 /* selected part card: first thing in the panel */
 .part-card { display: grid; gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
