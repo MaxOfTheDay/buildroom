@@ -7,6 +7,7 @@ import type { AnalysisSummary, Command, Id } from '../../model/types';
 import { edit, newId } from '../../model/build';
 import { registerCommand } from '../registry';
 import { previewHost, setPreviewMessage } from '../preview';
+import { meshes } from '../../../geometry/client';
 
 export type CutAxis = 'x' | 'y' | 'z';
 export interface CutParams { partId: Id; axis: CutAxis; offset: number }
@@ -27,6 +28,8 @@ let cutter: Cutter = async (meshId, axis, offset) => {
 export const setCutter = (c: Cutter) => { cutter = c; cache.clear(); };
 
 const cache = new Map<string, Promise<CutResult | undefined>>();
+// results may name released meshes; released only when no preview or command runs, so start over
+meshes.onRelease(() => cache.clear());
 const cutOf = (meshId: Id, axis: CutAxis, offset: number) => {
   const key = `${meshId}|${axis}|${offset}`;
   let p = cache.get(key);

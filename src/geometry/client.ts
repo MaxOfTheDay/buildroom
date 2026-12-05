@@ -15,10 +15,24 @@ export class MeshRegistry implements GeometryClient {
   private infos = new Map<Id, MeshInfo>();
   private gpu = new Map<Id, { positions: Float32Array; lods: Uint32Array[] }>();
   private listeners = new Set<Listener>();
+  private releaseListeners = new Set<Listener>();
+  private pinned = new Set<Id>();
 
   info(meshId: Id) { return this.infos.get(meshId); }
   buffers(meshId: Id) { return this.gpu.get(meshId); }
   onChange(fn: Listener) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  /** Called after a mesh is forgotten (see releaseMesh), so caches keyed by it can drop it. */
+  onRelease(fn: Listener) { this.releaseListeners.add(fn); return () => this.releaseListeners.delete(fn); }
+  ids(): Id[] { return [...this.infos.keys()]; }
+  /** Pinned meshes are kept even when no build or history entry uses them (benchmark scenes). */
+  pin(meshId: Id) { this.pinned.add(meshId); }
+  isPinned(meshId: Id) { return this.pinned.has(meshId); }
+  /** Forget a mesh on the main thread. Use releaseMesh() to free the worker copy too. */
+  remove(meshId: Id) {
+    if (!this.infos.delete(meshId)) return;
+    this.gpu.delete(meshId);
+    for (const fn of this.releaseListeners) fn(meshId);
+  }
 
   /** Register a mesh received from the worker (buffers were transferred, not copied). */
   add(meshId: Id, positions: Float32Array, lods: Uint32Array[], b?: { min: Vec3; max: Vec3 }) {
@@ -68,6 +82,13 @@ export async function exactWorldBounds(meshId: Id, m: ArrayLike<number>): Promis
 }
 
 const adopted = new Set<Id>();
+
+/** Free a mesh everywhere: main-thread registry (and the caches listening to it) and the worker's copy. */
+export function releaseMesh(meshId: Id) {
+  meshes.remove(meshId);
+  adopted.delete(meshId);
+  if (worker) void worker.release(meshId);
+}
 /** Make sure the worker holds every mesh in `meshIds` (main-thread meshes are sent once, as copies). */
 export async function ensureInWorker(meshIds: Iterable<Id>) {
   for (const id of meshIds) {

@@ -105,6 +105,11 @@ const redoNow = () => { const b = history.redo(scene.getState().build); if (b) s
 export function undo() { if (running) queue = queue.then(undoNow); else undoNow(); }
 export function redo() { if (running) queue = queue.then(redoNow); else redoNow(); }
 
+/** True while a command is queued or running (its new meshes are not in the build yet). */
+export const commandsRunning = () => running > 0;
+/** Every value in the history's patches (forward and inverse), for finding meshes undo or redo may bring back. */
+export const historyPatches = () => history.entries.flatMap((e) => [e.forward, e.inverse]);
+
 export const select = (ids: Id[]) => scene.setState({ selection: ids });
 export const setStage = (stage: StageId) => scene.setState({ stage });
 

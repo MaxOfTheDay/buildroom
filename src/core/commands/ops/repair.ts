@@ -10,6 +10,8 @@ export interface RepairParams { partIds: Id[] }
 
 /** Repairs computed for a preview are reused by apply (keyed by the source mesh). */
 const cache = new Map<Id, Promise<{ meshId: Id; report: RepairReport } | undefined>>();
+// results may name released meshes; released only when no preview or command runs, so start over
+meshes.onRelease(() => cache.clear());
 export const lastRepairReports = new Map<Id, RepairReport>(); // partId -> report of the last apply
 
 function repaired(meshId: Id) {

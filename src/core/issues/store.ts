@@ -4,7 +4,7 @@ import type { Id, Issue, MeshInspection } from '../model/types';
 import { scene } from '../model/store';
 import { meshes, geometryWorker } from '../../geometry/client';
 import { meshIssues, severityRank } from './mesh-issues';
-import { queueThickness, remeasureAll } from './thickness';
+import { queueThickness, remeasureAll, dropThickness, setThicknessFilter } from './thickness';
 import { getTechnology } from '../../tech';
 import { startPlacementChecks } from './placement';
 
@@ -30,12 +30,21 @@ export const issuesStore = createStore<IssuesState>()(() => ({ issues: [], count
 export const useIssues = <T>(sel: (s: IssuesState) => T): T => useStore(issuesStore, sel);
 export const getInspection = (meshId: Id) => inspections.get(meshId);
 
+/** True when a part of the current build uses this mesh (previews make meshes that are not). */
+export const inBuild = (meshId: Id) => Object.values(scene.getState().build.parts).some((p) => p.meshId === meshId);
+
+/**
+ * Store a mesh's inspection (scale, cut and repair hand theirs over with the new mesh). Wall
+ * thickness is measured only once the mesh is in the build, so previews do not keep the worker
+ * pool (and the release gate) busy with meshes that may never be applied.
+ */
 export function setInspection(r: MeshInspection) {
   inspections.set(r.meshId, r);
   requested.add(r.meshId);
-  queueThickness(r.meshId);
+  if (inBuild(r.meshId)) queueThickness(r.meshId);
   recompute();
 }
+meshes.onRelease((id) => { inspections.delete(id); requested.delete(id); dropThickness(id); });
 
 /** Thickness results arrive in chunks; merge them into the mesh's inspection. */
 export function setThickness(meshId: Id, t: NonNullable<MeshInspection['thickness']>) {
@@ -65,7 +74,8 @@ function ensureInspected() {
   const s = scene.getState();
   for (const p of Object.values(s.build.parts)) {
     const id = p.meshId;
-    if (requested.has(id) || !id.startsWith('mesh_w')) continue;
+    if (requested.has(id)) { if (inspections.has(id)) queueThickness(id); continue; } // inspected as a preview: measure now that it is used
+    if (!id.startsWith('mesh_w')) continue;
     requested.add(id);
     issuesStore.setState({ pending: issuesStore.getState().pending + 1 });
     void geometryWorker().inspect(id).then((r) => { if (r) { inspections.set(id, r); queueThickness(id); } }).finally(() => {
@@ -79,6 +89,7 @@ let started = false;
 export function startIssues() {
   if (started) return;
   started = true;
+  setThicknessFilter(inBuild);
   let prev: unknown;
   let prevMachine: unknown;
   scene.subscribe((s) => { if (s.build === prev && s.machine === prevMachine) return; prev = s.build; prevMachine = s.machine; ensureInspected(); recompute(); });
