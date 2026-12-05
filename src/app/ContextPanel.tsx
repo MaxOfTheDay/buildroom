@@ -83,7 +83,7 @@ function StageHeader({ stage, label, onHide }: { stage: StageId; label: string; 
         <h2>{label}</h2>
         <p className="status" role="status">{status.severity && <SeverityIcon severity={status.severity} className="size-3.5" />}<span>{status.text}</span></p>
       </div>
-      {stage === 'machine' ? next && <Button size="sm" variant={primary ? 'default' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>
+      {stage === 'machine' ? next && <Button size="sm" variant={primary ? 'primary' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>
         : <NextStepButton stage={stage} />}
       <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
     </header>

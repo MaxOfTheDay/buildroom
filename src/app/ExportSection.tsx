@@ -83,7 +83,7 @@ export function ExportSection() {
           ))}
         </ul>
       )}
-      {adapters.length > 1 && <div className="toolrow"><Button disabled={!allowed || !!busy} onClick={() => void run(adapters)}>Download all</Button></div>}
+      {adapters.length > 1 && <div className="toolrow"><Button variant={allowed ? "primary" : "outline"} disabled={!allowed || !!busy} onClick={() => void run(adapters)}>Download all</Button></div>}
       {error && <IssueNote severity="error" className="mt-3">{error}</IssueNote>}
       {done.length > 0 && <p className="muted mt-3">Downloaded {done.join(', ')}.</p>}
     </section>

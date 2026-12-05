@@ -16,7 +16,6 @@ import { openTool } from './drawer';
 
 type Filter = 'all' | 'error' | 'warning';
 const SEV_LABEL = { error: 'Error', warning: 'Warning', info: 'Info' } as const;
-const SEV_TEXT = { error: 'text-bad', warning: 'text-warn', info: 'text-info' } as const;
 
 export function showIssue(issue: Issue) {
   focusIssue(issue.id);
@@ -112,15 +111,15 @@ export function IssuesTray() {
             <div className="tray-list">
               <table>
                 <thead className="sr-only">
-                  <tr><th scope="col">Severity</th><th scope="col">Part</th><th scope="col">Problem</th><th scope="col">Show</th><th scope="col">Fix</th></tr>
+                  <tr><th scope="col">Severity</th><th scope="col">Part (shows it)</th><th scope="col">Problem</th><th scope="col">Fix</th></tr>
                 </thead>
                 <tbody>
                   {shown.slice(0, MAX_ROWS).map((i) => (
-                    <tr key={i.id} className={i.id === focused ? 'focused' : ''}>
-                      <td className={cn('sev', SEV_TEXT[i.severity])}><span className="inline-flex items-center gap-1.5"><SeverityIcon severity={i.severity} decorative />{SEV_LABEL[i.severity]}</span></td>
-                      <td className="name">{partLabel(build.parts[i.partId!]?.name ?? '')}{copies(i.partId) > 1 && <span className="q"> ×{copies(i.partId)}</span>}</td>
+                    // the row is the link: a click anywhere shows the issue; the part name is the keyboard stop
+                    <tr key={i.id} className={i.id === focused ? 'focused' : ''} onClick={(e) => { if (!(e.target as Element).closest('td.act')) showIssue(i); }}>
+                      <td className="sev"><span className="inline-flex items-center gap-1.5"><SeverityIcon severity={i.severity} decorative />{SEV_LABEL[i.severity]}</span></td>
+                      <td className="name"><Button variant="ghost" size="xs" className="row-link" onClick={(e) => { e.stopPropagation(); showIssue(i); }}>{partLabel(build.parts[i.partId!]?.name ?? '')}{copies(i.partId) > 1 && <span className="q"> ×{copies(i.partId)}</span>}</Button></td>
                       <td>{i.message}</td>
-                      <td className="act"><Button variant="ghost" size="xs" className="text-accent-text" onClick={() => showIssue(i)}>Show</Button></td>
                       <td className="act">{i.fixCommandId && getCommand(i.fixCommandId) && <Button variant="outline" size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)!.label}</Button>}</td>
                     </tr>
                   ))}
