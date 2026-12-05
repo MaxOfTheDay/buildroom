@@ -37,6 +37,7 @@
   --color-accent-text: var(--accent-text);
   --color-field: var(--field);
   --color-good: var(--good);
+  --color-good-bg: var(--good-bg);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);

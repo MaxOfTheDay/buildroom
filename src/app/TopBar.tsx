@@ -8,6 +8,8 @@ import { openPalette } from './CommandPalette';
 import { useTheme } from '../ui/theme';
 import { Button } from '../ui/components/button';
 import { Kbd } from '../ui/components/kbd';
+import { SeverityCount } from '../ui/components/severity';
+import { useRelease } from './ValidateSection';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 
 const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -35,6 +37,7 @@ export function TopBar() {
   const nextRedo = labels.find((l) => l.undone)?.label;
   const [theme, setTheme] = useTheme();
   const hasParts = useScene((s) => Object.keys(s.build.instances).length > 0);
+  const release = useRelease();
   const other = theme === 'dark' ? 'light' : 'dark';
   return (
     <header className="topbar">
@@ -49,7 +52,11 @@ export function TopBar() {
       <IconAction label="Redo" tip={nextRedo ? `Redo ${nextRedo}` : 'Nothing to redo'} keys={canRedo ? `${MOD}Shift+Z` : undefined} disabled={!canRedo} onClick={redo}><Redo2 /></IconAction>
       <HistoryMenu />
       <IconAction label={`Switch to ${other} theme`} tip={`Switch to ${other} theme`} onClick={() => setTheme(other)}>{theme === 'dark' ? <Sun /> : <Moon />}</IconAction>
-      <Button variant="outline" disabled={!hasParts} onClick={() => setStage('export')}>Export</Button>
+      {/* the build's end goal: primary once pre-flight is green, otherwise it carries what blocks release */}
+      <Button variant={hasParts && release.ready ? 'default' : 'outline'} disabled={!hasParts} onClick={() => setStage('export')}
+        aria-label={hasParts && !release.ready && release.errors ? `Export, ${release.errors} ${release.errors === 1 ? 'error blocks' : 'errors block'} release` : 'Export'}>
+        Export{hasParts && !release.ready && release.errors > 0 && <SeverityCount severity="error" count={release.errors} />}
+      </Button>
     </header>
   );
 }
