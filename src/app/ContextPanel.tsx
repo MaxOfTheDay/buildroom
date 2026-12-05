@@ -31,6 +31,7 @@ import { ScaleSection } from './ScaleSection';
 import { CutSection } from './CutSection';
 import { Hint } from '../ui/components/hint';
 import { LabelSection } from './LabelSection';
+import { NextStepButton } from './NextStepButton';
 
 /**
  * The context panel shows one thing at a time: the stage (header with status and Continue, its sections,
@@ -82,7 +83,8 @@ function StageHeader({ stage, label, onHide }: { stage: StageId; label: string; 
         <h2>{label}</h2>
         <p className="status" role="status">{status.severity && <SeverityIcon severity={status.severity} className="size-3.5" />}<span>{status.text}</span></p>
       </div>
-      {next && <Button size="sm" variant={primary ? 'default' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>}
+      {stage === 'machine' ? next && <Button size="sm" variant={primary ? 'default' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>
+        : <NextStepButton stage={stage} />}
       <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
     </header>
   );
@@ -194,9 +196,9 @@ function ArrangeSection() {
   return (
     <section aria-label="Placement">
       <h2>Placement</h2>
-      {/* The whole build is always the primary action; a selection only adds a narrower, secondary option. */}
+      {/* The stage header holds the one primary (the build's next step); a selection only adds a narrower option. */}
       <div className="toolrow">
-        <Action size="sm" disabled={!canNest || busy} tip={`Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply.${vol}`}
+        <Action variant="outline" size="sm" disabled={!canNest || busy} tip={`Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply.${vol}`}
           onClick={() => void startPreview('build.autoNest', {})}><Boxes />Auto-nest</Action>
         {n > 0 && <Action variant="outline" size="sm" disabled={!canNest || busy} tip="Pack only the selected copies around the rest"
           onClick={() => void startPreview('build.autoNest', { selectionOnly: true })}>Only {n} selected</Action>}

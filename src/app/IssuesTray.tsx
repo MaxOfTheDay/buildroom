@@ -12,6 +12,7 @@ import { getCommand } from '../core/commands/registry';
 import { startPreview } from '../core/commands/preview';
 import type { Issue } from '../core/model/types';
 import { activeInteraction, activeViewport } from './ViewportHost';
+import { openTool } from './drawer';
 
 type Filter = 'all' | 'error' | 'warning';
 const SEV_LABEL = { error: 'Error', warning: 'Warning', info: 'Info' } as const;
@@ -26,8 +27,8 @@ export function showIssue(issue: Issue) {
 /** Run an issue's fix: repair takes the part, placement fixes act on the selected instance. */
 export function fix(i: Issue) {
   if (i.fixCommandId === 'parts.repair') return run('parts.repair', { partIds: [i.partId!] });
-  // scaling needs a factor: select the part and let the Scale section offer it
-  if (i.fixCommandId === 'parts.scale') { if (i.instanceId) select([i.instanceId]); setStage('inspect'); return; }
+  // scaling needs a factor: select the part and open Scale part, which offers From inches
+  if (i.fixCommandId === 'parts.scale') { if (i.instanceId) select([i.instanceId]); setStage('inspect'); openTool('scale'); return; }
   // commands with a preview open it (preview before commit); the rest run directly
   if (getCommand(i.fixCommandId!)?.preview) return startPreview(i.fixCommandId!, {});
   if (i.instanceId) select([i.instanceId]);
@@ -101,7 +102,7 @@ export function IssuesTray() {
           )}
           {pending > 0 && <span className="text-xs text-muted-foreground">Checking {pending} part{pending === 1 ? '' : 's'}…</span>}
           <div className="spacer" />
-          {canRepair && <Button size="sm" onClick={() => run('parts.repair', { partIds: fixable })}><Wrench />Repair {fixable.length} part{fixable.length === 1 ? '' : 's'}</Button>}
+          {canRepair && <Button size="sm" variant="outline" onClick={() => run('parts.repair', { partIds: fixable })}><Wrench />Repair {fixable.length} part{fixable.length === 1 ? '' : 's'}</Button>}
           {canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Eye />Preview</Button>}
         </div>
         <CollapsibleContent>

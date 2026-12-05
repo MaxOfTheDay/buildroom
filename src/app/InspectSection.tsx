@@ -43,7 +43,7 @@ export function InspectSection() {
         </div>
         {fixable.length > 0 && (
           <div style={{ display: 'flex', gap: 8 }}>
-            <Button className="flex-1" onClick={() => run('parts.repair', { partIds: fixable })}><Wrench />Repair {fixable.length} part{fixable.length === 1 ? '' : 's'}</Button>
+            <Button variant="outline" className="flex-1" onClick={() => run('parts.repair', { partIds: fixable })}><Wrench />Repair {fixable.length} part{fixable.length === 1 ? '' : 's'}</Button>
             <Button variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Eye />Preview</Button>
           </div>
         )}

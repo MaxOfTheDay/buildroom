@@ -1,0 +1,87 @@
+/**
+ * The build's next step: one suggestion, derived only from the build's state, for the stage header's
+ * primary button (first-run review, proposal 3). Pure and technology-agnostic: it reads release checks,
+ * issues and their `fixCommandId`, and the technology module's stage list; it names commands by id and
+ * leaves labels for verbs to the UI's action registry where one exists.
+ */
+import type { Build, Issue, StageId } from '../model/types';
+import type { ReleaseStatus } from '../stages/release';
+
+export type NextStep =
+  | { kind: 'none' }
+  | { kind: 'wait'; label: string }
+  | { kind: 'stage'; stage: StageId; label: string }
+  | { kind: 'command'; commandId: string; label: string; partIds: string[] }
+  | { kind: 'issue'; issueId: string; label: string };
+
+export interface NextStepInput {
+  build: Readonly<Build>;
+  stage: StageId;
+  /** The technology module's stages, in workflow order (the rail). */
+  stages: StageId[];
+  issues: Issue[];
+  release: ReleaseStatus;
+  /** Label of a stage, from the stage definitions. */
+  stageLabel(stage: StageId): string;
+  /** The technology's auto-place command, if it has one, and whether it ran on this build since the last import. */
+  autoPlace?: { commandId: string; label: string; done: boolean };
+  /** Part name for labels such as 'Scale "Bell"'. */
+  partName(partId: string): string;
+}
+
+const MESH_FIRST = ['open-edges', 'flipped-normals', 'degenerate', 'non-manifold', 'units', 'thin-wall'];
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const uniq = (xs: (string | undefined)[]) => [...new Set(xs.filter((x): x is string => !!x))];
+
+export function nextStep(i: NextStepInput): NextStep {
+  const { build, stage, stages, issues, release } = i;
+  if (Object.keys(build.instances).length === 0) return { kind: 'none' };
+  const at = (s: StageId) => stages.indexOf(s);
+  const after = (s: StageId) => stages.slice(at(s) + 1).find((x) => x !== 'machine');
+  const goStage = (s: StageId | undefined): NextStep => s ? { kind: 'stage', stage: s, label: i.stageLabel(s) } : { kind: 'none' };
+
+  // 1. the volume must be known before anything can be checked against it
+  if (release.checks.find((c) => c.id === 'machine')?.state === 'error' && stages.includes('machine')) return { kind: 'stage', stage: 'machine', label: 'Set the build volume' };
+
+  // 2. mesh errors repair can fix: one button for every repairable part
+  const repairable = issues.filter((x) => x.severity === 'error' && x.fixCommandId === 'parts.repair');
+  if (repairable.length) {
+    const parts = uniq(repairable.map((x) => x.partId));
+    return { kind: 'command', commandId: 'parts.repair', label: `Repair ${plural(parts.length, 'part')}`, partIds: parts };
+  }
+  // 3. a part that looks like it was modelled in other units: the most likely mistake, fixed per part
+  const units = issues.find((x) => x.kind === 'units' && x.fixCommandId && x.partId);
+  if (units) return { kind: 'command', commandId: units.fixCommandId!, label: `Scale "${i.partName(units.partId!)}"`, partIds: [units.partId!] };
+  // 4. errors only the source can fix: show the first one
+  const meshError = issues.filter((x) => x.severity === 'error' && MESH_FIRST.includes(x.kind)).sort((a, b) => MESH_FIRST.indexOf(a.kind) - MESH_FIRST.indexOf(b.kind))[0];
+  if (meshError) return { kind: 'issue', issueId: meshError.id, label: 'Show issue' };
+  // 5. placement errors with a fix (overlap, out of volume, keep-out): run it
+  const placement = issues.find((x) => x.severity === 'error' && x.fixCommandId);
+  if (placement) return { kind: 'command', commandId: placement.fixCommandId!, label: i.autoPlace && i.autoPlace.commandId === placement.fixCommandId ? i.autoPlace.label : 'Fix placement', partIds: [] };
+  const other = issues.find((x) => x.severity === 'error');
+  if (other) return { kind: 'issue', issueId: other.id, label: 'Show issue' };
+
+  // 6. no errors: the checks may still be running
+  if (release.running) return { kind: 'wait', label: 'Checking…' };
+
+  // 7. walk the workflow from where the user is
+  const placeAt = at('place');
+  if (placeAt >= 0 && at(stage) < placeAt) return goStage('place');
+  if (stage === 'place') {
+    const copies = Object.keys(build.instances).length;
+    if (i.autoPlace && !i.autoPlace.done && copies > 1) return { kind: 'command', commandId: i.autoPlace.commandId, label: i.autoPlace.label, partIds: [] };
+    return goStage(after('place'));
+  }
+  if (release.ready && stage !== 'export' && stages.includes('export')) return { kind: 'stage', stage: 'export', label: 'Export' };
+  if (stage === 'export') return { kind: 'none' };
+  return goStage(after(stage));
+}
+
+/** Commands that add copies or replace parts: after one of these, the build has not been auto-placed yet. */
+const GROWS = new Set(['parts.import', 'build.open', 'build.new', 'parts.setQuantity', 'instances.duplicate', 'parts.cut']);
+/** Whether the auto-place command ran (and is not undone) since copies were last added. */
+export function autoPlaceDone(history: { commandId: string; undone: boolean }[], commandId: string): boolean {
+  let done = false;
+  for (const e of history) { if (e.undone) break; if (e.commandId === commandId) done = true; else if (GROWS.has(e.commandId)) done = false; }
+  return done;
+}
