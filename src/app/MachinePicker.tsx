@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { useScene, run } from '../core/model/store';
+import { useScene, run, setStage } from '../core/model/store';
+import { Check, ChevronDown } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../ui/components/command';
 import { effectiveVolume, machineName as name, machinesByVendor, volumeLabel } from '../machines';
 import { NumberField } from '../ui/components/number-field';
 import { Button } from '../ui/components/button';
 import { IssueNote, SeverityIcon } from '../ui/components/severity';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger } from '../ui/components/select';
 import type { MachineProfile } from '../core/model/types';
 
 const known = (m: MachineProfile) => m.buildVolume.x > 0 && m.buildVolume.y > 0 && m.buildVolume.z > 0;
@@ -21,31 +23,54 @@ export function useVolume() {
   return { machine, vol: effectiveVolume(machine, override) };
 }
 
-/** Compact picker for the top bar: machine name and effective build volume. */
+/** Every typed word must appear in the machine's name, size or process (cmdk's fuzzy default ranked "HP 5" under Farsoon). */
+const matchAll = (value: string, search: string) => {
+  const v = value.toLowerCase();
+  return search.toLowerCase().split(/\s+/).filter(Boolean).every((w) => v.includes(w)) ? 1 : 0;
+};
+
+/**
+ * Top bar machine picker: a searchable list (vendor, model, size) instead of a long select. "Machine details"
+ * opens the Machine panel for the volume source and manual entry. Choosing a machine is the
+ * `machine.select` command, so it is undoable.
+ */
 export function MachineButton() {
   const { machine, vol } = useVolume();
+  const [open, setOpen] = useState(false);
+  const choose = (id: string) => { setOpen(false); if (id !== machine.id) void run('machine.select', { machineId: id }); };
   return (
-    <Select value={machine.id} onValueChange={(id) => run('machine.select', { machineId: id })}>
-      <SelectTrigger aria-label="Machine" className="h-9 gap-2 bg-card">
-        <b className="font-semibold">{name(machine)}</b>
-        <span className="text-muted-foreground">{vol.known ? volumeLabel(vol.size, vol.shape) + (vol.userEntered ? ' (entered)' : '') : 'volume unknown'}</span>
-        {machine.sourceStatus === 'unconfirmed' && <Unconfirmed />}
-      </SelectTrigger>
-      <SelectContent position="popper" align="start">
-        {machinesByVendor().map((g) => (
-          <SelectGroup key={g.vendor}>
-            <SelectLabel>{g.vendor}</SelectLabel>
-            {g.machines.map((m) => (
-              <SelectItem key={m.id} value={m.id} textValue={name(m)}>
-                <span>{name(m)}</span>
-                <span className="text-xs text-muted-foreground">{profileDims(m)}</span>
-                {m.sourceStatus === 'unconfirmed' && <span className="text-xs"><Unconfirmed /></span>}
-              </SelectItem>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" aria-label={`Machine: ${name(machine)}`} className="h-9 gap-2 bg-card font-normal">
+          <b className="font-semibold">{name(machine)}</b>
+          <span className="text-muted-foreground">{vol.known ? volumeLabel(vol.size, vol.shape) + (vol.userEntered ? ' (entered)' : '') : 'volume unknown'}</span>
+          {machine.sourceStatus === 'unconfirmed' && <Unconfirmed />}
+          <ChevronDown className="text-muted-foreground" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[380px] p-0">
+        <Command filter={matchAll}>
+          <CommandInput placeholder="Search machines, vendors or sizes" />
+          <CommandList className="max-h-[360px]">
+            <CommandEmpty>No machine matches.</CommandEmpty>
+            {machinesByVendor().map((g) => (
+              <CommandGroup key={g.vendor} heading={g.vendor}>
+                {g.machines.map((m) => (
+                  <CommandItem key={m.id} value={`${name(m)} ${profileDims(m)} ${m.process ?? ''}`} onSelect={() => choose(m.id)}
+                    data-checked={m.id === machine.id} className="flex-col items-start gap-0">
+                    <span className="flex w-full items-center gap-2"><span className="font-medium">{m.model}</span>{m.id === machine.id && <Check className="ml-auto size-3.5" aria-label="Current machine" />}</span>
+                    <span className="text-xs text-muted-foreground">{profileDims(m)}{m.sourceStatus === 'unconfirmed' ? ' · unconfirmed' : ''}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
             ))}
-          </SelectGroup>
-        ))}
-      </SelectContent>
-    </Select>
+          </CommandList>
+          <div className="border-t border-border p-1.5">
+            <Button variant="ghost" size="sm" className="w-full justify-start" onClick={() => { setOpen(false); setStage('machine'); }}>Machine details and build volume…</Button>
+          </div>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }
 

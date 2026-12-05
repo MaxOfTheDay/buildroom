@@ -12,7 +12,7 @@ export function ImportSection() {
   useScene((s) => s.historyLabels); // re-render after each command so the report is current
   return (
     <section>
-      <h2>Import</h2>
+      <h2>Add files</h2>
       <p className="muted">STL and 3MF. Drop files on the viewport or choose them here. Parts land in rows on the plate; 3MF files keep their own placement.</p>
       <div className="toolrow">
         <Button onClick={() => input.current?.click()}>Choose files</Button>

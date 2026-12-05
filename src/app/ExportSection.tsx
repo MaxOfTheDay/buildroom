@@ -52,7 +52,7 @@ export function ExportSection() {
 
   return (
     <section>
-      <h2>Export</h2>
+      <h2>Files</h2>
       {!hasParts && (
         <IssueNote severity="info" title="Nothing to export yet"
           action={<Button size="xs" variant="outline" onClick={() => setStage('import')}>Go to Import</Button>}>
