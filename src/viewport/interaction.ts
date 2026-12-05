@@ -156,7 +156,7 @@ export class Interaction {
     // The gizmo's listener is older, so a press on a handle is already its drag: follow it only to cancel it.
     if (this.gizmo.dragging) { startDrag(e, { end: (d) => { if (d.cancelled) this.cancelGizmo(); } }); return; }
     const { clientX: x0, clientY: y0, button } = e;
-    const shift = e.shiftKey;
+    const shift = e.shiftKey, alt = e.altKey;
     // Shift+drag draws a selection box that adds; with a CAD mouse preset a plain left drag draws one too
     const box = button === 0 && (shift || !this.vp.leftOrbits);
     if (box) this.vp.controls.enabled = false;
@@ -174,8 +174,12 @@ export class Interaction {
         if (dragged) return; // that was an orbit or a pan
         if (button === 2) { for (const fn of this.contextListeners) fn(x0, y0); return; } // a right-click reopens a menu elsewhere
         if (button !== 0 || dismissed) return;
-        const hit = this.pick(x0, y0);
+        const hits = this.pickAll(x0, y0);
         const sel = scene.getState().selection;
+        // Alt+click picks the next copy behind the selected one under the pointer (and wraps), to reach parts
+        // inside or behind others; a plain click takes the nearest
+        const at = alt && sel.length === 1 ? hits.indexOf(sel[0]) : -1;
+        const hit = at >= 0 ? hits[(at + 1) % hits.length] : hits[0];
         if (shift) select(hit ? (sel.includes(hit) ? sel.filter((s) => s !== hit) : [...sel, hit]) : sel);
         else select(hit ? [hit] : []);
       },
@@ -193,18 +197,15 @@ export class Interaction {
     (this.gizmo as unknown as { pointerUp(p: null): void }).pointerUp(null); // fires mouseUp → commit()
   }
 
-  pick(clientX: number, clientY: number): Id | undefined {
+  /** The nearest copy under a point (client coordinates). */
+  pick(clientX: number, clientY: number): Id | undefined { return this.pickAll(clientX, clientY)[0]; }
+
+  /** Every copy under a point, nearest first (what is drawn is what is picked: see PartLayer.pick). */
+  pickAll(clientX: number, clientY: number): Id[] {
     const r = this.vp.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.vp.camera);
-    // what is drawn is what is picked: instances are tested against their current LOD level
-    const hits = this.raycaster.intersectObjects(this.vp.parts.root.children, false);
-    for (const h of hits) {
-      if (h.instanceId === undefined || this.vp.parts.isClipped(h.point)) continue;
-      const id = this.vp.parts.idFor(h.object, h.instanceId);
-      if (id) return id;
-    }
-    return undefined;
+    return this.vp.parts.pick(this.raycaster);
   }
 
   private boxSelect(x0: number, y0: number, x1: number, y1: number, add: boolean) {
