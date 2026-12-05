@@ -19,6 +19,7 @@ import { SeverityIcon } from '../ui/components/severity';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { formatShortcut } from './palette-format';
+import { ACCEPT } from '../io/formats';
 
 const KEY = 'buildroom.parts';
 const WIDTH_KEY = 'buildroom.partsWidth';
@@ -38,7 +39,7 @@ export function openFiles() {
   const input = document.createElement('input');
   input.type = 'file';
   input.multiple = true;
-  input.accept = '.stl,.3mf';
+  input.accept = ACCEPT;
   input.onchange = () => { const files = [...(input.files ?? [])]; if (files.length) void addFiles(files); };
   input.click();
 }
