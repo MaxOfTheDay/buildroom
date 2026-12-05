@@ -2,6 +2,7 @@ import type { StageId } from '../core/model/types';
 import { useScene, run, select } from '../core/model/store';
 import { MachinePanel } from './MachinePicker';
 import { ImportSection } from './ImportSection';
+import { SamplesSection } from './SamplesSection';
 import { InspectSection } from './InspectSection';
 import { TransformSection } from './TransformSection';
 import { BenchSection, benchMode } from './BenchSection';
@@ -27,6 +28,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
         <TransformSection />
         {stage === 'place' && <ArrangeSection />}
         <PartsSection empty={EMPTY[stage]} />
+        {stage === 'import' && <SamplesSection />}
       </>}
       <HistorySection />
     </aside>
