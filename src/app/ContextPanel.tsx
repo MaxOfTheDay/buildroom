@@ -23,11 +23,18 @@ import { LabelSection } from './LabelSection';
 const EMPTY: Record<StageId, string> = {
   machine: 'Pick the machine you are preparing this build for.',
   import: 'Drop STL or 3MF files on the viewport to add parts.',
-  inspect: 'Select a part to see its size and mesh checks.',
+  inspect: 'Import parts and each one is checked for holes, flipped faces and thin walls.',
   support: 'Supports are not needed for this technology.',
   place: 'Import parts first, then set how many copies of each you need.',
-  validate: 'Import parts and the pre-flight checks run on their own.',
-  export: 'Import and place parts, then download the build here.',
+  validate: '',
+  export: '',
+};
+
+/** Shown under the parts list while nothing is selected: what selecting unlocks in this stage. */
+const SELECT_HINT: Partial<Record<StageId, string>> = {
+  import: 'Click a part to select it; drag the arrows to move it or type a position.',
+  inspect: 'Select a part to see its size and checks, scale it or cut it.',
+  place: 'Select copies to move, label or lock them. Shift+drag in the viewport selects several.',
 };
 
 export function ContextPanel({ stage }: { stage: StageId }) {
@@ -100,6 +107,9 @@ function PartsSection({ empty, stage }: { empty: string; stage: StageId }) {
   const copies = (pid: string) => Object.values(instances).filter((i) => i.partId === pid);
   const editable = stage === 'place';
   const selLocked = selection.length > 0 && selection.every((id) => instances[id]?.locked);
+  // Validate and Export say what to do themselves when the build is empty
+  if (list.length === 0 && !empty) return null;
+  const hint = list.length > 0 && selection.length === 0 ? SELECT_HINT[stage] : undefined;
   return (
     <section>
       <h2>Parts</h2>
@@ -123,6 +133,7 @@ function PartsSection({ empty, stage }: { empty: string; stage: StageId }) {
           );
         })}</ul>
       )}
+      {hint && <p className="muted mt-2">{hint}</p>}
       {editable && selection.length > 0 && (
         <div className="toolrow"><Button variant="outline" size="sm" onClick={() => run('instances.setLocked', { ids: selection, locked: !selLocked })}>{selLocked ? 'Unlock selected' : 'Lock selected'} (L)</Button></div>
       )}
