@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import '../src/core/commands';
 import { setInspection, setMinWall, getInspection, issuesStore } from '../src/core/issues/store';
-import { onThicknessChunk, thinTriangles } from '../src/core/issues/thickness';
+import { onThicknessChunk, thinTriangles, rethreshold } from '../src/core/issues/thickness';
+import { scene, undo } from '../src/core/model/store';
 import type { MeshInspection } from '../src/core/model/types';
 
 const inspection = (meshId: string, values: number[], minWall: number): MeshInspection => ({
@@ -15,7 +17,7 @@ describe('minimum wall change', () => {
     expect(Array.from(getInspection('local_a')!.thickness!.thin)).toEqual([0]);
     const painted: [string, number, number][] = [];
     const off = onThicknessChunk((id, from, values, minWall) => painted.push([id, from, values.length + minWall]));
-    setMinWall(1);
+    rethreshold(['local_a'], 1);
     off();
     const t = getInspection('local_a')!.thickness!;
     expect(t.minWall).toBe(1);
@@ -23,5 +25,14 @@ describe('minimum wall change', () => {
     expect(t.done).toBe(1);
     expect(painted).toEqual([['local_a', 0, 5 + 1]]);
     expect(issuesStore.getState().measuring).toBe(0);
+  });
+
+  it('is build data: one undoable command', async () => {
+    setMinWall(1.3);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(scene.getState().build.settings.minWall).toBe(1.3);
+    expect(scene.getState().historyLabels.at(-1)?.label).toBe('Minimum wall 0.8 mm → 1.3 mm');
+    undo();
+    expect(scene.getState().build.settings.minWall).toBe(0.8);
   });
 });

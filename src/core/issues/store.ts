@@ -1,7 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { Id, Issue, MeshInspection } from '../model/types';
-import { scene } from '../model/store';
+import { scene, run } from '../model/store';
 import { meshes, geometryWorker } from '../../geometry/client';
 import { meshIssues, severityRank } from './mesh-issues';
 import { queueThickness, rethreshold, dropThickness, setThicknessFilter } from './thickness';
@@ -20,7 +20,7 @@ export interface IssuesState {
   checkingPlacement: boolean;      // overlap/spacing check running
   focused?: Id;                    // issue id shown in the viewport
   viewMode: ViewMode;
-  minWall: number;                 // mm; user setting (default from the spike tests, not machine data)
+  minWall: number;                 // mm; mirror of build.settings.minWall for the panels and the legend
   version: number;                 // bumps when inspections change (viewport overlays listen)
 }
 
@@ -95,7 +95,14 @@ export function startIssues() {
   setThicknessFilter(inBuild);
   let prev: unknown;
   let prevMachine: unknown;
-  scene.subscribe((s) => { if (s.build === prev && s.machine === prevMachine) return; prev = s.build; prevMachine = s.machine; ensureInspected(); recompute(); });
+  scene.subscribe((s) => {
+    if (s.build === prev && s.machine === prevMachine) return;
+    prev = s.build; prevMachine = s.machine;
+    // the minimum wall is build data (undo, open, restore change it): re-threshold, never re-measure
+    const minWall = s.build.settings.minWall;
+    if (minWall !== issuesStore.getState().minWall) { issuesStore.setState({ minWall }); rethreshold([...inspections.keys()], minWall); }
+    ensureInspected(); recompute();
+  });
   ensureInspected();
   recompute();
   startPlacementChecks((found, checking) => {
@@ -107,8 +114,8 @@ export function startIssues() {
 
 export const setViewMode = (viewMode: ViewMode) => issuesStore.setState({ viewMode });
 export const focusIssue = (id: Id | undefined) => issuesStore.setState({ focused: id, viewMode: id && !['issues', 'thickness'].includes(issuesStore.getState().viewMode) ? 'issues' : issuesStore.getState().viewMode });
+/** Change the build's minimum wall (one undo step); the issues follow through the build subscription. */
 export function setMinWall(minWall: number) {
-  if (!(minWall > 0) || minWall === issuesStore.getState().minWall) return;
-  issuesStore.setState({ minWall });
-  rethreshold([...inspections.keys()], minWall);
+  if (!(minWall > 0) || minWall === scene.getState().build.settings.minWall) return;
+  void run('build.setSettings', { minWall });
 }

@@ -7,7 +7,7 @@ import type { Command, CommandContext, Id, PreviewHandle } from '../../model/typ
 import { edit } from '../../model/build';
 import { registerCommand } from '../registry';
 import { effectiveVolume } from '../../../machines';
-import { effectiveSpacing, placeSettings } from '../../place/settings';
+import { effectiveSpacing } from '../../place/settings';
 import { previewHost, setPreviewMessage } from '../preview';
 import type { AutoNestRequest } from '../../../geometry/worker';
 import type { AutoNestResult } from '../../../nesting/auto-nest';
@@ -46,8 +46,8 @@ function request(ctx: CommandContext, params: NestParams, budget: number): AutoN
   const b = ctx.build;
   // a cylindrical chamber nests into the square inscribed in it (the heightmap nest packs boxes)
   const v = effectiveVolume(ctx.machine, b.machineOverrides.buildVolume);
-  const spacing = effectiveSpacing(ctx.machine).value;
-  const { rotations, voxel } = placeSettings.getState();
+  const spacing = effectiveSpacing(ctx.machine, b.settings).value;
+  const { rotations, voxel } = b.settings;
   const chosen = new Set(params.selectionOnly ? ctx.selection : Object.keys(b.instances));
   const groups = new Map<string, AutoNestRequest['groups'][number]>();
   const fixed: AutoNestRequest['fixed'] = [];
@@ -77,7 +77,7 @@ const describe = (r: AutoNestResult) =>
 
 /** Best result per build, from the preview: Apply commits exactly what is on screen. */
 let shown: { build: unknown; key: string; result: AutoNestResult } | undefined;
-const settingsKey = (ctx: CommandContext, p: NestParams) => JSON.stringify([placeSettings.getState(), effectiveSpacing(ctx.machine), p.selectionOnly ? ctx.selection : null]);
+const settingsKey = (ctx: CommandContext, p: NestParams) => JSON.stringify([ctx.build.settings, effectiveSpacing(ctx.machine, ctx.build.settings), p.selectionOnly ? ctx.selection : null]);
 
 export const autoNest: Command<NestParams> = registerCommand<NestParams>({
   id: 'build.autoNest',

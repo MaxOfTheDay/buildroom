@@ -6,8 +6,6 @@ import { meshes } from '../src/geometry/client';
 import { AutosaveDb } from '../src/io/autosave-db';
 import { startAutosave, autosaveStore, type AutosaveBackend } from '../src/app/autosave';
 import { toManifest } from '../src/io/project';
-import { issuesStore, setMinWall } from '../src/core/issues/store';
-import { placeSettings } from '../src/core/place/settings';
 
 const st = () => scene.getState();
 const meshOf = (id: string) => { const b = meshes.buffers(id); return b && { positions: b.positions, indices: b.lods[0] }; };
@@ -63,8 +61,7 @@ describe('autosave and restore', () => {
     const pid = Object.keys(st().build.parts)[0];
     await run('parts.setQuantity', { partId: pid, quantity: 3 });
     await run('build.rename', { name: 'Night shift' });
-    setMinWall(1.2);
-    placeSettings.setState({ spacing: 5 });
+    await run('build.setSettings', { minWall: 1.2, spacing: 5 });
     await until(() => autosaveStore.getState().status === 'saved' && backend.writes.length > 0);
     await wait(30);
     const saved = st().build;
@@ -72,7 +69,6 @@ describe('autosave and restore', () => {
 
     // "reload": empty store, the main-thread registry keeps nothing the test needs
     resetScene();
-    setMinWall(0.8); placeSettings.setState({ spacing: 3 });
     autosaveStore.setState({ status: 'starting' }, true);
     stop = startAutosave({ backend, delayMs: 10, lock: false });
     await until(() => autosaveStore.getState().status === 'saved');
@@ -80,8 +76,7 @@ describe('autosave and restore', () => {
     expect(Object.keys(st().build.instances).sort()).toEqual(Object.keys(saved.instances).sort());
     for (const [id, i] of Object.entries(saved.instances)) expect(Array.from(st().build.instances[id].transform)).toEqual(Array.from(i.transform));
     expect(st().canUndo).toBe(false);
-    expect(issuesStore.getState().minWall).toBe(1.2);
-    expect(placeSettings.getState().spacing).toBe(5);
+    expect(st().build.settings).toMatchObject({ minWall: 1.2, spacing: 5 }); // settings are build data now
     expect(st().result?.text).toMatch(/^Restored Night shift, saved /);
     expect(st().result?.action?.label).toBe('Start new');
 
