@@ -19,6 +19,21 @@ describe('import pipeline', () => {
       if (f.startsWith('broken_Bracket')) expect(analysis.openEdges).toBeGreaterThan(0);
     }
   });
+  it('drops triangles whose corners weld together, so they raise no false edge errors', () => {
+    // Unit cube as a binary STL, plus a sliver: two corners 1e-6 mm apart collapse onto one cube edge.
+    const c = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]];
+    const faces = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
+    const tris = faces.map((f) => f.map((i) => c[i]));
+    tris.push([[0, 0, 0], [1e-6, 0, 0], [1, 0, 0]]);
+    const buf = new ArrayBuffer(84 + tris.length * 50);
+    const dv = new DataView(buf);
+    dv.setUint32(80, tris.length, true);
+    tris.forEach((t, i) => t.forEach((v, k) => v.forEach((x, a) => dv.setFloat32(84 + i * 50 + 12 + k * 12 + a * 4, x, true))));
+    const r = importBuffer(buf, 'Sliver.stl');
+    expect(r.parts[0].analysis).toMatchObject({ triangles: 12, watertight: true, openEdges: 0, flippedTriangles: 0 });
+    expect(r.parts[0].mesh.indices.length).toBe(36);
+    expect(r.warnings).toEqual(['Sliver: removed 1 zero-size triangle.']);
+  });
   it('rejects unknown formats with a plain message', () => {
     expect(() => importBuffer(new ArrayBuffer(8), 'part.obj')).toThrow(/unsupported file type/);
   });
