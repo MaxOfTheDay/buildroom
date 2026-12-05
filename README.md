@@ -17,6 +17,9 @@ npm install
 npm run dev        # the app: http://localhost:5173 (add ?stats for the viewport overlay, ?bench for the benchmark)
 npm test
 npx tsc --noEmit
+npm run samples    # regenerate the built-in sample parts in public/samples/
 ```
+
+No files at hand? The empty viewport offers a Christmas sample build, and a set of parts with planted issues to try Inspect.
 
 Requires Node 22+.

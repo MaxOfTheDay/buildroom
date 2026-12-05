@@ -62,6 +62,8 @@ src/
   machines/
     schema.ts     machine + material profile schema (zod)
     profiles/     one JSON file per machine
+public/samples/   built-in sample parts + manifest.json (generated: npm run samples)
+scripts/          make-samples.ts (+ samples/shapes.ts), smoke.ts (+ smoke/ steps)
 docs/             design-system.md (tokens, components, usage rules)
 spikes/           de-risking spikes (geometry, nesting, viewport); results in SPIKES.md
 test/
@@ -83,6 +85,7 @@ test/
 - Technology modules: `src/tech/polymer-pbf` (out-of-volume validator, metrics: parts, height, density), `src/tech/metal-pbf` (stub with a support stage, not wired in). The stage rail shows the module's stages; the top bar shows its metrics.
 - Viewport benchmark: open the app with `?bench` (`src/app/bench.ts`, `src/app/BenchSection.tsx`; scene data in `public/bench/`, copied from `spikes/viewport/public/`).
 - Design system (`docs/design-system.md`): shadcn/ui components in `src/ui/components/`, tokens in `src/ui/tokens.css` (dark default, light = mockups; toggle in the top bar), gallery at `?ui`. `app.css` holds layout only. Token contrast is tested (`test/ui/contrast.test.ts`).
+- Samples: `npm run samples` (`scripts/make-samples.ts`, shapes in `scripts/samples/shapes.ts`, manifold-3d) writes original Christmas parts to `public/samples/` with `manifest.json` (types + fetch in `src/io/samples.ts`). Clean set (7 STL + `Advent_tray.3mf`) and one part per planted issue (open edges, flipped, thin wall, non-manifold, inches). Offered from the empty viewport (`src/app/samples.ts`: fetch → `parts.import`, one undo step) and the Samples list in the Import panel (`src/app/SamplesSection.tsx`). `test/samples.test.ts` checks clean = no issues, broken = exactly the planted issue, size budget.
 - Headless smoke check of the built app: `npx vite build && npx tsx scripts/smoke.ts /tmp/shot.png [--drop files…]`; `SMOKE_STEPS=scripts/smoke/transform.ts` drives real mouse/keyboard input (select, gizmo drag, undo, duplicate, delete).
 
 ## 4. Scene model
@@ -292,4 +295,5 @@ interface OutputAdapter {
 | 2026-12-05 | Imported meshes are re-centred (XY centre at 0, lowest point at Z = 0); 3MF item transforms are composed with that offset | Gizmo and numeric position act on the part's bottom centre; file placement is preserved exactly |
 | 2026-12-05 | Minimum wall is a user setting in Inspect, default 0.8 mm (the spike's test value), not machine or material data | No verified material data yet; the UI says it is a starting point. Move to material profiles when they exist |
 | 2026-12-05 | Hole filling = centroid fan per boundary loop; non-manifold edges are reported, not auto-fixed | Simple, always watertight for closed loops; good for the small CAD-export holes seen so far. Revisit (ear clipping / manifold-3d) when real customer files show large or non-planar holes |
+| 2026-12-05 | Built-in sample library: procedurally generated original parts (Christmas theme) committed to `public/samples/`, loaded through `parts.import`; broken samples each carry exactly one planted issue | New users can try the full flow without their own files; generated, so no third-party asset licences; same import path as user files keeps undo and placement identical. Budget < 100 KB per file |
 | 2026-12-05 | Wall-thickness pool lives inside the geometry worker (nested workers, each gets a transferred copy) | Keeps the main thread out of it entirely; SharedArrayBuffer would need cross-origin isolation headers we can't rely on in every host |
