@@ -14,6 +14,7 @@ import type { ViewportQuality } from '../core/settings';
 import { orbitButtons, leftOrbits } from './navigation';
 import type { Navigation } from '../core/settings';
 import { VP_SCENE, type VpScheme } from './colors';
+import { anchorLens, followResize, viewOffset, type Lens, type Rect } from './lens';
 
 export interface ViewportStats {
   backend: string;
@@ -50,6 +51,9 @@ export class Viewport {
   private recent: number[] = [];
   private lastFrameAt = 0;
   private resizeObs: ResizeObserver;
+  /** Framed view in window pixels; panes crop the canvas without changing it (lens.ts). */
+  private lens?: Lens;
+  private rect?: Rect;
   private beforeRender: (() => void)[] = [];
   private statsListeners = new Set<(s: ViewportStats) => void>();
   private cameraListeners = new Set<() => void>();
@@ -135,6 +139,7 @@ export class Viewport {
     const dir = VIEWS[name].clone().normalize();
     const c = target.getCenter(new THREE.Vector3());
     const r = Math.max(10, target.getSize(new THREE.Vector3()).length() / 2);
+    this.reanchor();
     const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.15;
     this.controls.target.copy(c);
     this.camera.position.copy(c).addScaledVector(dir, dist);
@@ -239,6 +244,7 @@ export class Viewport {
 
   private frameVolume(size: { x: number; y: number; z: number }, c: [number, number]) {
     const r = Math.hypot(size.x, size.y, size.z) / 2;
+    this.reanchor();
     const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.3;
     const target = new THREE.Vector3(c[0], c[1], size.z * 0.35);
     const dir = new THREE.Vector3(0.55, -0.75, 0.5).normalize();
@@ -280,6 +286,7 @@ export class Viewport {
     if (box.isEmpty()) return;
     const c = box.getCenter(new THREE.Vector3());
     const r = Math.max(10, box.getSize(new THREE.Vector3()).length() / 2);
+    this.reanchor();
     const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.1;
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     this.controls.target.copy(c);
@@ -305,12 +312,19 @@ export class Viewport {
     this.stats.pixelRatio = r;
   }
 
+  /**
+   * A pane opened, closed or was dragged, or the window changed. The scene keeps its size and place on screen:
+   * the canvas is a window onto the framed view (lens.ts), so the moving edge covers or reveals some of it.
+   * Only explicit framing (view buttons, F, a new volume) re-frames to the canvas (`reanchor`).
+   */
   private resize() {
-    const w = this.container.clientWidth, h = this.container.clientHeight;
-    if (!w || !h) return;
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    const b = this.container.getBoundingClientRect();
+    const r: Rect = { left: b.left, top: b.top, width: this.container.clientWidth, height: this.container.clientHeight };
+    if (!r.width || !r.height) return;
+    this.renderer.setSize(r.width, r.height, false);
+    this.lens = this.lens && this.rect ? followResize(this.lens, this.rect, r, innerWidth, innerHeight) : anchorLens(r, innerWidth, innerHeight);
+    this.rect = r;
+    this.applyLens();
     // Resizing the canvas clears it. Draw now, inside the ResizeObserver callback (before the browser paints),
     // not on the next animation frame: otherwise every resize step shows an empty canvas for a frame and the
     // viewport flashes black while a pane is dragged.
@@ -319,11 +333,29 @@ export class Viewport {
     this.frame();
   }
 
+  /** Frame to the canvas as it is now; called by every explicit framing before it measures distances. */
+  private reanchor() {
+    if (!this.rect) return;
+    this.lens = anchorLens(this.rect, innerWidth, innerHeight);
+    this.applyLens();
+  }
+
+  private applyLens() {
+    if (!this.lens || !this.rect) return;
+    const o = viewOffset(this.lens, this.rect);
+    this.camera.aspect = o.fullWidth / o.fullHeight;
+    this.camera.setViewOffset(o.fullWidth, o.fullHeight, o.x, o.y, o.width, o.height);
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Height in pixels that the camera's field of view spans (the framed view, not the cropped canvas). */
+  get viewHeight() { return this.lens?.h ?? this.container.clientHeight; }
+
   private frame = () => {
     this.scheduled = 0;
     const t0 = performance.now();
     for (const fn of this.beforeRender) fn();
-    this.parts.update(this.camera, this.renderer.domElement.clientHeight, this.stats.interacting && this.adaptive && this.quality.lowDetail);
+    this.parts.update(this.camera, this.viewHeight, this.stats.interacting && this.adaptive && this.quality.lowDetail);
     this.renderer.render(this.scene, this.camera);
     const now = performance.now();
     const s = this.stats;

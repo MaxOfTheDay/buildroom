@@ -78,6 +78,29 @@ export default {
         };
       },
     },
+    // Presses are followed by startDrag (src/ui/pointer-drag.ts): capture, every cancel path, click-vs-drag
+    // threshold, no text selection. Hand-written release/capture handling is what left drags stuck.
+    'no-raw-drag': {
+      create(ctx) {
+        if ((ctx.filename ?? ctx.getFilename?.() ?? '').endsWith('pointer-drag.ts')) return {};
+        const RELEASE = new Set(['pointerup', 'pointercancel', 'mouseup', 'mousemove', 'lostpointercapture']);
+        const JSX = new Set(['onPointerUp', 'onPointerCancel', 'onMouseUp', 'onMouseDown', 'onLostPointerCapture']);
+        const msg = 'Follow presses with startDrag (src/ui/pointer-drag.ts), not raw release/capture handlers.';
+        return {
+          CallExpression(n) {
+            const c = n.callee;
+            if (c.type !== 'MemberExpression' || c.property.type !== 'Identifier') return;
+            const name = c.property.name;
+            if (name === 'setPointerCapture') { ctx.report({ node: n, message: msg }); return; }
+            const a = n.arguments[0];
+            if (name === 'addEventListener' && a?.type === 'Literal' && RELEASE.has(a.value)) ctx.report({ node: n, message: msg });
+          },
+          JSXAttribute(n) {
+            if (n.name.type === 'JSXIdentifier' && JSX.has(n.name.name)) ctx.report({ node: n, message: msg });
+          },
+        };
+      },
+    },
     'no-raw-colour': {
       create(ctx) {
         const check = (node, s) => {
