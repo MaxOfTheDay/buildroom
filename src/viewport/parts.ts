@@ -4,6 +4,7 @@
  * instance goes to the level that fits its size on screen (coarser only while interacting with slow frames).
  */
 import * as THREE from 'three/webgpu';
+import { uniform, positionWorld, vec3, float, mix, step, max, fract, length, select } from 'three/tsl';
 import type { Id } from '../core/model/types';
 import { heatGeometry } from './heatmap';
 
@@ -12,6 +13,49 @@ import { VP } from './colors';
 const PALETTE = VP.parts;
 const SELECTED = new THREE.Color(VP.selected);
 const OUTSIDE = new THREE.Color(VP.error);
+/** A copy that sticks out is tinted this much towards the error colour as a whole; the part outside is hatched in full. */
+const OUTSIDE_TINT = 0.22;
+
+/**
+ * Build volume for the fragment shader: every surface point outside it is hatched in the error colour,
+ * so the user sees exactly which part of a copy sticks out (box, or cylinder by radius). Shared by every part.
+ */
+const vol = {
+  on: uniform(0),
+  min: uniform(new THREE.Vector3()),
+  max: uniform(new THREE.Vector3()),
+  cylinder: uniform(0),
+};
+const EPS = 0.01; // mm: a face lying on the wall is inside
+function outsideNode() {
+  const p = positionWorld;
+  const below = max(vol.min.sub(p), vec3(0)), above = max(p.sub(vol.max), vec3(0));
+  const boxOut = step(EPS, max(max(below.x, below.y), max(max(below.z, above.x), max(above.y, above.z))));
+  const centre = vol.min.xy.add(vol.max.xy).mul(0.5);
+  const r = vol.max.x.sub(vol.min.x).mul(0.5);
+  const cylOut = max(step(EPS, length(p.xy.sub(centre)).sub(r)), max(step(EPS, vol.min.z.sub(p.z)), step(EPS, p.z.sub(vol.max.z))));
+  return select(vol.cylinder.greaterThan(0.5), cylOut, boxOut).mul(vol.on);
+}
+function outsideMaterial() {
+  const m = new THREE.MeshStandardNodeMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0, flatShading: true });
+  const out = outsideNode();
+  // diagonal hatching in world millimetres: reads as "not allowed" at any zoom and in grey-scale
+  const stripe = step(0.5, fract(positionWorld.x.add(positionWorld.y).add(positionWorld.z).div(6)));
+  const err = vec3(OUTSIDE.r, OUTSIDE.g, OUTSIDE.b);
+  // the instance colour multiplies colorNode; emissive keeps the error colour visible on dark or shaded faces
+  m.colorNode = mix(vec3(1), err, out.mul(0.6));
+  m.emissiveNode = err.mul(out.mul(mix(float(0.18), float(0.55), stripe)));
+  return m;
+}
+
+/** Set the volume the shader checks against (undefined = unknown volume, nothing is shaded). */
+export function setShaderVolume(v: { min: [number, number, number]; max: [number, number, number]; cylinder: boolean } | undefined) {
+  vol.on.value = v ? 1 : 0;
+  if (!v) return;
+  vol.min.value.set(...v.min);
+  vol.max.value.set(...v.max);
+  vol.cylinder.value = v.cylinder ? 1 : 0;
+}
 
 /** Projected radius in pixels above which a level is used at rest; index = level. */
 const REST_PX = [90, 25];
@@ -37,7 +81,7 @@ class PartDraw {
   readonly color: THREE.Color;
   private capacity = 0;
   private geoms: THREE.BufferGeometry[] = [];
-  private material: THREE.MeshStandardMaterial;
+  private material: THREE.MeshStandardNodeMaterial;
   private scales: number[] = [];
   private highlight?: THREE.InstancedMesh;
   private heat?: THREE.InstancedMesh;
@@ -46,7 +90,7 @@ class PartDraw {
 
   constructor(readonly root: THREE.Group, readonly gpu: PartGpu, colorIndex: number, readonly meshId: Id) {
     this.color = new THREE.Color(PALETTE[colorIndex % PALETTE.length]);
-    this.material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0, flatShading: true });
+    this.material = outsideMaterial();
     const pos = new THREE.BufferAttribute(gpu.positions, 3);
     for (const idx of gpu.lods) {
       const g = new THREE.BufferGeometry();
@@ -139,7 +183,8 @@ class PartDraw {
       const m = this.levels[level];
       const i = counts[level]++;
       m.setMatrixAt(i, inst.matrix);
-      tmp.copy(inst.outside ? OUTSIDE : inst.selected ? SELECTED : this.tints[k] ?? this.color);
+      tmp.copy(inst.selected ? SELECTED : this.tints[k] ?? this.color);
+      if (inst.outside) tmp.lerp(OUTSIDE, OUTSIDE_TINT);
       m.setColorAt(i, tmp);
       this.ids[level].push(inst.id);
     });
