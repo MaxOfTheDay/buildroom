@@ -7,7 +7,8 @@ import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { SeverityIcon } from '../ui/components/severity';
 import { cn } from '../ui/cn';
 import { useIssues, focusIssue } from '../core/issues/store';
-import { useScene, run, select } from '../core/model/store';
+import { useScene, run, select, scene } from '../core/model/store';
+import { show } from '../core/model/visibility';
 import { getCommand } from '../core/commands/registry';
 import { startPreview } from '../core/commands/preview';
 import type { Issue } from '../core/model/types';
@@ -20,6 +21,9 @@ const SEV_LABEL = { error: 'Error', warning: 'Warning', info: 'Info' } as const;
 
 export function showIssue(issue: Issue) {
   focusIssue(issue.id);
+  // showing an issue on a hidden part shows the part again: you asked to look at it
+  const b = scene.getState().build;
+  show(issue.instanceId ? [issue.instanceId] : Object.values(b.instances).filter((i) => i.partId === issue.partId).map((i) => i.id));
   if (issue.instanceId) select([issue.instanceId]);
   requestAnimationFrame(() => { if (activeViewport && activeInteraction) activeViewport.frameBox(activeInteraction.selectionBox()); });
 }

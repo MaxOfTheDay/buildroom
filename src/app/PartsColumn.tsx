@@ -3,11 +3,13 @@ import { RenameField } from './RenameField';
 import { ActionMenu } from './PartMenu';
 import { startRename, useRename } from './drawer';
 import { useFileDragging } from './drop';
-import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
+import { Bell, CandyCane, CircleDot, Cookie, Eye, EyeOff, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
 import { useScene, run, select, scene } from '../core/model/store';
 import { PartInspector } from './PartInspector';
 import { drawerStore } from './drawer';
 import { useIssues } from '../core/issues/store';
+import { hide, show, useVisibility } from '../core/model/visibility';
+import { IconButton } from '../ui/components/icon-button';
 import { partLabel } from '../core/model/diff';
 import { loadSampleManifest, type SampleEntry, type SampleIcon } from '../io/samples';
 import { loadSamples } from './samples';
@@ -66,6 +68,7 @@ export function PartsColumn() {
   const selection = useScene((s) => s.selection);
   const error = useScene((s) => s.error);
   const issues = useIssues((s) => s.issues);
+  const hiddenSet = useVisibility((s) => s.hidden);
   const list = Object.values(parts);
 
   if (hidden) {
@@ -105,6 +108,7 @@ export function PartsColumn() {
         <ul className="parts-col-list">{list.map((p) => {
           const own = Object.values(instances).filter((i) => i.partId === p.id);
           const locked = own.filter((i) => i.locked).length;
+          const hiddenN = own.filter((i) => hiddenSet.has(i.id)).length;
           const picked = own.length > 0 && own.every((i) => selection.includes(i.id));
           const sev = worst(p.id);
           const label = partLabel(p.name);
@@ -115,7 +119,7 @@ export function PartsColumn() {
             else select(ids);
           };
           return (
-            <li key={p.id} className={`${picked ? 'picked' : ''}${own.length > 1 ? ' multi' : ''}`}
+            <li key={p.id} className={`${picked ? 'picked' : ''}${own.length > 1 ? ' multi' : ''}${hiddenN ? ' off' : ''}${hiddenN && hiddenN === own.length ? ' all-off' : ''}`}
               onContextMenu={(e) => { e.preventDefault(); if (!picked) select(own.map((i) => i.id)); setMenuAt({ x: e.clientX, y: e.clientY }); }}>
               <span className="sev">{sev && <SeverityMark severity={sev.severity} label={markLabel(sev)} onShow={() => { select(own.map((i) => i.id)); showIssue(sev); }} />}</span>
               {rename.partId === p.id && rename.where === 'list' ? <RenameField partId={p.id} className="flex-1" /> : (
@@ -131,6 +135,12 @@ export function PartsColumn() {
                 </Tooltip>
               )}
               {own.length > 1 && <span className="q" aria-label={`${own.length} copies`}>×{own.length}</span>}
+              {/* visibility: a reserved column, so showing the eye on hover or selection never moves the name (rule 10);
+                  it stays shown while any copy is hidden */}
+              <IconButton surface="ghost" className="eye" tooltipSide="right"
+                label={hiddenN === 0 ? 'Hide' : hiddenN === own.length ? 'Show' : `Show (${hiddenN} of ${own.length} hidden)`}
+                icon={hiddenN ? <EyeOff /> : <Eye />}
+                onClick={(e) => { e.stopPropagation(); const ids = own.map((i) => i.id); if (hiddenN) show(ids); else hide(ids); }} />
             </li>
           );
         })}</ul>
