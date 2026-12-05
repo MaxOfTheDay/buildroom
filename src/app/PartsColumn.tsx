@@ -3,18 +3,15 @@ import { RenameField } from './RenameField';
 import { ActionMenu } from './PartMenu';
 import { startRename, useRename } from './drawer';
 import { useFileDragging } from './drop';
-import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
+import { Lock, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { useScene, run, select, scene } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
 import { partLabel } from '../core/model/diff';
-import { loadSampleManifest, type SampleEntry, type SampleIcon } from '../io/samples';
-import { loadSamples } from './samples';
+import { AddMenu, useAddMenuOpen } from './AddMenu';
 import { addFiles } from './project';
 import { Button } from '../ui/components/button';
 import { SeverityIcon } from '../ui/components/severity';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger, TruncatedTooltip } from '../ui/components/tooltip';
-import { formatShortcut } from './palette-format';
 import { ACCEPT } from '../io/formats';
 
 const KEY = 'buildroom.parts';
@@ -28,7 +25,6 @@ function MiddleName({ name }: { name: string }) {
   const cut = Math.max(name.length - 7, 7);
   return <><span className="nm-start">{name.slice(0, cut)}</span><span className="nm-end">{name.slice(cut)}</span></>;
 }
-const ICONS: Record<SampleIcon, LucideIcon> = { bauble: CircleDot, star: Star, tree: TreePine, snowflake: Snowflake, gingerbread: Cookie, bell: Bell, 'candy-cane': CandyCane, gift: Gift };
 
 /** Open the file dialog and add the chosen files as parts (Add, Ctrl+O, the palette); a saved build opens as the build. */
 export function openFiles() {
@@ -53,6 +49,7 @@ export function PartsColumn() {
   const dragging = useFileDragging();
   const rename = useRename();
   const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
+  const addOpen = useAddMenuOpen(); // the Add menu opened from elsewhere (empty viewport, palette) needs its button
   const parts = useScene((s) => s.build.parts);
   const instances = useScene((s) => s.build.instances);
   const selection = useScene((s) => s.selection);
@@ -60,7 +57,7 @@ export function PartsColumn() {
   const issues = useIssues((s) => s.issues);
   const list = Object.values(parts);
 
-  if (hidden) {
+  if (hidden && !addOpen) {
     return (
       <div className="parts-col collapsed">
         <Tooltip>
@@ -149,29 +146,3 @@ function WidthHandle({ width, set }: { width: number; set(w: number): void }) {
   );
 }
 
-/** "Add": files first, then the built-in samples, one click each. */
-function AddMenu() {
-  const [open, setOpen] = useState(false);
-  const [samples, setSamples] = useState<SampleEntry[]>();
-  useEffect(() => { if (open && !samples) loadSampleManifest().then((m) => setSamples(m.samples), () => setSamples([])); }, [open, samples]);
-  const group = (g: SampleEntry['group']) => samples?.filter((s) => s.group === g) ?? [];
-  return (
-    <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button size="xs" variant="outline" className="ml-auto"><Plus />Add</Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="bottom" className="w-60" aria-label="Add parts">
-        <DropdownMenuItem onSelect={openFiles}><FileUp />Files…<DropdownMenuShortcut>{formatShortcut('Mod+O')}</DropdownMenuShortcut></DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => void loadSamples('starter')}><Gift />Sample build</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => void loadSamples('issues', 'inspect')}><Gift />Samples with issues</DropdownMenuItem>
-        {([['clean', 'Samples'], ['issues', 'Samples with an issue']] as const).map(([g, title]) => group(g).length > 0 && (
-          <DropdownMenuGroup key={g} aria-label={title}>
-            <DropdownMenuLabel>{title}</DropdownMenuLabel>
-            {group(g).map((s) => { const I = ICONS[s.icon]; return <DropdownMenuItem key={s.id} aria-description={s.description} onSelect={() => void loadSamples([s.id])}><I />{s.name}</DropdownMenuItem>; })}
-          </DropdownMenuGroup>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}

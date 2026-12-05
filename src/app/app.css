@@ -14,6 +14,23 @@
 .save-state p { display: flex; align-items: center; gap: 8px; margin: 0; }
 .save-state p.warn { color: var(--warn); }
 .save-state svg { width: 14px; height: 14px; flex: none; }
+.sample-popover { width: 380px; }
+.sample-gallery { display: flex; flex-direction: column; max-height: min(560px, 75vh); }
+.sample-gallery header { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line-soft); }
+.sample-gallery h3, .sample-gallery h4 { margin: 0; }
+.sample-gallery h4 { margin-bottom: 6px; font-weight: 500; }
+.sample-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.sample-gallery section { padding: 8px 10px 4px; }
+.sample-gallery > p { padding: 8px 10px; margin: 0; }
+.sample-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sample-gallery .sample-card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 1px; height: auto; padding: 4px; border: 1px solid transparent; font-weight: 400; text-align: left; white-space: normal; }
+/* aria-pressed, not data-state: the tooltip trigger around the card sets its own data-state */
+.sample-gallery .sample-card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.sample-card .thumb { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--radius); background: var(--vp-bg); }
+.sample-card .thumb img { width: 88%; height: 88%; object-fit: contain; }
+.sample-card .badge { position: absolute; top: 4px; right: 4px; }
+.sample-card .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sample-gallery footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line-soft); }
 .menu-anchor { width: 1px; height: 1px; pointer-events: none; }
 .spacer { flex: 1; }
 .topbar > * { flex-shrink: 0; }

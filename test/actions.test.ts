@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../src/app/ViewportHost', () => ({ activeViewport: undefined, activeInteraction: undefined }));
 vi.mock('../src/app/PartsColumn', () => ({ openFiles: () => {} }));
 vi.mock('../src/app/project', () => ({ pickProject: () => {}, saveBuild: () => {} }));
-vi.mock('../src/app/samples', () => ({ loadSamples: () => {} }));
+vi.mock('../src/app/samples', () => ({ addSampleBuild: () => {}, addSamples: () => {} }));
 import { allActions, actionState, CARD_ACTIONS, MENU_ACTIONS, matchesKeys, getAction } from '../src/app/actions';
 
 describe('action registry', () => {

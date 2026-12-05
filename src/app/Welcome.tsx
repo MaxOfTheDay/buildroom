@@ -53,7 +53,7 @@ export function Welcome() {
   useSampleLink();
   const technology = useScene((s) => s.build.technology);
   const stages = (getTechnology(technology)?.stages ?? STAGES.map((s) => s.id)).filter((s) => s !== 'machine');
-  const sample = actionState('samples.addBuild', c), files = actionState('files.add', c), open = actionState('build.open', c);
+  const sample = actionState('samples.addBuild', c), files = actionState('files.add', c), open = actionState('build.open', c), browse = actionState('samples.browse', c);
   const sampleNote = useSampleSummary() ?? getAction('samples.addBuild').explore?.hint;
   return (
     <section className="welcome" aria-label="Get started">
@@ -71,6 +71,7 @@ export function Welcome() {
         {stages.map((s, k) => <li key={s}>{k > 0 && <ArrowRight aria-hidden="true" />}<Icon name={s as IconName} />{STAGES.find((x) => x.id === s)?.label ?? s}</li>)}
       </ol>
       <div className="welcome-more">
+        <Button variant="link" size="xs" onClick={() => runAction('samples.browse')}>{browse.label}</Button>
         <Button variant="link" size="xs" onClick={() => runAction('build.open')}>{open.label}</Button>
         <Hint label="Supported files">{FORMAT_LIST}</Hint>
       </div>

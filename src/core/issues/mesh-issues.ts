@@ -32,12 +32,15 @@ export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => 
     const mi = info(part.meshId);
     if (mi && part.unitsDetected === 'unknown' && part.unitsAssumed !== 'in') {
       const ext = Math.max(...mi.bounds.max.map((v, k) => v - mi.bounds.min[k]));
-      if (ext < 3) out.push({ ...base, id: `${part.id}:units`, severity: 'warning', kind: 'units', location: {},
+      if (ext < TINY_MM) out.push({ ...base, id: `${part.id}:units`, severity: 'warning', kind: 'units', location: {},
         message: `Only ${fmtLength(ext, 2)} across. If the file was in inches or centimetres, scale it up.`, fixCommandId: 'parts.scale' });
     }
   }
   return out;
 }
+
+/** A unitless part smaller than this across is probably in inches or centimetres (the units warning). */
+export const TINY_MM = 3;
 
 function minOf(a: Float32Array) { let m = Infinity; for (let i = 0; i < a.length; i++) if (a[i] < m) m = a[i]; return m; }
 

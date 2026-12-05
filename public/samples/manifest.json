@@ -1,145 +1,233 @@
 {
-  "version": 1,
+  "version": 2,
   "samples": [
     {
-      "id": "bauble",
-      "file": "Bauble.stl",
-      "name": "Bauble",
-      "icon": "bauble",
-      "group": "clean",
-      "description": "Sphere with a cap and a hanging loop.",
-      "bytes": 87484
-    },
-    {
-      "id": "star",
-      "file": "Star.stl",
-      "name": "Star",
-      "icon": "star",
-      "group": "clean",
-      "description": "Flat five-point star with a hanging hole.",
-      "bytes": 6884
-    },
-    {
       "id": "tree",
-      "file": "Christmas_tree.stl",
+      "file": "Christmas tree.stl",
       "name": "Christmas tree",
-      "icon": "tree",
+      "format": "STL",
       "group": "clean",
-      "description": "Three stacked cones on a trunk, star on top.",
+      "description": "Three tiers on a trunk, 85 mm tall.",
+      "thumb": "thumbs/tree.png",
+      "size": [
+        68,
+        68,
+        85
+      ],
       "bytes": 41684
+    },
+    {
+      "id": "starTopper",
+      "file": "Star topper.stl",
+      "name": "Star topper",
+      "format": "STL",
+      "group": "clean",
+      "description": "Upright star with a socket that slides onto a tree.",
+      "thumb": "thumbs/starTopper.png",
+      "size": [
+        57.1,
+        18,
+        65
+      ],
+      "bytes": 16884
+    },
+    {
+      "id": "hook",
+      "file": "Ornament hook.stl",
+      "name": "Ornament hook",
+      "format": "STL",
+      "group": "clean",
+      "description": "Small S-hook. Add a dozen and auto-nest them.",
+      "thumb": "thumbs/hook.png",
+      "size": [
+        30.4,
+        38.4,
+        2.4
+      ],
+      "bytes": 35984
     },
     {
       "id": "snowflake",
       "file": "Snowflake.stl",
       "name": "Snowflake",
-      "icon": "snowflake",
+      "format": "STL",
       "group": "clean",
-      "description": "Six-armed flake, 3 mm arms, lying flat.",
+      "description": "Flat flake with 3 mm arms.",
+      "thumb": "thumbs/snowflake.png",
+      "size": [
+        84.4,
+        74.2,
+        3
+      ],
       "bytes": 37084
     },
     {
-      "id": "gingerbread",
-      "file": "Gingerbread.stl",
-      "name": "Gingerbread figure",
-      "icon": "gingerbread",
-      "group": "clean",
-      "description": "Flat figure with raised buttons and eyes.",
-      "bytes": 40284
-    },
-    {
-      "id": "bell",
-      "file": "Bell.stl",
-      "name": "Bell",
-      "icon": "bell",
-      "group": "clean",
-      "description": "Open bell with a clapper and a hanging loop.",
-      "bytes": 99084
-    },
-    {
       "id": "candyCane",
-      "file": "Candy_cane.stl",
+      "file": "Candy cane.stl",
       "name": "Candy cane",
-      "icon": "candy-cane",
+      "format": "STL",
       "group": "clean",
       "description": "Round tube bent into a hook.",
+      "thumb": "thumbs/candyCane.png",
+      "size": [
+        35,
+        102,
+        9
+      ],
       "bytes": 47884
     },
     {
-      "id": "adventTray",
-      "file": "Advent_tray.3mf",
-      "name": "Advent tray",
-      "icon": "gift",
+      "id": "giftBox",
+      "file": "Gift box.3mf",
+      "name": "Gift box",
+      "format": "3MF",
       "group": "clean",
-      "description": "3MF with nine placed copies of four parts; keeps its own layout.",
-      "bytes": 31280
+      "description": "Box and lid in one 3MF, placed side by side.",
+      "thumb": "thumbs/giftBox.png",
+      "size": [
+        122.5,
+        53,
+        36
+      ],
+      "bytes": 2876
     },
     {
       "id": "crackedBauble",
-      "file": "Cracked_bauble.stl",
+      "file": "Cracked bauble.stl",
       "name": "Cracked bauble",
-      "icon": "bauble",
+      "format": "STL",
       "group": "issues",
       "issue": "open-edges",
-      "description": "A hole in the side of the sphere. Repair fills it.",
+      "description": "A hole in its side. Repair closes it in one click.",
+      "severity": "error",
+      "thumb": "thumbs/crackedBauble.png",
+      "size": [
+        60,
+        60,
+        74.6
+      ],
       "bytes": 87084
     },
     {
       "id": "insideOutStar",
-      "file": "Inside_out_star.stl",
+      "file": "Inside-out star.stl",
       "name": "Inside-out star",
-      "icon": "star",
+      "format": "STL",
       "group": "issues",
       "issue": "flipped-normals",
-      "description": "The top point faces inwards. Repair turns it back.",
+      "description": "One point faces inwards. Repair turns it back.",
+      "severity": "error",
+      "thumb": "thumbs/insideOutStar.png",
+      "size": [
+        76.1,
+        72.4,
+        6
+      ],
       "bytes": 6884
     },
     {
       "id": "fragileSnowflake",
-      "file": "Fragile_snowflake.stl",
+      "file": "Fragile snowflake.stl",
       "name": "Fragile snowflake",
-      "icon": "snowflake",
+      "format": "STL",
       "group": "issues",
       "issue": "thin-wall",
-      "description": "0.5 mm arms, below the 0.8 mm minimum wall. Shows in the wall-thickness view.",
+      "description": "0.5 mm arms, thinner than the minimum wall. Colour by wall thickness shows where.",
+      "severity": "warning",
+      "thumb": "thumbs/fragileSnowflake.png",
+      "size": [
+        77.4,
+        67.2,
+        2
+      ],
       "bytes": 37084
     },
     {
       "id": "gingerbreadPair",
-      "file": "Gingerbread_pair.stl",
+      "file": "Gingerbread pair.stl",
       "name": "Gingerbread pair",
-      "icon": "gingerbread",
+      "format": "STL",
       "group": "issues",
       "issue": "non-manifold",
-      "description": "Two figures touching along one edge only. Needs a fix in CAD.",
+      "description": "Two figures touching along a single edge. Fix it in CAD.",
+      "severity": "error",
+      "thumb": "thumbs/gingerbreadPair.png",
+      "size": [
+        124,
+        83,
+        6
+      ],
       "bytes": 40484
     },
     {
       "id": "bellInches",
-      "file": "Bell_in_inches.stl",
+      "file": "Bell in inches.obj",
       "name": "Bell in inches",
-      "icon": "bell",
+      "format": "OBJ",
       "group": "issues",
       "issue": "units",
-      "description": "Modelled in inches, so it imports about 2 mm across. Scale it by 25.4.",
-      "bytes": 99084
+      "description": "Modelled in inches, so it arrives 2 mm wide. Scale part from inches.",
+      "severity": "warning",
+      "thumb": "thumbs/bellInches.png",
+      "size": [
+        2,
+        2,
+        1.9
+      ],
+      "bytes": 52094
+    },
+    {
+      "id": "giantTree",
+      "file": "Giant tree.stl",
+      "name": "Giant tree",
+      "format": "STL",
+      "group": "issues",
+      "issue": "out-of-volume",
+      "description": "680 mm tall, taller than most machines. Scale it down or pick a bigger machine.",
+      "severity": "error",
+      "thumb": "thumbs/giantTree.png",
+      "size": [
+        544,
+        544,
+        680
+      ],
+      "bytes": 41684
     }
   ],
-  "sets": {
-    "starter": [
-      "tree",
-      "star",
-      "bauble",
-      "snowflake",
-      "gingerbread",
-      "bell",
-      "candyCane"
+  "build": {
+    "name": "Christmas workshop",
+    "parts": [
+      {
+        "id": "tree",
+        "copies": 1
+      },
+      {
+        "id": "starTopper",
+        "copies": 2
+      },
+      {
+        "id": "hook",
+        "copies": 12
+      },
+      {
+        "id": "candyCane",
+        "copies": 4
+      },
+      {
+        "id": "crackedBauble",
+        "copies": 2
+      },
+      {
+        "id": "bellInches",
+        "copies": 1
+      },
+      {
+        "id": "fragileSnowflake",
+        "copies": 2
+      }
     ],
-    "issues": [
-      "crackedBauble",
-      "insideOutStar",
-      "fragileSnowflake",
-      "gingerbreadPair",
-      "bellInches"
-    ]
+    "copies": 24,
+    "issues": 3,
+    "thumb": "thumbs/build.png"
   }
 }
