@@ -20,7 +20,7 @@ export default async function (page: Page) {
   // Select is the default mode: W turns the move gizmo on, through the part strip's mode
   await page.keyboard.press('w');
   await page.waitForTimeout(200);
-  out.positionShown = await page.locator('.panel').getByText('Position').count() > 0;
+  out.positionShown = await page.locator('.inspector').getByText('Position').count() > 0;
   // find the X arrow by hovering along the projected X axis
   const L = Math.hypot(...setup.axisDir);
   let grab: [number, number] | undefined;

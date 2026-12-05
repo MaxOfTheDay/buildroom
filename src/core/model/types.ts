@@ -14,6 +14,8 @@ export type TechnologyId = 'polymer-pbf' | 'metal-pbf' | 'vpp' | 'mex';
 export type StageId = 'machine' | 'import' | 'inspect' | 'support' | 'place' | 'validate' | 'export';
 export type SourceFormat = 'stl' | '3mf' | 'obj' | 'ply' | 'off' | 'amf' | 'gltf' | 'dae' | 'x3d' | 'wrl' | '3ds' | 'step' | 'iges' | 'brep';
 export type Units = 'mm' | 'cm' | 'in' | 'unknown';
+/** Units a file without units can be read in (the part card's File units). */
+export type FileUnits = Exclude<Units, 'unknown'>;
 
 // ---------------------------------------------------------------- scene model
 
@@ -52,6 +54,8 @@ export interface Part {              // one source geometry
   unitsDetected: Units;
   /** How a file without units was read, from Settings at import ('unknown' files only; unset = millimetres). */
   unitsAssumed?: 'mm' | 'in';
+  /** Units the user chose for a file without units (parts.setUnits); once set, the file's units are decided. */
+  unitsRead?: FileUnits;
   meshId: Id;                        // geometry lives in the geometry store, not in React state
   analysis?: AnalysisSummary;
   quantity: number;                  // requested copies
