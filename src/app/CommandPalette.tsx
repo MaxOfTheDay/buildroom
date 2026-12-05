@@ -20,6 +20,7 @@ import { activeInteraction, activeViewport } from './ViewportHost';
 import { loadSamples } from './samples';
 import { openFiles } from './PartsColumn';
 import { FORMATS } from '../io/formats';
+import { pickProject, saveBuild } from './project';
 import { formatShortcut, paletteFilter } from './palette-format';
 
 const paletteStore = createStore<{ open: boolean }>()(() => ({ open: false }));
@@ -129,6 +130,11 @@ export function CommandPalette() {
             ))}
           </CommandGroup>
         )}
+        <CommandGroup heading="Build file">
+          <CommandItem value="Save build" keywords={['save', 'download', 'project', 'file', 'keep']} onSelect={choose(saveBuild)}>Save build<CommandShortcut>{formatShortcut('Mod+S')}</CommandShortcut></CommandItem>
+          <CommandItem value="Save build as" keywords={['save', 'copy', 'project', 'file']} onSelect={choose(() => saveBuild({ as: true }))}>Save build as…</CommandItem>
+          <CommandItem value="Open build" keywords={['open', 'load', 'project', 'file', 'saved']} onSelect={choose(pickProject)}>Open build…</CommandItem>
+        </CommandGroup>
         <CommandGroup heading="Add">
           <CommandItem value="Add parts" keywords={['import', 'open', 'file', ...FORMATS.flatMap((f) => [f.label.toLowerCase(), ...f.extensions]), 'zip']} onSelect={choose(openFiles)}>Add parts…<CommandShortcut>{formatShortcut('Mod+O')}</CommandShortcut></CommandItem>
         </CommandGroup>
