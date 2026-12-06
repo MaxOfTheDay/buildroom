@@ -11,6 +11,8 @@ import { NAV_HELP } from '../viewport/navigation';
 import { setCadQuality, useCadQuality } from '../io/import-settings';
 import { machineName, machinesByVendor, startMachineId } from '../machines';
 import { getTechnology } from '../tech';
+import { Separator } from '../ui/components/separator';
+import { actionContext, actionIcon, actionsIn, labelOf } from './actions';
 
 /** One row: label (with an optional hint) left, control right. */
 function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
@@ -88,6 +90,13 @@ export function SettingsMenu() {
         <Row label="Viewport quality" hint={QUALITY_HELP}>
           <Choice label="Viewport quality" value={s.viewportQuality} options={[{ id: 'auto', label: 'Auto' }, { id: 'high', label: 'High' }, { id: 'battery', label: 'Battery' }]} onChange={(v) => setSetting('viewportQuality', v)} />
         </Row>
+        <Separator />
+        {/* app-level actions (About Buildroom) from the registry, quiet at the foot of the menu */}
+        <div className="settings-foot">
+          {actionsIn('app').map((a) => { const c = actionContext(); return (
+            <Button key={a.id} variant="ghost" size="xs" className="text-muted-foreground" onClick={() => a.run(c)}>{actionIcon(a, c)}{labelOf(a, c)}</Button>
+          ); })}
+        </div>
       </PopoverContent>
     </Popover>
   );
