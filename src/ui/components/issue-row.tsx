@@ -42,13 +42,13 @@ export function IssueRow({ severity, icon, title, part, count, detail, hint, act
     <ListRow data-severity={severity} level={nested ? 2 : 1} current={focused} className={cn('issue-row', nested && 'nested', className)}
       onActivate={onShow && (() => onShow())} {...rowMenu(onMenu)}
       onPointerEnter={onHover && (() => onHover(true))} onPointerLeave={onHover && (() => onHover(false))}>
-      {icon ?? (severity ? <SeverityIcon severity={severity} /> : <span aria-hidden className="issue-row-indent" />)}
+      {icon ?? (severity ? <SeverityIcon severity={severity} className="size-3.5" /> : <span aria-hidden className="issue-row-indent" />)}
       <span className="issue-row-text">
         {onShow
           ? <HintOn hint={hint}><button type="button" data-row-main data-slot="issue-row-show" className="issue-row-title">{label}</button></HintOn>
           : hint ? <HintText hint={hint} data-row-main className="issue-row-title">{label}</HintText> : <span className="issue-row-title">{label}</span>}
         {part && title && <span className="issue-row-sub">{part}</span>}
-        {detail && <span className="issue-row-muted selectable">{detail}</span>}
+        {detail && <span className="issue-row-muted selectable" title={typeof detail === 'string' ? detail : undefined}>{detail}</span>}
       </span>
       {action && <span className="issue-row-action">{action}</span>}
     </ListRow>
@@ -92,11 +92,12 @@ export function IssueGroup({ severity, title, summary, hint, action, focused, op
   return (
     <li data-slot="issue-group" data-severity={severity} data-open={open || undefined} className="issue-group">
       <ListRow as="div" className="issue-row" current={focused && !open} onActivate={() => onOpenChange(!open)} {...rowMenu(onMenu)}>
-        <SeverityIcon severity={severity} />
+        {/* the chevron is the tree's first column, as in the parts list, and never inside the title: an icon in the
+            text run sets the run's baseline (the title rode 7 px above its count) */}
+        <ChevronRight aria-hidden className={cn('issue-group-chevron', open && 'rotate-90')} />
+        <SeverityIcon severity={severity} className="size-3.5" />
         <span className="issue-row-text">
-          <HintOn hint={hint}><button type="button" data-row-main data-row-toggle data-slot="issue-group-toggle" className="issue-row-title" aria-expanded={open} aria-controls={id}>
-            <ChevronRight aria-hidden className={cn('issue-group-chevron', open && 'rotate-90')} />{title}
-          </button></HintOn>
+          <HintOn hint={hint}><button type="button" data-row-main data-row-toggle data-slot="issue-group-toggle" className="issue-row-title" aria-expanded={open} aria-controls={id}>{title}</button></HintOn>
           <span className="issue-row-muted">{summary}</span>
         </span>
         {action && <span className="issue-row-action">{action}</span>}

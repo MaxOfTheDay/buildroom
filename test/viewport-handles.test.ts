@@ -30,3 +30,20 @@ describe('reachableSpot: a handle never leaves the screen', () => {
     }
   });
 });
+
+describe('reachableSpot with a tag footprint: the tag stays in view and off the controls', () => {
+  const cube = { left: 80, top: 60, right: 100, bottom: 100 };
+  it('passes over a spot whose tag would sit under a control on either side', () => {
+    const bar = { left: 0, top: 70, right: 100, bottom: 100 };
+    expect(reachableSpot([{ x: 60, y: 80 }, { x: 20, y: 20 }], 100, 100, none, { right: 30, half: 5, avoid: [bar] })).toMatchObject({ index: 1, pinned: false });
+    expect(reachableSpot([{ x: 20, y: 20 }], 100, 100, none, { right: 30, half: 5, avoid: [bar] })?.flip).toBeUndefined();
+  });
+  it('puts the tag left of the knob when only the left has room', () => {
+    expect(reachableSpot([{ x: 90, y: 20 }], 100, 100, none, { right: 30, half: 5, avoid: [] })).toMatchObject({ index: 0, flip: true });
+    expect(reachableSpot([{ x: 60, y: 80 }], 100, 100, none, { right: 30, half: 5, avoid: [cube] })).toMatchObject({ index: 0, flip: true });
+  });
+  it('still shows the handle on screen when no spot has room', () => {
+    expect(reachableSpot([{ x: 50, y: 80 }], 100, 100, none, { right: 90, half: 5, avoid: [cube] })).toMatchObject({ x: 50, y: 80, pinned: false });
+  });
+});
+

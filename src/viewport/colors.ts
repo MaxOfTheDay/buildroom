@@ -48,17 +48,22 @@ export interface SceneColors {
   bg: string; bgTop: string;
   /** Plate fill, its 10 mm and 50 mm grid lines, and its outline (the strongest line of the plate). */
   plate: string; gridMinor: string; gridMajor: string; plateEdge: string;
-  /** Build-volume walls and top: thinner in meaning than the plate, so drawn fainter (`volumeOpacity`). */
-  edges: string; volumeOpacity: number;
+  /** Build-volume walls and top: thinner in meaning than the plate, so drawn fainter (`volumeOpacity` of the way from
+   * the backdrop to `edges`), `wallWidth` CSS pixels wide. */
+  edges: string; volumeOpacity: number; wallWidth: number;
+  /** Contact shade under parts resting on the plate: how much the plate darkens at full contact (0 = off). */
+  contactShade: number;
   front: string; parts: readonly string[]; selected: string;
+  /** Section view: the line where a cut crosses a part (ink, never a hue: blue is the selection). */
+  cutLine: string;
   /** Lights (no shadows): sky/ground hemisphere along +Z, plus a key light that follows the camera. */
   sky: string; ground: string; hemi: number; key: number;
 }
 export const VP_SCENE: Record<VpScheme, SceneColors> = {
-  dark: { bg: VP.bg, bgTop: '#1d222b', plate: '#1a1e26', gridMinor: '#20252d', gridMajor: '#2d333e', plateEdge: '#5a6475', edges: '#5a6475', volumeOpacity: 0.45,
-    front: VP.front, parts: VP.parts, selected: VP.selected, sky: '#ffffff', ground: '#3c424c', hemi: 1.25, key: 1.7 },
-  light: { bg: '#e3e6eb', bgTop: '#f1f3f6', plate: '#d9dde3', gridMinor: '#cfd4db', gridMajor: '#b5bcc6', plateEdge: '#6d7787', edges: '#6d7787', volumeOpacity: 0.5,
-    front: '#4a5361', parts: ['#959daa', '#a8afba', '#868e9c', '#b5bbc4', '#7c8492'], selected: '#3a66f0', sky: '#ffffff', ground: '#5a606a', hemi: 1.35, key: 1.8 },
+  dark: { bg: VP.bg, bgTop: '#1d222b', plate: '#1e232b', gridMinor: '#272d37', gridMajor: '#323844', plateEdge: '#5d6778', edges: '#6a7486', volumeOpacity: 0.5, wallWidth: 1, contactShade: 0.85,
+    front: VP.front, parts: VP.parts, selected: VP.selected, cutLine: '#0b0e14', sky: '#ffffff', ground: '#3c424c', hemi: 1.1, key: 1.9 },
+  light: { bg: '#e3e6eb', bgTop: '#f1f3f6', plate: '#d7dbe2', gridMinor: '#cbd0d8', gridMajor: '#b7bec8', plateEdge: '#77818f', edges: '#6d7787', volumeOpacity: 0.55, wallWidth: 1, contactShade: 0.42,
+    front: '#4a5361', parts: ['#959daa', '#a8afba', '#868e9c', '#b5bbc4', '#7c8492'], selected: '#3a66f0', cutLine: '#1d222a', sky: '#ffffff', ground: '#5a606a', hemi: 1.2, key: 2 },
 };
 
 /**

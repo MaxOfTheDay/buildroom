@@ -1,6 +1,8 @@
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { SectionAxis, SectionSpec } from '../viewport/section';
+import type { Build } from '../core/model/types';
+import { fmtArea } from '../core/units';
 
 /** Section view state: view only, never part of the build or its history. */
 export interface SectionState extends SectionSpec { open: boolean }
@@ -41,6 +43,25 @@ export function setSectionMode(mode: SectionSpec['mode']) {
 }
 const AXES: SectionAxis[] = ['x', 'y', 'z'];
 
+/** Slab of Layer view (mm): thin enough that only the faces on its two planes show from above. */
+export const LAYER_SLAB = 0.2;
+
+/**
+ * Layer view: one build layer as a slicer shows it, the filled cut faces of every part at height z seen from above.
+ * Slice mode on Z alone with a thin slab; the Z cut keeps its height when it is on, else z (the parts' middle). The
+ * camera turn to Top is the caller's (actions.ts), so this stays a store change. ↑/↓ on the Z tag step through layers.
+ */
+export function layerView(z: number) {
+  const s = sectionStore.getState();
+  const pos = s.open && s.axes.z.on ? s.axes.z.pos : Math.round(z * 10) / 10;
+  sectionStore.setState({
+    open: true, mode: 'slice', thickness: LAYER_SLAB,
+    axes: { x: { ...s.axes.x, on: false }, y: { ...s.axes.y, on: false }, z: { ...s.axes.z, on: true, pos, flip: false } },
+  });
+}
+/** Whether the section is in Layer view now. */
+export const isLayerView = (s: SectionState) => s.open && s.mode === 'slice' && s.axes.z.on && !s.axes.x.on && !s.axes.y.on && s.thickness <= LAYER_SLAB;
+
 /**
  * A height pointed at outside the section view (the cross-section graph's hovered layer), drawn as a faint
  * Z outline in the build volume. View only: it never clips.
@@ -59,4 +80,20 @@ export function sectionAtHeight(z: number) {
   if (s.open) { setPlane('z', { on: true, pos }); return; }
   const axes = { x: { ...s.axes.x, on: false }, y: { ...s.axes.y, on: false }, z: { ...s.axes.z, on: true, pos, flip: false } };
   sectionStore.setState({ open: true, mode: s.mode === 'slice' ? 'cut' : s.mode, axes });
+}
+
+/**
+ * What a Z cut at height z crosses, from the layer profile the Build detail graph draws (the same 1 mm layer, so the
+ * tag and the graph read the same number): the layer's area (% of the plate when the plate is known) and the parts
+ * with material in that layer. Undefined above or below the parts, or while the profile is for an older build.
+ */
+export function cutReadout(cs: { step: number; areas: ArrayLike<number>; groups?: Record<string, ArrayLike<number>>; build: Readonly<Build> } | undefined,
+  build: Readonly<Build>, plate: number, z: number): { area: string; parts: string[] } | undefined {
+  if (!cs || cs.build !== build || !cs.areas.length) return undefined;
+  const k = Math.floor(z / cs.step);
+  if (k < 0 || k >= cs.areas.length || cs.areas[k] <= 1e-3) return undefined;
+  const a = cs.areas[k];
+  const area = plate > 0 ? `${((100 * a) / plate).toFixed(1)} % of plate` : fmtArea(a, 0);
+  const parts = Object.entries(cs.groups ?? {}).filter(([, g]) => g[k] > 1e-3).map(([id]) => build.parts[id]?.name).filter((n): n is string => !!n).sort();
+  return { area, parts };
 }
