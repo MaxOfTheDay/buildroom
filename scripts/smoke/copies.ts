@@ -2,7 +2,8 @@
  * A part is the shape, a copy is where one sits (src/core/model/scope.ts). With the sample build: a row click shows
  * "All 12 copies" and one hook's size (not the box around all twelve); one copy shows "Copy n of 12" with Select all
  * copies; Esc steps up copy → part → nothing; the card, status line and history say which copies a change touched.
- * The parts list marks a part with some copies selected ("1 of 12") and lists its copies under a chevron.
+ * The parts list marks a part with some copies selected (half-strength fill, count stays ×12) and lists its copies
+ * under a chevron that shows on hover, focus, open or partly selected.
  * Adding the sample build again adds copies to its parts; "Add as new parts" numbers the names instead.
  * Run without --drop (it adds the sample build). SMOKE_SHOT_DIR saves screenshots.
  */
@@ -57,12 +58,17 @@ export default async function (page: Page) {
   out.menuEscKeepsSelection = await sel() === 1; // Esc closes the menu only, it does not step up or deselect
   // the list: the part row says some of its copies are selected; its copies open from the chevron only
   const hookRow = page.locator('.parts-col-list li:not(.copy)').filter({ hasText: 'Ornament hook' });
-  out.rowSome = await hookRow.evaluate((li) => li.classList.contains('some') && !li.classList.contains('picked') && /1 of 12/.test(li.textContent ?? ''));
+  out.rowSome = await hookRow.evaluate((li) => li.hasAttribute('data-partly') && !li.hasAttribute('data-selected') && li.querySelector('.q')?.textContent === '×12'
+    && getComputedStyle(li).boxShadow === 'none' && getComputedStyle(li).backgroundColor !== 'rgba(0, 0, 0, 0)');
+  // the chevron is drawn on a partly selected row, and not on a row at rest
+  out.chevronSome = await hookRow.locator('.twisty').evaluate((b) => getComputedStyle(b).opacity === '1');
+  await page.mouse.move(900, 880);
+  out.chevronRest = await page.locator('.parts-col-list li:not(.copy):not([data-partly])').filter({ hasText: 'Candy cane' }).locator('.twisty').evaluate((b) => getComputedStyle(b).opacity === '0');
   out.listClosed = await page.locator('.parts-col-list li.copy').count() === 0;
   await hookRow.getByRole('button', { name: 'Show copies' }).click();
   await page.waitForTimeout(200);
   out.copyRows = await page.locator('.parts-col-list li.copy').count() === 12;
-  out.copyRowPicked = (await page.locator('.parts-col-list li.copy.picked').textContent())?.trim() === 'Copy 3';
+  out.copyRowPicked = (await page.locator('.parts-col-list li.copy[data-selected]').textContent())?.trim() === 'Copy 3';
   await shot('list-open');
   await page.locator('.parts-col-list li.copy').filter({ hasText: 'Copy 5' }).getByRole('button', { name: 'Copy 5' }).click();
   await page.waitForTimeout(200);

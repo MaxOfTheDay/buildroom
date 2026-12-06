@@ -14,6 +14,7 @@ import { partLabel } from '../core/model/diff';
 import { AddMenu, useAddMenuOpen } from './AddMenu';
 import { addFiles } from './project';
 import { Button } from '../ui/components/button';
+import { ListRow, RowList } from '../ui/components/list-row';
 import { SeverityMark } from '../ui/components/severity';
 import { showIssue } from './IssuesTray';
 import type { Issue } from '../core/model/types';
@@ -35,7 +36,9 @@ const INSPECTOR: PaneSpec = { id: 'partSplit', min: 120, max: 900, initial: 0, l
 function MiddleName({ name }: { name: string }) {
   if (name.length <= 14) return <span className="nm-start">{name}</span>;
   const cut = Math.max(name.length - 7, 7);
-  return <><span className="nm-start">{name.slice(0, cut)}</span><span className="nm-end">{name.slice(cut)}</span></>;
+  // each half is a flex item, which drops a space at its edge: keep one at the split as a no-break space
+  const edge = (t: string) => t.replace(/^ | $/g, '\u00a0');
+  return <><span className="nm-start">{edge(name.slice(0, cut))}</span><span className="nm-end">{edge(name.slice(cut))}</span></>;
 }
 
 /** Open the file dialog and add the chosen files as parts (Add, Ctrl+O, the palette); a saved build opens as the build. */
@@ -111,7 +114,7 @@ export function PartsColumn() {
       </header>
       <div className="parts-col-split" style={{ '--list-rows': Math.min(list.length, 4) || 1, ...(insp.size ? { '--inspector-h': `${insp.size}px` } : {}) } as React.CSSProperties}>
       {list.length === 0 ? null : (
-        <ul className="parts-col-list">{list.map((p) => {
+        <RowList className="parts-col-list" aria-label="Parts">{list.map((p) => {
           const own = Object.values(instances).filter((i) => i.partId === p.id);
           const ids = own.map((i) => i.id);
           const locked = own.filter((i) => i.locked).length;
@@ -136,34 +139,34 @@ export function PartsColumn() {
           };
           return (
             <Fragment key={p.id}>
-            <li className={`${picked ? 'picked' : ''}${some ? ' some' : ''}${own.length > 1 ? ' multi' : ''}${hoveredPart === p.id && !hoverInstanceRow ? ' hovered' : ''}${hiddenN ? ' off' : ''}${hiddenN && hiddenN === own.length ? ' all-off' : ''}`}
+            {/* the whole row selects the part (docs/design-system.md "Rows"); chevron, status mark and eye are its own controls */}
+            <ListRow className={`part${own.length > 1 ? ' multi' : ''}${hiddenN ? ' off' : ''}${hiddenN && hiddenN === own.length ? ' all-off' : ''}`}
+              selected={picked} partly={some} hovered={hoveredPart === p.id && !hoverInstanceRow} onActivate={pick}
               onPointerEnter={() => setHover({ part: p.id })} onPointerLeave={() => setHover({})}
               onContextMenu={(e) => { e.preventDefault(); menuFor(e, ids); }}
               onKeyDown={(e) => { if (!isMenuKey(e)) return; e.preventDefault(); menuFor(e, ids); }}>
               {/* copies open from here only, never by themselves (calm rule): a reserved column, empty for one copy */}
-              <span className="tw">{own.length > 1 && <IconButton surface="ghost" className="twisty" tooltipSide="right" label={open ? 'Hide copies' : 'Show copies'} aria-expanded={open}
+              <span className="tw">{own.length > 1 && <IconButton surface="ghost" className="twisty" data-row-toggle tooltipSide="right" label={open ? 'Hide copies' : 'Show copies'} aria-expanded={open}
                 icon={open ? <ChevronDown /> : <ChevronRight />} onClick={(e) => { e.stopPropagation(); toggle(p.id); }} />}</span>
               <span className="sev">{sev && <SeverityMark severity={sev.severity} label={markLabel(sev)} onShow={() => { select(ids); showIssue(sev); }} />}</span>
               <EditableName className="name" value={p.name} display={<MiddleName name={label} />} tooltip={label} label="Part name" aria-label={label} aria-pressed={picked}
                 editing={rename.partId === p.id && rename.where === 'list'} onEditingChange={(on) => (on ? startRename(p.id, 'list') : stopRename())}
-                onRename={(name) => void run('parts.rename', { partId: p.id, name })} onClick={pick} fieldClassName="flex-1" />
+                onRename={(name) => void run('parts.rename', { partId: p.id, name })} data-row-main fieldClassName="flex-1" />
               {locked > 0 && (
                 <Tooltip>
                   <TooltipTrigger asChild><span className="lk" aria-label={`${locked} locked`}><Lock className="size-3" aria-hidden /></span></TooltipTrigger>
                   <TooltipContent side="right">{locked === own.length ? 'Locked' : `${locked} of ${own.length} copies locked`}</TooltipContent>
                 </Tooltip>
               )}
-              {/* some copies selected: say how many of them, where the count of copies is */}
-              {own.length > 1 && (some
-                ? <span className="q" aria-label={`${selectedN} of ${own.length} copies selected`}>{selectedN} of {own.length}</span>
-                : <span className="q" aria-label={`${own.length} copies`}>×{own.length}</span>)}
+              {/* the count is always ×N; with some copies selected the row's fill says so and the label says how many */}
+              {own.length > 1 && <span className="q" aria-label={some ? `${own.length} copies, ${selectedN} selected` : `${own.length} copies`}>×{own.length}</span>}
               {/* visibility: a reserved column, so showing the eye on hover or selection never moves the name (rule 10);
                   it stays shown while any copy is hidden */}
               <IconButton surface="ghost" className="eye" tooltipSide="right"
                 label={hiddenN === 0 ? (own.length > 1 ? 'Hide all copies' : 'Hide') : hiddenN === own.length ? 'Show' : `Show (${hiddenN} of ${own.length} hidden)`}
                 icon={hiddenN ? <EyeOff /> : <Eye />}
                 onClick={(e) => { e.stopPropagation(); if (hiddenN) show(ids); else hide(ids); }} />
-            </li>
+            </ListRow>
             {open && own.map((c, k) => {
               const on = selection.includes(c.id), off = hiddenSet.has(c.id), csev = worstCopy(c.id);
               const pickCopy = (e: React.MouseEvent) => {
@@ -171,22 +174,22 @@ export function PartsColumn() {
                 else select([c.id]);
               };
               return (
-                <li key={c.id} className={`copy${on ? ' picked' : ''}${hoverInstance === c.id ? ' hovered' : ''}${off ? ' off all-off' : ''}`}>
+                <ListRow key={c.id} level={2} className={`copy${off ? ' off all-off' : ''}`} selected={on} hovered={hoverInstance === c.id} onActivate={pickCopy}
+                  onPointerEnter={() => setHover({ instance: c.id })} onPointerLeave={() => setHover({})}
+                  onContextMenu={(e) => { e.preventDefault(); menuFor(e, [c.id]); }}
+                  onKeyDown={(e) => { if (!isMenuKey(e)) return; e.preventDefault(); menuFor(e, [c.id]); }}>
                   <span className="tw" />
                   <span className="sev">{csev && <SeverityMark severity={csev.severity} label={markLabel(csev)} onShow={() => { select([c.id]); showIssue(csev); }} />}</span>
-                  <Button variant="row" size="inline" className="name" aria-pressed={on} onClick={pickCopy}
-                    onPointerEnter={() => setHover({ instance: c.id })} onPointerLeave={() => setHover({})}
-                    onContextMenu={(e) => { e.preventDefault(); menuFor(e, [c.id]); }}
-                    onKeyDown={(e) => { if (!isMenuKey(e)) return; e.preventDefault(); menuFor(e, [c.id]); }}>Copy {k + 1}</Button>
+                  <Button variant="row" size="inline" className="name" data-row-main aria-pressed={on}>Copy {k + 1}</Button>
                   {c.locked && <span className="lk" aria-label="Locked"><Lock className="size-3" aria-hidden /></span>}
                   <IconButton surface="ghost" className="eye" tooltipSide="right" label={off ? 'Show' : 'Hide'} icon={off ? <EyeOff /> : <Eye />}
                     onClick={(e) => { e.stopPropagation(); if (off) show([c.id]); else hide([c.id]); }} />
-                </li>
+                </ListRow>
               );
             })}
             </Fragment>
           );
-        })}</ul>
+        })}</RowList>
       )}
       {hasSelection && (
         // Enter on the split line is ignored: the selected part shows whenever something is selected

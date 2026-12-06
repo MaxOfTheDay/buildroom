@@ -69,7 +69,9 @@ export const isMenuKey = (e: { key: string; shiftKey: boolean; ctrlKey: boolean;
  * The actions for the selection as a menu at a point: on a part in the viewport (absolute, in the viewport box)
  * or on a row of the parts list (fixed, in the window). One list of items, so both menus stay the same.
  */
-export function ActionMenu({ at, onClose, fixed }: { at?: { x: number; y: number }; onClose(): void; fixed?: boolean }) {
+export function ActionMenu({ at, onClose, fixed, lead }: { at?: { x: number; y: number }; onClose(): void; fixed?: boolean;
+  /** Items of the row the menu opened on, above the selection's actions (an issue row's fix). */
+  lead?: { label: string; icon?: React.ReactNode; run(): void }[] }) {
   const items = at ? menuItems() : { copy: [], part: [], heading: '' };
   const item = (it: Item) => (
     <DropdownMenuItem key={it.label} onSelect={() => { onClose(); it.run(); }}>
@@ -82,6 +84,7 @@ export function ActionMenu({ at, onClose, fixed }: { at?: { x: number; y: number
       <DropdownMenuTrigger asChild><span className="menu-anchor" style={{ position: fixed ? 'fixed' : 'absolute', left: at?.x ?? 0, top: at?.y ?? 0 }} /></DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="right" sideOffset={4} className="w-56" aria-label="Actions for the selection"
         onContextMenu={(e) => e.preventDefault()} onCloseAutoFocus={(e) => e.preventDefault()}>
+        {lead && lead.length > 0 && <>{lead.map((it) => item({ ...it, icon: it.icon ?? null }))}<DropdownMenuSeparator /></>}
         {items.copy.map(item)}
         {items.part.length > 0 && <>
           {items.copy.length > 0 && <DropdownMenuSeparator />}

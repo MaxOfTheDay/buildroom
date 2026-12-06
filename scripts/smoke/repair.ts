@@ -1,4 +1,4 @@
-/** Inspect stage: Preview repair (screenshot), Apply, check issues are gone, undo brings them back. */
+/** Inspect stage: Repair from the Issues panel opens the preview (screenshot), Apply, check issues are gone, undo brings them back. */
 import type { Page } from 'playwright-core';
 import { openIssues } from './open-issues';
 export default async function (page: Page) {
@@ -6,7 +6,7 @@ export default async function (page: Page) {
   await page.evaluate(() => (window as any).__buildroom.setStage('inspect'));
   await openIssues(page);
   const before = await issues();
-  await page.getByRole('button', { name: 'Preview' }).first().click();
+  await page.locator('.tray').getByRole('button', { name: /^Repair \d+ parts?…$/ }).first().click(); // every Repair entry opens the preview
   await page.waitForFunction(() => !!document.querySelector('.preview-bar') && !/Preparing/.test(document.querySelector('.preview-bar')!.textContent!), null, { timeout: 20000 });
   await page.screenshot({ path: '/tmp/m2-preview.png' });
   await page.locator('.preview-bar').getByRole('button', { name: 'Apply' }).click();

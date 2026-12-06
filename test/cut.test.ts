@@ -24,7 +24,7 @@ describe('plane cut', () => {
 });
 
 describe('cut command', () => {
-  it('replaces every copy with one copy of each piece, in place; undo restores', async () => {
+  it('replaces every copy with one copy of each piece: bottom in place, top beside it on the plate; undo restores', async () => {
     await import('../src/core/commands');
     const { scene, run, undo, select, resetScene } = await import('../src/core/model/store');
     const { setCutter } = await import('../src/core/commands/ops/cut');
@@ -33,7 +33,12 @@ describe('cut command', () => {
     setCutter(async (meshId, axis, offset) => {
       const b = meshes.buffers(meshId)!;
       const r = await cutMesh({ positions: b.positions, indices: b.lods[0] }, axis, offset);
-      const pieces = (['below', 'above'] as const).filter((s) => r[s]).map((side) => { const id = `mesh_cut_${n++}`; meshes.addMesh(id, r[side]!); return { side, meshId: id }; });
+      // re-centred like the worker does: XY centre at 0, lowest point at 0, `offset` = where that was
+      const pieces = (['below', 'above'] as const).filter((s) => r[s]).map((side) => {
+        const m = r[side]!, b = bounds(m), offset: [number, number, number] = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, b.min[2]];
+        const positions = m.positions.map((v, k) => v - offset[k % 3]);
+        const id = `mesh_cut_${n++}`; meshes.addMesh(id, { positions, indices: m.indices }); return { side, meshId: id, offset };
+      });
       return { pieces };
     });
     resetScene();
@@ -48,7 +53,21 @@ describe('cut command', () => {
     const parts = Object.values(st().build.parts);
     expect(parts.map((p) => p.name).sort()).toEqual(['Test box (bottom)', 'Test box (top)'].sort());
     expect(Object.keys(st().build.instances)).toHaveLength(4);
-    expect(new Set(Object.values(st().build.instances).map((i) => Array.from(i.transform).join(',')))).toEqual(new Set(transforms));
+    const { worldBounds } = await import('../src/core/model/bounds');
+    const boxes = (name: string) => Object.values(st().build.instances).filter((i) => st().build.parts[i.partId].name === name)
+      .map((i) => worldBounds(meshes.info(st().build.parts[i.partId].meshId)!.bounds, i.transform));
+    const bottoms = boxes('Test box (bottom)'), tops = boxes('Test box (top)');
+    // every piece rests on the plate, a re-centred piece's position is its own bottom centre
+    for (const b of [...bottoms, ...tops]) expect(b.min[2]).toBeCloseTo(0, 4);
+    // bottoms stay where their copies were
+    expect(new Set(Object.values(st().build.instances).filter((i) => st().build.parts[i.partId].name === 'Test box (bottom)').map((i) => `${i.transform[12]},${i.transform[13]}`)))
+      .toEqual(new Set(transforms.map((t) => t.split(',').slice(12, 14).join(','))));
+    // no two pieces overlap on the plate
+    const all = [...bottoms, ...tops];
+    for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) {
+      const o = all[a].min[0] < all[b].max[0] && all[b].min[0] < all[a].max[0] && all[a].min[1] < all[b].max[1] && all[b].min[1] < all[a].max[1];
+      expect(o).toBe(false);
+    }
     expect(st().selection).toHaveLength(4);
     undo();
     expect(Object.keys(st().build.parts)).toEqual([pid]);
@@ -61,6 +80,14 @@ describe('cut command', () => {
     const kept = Object.values(st().build.parts);
     expect(kept.map((p) => p.name)).toEqual(['Test box']);
     expect(meshes.info(kept[0].meshId)!.bounds.max[2]).toBeCloseTo(h / 2, 3);
+    // keeping the top drops it to where the copy stood
+    undo();
+    select(Object.keys(st().build.instances));
+    expect(await run('parts.cut', { partId: pid, axis: 'z', offset: h / 2, keep: 'above' })).toBe(true);
+    for (const b of boxes('Test box')) expect(b.min[2]).toBeCloseTo(0, 4);
+    undo();
+    select(Object.keys(st().build.instances));
+    expect(await run('parts.cut', { partId: pid, axis: 'z', offset: h / 2, keep: 'below' })).toBe(true);
     expect(Object.keys(st().build.instances)).toHaveLength(2);
     expect(st().historyLabels.at(-1)!.label).toMatch(/keep bottom$/);
   });

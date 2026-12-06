@@ -67,7 +67,7 @@ export function startPlacementChecks(onResult: PlacementListener): () => void {
       const r = check ? await geometryWorker().checkPlacement(items, spacing) : undefined;
       if (gen !== generation) return;
       onResult(r ? placementIssues(build, r.pairs, spacing) : [], false);
-      const cs = await geometryWorker().crossSections(items, SLICE_MM);
+      const cs = await geometryWorker().crossSections(items.map((it) => ({ ...it, group: build.instances[it.id].partId })), SLICE_MM);
       if (gen === generation) statsStore.setState({ crossSection: { ...cs, build } });
     } catch (e) {
       // never a silent pass: the build is not known to be free of overlaps, so release stays blocked

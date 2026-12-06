@@ -120,7 +120,7 @@ export default async function (page: Page) {
   const cutBefore = await green('cut-before');
   await page.locator('.vp-tools').getByRole('radio', { name: 'Cut', exact: true }).click();
 
-  await page.waitForFunction(() => /Cutting/.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 30000 });
+  await page.waitForFunction(() => /Cuts /.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 30000 });
   const cut = await green('cut-preview');
   out.cutPx = { cutBefore, cut };
   out.cutGreen = cut > cutBefore + 30;
