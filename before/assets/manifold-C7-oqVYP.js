@@ -1,0 +1,1 @@
+var e=new URL(`manifold-B_yLhOkb.wasm`,import.meta.url).href;export{e as default};

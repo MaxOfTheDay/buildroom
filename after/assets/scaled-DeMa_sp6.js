@@ -1,0 +1,1 @@
+import{K as e}from"./index-BTJcJH3Y.js";function t(t,n,r,i){let a={...t,meshId:n,volume:t.volume*r[0]*r[1]*r[2],thickness:void 0},o=t.thickness;if(o&&o.done>=1&&r[0]===r[1]&&r[1]===r[2]){let t=r[0],n=o.perTriangle.map(e=>e*t);a.thickness={minWall:i,perTriangle:n,done:1,thin:Uint32Array.from(e(n,i)),min:o.min===void 0?void 0:o.min*t}}return a}export{t as scaledInspection};
