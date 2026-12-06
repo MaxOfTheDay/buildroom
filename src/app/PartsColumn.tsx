@@ -13,7 +13,7 @@ import { loadSampleManifest, type SampleEntry, type SampleIcon } from '../io/sam
 import { loadSamples } from './samples';
 import { addFiles } from './project';
 import { Button } from '../ui/components/button';
-import { SeverityIcon, SeverityMark } from '../ui/components/severity';
+import { SeverityMark } from '../ui/components/severity';
 import { showIssue } from './IssuesTray';
 import type { Issue } from '../core/model/types';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
