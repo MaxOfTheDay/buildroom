@@ -41,6 +41,7 @@ export function TopBar() {
   const canRedo = useScene((s) => s.canRedo);
   const labels = useScene((s) => s.historyLabels);
   const lastDone = [...labels].reverse().find((l) => !l.undone)?.label;
+  const opened = useScene((s) => !!s.opened);
   const nextRedo = labels.find((l) => l.undone)?.label;
   const hasParts = useScene((s) => Object.keys(s.build.instances).length > 0);
   const buildName = useScene((s) => s.build.name);
@@ -54,7 +55,7 @@ export function TopBar() {
       <MachineButton />
       <div className="spacer" />
       {/* what you can do: history, then search, settings and the build's end goal */}
-      <IconAction label="Undo" tip={preview ? 'Cancel the preview' : lastDone ? `Undo ${lastDone}` : 'Nothing to undo'} keys={canUndo ? `${MOD}Z` : undefined} disabled={!canUndo && !preview} onClick={() => historyStep('undo')}><Undo2 /></IconAction>
+      <IconAction label="Undo" tip={preview ? 'Cancel the preview' : lastDone ? `Undo ${lastDone}` : opened ? 'Nothing to undo since the build was opened' : 'Nothing to undo'} keys={canUndo ? `${MOD}Z` : undefined} disabled={!canUndo && !preview} onClick={() => historyStep('undo')}><Undo2 /></IconAction>
       <IconAction label="Redo" tip={preview ? 'Cancel the preview' : nextRedo ? `Redo ${nextRedo}` : 'Nothing to redo'} keys={canRedo ? `${MOD}Shift+Z` : undefined} disabled={!canRedo && !preview} onClick={() => historyStep('redo')}><Redo2 /></IconAction>
       <HistoryMenu />
       <span className="divider" aria-hidden="true" />
@@ -76,6 +77,7 @@ export function TopBar() {
  */
 function HistoryMenu() {
   const labels = useScene((s) => s.historyLabels);
+  const opened = useScene((s) => !!s.opened);
   const done = labels.filter((l) => !l.undone).length;
   const list = labels.map((l, i) => ({ ...l, i })).reverse().slice(0, 40);
   const current = String(done);
@@ -89,7 +91,7 @@ function HistoryMenu() {
             </DropdownMenuTrigger>
           </span>
         </TooltipTrigger>
-        <TooltipContent>{labels.length ? 'History: go back to a step' : 'No history yet'}</TooltipContent>
+        <TooltipContent>{labels.length ? 'History: go back to a step' : opened ? 'History starts when the build was opened' : 'No history yet'}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="history-menu w-64" aria-label="History, newest first">
         {/* Each entry is the state just after that step; the current one is checked, undone steps are struck through. */}
@@ -97,7 +99,7 @@ function HistoryMenu() {
           {list.map((l) => (
             <DropdownMenuRadioItem key={l.i} value={String(l.i + 1)} className={l.undone ? 'undone' : undefined}>{l.label}</DropdownMenuRadioItem>
           ))}
-          <DropdownMenuRadioItem value="0">Start of the build</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="0">{opened ? 'Build as opened' : 'Start of the build'}</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

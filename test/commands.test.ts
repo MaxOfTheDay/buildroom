@@ -94,6 +94,20 @@ describe('command history', () => {
     expect(Object.keys(scene.getState().build.instances)).toHaveLength(2);
   });
 
+  it('undo of a remove puts parts and copies back where they were in the list', async () => {
+    for (let i = 0; i < 3; i++) await run('debug.addTestBox');
+    const b0 = scene.getState().build;
+    const parts = Object.keys(b0.parts), copies = Object.keys(b0.instances);
+    scene.setState({ selection: [copies[1]] });
+    await run('instances.delete');
+    expect(Object.keys(scene.getState().build.instances)).toHaveLength(2);
+    undo();
+    expect(Object.keys(scene.getState().build.instances)).toEqual(copies);
+    expect(Object.keys(scene.getState().build.parts)).toEqual(parts);
+    redo(); undo();
+    expect(Object.keys(scene.getState().build.instances)).toEqual(copies);
+  });
+
   it('drops the redo branch on a new command', async () => {
     await run('debug.addTestBox');
     await run('debug.addTestBox');
