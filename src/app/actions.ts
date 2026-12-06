@@ -9,7 +9,7 @@
  * - `commandId`: the scene command it wraps, so the palette does not list it twice.
  */
 import * as React from 'react';
-import { ArrowDownToLine, Copy, Info, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, Eye, EyeOff, Focus, type LucideIcon } from 'lucide-react';
+import { ArrowDownToDot, ArrowDownToLine, Copy, Info, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, RotateCw, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, Eye, EyeOff, Focus, type LucideIcon } from 'lucide-react';
 import { run, scene, select, setStage } from '../core/model/store';
 import { useScene } from '../core/model/store';
 import { issuesStore, useIssues } from '../core/issues/store';
@@ -25,6 +25,7 @@ import { activeInteraction, activeViewport } from './ViewportHost';
 import { pickProject, saveBuild } from './project';
 import { loadSamples } from './samples';
 import { openFiles } from './PartsColumn';
+import { layFlatOn, layFlatStore, startFacePick, stopFacePick, useLayFlat, type FaceHit } from './lay-flat';
 import { setAboutOpen } from './about';
 
 /** What every action reads to decide whether it applies. Built from the stores in one place. */
@@ -43,6 +44,10 @@ export interface ActionContext {
   hasParts: boolean;
   /** copies hidden in the viewport (view state, src/core/model/visibility.ts) */
   hidden: number;
+  /** Lay flat is waiting for a click on a face */
+  facePick: boolean;
+  /** the face under the right-click that opened the menu */
+  menuFace?: FaceHit;
 }
 
 export type ActionGroup = 'mode' | 'tool' | 'part' | 'view' | 'file' | 'add' | 'app';
@@ -89,6 +94,8 @@ export function actionContext(): ActionContext {
     allLocked: ids.length > 0 && ids.every((id) => s.build.instances[id].locked),
     hasParts: Object.keys(s.build.instances).length > 0,
     hidden: hiddenIds().length,
+    facePick: layFlatStore.getState().picking,
+    menuFace: layFlatStore.getState().menuFace,
   };
 }
 
@@ -100,6 +107,7 @@ export function useActionContext(): ActionContext {
   useDrawerRequest();
   useIssues((s) => s.issues);
   useVisibility((s) => s.hidden);
+  useLayFlat((s) => s.picking);
   return actionContext();
 }
 
@@ -147,6 +155,14 @@ const ACTIONS: Action[] = [
     visible: editsSelection, run: () => void run('instances.duplicate') },
   { id: 'part.dropToPlate', group: 'part', label: 'Drop to plate', icon: ArrowDownToLine, commandId: 'instances.dropToFloor', keywords: ['floor', 'down'],
     visible: editsSelection, run: () => void run('instances.dropToFloor') },
+  // rotate by intent: a face down, or a quarter turn about a world axis through the copy's centre (bottom stays)
+  { id: 'part.layFlat', group: 'part', label: (c) => (c.menuFace ? 'Lay flat on this face' : 'Lay flat'), icon: ArrowDownToDot, commandId: 'instances.layFlat',
+    keywords: ['face down', 'place on face', 'orient', 'rotate'], visible: editsSelection, pressed: (c) => c.facePick,
+    run: (c) => { if (c.menuFace) void layFlatOn(c.menuFace); else if (c.facePick) stopFacePick(); else startFacePick(); } },
+  ...(['x', 'y', 'z'] as const).map((axis): Action => ({
+    id: `part.turn${axis.toUpperCase()}`, group: 'part', label: `Turn 90° about ${axis.toUpperCase()}`, icon: RotateCw, commandId: 'instances.turn',
+    keywords: ['rotate', 'quarter', 'orient', axis], visible: editsSelection, run: () => void run('instances.turn', { axis, degrees: 90 }),
+  })),
   { id: 'part.lock', group: 'part', label: (c) => (c.allLocked ? 'Unlock' : 'Lock'), icon: (c: ActionContext) => (c.allLocked ? Lock : LockOpen), keys: 'L', commandId: 'instances.setLocked', keywords: ['pin', 'fix in place'],
     visible: editsSelection, pressed: (c) => c.allLocked, run: (c) => void run('instances.setLocked', { ids: c.ids, locked: !c.allLocked }) },
   { id: 'part.remove', group: 'part', label: 'Remove', icon: Trash2, keys: 'Delete', commandId: 'instances.delete', keywords: ['delete'],
@@ -260,7 +276,7 @@ export function actionForKey(e: KeyboardEvent, c: ActionContext = actionContext(
 }
 
 /** Ids for the right-click menu, in order. */
-export const MENU_ACTIONS = ['view.frame', 'view.hide', 'view.isolate', 'view.showAll', 'part.rename', 'part.duplicate', 'part.dropToPlate', 'part.lock', 'tool.scale', 'tool.cut', 'tool.label', 'part.repair', 'part.remove'];
+export const MENU_ACTIONS = ['view.frame', 'view.hide', 'view.isolate', 'view.showAll', 'part.rename', 'part.duplicate', 'part.dropToPlate', 'part.layFlat', 'part.lock', 'tool.scale', 'tool.cut', 'tool.label', 'part.repair', 'part.remove'];
 /** Ids for the part card's action row. */
 export const CARD_ACTIONS = ['part.repair', 'part.duplicate', 'part.lock', 'part.remove'];
 

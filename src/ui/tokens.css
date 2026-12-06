@@ -71,8 +71,9 @@
   --line-soft: #20252d;     /* dividers inside a panel, subtle fills */
   --line-strong: #39404c;   /* emphasised dividers */
   --hover: #232831;         /* hover fill for ghost/outline controls and rows */
-  --field: #0f1317;         /* input background (sunken) */
-  --field-border: #6a7484;  /* input border, ≥3:1 on field */
+  --field-rest: #21262e;    /* input at rest: a quiet raised fill, no border (theme.css .ui-control) */
+  --field: #0f1317;         /* input while editing (sunken) */
+  --field-border: #6a7484;  /* input border on hover and when invalid, ≥3:1 on panel, field and field-rest */
   --accent: #2f5bea;        /* primary fill (buttons, selection) */
   --on-accent: #ffffff;     /* text on accent */
   --accent-soft: #1a2647;   /* selected row / pressed toggle fill */
@@ -109,8 +110,9 @@
   --line-soft: #eef0f3;
   --line-strong: #d5d9e0;
   --hover: #eef0f3;
+  --field-rest: #f0f2f5;
   --field: #ffffff;
-  --field-border: #858e9d;
+  --field-border: #7d8695;
   --accent: #2f5bea;
   --on-accent: #ffffff;
   --accent-soft: #eaf0ff;

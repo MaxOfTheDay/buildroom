@@ -18,7 +18,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | `--bg` | App background, gaps between panels | `bg-background` |
 | `--panel` | Top bar, rail, context panel, tray, cards, popovers | `bg-card` |
 | `--hover` | Hover fill for rows, ghost/outline controls | `bg-accent` |
-| `--field` / `--field-border` | Input fill (sunken) and border (≥ 3:1) | `bg-field` / `border-input` |
+| `--field-rest` / `--field` / `--field-border` | Input fill at rest (quiet, raised), while editing (sunken), and the hover/invalid border (≥ 3:1 on panel, field and field-rest) | `.ui-control` (see Inputs) |
 | `--line` / `--line-soft` / `--line-strong` | Panel borders / dividers inside a panel / emphasis | `border-border` |
 | `--ink` / `--muted` | Primary / secondary text (labels, units, hints) | `text-foreground` / `text-muted-foreground` |
 | `--accent` / `--on-accent` | Primary action fill and its text | `bg-primary text-primary-foreground` |
@@ -37,7 +37,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | Component | File | Use |
 |---|---|---|
 | Button | `button.tsx` | `outline` is the default; `primary` is opt-in for the one action in view (the stage's next step, Apply in a preview, an empty state's action). Other actions stay outline, `ghost` in toolbars, `destructive` only where nothing can be undone. `aria-pressed` for on/off buttons. |
-| NumberField | `number-field.tsx` | Every numeric parameter. Commits on Enter/blur (one command per edit), Esc reverts, ↑/↓ steps (Shift ×10, Alt ×0.1), accepts `12,5` and `120/3`. Unit inside the field. `NaN` + `placeholder="Mixed"` for multi-selections. |
+| NumberField | `number-field.tsx` | Every numeric parameter. Commits on Enter/blur (one command per edit), Esc reverts, ↑/↓ steps (Shift ×10, Alt ×0.1), accepts `12,5` and `120/3`. Unit inside the field. `NaN` + `placeholder="Mixed"` for multi-selections. `readOnly` shows a bare value. Dragging sideways on the `prefix` scrubs. |
 | Input, Label | `input.tsx`, `label.tsx` | Text entry. Always labelled (visible label or `aria-label`). |
 | Select | `select.tsx` | Choosing one of a short list (machine, material). |
 | ToggleGroup | `toggle-group.tsx` | Mutually exclusive modes (gizmo W/E, viewport overlays). Pressed = selected fill, not primary fill. Joined (default `spacing={0}`): items overlap by 1px and the pressed one is raised, so its frame is whole; never style item borders per use. A group that may wrap uses `spacing={1}` (a joined row cannot wrap cleanly). |
@@ -116,12 +116,30 @@ Every pane (context panel, part inspector, part tools, settings) is built from t
 | `Actions` | The section's buttons, after its fields: left aligned, 8 px apart, wrapping. `size="sm"` (28 px). |
 | `Note` | A short muted line (a state, a reason). Explanations go in a Hint. |
 
-- **Rhythm:** 4 px grid (`--space-1…5`: 4, 8, 12, 16, 24). 8 px between rows in a section, 12 px and a rule between sections, `--inset-pane` (12 px) from a pane's edges. Rows are `--size-row` (28 px): fields and buttons in panels use `size="sm"`.
+- **Rhythm:** 4 px grid (`--space-1…5`: 4, 8, 12, 16, 24). 8 px between rows in a section, 12 px and a rule between sections, `--inset-pane` (12 px) from a pane's edges. Rows are `--size-row` (28 px): fields are that high by default, buttons in panels use `size="sm"`.
 - **Type:** pane title and the part's name 15 px semibold · section title 13 px semibold · field label 12 px muted · values and body 13 px · notes 12 px muted. Nothing else.
 - **Icons:** 16 px in buttons and toolbars, 14 px inline in text rows and status lines, 12 px only in `xs` buttons.
 - **Order in a pane: attention first.** Title → what needs attention (each problem as an `IssueNote` with its one fix, only while there is one; no heading, no "all clear" block) → properties (`Field` rows) → the subject's actions → sections for the current mode (Transform while Move/Rotate) → `Disclosure` for advanced. A clean subject shows no attention block at all, so the properties never move for it.
 - **Problems on a part:** the note is the link (`IssueNote onShow`: shows the problem on the part); the one button is its fix (`Repair…` opens the preview). The fix is not repeated among the card's actions.
 - A new panel needs no CSS: compose these. If one doesn't fit, change the primitive (UI rule 11), not the panel.
+
+## Inputs
+
+One look for every field (`.ui-control` in `src/ui/theme.css`), used by `Input`, `NumberField`, `LengthField` and `SelectTrigger`. Never style a field in app code; a new kind of field uses `.ui-control` too. Checkbox and toggles are not fields and keep their own border.
+
+| State | Look | Why |
+|---|---|---|
+| Rest | `--field-rest` fill (a step above the panel), no border | Ten fields in an inspector read as aligned values, not a grid of boxes. The fill marks them as fields (contrast test keeps it ≥ 1.1:1 on the panel and quiet, < 1.5:1). |
+| Hover | `--field-border` (≥ 3:1) | Says "you can edit this" where the pointer is. |
+| Editing (focus, open select) | `--field` (sunken) fill, accent border + 1 px ring, text selected | One field is clearly the one taking keys. |
+| Invalid | Red border at all times; message on hover; Enter keeps the text, Esc or blur reverts | Visible without hovering, never committed. |
+| Read-only | No fill, no border: just the value (focusable, selectable) | Not mistaken for an input. |
+| Disabled | No fill, `--line` border, muted text | Present but out of reach; the reason goes in a Hint. |
+
+- **Numbers:** right-aligned tabular figures; unit as a muted 12 px suffix, or the axis letter as a muted prefix with the unit once on the row (`AxisFields`).
+- **Size:** `--size-row` (28 px) everywhere; `size="lg"` (32 px) only in dialogs. No other sizes, no per-field colours.
+- **Keyboard:** Tab to focus (the text is selected), Enter commits, Esc reverts, ↑/↓ step (Shift ×10, Alt ×0.1).
+- **Scrubbing:** a sideways drag on a field's prefix (the axis letter) changes the value by one step per 4 px (Shift ×10, Alt ×0.1) through `startDrag`, shows it live and commits one command on release; Esc puts it back. A click on the prefix just focuses the field. Guard: `scripts/smoke/inputs.ts` (in CI).
 
 ## Status line
 
