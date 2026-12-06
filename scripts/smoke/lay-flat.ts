@@ -56,7 +56,7 @@ export default async function (page: Page) {
     && turned.size[0] === start.size[0] && turned.size[1] === start.size[2] && turned.size[2] === start.size[1]
     && Math.abs(turned.bottom - start.bottom) < 0.01 && Math.abs(turned.centre[0] - start.centre[0]) < 0.05
     && inMenu === 1 && /^Lay .* flat$/.test(menu.label) && Math.abs(menu.bottom - start.bottom) < 0.01
-    && waiting.pressed === 'true' && /click the face/.test(waiting.status)
+    && waiting.pressed === 'true' && /Lay flat/.test(waiting.status)
     && cancelled.pressed === 'false' && cancelled.selected === 1
     && picked.entries === 1 && /^Lay .* flat$/.test(picked.label) && picked.pressed === 'false';
   if (!ok) throw new Error(`lay flat: ${JSON.stringify(r)}`);

@@ -18,6 +18,9 @@ export interface SectionPlane { on: boolean; pos: number; flip: boolean }
 export type SectionMode = 'cut' | 'corner' | 'slice';
 export interface SectionSpec { axes: Record<SectionAxis, SectionPlane>; mode: SectionMode; thickness: number }
 
+/** The probe outline is the Z plane's colour, faded: a pointer, not a cut. */
+const PROBE_OPACITY = 0.5;
+
 const unit = (a: SectionAxis, sign: number) => { const n = new THREE.Vector3(); n.setComponent(K[a], sign); return n; };
 
 /** Clipping planes for a section (three.js keeps n·p + c ≥ 0). Undefined when no axis is on. */
@@ -101,8 +104,26 @@ export class SectionPlanes {
     }
   }
 
+  private probe?: THREE.LineSegments;
+
+  /** A faint Z outline at height `z` (a height pointed at elsewhere, such as the cross-section graph); undefined hides it. */
+  updateProbe(z: number | undefined, box: THREE.Box3) {
+    if (z === undefined || box.isEmpty()) { if (this.probe) this.probe.visible = false; return; }
+    if (!this.probe) {
+      const g = new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1));
+      this.probe = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: AXIS_COLOR.z, transparent: true, opacity: PROBE_OPACITY }));
+      this.probe.raycast = () => {};
+      this.root.add(this.probe);
+    }
+    const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    this.probe.position.set(c.x, c.y, z);
+    this.probe.scale.set(size.x, size.y, 1);
+    this.probe.visible = true;
+  }
+
   dispose() {
     for (const q of this.quads.values()) { q.geometry.dispose(); (q.material as THREE.Material).dispose(); }
     this.quads.clear();
+    if (this.probe) { this.probe.geometry.dispose(); (this.probe.material as THREE.Material).dispose(); this.probe = undefined; }
   }
 }

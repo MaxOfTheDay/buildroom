@@ -16,7 +16,8 @@ import type { Mesh } from './mesh';
 import { bvhOf } from './bvh';
 import type { Vec3 } from '../core/model/types';
 
-export interface PlacementItem { id: string; meshId: string; matrix: number[] }
+/** `group` names the copy's part where a caller wants results split by part (cross-sections). */
+export interface PlacementItem { id: string; meshId: string; matrix: number[]; group?: string }
 export interface PlacementPair {
   a: string; b: string;
   kind: 'collision' | 'spacing';

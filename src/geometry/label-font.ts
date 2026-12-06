@@ -45,3 +45,36 @@ export const textWidth = (text: string, height: number) => Math.max(0, [...text]
 export const engravedText = (text: string) => [...text.toUpperCase()].map((c) => (c === ' ' || GLYPHS[c] ? c : '·')).join('');
 /** Characters of `text` the font can't draw (upper-cased, each once). */
 export const missingChars = (text: string) => [...new Set([...text.toUpperCase()].filter((c) => c !== ' ' && !GLYPHS[c]))];
+
+/** Text direction (u) and up (v) for a face normal: on top/bottom faces text runs along X, on side faces it stays horizontal. */
+export function labelFrame(n: readonly number[]): { u: [number, number, number]; v: [number, number, number] } {
+  if (Math.abs(n[2]) > 0.9) return { u: [n[2] > 0 ? 1 : -1, 0, 0], v: [0, 1, 0] };
+  const u = [-n[1], n[0], 0];
+  const l = Math.hypot(u[0], u[1]);
+  return { u: [u[0] / l, u[1] / l, 0], v: [0, 0, 1] };
+}
+
+/**
+ * The label as lines in part space, for the viewport's ghost under the pointer: each stroke's centre line and the
+ * outline of the space it takes (text width × height), lifted `lift` mm off the surface at `point` along `normal`.
+ */
+export function labelGhost(text: string, height: number, point: readonly number[], normal: readonly number[], lift = 0.05): Float32Array {
+  const { u, v } = labelFrame(normal);
+  const w = textWidth(text, height) / 2, h = height / 2;
+  const at = (x: number, y: number) => [0, 1, 2].map((k) => point[k] + u[k] * x + v[k] * y + normal[k] * lift);
+  const out: number[] = [];
+  for (const [x0, y0, x1, y1] of textStrokes(text)) out.push(...at(x0 * height, y0 * height), ...at(x1 * height, y1 * height));
+  const pad = height * 0.25;
+  const c = [[-w - pad, -h - pad], [w + pad, -h - pad], [w + pad, h + pad], [-w - pad, h + pad]];
+  for (let i = 0; i < 4; i++) out.push(...at(c[i][0], c[i][1]), ...at(c[(i + 1) % 4][0], c[(i + 1) % 4][1]));
+  return new Float32Array(out);
+}
+
+/** Points (in the label's u/v units, mm) where the surface should be under a label of this size: corners, centre, along long edges. */
+export function labelProbes(text: string, height: number): [number, number][] {
+  const w = textWidth(text, height) / 2, h = height / 2;
+  const out: [number, number][] = [[0, 0]];
+  const steps = Math.max(1, Math.ceil((2 * w) / Math.max(height, 1)));
+  for (let i = 0; i <= steps; i++) { const x = -w + (2 * w * i) / steps; out.push([x, -h], [x, h]); }
+  return out;
+}

@@ -7,8 +7,8 @@ import { useStore } from 'zustand';
 import type { Build } from '../model/types';
 
 export interface BuildStats {
-  /** cross-section area (mm²) per slice of `step` mm, from Z = 0 up; measured for `build` */
-  crossSection?: { step: number; areas: Float32Array; build: Readonly<Build> };
+  /** cross-section area (mm²) per slice of `step` mm, from Z = 0 up, and the same split by part id; measured for `build` */
+  crossSection?: { step: number; areas: Float32Array; groups?: Record<string, Float32Array>; build: Readonly<Build> };
 }
 export const statsStore = createStore<BuildStats>()(() => ({}));
 export const useStats = <T>(sel: (s: BuildStats) => T): T => useStore(statsStore, sel);
