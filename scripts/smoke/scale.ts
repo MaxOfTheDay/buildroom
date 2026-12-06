@@ -19,5 +19,15 @@ export default async function (page: Page) {
   const toolOpen = await page.locator('.tool-panel').count();
   await page.keyboard.press('Control+z');
   await page.waitForTimeout(500);
-  return { bar, previewBar, toolOpen, changed: before !== after, undone: (await br(size)) === before };
+  // a target size sets the percentage: reopen, type twice the X size, the preview says 200%
+  await page.locator('.vp-tools').getByRole('radio', { name: 'Scale part', exact: true }).click();
+  const sx = page.getByRole('textbox', { name: 'Size X' }).or(page.getByRole('spinbutton', { name: 'Size X' })).first();
+  const sizeX = Number(await sx.inputValue());
+  await sx.fill(String(sizeX * 2));
+  await sx.press('Enter');
+  await page.waitForFunction(() => /200%/.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 20000 });
+  const bySize = await page.locator('.tool-panel-status').textContent();
+  await page.screenshot({ path: '/tmp/m4-scale-size.png' });
+  await page.keyboard.press('Escape');
+  return { sizeX, bySize, bar, previewBar, toolOpen, changed: before !== after, undone: (await br(size)) === before };
 }

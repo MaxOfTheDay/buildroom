@@ -1,10 +1,9 @@
 /**
- * Selection marks (docs/design-system.md, viewport rule "Selection is marked, not only tinted"): corner brackets on
- * each selected copy's own box (its mesh bounds under its transform, so they turn with the copy) and the
- * selection's footprint on the plate. Lines only, in the selection colour, independent of the colour mode: the
- * tint is lost when the colour carries data (wall thickness, height), the marks are not.
+ * Drag marks (docs/design-system.md, "Boxes and handles only where they do something"): while a drag moves the
+ * selection, corner brackets on each moving copy's own box (its mesh bounds under its transform, so they turn with
+ * the copy) and the selection's footprint on the plate. At rest the selection is only an outline (outline.ts).
  * Two draws of one geometry: depth-tested at full strength, and on top of everything at low opacity, so a copy
- * hidden behind another still shows where it is. The primary (last picked) copy is drawn brighter.
+ * behind another still shows where it goes. The primary (last picked) copy is drawn brighter.
  */
 import * as THREE from 'three/webgpu';
 import type { Box } from '../core/model/bounds';
