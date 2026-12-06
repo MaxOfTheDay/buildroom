@@ -70,7 +70,7 @@ function StageHeader({ stage, label }: { stage: StageId; label: string }) {
     <header className="panel-head">
       <div className="min-w-0 flex-1">
         <h2>{label}</h2>
-        <p className="status" role="status">{status.severity && <SeverityIcon severity={status.severity} className="size-3.5" />}<span>{status.text}</span></p>
+        <p className="status" role="status">{status.severity && <SeverityIcon severity={status.severity} className="size-3.5" />}{status.text && <span>{status.text}</span>}</p>
       </div>
       {stage === 'machine' ? next && <Button size="sm" variant={primary ? 'primary' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>
         : <NextStepButton stage={stage} />}
@@ -93,7 +93,7 @@ function useStageStatus(stage: StageId): { text: string; severity?: Issue['sever
     case 'machine': return { text: `${machine.vendor} ${machine.model}` };
     case 'import': return { text: nParts ? `${plural(nParts, 'part')}, ${plural(nCopies, 'copy', 'copies')}` : 'No parts yet' };
     case 'inspect': {
-      if (!nParts) return { text: 'Nothing to check yet' };
+      if (!nParts) return { text: '' }; // empty build: the welcome card says what to do
       if (pending) return { text: `Checking ${plural(pending, 'part')}…` };
       const mesh = release.checks.find((c) => c.id === 'mesh')?.issues ?? [], e = count(mesh, 'error'), w = count(mesh, 'warning');
       if (e) return { text: `${plural(e, 'error')}${w ? `, ${plural(w, 'warning')}` : ''}`, severity: 'error' };
@@ -101,7 +101,7 @@ function useStageStatus(stage: StageId): { text: string; severity?: Issue['sever
       return { text: 'Every part is ready' };
     }
     case 'place': {
-      if (!nCopies) return { text: 'Nothing to place yet' };
+      if (!nCopies) return { text: '' };
       if (checkingPlacement) return { text: 'Checking placement…' };
       const placed = release.checks.find((c) => c.id === 'placement')?.issues ?? [], e = count(placed, 'error'), w = count(placed, 'warning');
       if (e) return { text: `${plural(nCopies, 'copy', 'copies')}, ${plural(e, 'placement error')}`, severity: 'error' };
@@ -110,7 +110,7 @@ function useStageStatus(stage: StageId): { text: string; severity?: Issue['sever
     }
     case 'validate':
     case 'export':
-      if (!nCopies) return { text: 'Nothing to check yet' };
+      if (!nCopies) return { text: '' };
       if (release.ready) return { text: release.warnings ? `Ready, ${plural(release.warnings, 'warning')}` : 'Ready to export' };
       if (release.running) return { text: 'Checks are still running…' };
       return { text: `${plural(release.errors, 'error')} ${release.errors === 1 ? 'blocks' : 'block'} release`, severity: 'error' };

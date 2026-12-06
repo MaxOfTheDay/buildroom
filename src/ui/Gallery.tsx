@@ -16,6 +16,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/c
 import { ViewCube } from '@/ui/components/view-cube';
 import { useTheme } from '@/ui/theme';
 import { ToolPanel } from '@/ui/components/tool-panel';
+import { ListRow, RowList } from '@/ui/components/list-row';
+import { IssueGroup, IssueList, IssueRow } from '@/ui/components/issue-row';
 import { Actions, AxisFields, CheckField, Disclosure, Field, Note, Section as PanelSection } from '@/ui/components/panel';
 
 const SWATCHES = ['bg', 'panel', 'hover', 'field', 'line', 'line-strong', 'ink', 'muted', 'accent', 'accent-soft', 'accent-faint', 'accent-text', 'good', 'warn', 'bad', 'info', 'vp-bg', 'vp-panel'];
@@ -151,6 +153,21 @@ export function Gallery() {
           </div>
         </Section>
 
+        <Section title="Rows" note="ListRow / RowList: the hover fill means the whole row is the target; chevron, ⓘ and fix are their own buttons. One Tab stop per list, arrows inside, Right/Left open and close. Rows at rest, hovered elsewhere, partly selected, selected, a fact (no fill).">
+          <div className="flex w-full max-w-xl flex-col gap-3">
+            <RowList aria-label="Row states">
+              <ListRow className="issue-row" onActivate={() => {}}><button type="button" data-row-main className="issue-row-title">At rest</button></ListRow>
+              <ListRow className="issue-row" hovered onActivate={() => {}}><button type="button" data-row-main className="issue-row-title">Hovered in the 3D view</button></ListRow>
+              <ListRow className="issue-row" partly onActivate={() => {}}><button type="button" data-row-main className="issue-row-title">Partly selected</button></ListRow>
+              <ListRow className="issue-row" selected onActivate={() => {}}><button type="button" data-row-main className="issue-row-title">Selected</button></ListRow>
+              <ListRow className="issue-row"><span className="issue-row-title">A fact: no fill, no click</span></ListRow>
+            </RowList>
+            <IssueList aria-label="Issue rows">
+              <IssueRow severity="error" title="Open edges" part="Bracket" detail="8 edges · 1 hole" hint="Why it matters." onShow={() => {}} action={<Button variant="outline" size="xs">Repair</Button>} />
+              <IssueGroup severity="warning" title="Thin walls" summary="2 parts" hint="Why it matters." open={false} onOpenChange={() => {}}>{null}</IssueGroup>
+            </IssueList>
+          </div>
+        </Section>
         <Section title="Panel layout" note="Section, Field, AxisFields, CheckField, Disclosure, Actions, Note (src/ui/components/panel.tsx). Every pane is built from these; at 240 px the axis label sits above its fields.">
           {[240, 340].map((w) => (
             <div key={w} className="flex flex-col gap-3 rounded-md border bg-card p-3" style={{ width: w }}>
