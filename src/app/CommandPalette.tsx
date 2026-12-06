@@ -145,8 +145,8 @@ function ActionItem({ action, c, choose, keywords = [] }: { action: Action; c: A
   const st = actionState(action.id, c);
   if (!st.ok) return null;
   return (
-    <CommandItem value={st.label} keywords={[...(action.keywords ?? []), ...keywords, action.id]} onSelect={choose(() => runAction(action.id, c))}>
-      {st.label}{action.keys && <CommandShortcut>{formatShortcut(action.keys)}</CommandShortcut>}
+    <CommandItem value={st.detail ? `${st.label} ${st.detail}` : st.label} keywords={[...(action.keywords ?? []), ...keywords, action.id]} onSelect={choose(() => runAction(action.id, c))}>
+      {st.detail ? `${st.label} ${st.detail}` : st.label}{action.keys && <CommandShortcut>{formatShortcut(action.keys)}</CommandShortcut>}
     </CommandItem>
   );
 }

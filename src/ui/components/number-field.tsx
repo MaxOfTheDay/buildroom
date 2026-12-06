@@ -9,16 +9,18 @@ import { checkRange, formatNumber, parseNumber, stepValue } from '@/ui/numeric';
  * - Accepts a decimal comma and simple arithmetic (`120/3`).
  * - Invalid input (not a number, out of range) marks the field and keeps the text on Enter; blur reverts it.
  * - NaN value shows the placeholder (e.g. "Mixed" for a multi-selection).
- * - Right-aligned tabular figures, unit shown inside the field.
+ * - Right-aligned tabular figures, unit shown inside the field (or once on the row, with an axis `prefix` inside).
  */
 export function NumberField({
-  value, onCommit, label, unit, step = 1, digits = 2, min, max, disabled, placeholder, size = 'default', className, id,
+  value, onCommit, label, unit, prefix, step = 1, digits = 2, min, max, disabled, placeholder, size = 'default', className, id,
 }: {
   value: number;
   onCommit(v: number): void;
   /** Accessible name; required because dense panels often label fields with a column header. */
   label: string;
   unit?: string;
+  /** A short tag before the value, e.g. the axis letter in AxisFields (the unit then goes on the row's label). */
+  prefix?: string;
   step?: number;
   digits?: number;
   min?: number;
@@ -62,6 +64,7 @@ export function NumberField({
       )}
       title={error ?? undefined}
     >
+      {prefix && <span aria-hidden className="pointer-events-none pl-2 text-xs font-medium text-muted-foreground">{prefix}</span>}
       <input
         id={id}
         aria-label={label}

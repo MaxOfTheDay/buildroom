@@ -36,7 +36,7 @@ jobs:
           SMOKE_STRICT: '1'
         run: |
           F=$(ls test/fixtures/*.stl | grep -v broken | head -8)
-          for s in transform validate export heatmap tooltips status-marks issues-panel about; do
+          for s in transform validate export heatmap tooltips status-marks issues-panel status-line about; do
             echo "::group::$s"
             SMOKE_STEPS=$PWD/scripts/smoke/$s.ts npx tsx scripts/smoke.ts /tmp/smoke-$s.png --drop $F
             echo "::endgroup::"
