@@ -22,6 +22,18 @@ export class MeshRegistry implements GeometryClient {
   private pinned = new Set<Id>();
 
   info(meshId: Id) { return this.infos.get(meshId); }
+  /** Same vertices and triangles, bit for bit: compared as 32-bit words, only when the sizes match. */
+  sameMesh(a: Id, b: Id): boolean {
+    if (a === b) return true;
+    const x = this.gpu.get(a), y = this.gpu.get(b);
+    if (!x || !y || x.positions.length !== y.positions.length || x.lods[0].length !== y.lods[0].length) return false;
+    const words = (f: Float32Array) => new Uint32Array(f.buffer, f.byteOffset, f.length);
+    const px = words(x.positions), py = words(y.positions);
+    for (let k = 0; k < px.length; k++) if (px[k] !== py[k]) return false;
+    const ix = x.lods[0], iy = y.lods[0];
+    for (let k = 0; k < ix.length; k++) if (ix[k] !== iy[k]) return false;
+    return true;
+  }
   buffers(meshId: Id) { return this.gpu.get(meshId); }
   onChange(fn: Listener) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   /** Called after a mesh is forgotten (see releaseMesh), so caches keyed by it can drop it. */

@@ -3,6 +3,7 @@
  * which also carries the build. Writing and reading run in the geometry worker; this side picks the
  * file (File System Access where the browser has it, else a download) and moves the result into the scene.
  */
+import { lastImportJoined, type ImportParams } from '../core/commands/ops/import';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { Build } from '../core/model/types';
@@ -106,7 +107,20 @@ export async function saveBuild({ as = false }: { as?: boolean } = {}): Promise<
  */
 export async function addFiles(files: File[], handles?: FileHandle[]): Promise<boolean> {
   if (files.length === 1 && await isProjectFile(files[0]).catch(() => false)) return openProject(files[0], handles?.[0]);
-  return run('parts.import', { files });
+  return importWithOffer({ files });
+}
+
+/**
+ * Add files as parts. When some were identical to parts already in the build, they joined those as more copies; the
+ * result toast then offers to add them as new parts instead (undo, then import again with `asNew`).
+ */
+export async function importWithOffer(params: ImportParams): Promise<boolean> {
+  const ok = await run('parts.import', params);
+  const r = scene.getState().result;
+  if (ok && r && lastImportJoined > 0 && !params.asNew) {
+    scene.setState({ result: { ...r, action: { label: 'Add as new parts', run: () => { undoResult(r.id); void run('parts.import', { ...params, asNew: true }); } } } });
+  }
+  return ok;
 }
 
 /** Open a saved build in place of the current one (one undo step). `handle` lets Save write back to it. */

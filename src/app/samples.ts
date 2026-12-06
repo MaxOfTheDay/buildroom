@@ -1,6 +1,7 @@
 import { fetchSampleFiles, loadSampleManifest } from '../io/samples';
 import type { Id } from '../core/model/types';
-import { run, scene } from '../core/model/store';
+import { scene } from '../core/model/store';
+import { importWithOffer } from './project';
 import { setColour } from '../core/issues/store';
 
 /**
@@ -10,7 +11,7 @@ import { setColour } from '../core/issues/store';
 async function importSamples(ids: Id[], copies?: number[], buildName?: string): Promise<boolean> {
   try {
     const files = await fetchSampleFiles(ids);
-    return await run('parts.import', { files, copies, unitless: 'mm', placeFree: true, buildName });
+    return await importWithOffer({ files, copies, unitless: 'mm', placeFree: true, buildName });
   } catch (e) {
     scene.setState({ error: e instanceof Error ? e.message : String(e) });
     return false;
