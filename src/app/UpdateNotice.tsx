@@ -1,4 +1,4 @@
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Sparkles } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Button } from '../ui/components/button';
 import { Actions, Note } from '../ui/components/panel';
@@ -7,6 +7,8 @@ import { useScene } from '../core/model/store';
 import { useAutosave } from './autosave';
 import { saveBuild } from './project';
 import { reloadBlocker, reloadNow, setUpdateOpen, useUpdate } from './updates';
+import { setWhatsNewOpen, useWhatsNew, versionLabel } from './whats-new';
+import { ChangeList } from './ChangeList';
 
 /**
  * "New version" in the top bar: an icon that appears only while a newer deploy is live, in a slot that is always
@@ -19,7 +21,8 @@ export function UpdateNotice() {
   const open = useUpdate((s) => s.open);
   const autosave = useAutosave((s) => s.status);
   const hasParts = useScene((s) => Object.keys(s.build.instances).length > 0);
-  if (!available) return <span className="update-slot" aria-hidden="true" />;
+  const changes = useWhatsNew((s) => s.changes);
+  if (!available) return changes.length ? <WhatsNew /> : <span className="update-slot" aria-hidden="true" />;
   // commands and drags are waited for inside reloadNow; here only what needs the user
   const blocker = reloadBlocker({ commandsRunning: false, dragging: false, autosave, hasParts });
   const mustSave = blocker?.kind === 'save';
@@ -48,6 +51,33 @@ export function UpdateNotice() {
               <Button variant="primary" disabled={reloading} onClick={() => void reloadNow()}>{reloading ? 'Saving the build…' : 'Reload now'}</Button>
             )}
           </Actions>
+        </PopoverContent>
+      </Popover>
+    </span>
+  );
+}
+
+/**
+ * After an update, the same reserved slot offers what changed since the version this browser ran last: a quiet
+ * icon for this session that never opens by itself and is gone once its list has been closed.
+ */
+function WhatsNew() {
+  const changes = useWhatsNew((s) => s.changes);
+  const open = useWhatsNew((s) => s.open);
+  return (
+    <span className="update-slot">
+      <Popover open={open} onOpenChange={setWhatsNewOpen}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="What's new"><Sparkles /></Button>
+            </PopoverTrigger>
+          </TooltipTrigger>
+          <TooltipContent>What's new</TooltipContent>
+        </Tooltip>
+        <PopoverContent align="end" className="update-notice w-80" aria-label="What's new">
+          <p className="font-semibold">Updated to {versionLabel()}</p>
+          <ChangeList changes={changes} />
         </PopoverContent>
       </Popover>
     </span>
