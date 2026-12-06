@@ -51,6 +51,7 @@ const cases: Record<string, (() => unknown) | { covered: string }> = {
   'build.new': () => undefined,
   'build.setSettings': () => ({ minWall: 1.2, spacing: 5 }),
   'parts.rename': () => ({ partId: partId(), name: 'Bracket B' }),
+  'parts.acceptIssue': () => ({ partIds: [partId()], kind: 'thin-wall', accepted: true }),
 };
 
 describe('every command undoes to the build it started from', () => {

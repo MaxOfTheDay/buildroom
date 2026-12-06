@@ -22,6 +22,7 @@ import { activeInteraction, activeViewport } from './ViewportHost';
 import { PaneHandle, PaneToggle, usePane, type PaneSpec } from './Pane';
 import { placementIssues, placementTarget, repairTarget, unitsTarget, type FixTarget } from '../core/issues/fix-target';
 import { FixButton, runFix } from './FixButton';
+import { ACCEPTABLE } from '../core/issues/mesh-issues';
 import { useNextStep } from './NextStepButton';
 
 type Filter = 'all' | 'error' | 'warning' | 'info';
@@ -69,6 +70,23 @@ export function fixAll(issues: Issue[]) {
   return void run(id);
 }
 
+/**
+ * Accept (a design warning, such as thin arms meant to be thin) or Reopen (an accepted one) for these issues' parts:
+ * the row's one action when it has no fix (journey review W3). Undoable; Reopen is quiet, Accept is outline.
+ */
+export function AcceptButton({ issues, all = false }: { issues: Issue[]; all?: boolean }) {
+  const i = issues[0];
+  if (!i?.partId || !ACCEPTABLE.has(i.kind) || (i.severity !== 'warning' && !i.accepted)) return null;
+  const partIds = [...new Set(issues.map((x) => x.partId!))];
+  const accept = !i.accepted;
+  return (
+    <Button variant={accept ? 'outline' : 'ghost'} size="xs" title={accept ? 'This is how the part is meant to be: stop flagging it (undoable, saved with the build)' : 'Flag it again'}
+      onClick={() => void run('parts.acceptIssue', { partIds, kind: i.kind, accepted: accept })}>
+      {accept ? (all && partIds.length > 1 ? `Accept all ${partIds.length}` : 'Accept') : 'Reopen'}
+    </Button>
+  );
+}
+
 /** Rows drawn per group at once; a 200-copy build can raise hundreds of spacing warnings. */
 const MAX_ROWS = 100;
 
@@ -91,7 +109,7 @@ export function IssueGroups({ issues, label, className }: { issues: Issue[]; lab
     const t = fixTarget(xs);
     if (t) return <FixButton plain={t.commandId === 'parts.repair' || t.commandId === 'parts.setUnits'} variant="outline" size="xs" target={t} run={() => runFix(t)}>{t.verb}</FixButton>;
     const l = fixLabel(xs[0]?.fixCommandId);
-    return l ? <Button variant="outline" size="xs" onClick={() => fixAll(xs)}>{l}</Button> : undefined;
+    return l ? <Button variant="outline" size="xs" onClick={() => fixAll(xs)}>{l}</Button> : <AcceptButton issues={xs} />;
   };
   const rowFixLabel = (xs: Issue[]) => fixTarget(xs)?.label ?? fixLabel(xs[0]?.fixCommandId);
   // right-click on an issue: it is shown (its copies selected), then the menu offers its fix above the part's actions
@@ -120,14 +138,14 @@ export function IssueGroups({ issues, label, className }: { issues: Issue[]; lab
             focused={g.issues.some((i) => i.id === focused)} open={openGroups.has(g.key)}
             onOpenChange={(o) => setOpenGroups((s) => { const n = new Set(s); if (o) n.add(g.key); else n.delete(g.key); return n; })}
             onMenu={menuFor(g.issues[0], g.issues, gl ? { label: gl, run: () => fixAll(g.issues) } : undefined)}
-            action={gl && (gt ? <FixButton variant="outline" size="xs" target={gt} run={() => fixAll(g.issues)} />
-              : <Button variant="outline" size="xs" onClick={() => fixAll(g.issues)}>{gl}</Button>)}>
+            action={gl ? (gt ? <FixButton variant="outline" size="xs" target={gt} run={() => fixAll(g.issues)} />
+              : <Button variant="outline" size="xs" onClick={() => fixAll(g.issues)}>{gl}</Button>) : <AcceptButton issues={g.issues} all />}>
             {g.rows.slice(0, MAX_ROWS).map((r) => {
               const rl = rowFixLabel(r.issues);
               return <IssueRow key={r.issue.id} part={name(r.issue)} count={r.issues.length} detail={r.issue.detail}
                 focused={r.issues.some((i) => i.id === focused)} onShow={() => showIssue(r.issue, r.issues)} onHover={hoverOn(r.issue)}
                 onMenu={menuFor(r.issue, r.issues, rl ? { label: rl, run: () => fixAll(r.issues) } : undefined)}
-                action={!gl && rowFix(r.issues)} />;
+                action={!gl && !ACCEPTABLE.has(r.issue.kind) && rowFix(r.issues)} />;
             })}
             {g.rows.length > MAX_ROWS && <ListRow className="issue-row nested" level={2}><span className="issue-row-indent" /><span className="issue-row-muted">{g.rows.length - MAX_ROWS} more</span></ListRow>}
           </IssueGroup>

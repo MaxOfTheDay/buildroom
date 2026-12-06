@@ -71,6 +71,9 @@ jobs:
           echo "::group::workflow-2 (machine change toast and next step, undo keeps list order, ? lists shortcuts; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/workflow-2.ts npx tsx scripts/smoke.ts /tmp/smoke-workflow-2.png
           echo "::endgroup::"
+          echo "::group::accept (a design warning accepted from its row, counted nowhere, reopened by undo; on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/accept.ts npx tsx scripts/smoke.ts /tmp/smoke-accept.png
+          echo "::endgroup::"
           echo "::group::rows (a lit row is one target; one Tab stop per list)"
           SMOKE_STEPS=$PWD/scripts/smoke/rows.ts npx tsx scripts/smoke.ts /tmp/smoke-rows.png
           echo "::endgroup::"

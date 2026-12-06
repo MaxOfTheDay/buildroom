@@ -44,8 +44,16 @@ export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => 
     if (!unitsInDoubt && r?.thickness && r.thickness.thin.length > 0) out.push({ ...base, id: `${part.id}:thin`, severity: 'warning', kind: 'thin-wall', location: { triangles: r.thickness.thin },
       title: 'Thin walls', detail: `${fmtLength(r.thickness.min ?? minOf(r.thickness.perTriangle), 2)} (min ${fmtLength(r.thickness.minWall, 2)})${r.thickness.done < 1 ? ' · measuring' : ''}`, hint: HINT['thin-wall'] });
   }
+  // warnings the user accepted as designed (parts.acceptIssue) stay listed, as accepted, and count nowhere
+  for (const [k, x] of out.entries()) {
+    const part = x.partId ? build.parts[x.partId] : undefined;
+    if (x.severity === 'warning' && part?.accepted?.includes(x.kind)) out[k] = { ...x, severity: 'info', accepted: true, title: `${x.title}, accepted` };
+  }
   return out;
 }
+
+/** Warning kinds that can be part of a design, so the user may accept them for a part (thin arms on a snowflake). */
+export const ACCEPTABLE = new Set(['thin-wall']);
 
 /** A unitless part smaller than this across is probably in inches or centimetres (the units warning). */
 export const TINY_MM = 3;

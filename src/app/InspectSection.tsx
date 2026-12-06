@@ -8,7 +8,7 @@ import { Button } from '../ui/components/button';
 import { IssueList, IssueRow } from '../ui/components/issue-row';
 import { startPreview } from '../core/commands/preview';
 import { lastRepairReports } from '../core/commands/ops/repair';
-import { showIssue, fix, fixAll, fixTarget } from './IssuesTray';
+import { showIssue, fix, fixAll, fixTarget, AcceptButton } from './IssuesTray';
 import { repairTarget } from '../core/issues/fix-target';
 import { FixButton, reachNote, runFix } from './FixButton';
 import { askFileUnits } from './drawer';
@@ -73,7 +73,7 @@ export function PartIssues() {
               : <Button size="xs" onClick={() => (g.issues.length > 1 ? fixAll(g.issues) : fix(i))}>{getCommand(i.fixCommandId)?.label}</Button>);
             // several copies of this part with the same kind: one line ("Overlap · 3 copies"), the first one shown on click
             return <IssueRow key={g.key} severity={g.severity} title={g.title} detail={g.issues.length > 1 ? g.summary : i.detail} hint={g.hint}
-              focused={g.issues.some((x) => x.id === focused)} onShow={() => { showIssue(i); focusIssue(i.id); if (units) askFileUnits(); }} action={action || undefined} />;
+              focused={g.issues.some((x) => x.id === focused)} onShow={() => { showIssue(i); focusIssue(i.id); if (units) askFileUnits(); }} action={action || <AcceptButton issues={g.issues} />} />;
           })}
         </IssueList>
       )}
