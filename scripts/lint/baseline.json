@@ -22,8 +22,7 @@
     "react(set-state-in-effect)": 1
   },
   "src/app/InspectSection.tsx": {
-    "br(style-positions-only)": 1,
-    "jsx-a11y(prefer-tag-over-role)": 1
+    "br(style-positions-only)": 1
   },
   "src/app/IssuesTray.tsx": {
     "jsx-a11y(prefer-tag-over-role)": 1
@@ -91,7 +90,6 @@
     "eslint(no-unused-vars)": 2
   },
   "src/app/ValidateSection.tsx": {
-    "eslint(no-unused-vars)": 1,
     "jsx-a11y(prefer-tag-over-role)": 3
   },
   "src/app/ViewMenus.tsx": {
