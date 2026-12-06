@@ -51,6 +51,35 @@ export const formatFromExtension = (fileName: string): SourceFormat | undefined 
 export const formatInfo = (id: SourceFormat) => FORMATS.find((f) => f.id === id)!;
 export const isSupportedName = (fileName: string) => BY_EXT.has(extensionOf(fileName)) || ARCHIVES.includes(extensionOf(fileName));
 
+/**
+ * The MIME type each extension is registered under when the installed app opens files from the system
+ * (Chrome/Edge `file_handlers`). Only the keys matter to the browser; where IANA has a type it is used.
+ */
+export const EXTENSION_MIME: Record<string, string> = {
+  stl: 'model/stl', '3mf': 'model/3mf', obj: 'model/obj', ply: 'model/x-ply', off: 'model/x-off', amf: 'application/x-amf',
+  glb: 'model/gltf-binary', gltf: 'model/gltf+json', dae: 'model/vnd.collada+xml', x3d: 'model/x3d+xml',
+  wrl: 'model/vrml', vrml: 'model/vrml', '3ds': 'application/x-3ds',
+  step: 'model/step', stp: 'model/step', iges: 'model/iges', igs: 'model/iges', brep: 'model/x-brep', brp: 'model/x-brep',
+};
+
+export interface FileHandler { action: string; name: string; accept: Record<string, string[]> }
+
+/**
+ * The installed app's `file_handlers` (public/manifest.webmanifest, kept equal by test/manifest.test.ts):
+ * one entry for meshes and one for CAD, so the system names them apart. Archives are left out: a zip is
+ * rarely only 3D files, and Buildroom should not become the system's zip opener.
+ */
+export function fileHandlers(): FileHandler[] {
+  const entry = (name: string, kind: FormatInfo['kind']): FileHandler => {
+    const accept: Record<string, string[]> = {};
+    for (const f of FORMATS.filter((f) => f.kind === kind)) {
+      for (const e of f.extensions) (accept[EXTENSION_MIME[e]] ??= []).push(`.${e}`);
+    }
+    return { action: './', name, accept };
+  };
+  return [entry('3D model', 'mesh'), entry('CAD model', 'cad')];
+}
+
 /** CAD tessellation quality (STEP, IGES, BREP). */
 export type CadQuality = 'coarse' | 'normal' | 'fine';
 export interface ImportOptions { cadQuality: CadQuality }

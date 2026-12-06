@@ -122,5 +122,13 @@ export function startAutosave({ backend = workerBackend, delayMs = 800, lock = t
   return () => { stopped = true; unsub(); clearTimeout(timer); releaseLock(); };
 }
 
+/** Resolves once autosave has restored the last build or decided there is none (at once when this window does not autosave). */
+export function whenRestored(): Promise<void> {
+  return new Promise((resolve) => {
+    if (autosaveStore.getState().status !== 'starting') { resolve(); return; }
+    const stop = autosaveStore.subscribe((s) => { if (s.status !== 'starting') { stop(); resolve(); } });
+  });
+}
+
 /** Autosave has the latest build (nothing pending): leaving the page loses nothing. */
 export const autosaveCurrent = () => autosaveStore.getState().status === 'saved';
