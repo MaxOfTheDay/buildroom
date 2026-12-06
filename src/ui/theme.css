@@ -36,6 +36,7 @@
   --color-selected-foreground: var(--accent-ink);
   --color-accent-text: var(--accent-text);
   --color-field: var(--field);
+  --color-field-rest: var(--field-rest);
   --color-good: var(--good);
   --color-good-bg: var(--good-bg);
   --color-warn: var(--warn);
@@ -65,6 +66,35 @@
   --text-base: var(--type-md);
   --text-lg: var(--type-lg);
   --shadow-overlay: var(--elevation-overlay);
+}
+
+/*
+ * One input look (docs/design-system.md, "Inputs"), shared by Input, NumberField, LengthField and SelectTrigger.
+ * Rest: a quiet raised fill, no border. Hover: the 3:1 border. Editing (focus): sunken fill, accent border + ring.
+ * Invalid: red border at all times. Read-only: just the value (no fill, no border). Disabled: no fill, muted text.
+ * Height --size-row; data-size="lg" (--size-control) only in dialogs. In the components layer, so utilities
+ * (w-36, …) still win.
+ */
+@layer components {
+  .ui-control {
+    display: flex; align-items: center; width: 100%; min-width: 0; height: var(--size-row);
+    border: 1px solid transparent; border-radius: var(--corner-sm);
+    background: var(--field-rest); color: var(--ink); font-size: var(--type-md);
+  }
+  .ui-control[data-size='lg'] { height: var(--size-control); }
+  .ui-control:hover { border-color: var(--field-border); }
+  .ui-control:is(:focus-within, [data-state='open']) {
+    background: var(--field); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none;
+  }
+  .ui-control :is(input, button):focus-visible, input.ui-control:focus-visible, button.ui-control:focus-visible { outline: none; }
+  .ui-control:is([aria-invalid='true'], :has([aria-invalid='true'])) { border-color: var(--bad); }
+  .ui-control:is([aria-invalid='true'], :has([aria-invalid='true'])):focus-within { box-shadow: 0 0 0 1px var(--bad); }
+  .ui-control:is([readonly], :has(input[readonly])) { background: transparent; border-color: transparent; }
+  .ui-control:is([readonly], :has(input[readonly])):focus-within { border-color: var(--line-strong); box-shadow: none; }
+  .ui-control:is(:disabled, :has(:disabled)) { background: transparent; border-color: var(--line); color: var(--muted); cursor: not-allowed; }
+  .ui-control::placeholder, .ui-control input::placeholder { color: var(--muted); }
+  .ui-control-affix { flex: none; color: var(--muted); font-size: var(--type-sm); pointer-events: none; user-select: none; }
+  .ui-control-affix[data-scrub] { pointer-events: auto; cursor: ew-resize; align-self: stretch; display: flex; align-items: center; }
 }
 
 /* A tooltip that lets the pointer through (see tooltip.tsx) must not be caught by Radix's positioning wrapper either. */

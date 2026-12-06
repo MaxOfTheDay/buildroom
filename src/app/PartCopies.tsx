@@ -16,7 +16,7 @@ export function PartCopies({ stage }: { stage: StageId }) {
   if (!partId || (stage !== 'inspect' && stage !== 'place')) return null;
   return (
     <Field label="Copies" htmlFor="part-copies">
-      <NumberField id="part-copies" label="Copies" size="sm" value={copies} digits={0} min={1} max={5000}
+      <NumberField id="part-copies" label="Copies" value={copies} digits={0} min={1} max={5000}
         onCommit={(v) => void run('parts.setQuantity', { partId, quantity: Math.round(v) })} />
     </Field>
   );

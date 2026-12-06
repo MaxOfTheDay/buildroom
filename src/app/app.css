@@ -159,6 +159,8 @@
 .vp-lock { position: absolute; transform: translate(-50%, -130%); display: grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; background: var(--vp-panel); border: 1px solid var(--vp-line); color: var(--vp-ink); pointer-events: none; }
 .vp-lock svg { width: 11px; height: 11px; }
 .vp-cube { position: absolute; right: 26px; bottom: 54px; }
+/* Lay flat waits for a click on a face (src/app/lay-flat.ts) */
+[data-face-pick] canvas { cursor: crosshair; }
 .vp-dims { position: absolute; right: 16px; bottom: 14px; font-size: var(--type-sm); color: var(--vp-muted); pointer-events: none; }
 .vp-metrics { pointer-events: auto; display: flex; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; }
 .vp-metrics:hover { color: var(--vp-ink); }
