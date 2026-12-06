@@ -87,8 +87,8 @@ function Row({ label, unit, values, onSet, step = 1, min }: { label: string; uni
   return (
     <AxisFields label={label} unit={unit === 'mm' ? lengthUnit : unit}>
       {AX.map((a, k) => unit === 'mm'
-        ? <LengthField key={a} prefix={a} showUnit={false} size="sm" label={`${label} ${a}`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />
-        : <NumberField key={a} prefix={a} size="sm" label={`${label} ${a} (${unit})`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
+        ? <LengthField key={a} prefix={a} showUnit={false} label={`${label} ${a}`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />
+        : <NumberField key={a} prefix={a} label={`${label} ${a} (${unit})`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
     </AxisFields>
   );
 }

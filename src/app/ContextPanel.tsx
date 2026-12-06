@@ -160,7 +160,7 @@ function ArrangeSection() {
         <label htmlFor="min-spacing" className="inline-flex items-center gap-1">Minimum spacing{spacing.source === 'user' && <Hint>A starting point: the machine profile has no spacing yet ({fmtLength(DEFAULT_SPACING)} default). Use your material's guidance.</Hint>}</label>
         {spacing.source === 'machine'
           ? <span>{fmtLength(spacing.value)} <span className="muted">(machine profile)</span></span>
-          : <LengthField id="min-spacing" label="Minimum spacing" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => void setPlaceSettings({ spacing: v })} />}
+          : <LengthField id="min-spacing" label="Minimum spacing" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => void setPlaceSettings({ spacing: v })} />}
       </div>
       <div className="field-row auto">
         <span id="nest-turns" className="text-muted-foreground">Turn parts</span>
