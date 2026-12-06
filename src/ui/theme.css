@@ -95,7 +95,8 @@
   .issue-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); min-height: var(--size-row); padding: 2px var(--space-2); font-size: var(--type-md); }
   /* First-line slot (docs/design-system.md "Row anatomy" 3): every piece sits in the 24 px of the first line, so a
      row that wraps in a narrow pane keeps its icon and fix beside its title instead of centring them on the block */
-  .issue-row > svg { margin-block: 4px; }
+  /* status icons in rows are 14 px (panel layout "Icons": inline in text rows) in a 16 px column */
+  .issue-row > svg { margin: 5px 1px; } /* 14 px icons (size-3.5) in a 16 px column, on the first line's middle */
   .issue-row-text { line-height: 20px; padding-top: 2px; }
   .issue-row[data-current] { color: inherit; }
   /* a check's issues sit under it, starting under its label (Export checks) */
@@ -115,7 +116,7 @@
      row, so status icons stand in one column and a group's rows start under its title */
   .issue-list:has(> .issue-group) > .issue-row, .issue-row.nested { padding-left: calc(var(--space-2) + 20px); }
   .issue-group > .issue-row { padding-left: calc(var(--space-2) + 2px); }
-  .issue-row > .issue-group-chevron { flex: none; width: 12px; height: 12px; color: var(--muted); margin-right: -2px; margin-block: 6px; }
+  .issue-row > .issue-group-chevron { flex: none; width: 12px; height: 12px; color: var(--muted); margin: 6px -2px 6px 0; }
   .issue-group > .issue-list { padding-bottom: var(--space-1); }
 }
 
