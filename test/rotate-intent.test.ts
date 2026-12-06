@@ -24,6 +24,17 @@ async function oneBox(at: [number, number, number] = [0, 0, 5]) {
 }
 
 describe('rotate by intent', () => {
+  it('a typed rotation keeps the copy\'s bottom where it was (it turns about the origin)', async () => {
+    const a = await oneBox([0, 0, 0]);
+    select([a]);
+    const t = compose({ position: [0, 0, 0], rotationDeg: [45, 0, 0], scale: [1, 1, 1] });
+    await run('instances.rotate', { transforms: { [a]: Array.from(t) } });
+    expect(box(a).min[2]).toBeLessThan(-1); // as typed, it sinks under the plate
+    undo();
+    await run('instances.rotate', { transforms: { [a]: Array.from(t) }, keepBottom: true });
+    expect(box(a).min[2]).toBeCloseTo(0, 3);
+  });
+
   it('turns a copy 90° about each axis in place, keeping its bottom height and centre', async () => {
     const a = await oneBox([20, -10, 5]);
     select([a]);

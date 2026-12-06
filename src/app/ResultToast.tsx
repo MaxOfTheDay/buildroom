@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Undo2, X } from 'lucide-react';
+import { Check, Info, Undo2, X } from 'lucide-react';
 import { useScene, undoResult, scene } from '../core/model/store';
 import { Button } from '../ui/components/button';
 import { SeverityIcon } from '../ui/components/severity';
@@ -40,7 +40,7 @@ export function ResultToast() {
       <div role="status" aria-live="polite">
         {visible && (
           <div className="vp-toast" {...hold}>
-            <Check className="size-4 text-good" aria-hidden="true" />
+            {result.tone === 'info' ? <Info className="size-4" aria-hidden="true" /> : <Check className="size-4 text-good" aria-hidden="true" />}
             <span>{result.text}</span>
             {result.undoable !== false && <Button size="xs" variant="ghost" className="text-vp-ink hover:bg-vp-line hover:text-white" onClick={() => undoResult(result.id)}><Undo2 />Undo</Button>}
             {result.action && <Button size="xs" variant="ghost" className="text-vp-ink hover:bg-vp-line hover:text-white" onClick={() => { setShown(undefined); setHeld(false); result.action!.run(); }}>{result.action.label}</Button>}

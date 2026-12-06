@@ -32,9 +32,12 @@ export const polymerPbf: TechnologyModule = {
           if (!e || !extentOutside(e, i.transform, v)) continue;
           b = extentBox(e, i.transform);
         }
+        // only under the plate (a typed rotation, a scale): putting it back down is the fix, not a new layout
+        const below = belowOnly(b, v);
         out.push({ id: `${i.id}:volume`, severity: 'error', kind: 'out-of-volume', instanceId: i.id, partId: i.partId,
           location: { point: [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2] },
-          title: 'Outside build volume', detail: overBy(b, v), hint: 'Every copy must sit fully inside the machine\'s build volume. Move it in, or use Auto-nest.', fixCommandId: 'build.autoNest' });
+          title: 'Outside build volume', detail: below ? `${fmtLength(v.min[2] - b.min[2])} below the plate` : overBy(b, v),
+          hint: 'Every copy must sit fully inside the machine\'s build volume. Move it in, drop it to the plate, or use Auto-nest.', fixCommandId: below ? 'instances.dropToFloor' : 'build.autoNest' });
       }
       return out;
     },
@@ -66,6 +69,12 @@ export const polymerPbf: TechnologyModule = {
 };
 
 /** How far a copy reaches past the volume's walls, for the issue detail ("12 mm over"); a cylinder counts its radius. */
+/** True when a copy leaves the volume only through the plate: inside on X and Y, and short enough to fit once dropped. */
+function belowOnly(b: { min: number[]; max: number[] }, v: { min: number[]; max: number[]; shape?: string }): boolean {
+  if (v.shape === 'cylinder' || b.min[2] >= v.min[2] - 0.05) return false;
+  return [0, 1].every((k) => b.min[k] >= v.min[k] - 0.01 && b.max[k] <= v.max[k] + 0.01) && b.max[2] - b.min[2] <= v.max[2] - v.min[2];
+}
+
 function overBy(b: { min: number[]; max: number[] }, v: { min: number[]; max: number[]; shape?: string; size: { x: number } }): string | undefined {
   let d = 0;
   for (let k = 0; k < 3; k++) d = Math.max(d, v.min[k] - b.min[k], b.max[k] - v.max[k]);

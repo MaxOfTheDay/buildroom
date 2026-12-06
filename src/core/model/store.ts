@@ -21,7 +21,7 @@ export interface SceneState {
   jobs: Job[];
   error?: string;
   /** The last announced command result (toast with Undo, brief highlight). `entry` = history length right after it. */
-  result?: { id: number; text: string; entry: number; instances: Id[]; action?: { label: string; run(): void }; undoable?: false };
+  result?: { id: number; text: string; entry: number; instances: Id[]; action?: { label: string; run(): void }; undoable?: false; tone?: 'info' };
   /** A command preview on screen, waiting for Apply or Cancel. */
   preview?: { commandId: string; label: string; loading: boolean; message?: string };
 }
@@ -144,7 +144,23 @@ export function undoResult(id: number) {
   scene.setState({ result: undefined });
 }
 
-const undoNow = () => { const b = history.undo(scene.getState().build); if (b) setBuild(b); };
+/**
+ * Undo: a toast about the step it took back goes (its Undo would act on something else), and when the step took the
+ * selected copies away (a cut, a remove) the copies it brings back are selected again.
+ */
+const undoNow = () => {
+  const entry = history.entries[history.index - 1];
+  const b = history.undo(scene.getState().build);
+  if (!b) return;
+  const r = scene.getState().result;
+  const extra: Partial<SceneState> = r && r.entry > history.index ? { result: undefined } : {};
+  const kept = scene.getState().selection.filter((id) => b.instances[id]);
+  if (!kept.length && entry) {
+    const back = entry.inverse.filter((p) => p.path[0] === 'instances' && p.path.length === 2 && (p.op === 'add' || p.op === 'replace')).map((p) => String(p.path[1])).filter((id) => b.instances[id]);
+    if (back.length && back.length <= 500) extra.selection = back;
+  }
+  setBuild(b, extra);
+};
 const redoNow = () => { const b = history.redo(scene.getState().build); if (b) setBuild(b); };
 /**
  * Undo and redo take their turn behind queued commands, so a command never applies patches
@@ -205,8 +221,9 @@ export function loadBuild(build: Build, extra: Partial<SceneState> = {}): Promis
   return done;
 }
 /** Show a confirmation in the result toast that is not a command (restore, save). */
-export function announce(text: string, opts: { action?: { label: string; run(): void } } = {}) {
-  scene.setState({ result: { id: ++resultSeq, text, entry: -1, instances: [], undoable: false, action: opts.action } });
+/** A message in the result toast with no undo; `tone: 'info'` for a note rather than a finished change. */
+export function announce(text: string, opts: { action?: { label: string; run(): void }; tone?: 'info' } = {}) {
+  scene.setState({ result: { id: ++resultSeq, text, entry: -1, instances: [], undoable: false, action: opts.action, tone: opts.tone } });
 }
 
 /** Tests only: fresh store and history. */

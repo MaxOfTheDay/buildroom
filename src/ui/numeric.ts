@@ -48,6 +48,9 @@ export function stepValue(value: number, step: number, dir: number, mods: { shif
 }
 
 /** Range check: null when inside [min, max], otherwise a short message for the field. */
+/** `v` brought into [min, max] (either may be missing). */
+export const clampRange = (v: number, min?: number, max?: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
+
 export function checkRange(v: number, min?: number, max?: number): string | null {
   if (min !== undefined && v < min) return `Minimum is ${min}`;
   if (max !== undefined && v > max) return `Maximum is ${max}`;
