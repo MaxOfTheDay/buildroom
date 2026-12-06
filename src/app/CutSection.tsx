@@ -1,3 +1,4 @@
+import { OffscreenShow } from './OffscreenShow';
 import { useEffect, useState } from 'react';
 import { LengthField } from './LengthField';
 import { useScene } from '../core/model/store';
@@ -12,9 +13,11 @@ import { useSettings } from '../core/settings';
 import { useIssues } from '../core/issues/store';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { applyTool, cancelTool, useToolPreview } from './tool-preview';
+import { setCutMark } from './tool-marks';
+import type { Vec3 } from '../core/model/types';
 
 const K: Record<CutAxis, number> = { x: 0, y: 1, z: 2 };
-type Size = { side: 'below' | 'above'; size: number[] };
+type Size = { side: 'below' | 'above'; size: number[]; meshId: string; offset?: Vec3 };
 
 /**
  * Cut the selected part with a plane across X, Y or Z of the build, as the copy the tool opened on sits (a turned
@@ -67,10 +70,21 @@ export function CutSection() {
     let live = true;
     if (part) void cutPieces(part.meshId, m.axis, offset).then((r) => {
       if (!live || !r || r.pieces.length < 2) return;
-      setCut({ key: cutKey, pieces: r.pieces.map((p) => { const pb = meshes.info(p.meshId)?.bounds; return { side: p.side, size: pb ? pb.max.map((v, k) => v - pb.min[k]) : [0, 0, 0] }; }) });
+      setCut({ key: cutKey, pieces: r.pieces.map((p) => { const pb = meshes.info(p.meshId)?.bounds; return { side: p.side, meshId: p.meshId, offset: p.offset, size: pb ? pb.max.map((v, k) => v - pb.min[k]) : [0, 0, 0] }; }) });
     }).catch(() => {});
     return () => { live = false; };
   }, [part?.meshId, m.axis, offset]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the plane, its handle and the piece that goes, in the view (tool-marks.ts); the handle moves the plane through `show`
+  const partSide = (k: CutKeep): 'above' | 'below' => (k === 'both' ? 'below' : m.flip ? (k === 'below' ? 'above' : 'below') : k);
+  // keeping the top drops it to the copy's base, so the bottom's ghost in place would sit on it: the plane says enough then
+  const gone = keep !== 'both' && !(axis === 'z' && keep === 'above') ? pieces?.find((p) => p.side !== partSide(keep)) : undefined;
+  const markKey = part && b && t ? `${part.id}|${part.meshId}|${Array.from(t).join(',')}|${axis}|${at}|${keep}|${gone?.meshId}` : '';
+  useEffect(() => {
+    if (!part || !b || !t) { setCutMark(undefined); return; }
+    setCutMark({ partId: part.id, transform: t, bounds: b, partAxis: K[m.axis] as 0 | 1 | 2, axis, flip: m.flip, at, size: size(axis), gone: gone && { meshId: gone.meshId, offset: gone.offset ?? [0, 0, 0] }, commit: (v) => show(axis, v, keep) });
+  }, [markKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => setCutMark(undefined), []);
 
   if (!partIds.length) return null;
   if (!part || !b) return <ToolPanel onApply={() => {}} onCancel={cancelTool} applyDisabled status="Select copies of one part to cut it."><Section title="Cut part" titleHidden><Note>Select copies of one part to cut it.</Note></Section></ToolPanel>;
@@ -85,7 +99,7 @@ export function CutSection() {
   // copies of the part turned another way get the same cut in part terms, so it runs across another build axis on them
   const turnedOther = t ? Object.values(instances).filter((i) => i.partId === part.id && !sameAxes(i.transform, t)).length : 0;
   return (
-    <ToolPanel status={status} busy={!!preview?.loading} applyDisabled={!preview} onApply={() => void applyTool()} onCancel={cancelTool}>
+    <ToolPanel notice={<OffscreenShow />} status={status} busy={!!preview?.loading} applyDisabled={!preview} onApply={() => void applyTool()} onCancel={cancelTool}>
       <Section title="Cut part" titleHidden hint={`Splits ${part.name} along a plane, for parts that do not fit or need separate orientations. Every copy is cut; keep one side to trim the part instead.`}>
         <Field label="Across" labelId="cut-axis" wide>
           <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="cut-axis" value={axis} onValueChange={(v) => { if (v) show(v as CutAxis, mid(v as CutAxis), keep); }}>

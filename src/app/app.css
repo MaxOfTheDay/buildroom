@@ -79,6 +79,8 @@
   grid-template-rows: minmax(var(--list-min), max-content) minmax(min(var(--inspector-h, 120px), calc(100% - var(--list-min))), max-content); }
 .parts-col-split:not(:has(> .parts-col-inspector)) { grid-template-rows: minmax(0, max-content); }
 .parts-col-list li { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 6px; border-radius: var(--corner-md); }
+/* a long list skips layout and paint of the rows out of view (the browser windows it; rows keep their 30px) */
+.parts-col-list.long > li { content-visibility: auto; contain-intrinsic-size: auto 30px; }
 .parts-col-list .sev { flex: none; width: 14px; display: inline-flex; }
 /* Part → copies (docs/design-system.md "Parts and copies"): a reserved disclosure column, copy rows sit one step in.
    Hover, selected and partly selected fills are the shared row states (docs/design-system.md "Rows", theme.css). */
@@ -181,6 +183,17 @@
 .xyz { display: grid; grid-template-columns: 56px repeat(3, minmax(0, 1fr)); gap: 6px; align-items: center; font-size: var(--type-md); }
 .xyz span { font-size: var(--type-sm); color: var(--muted); }
 .toolrow { display: flex; flex-wrap: wrap; gap: 6px; }
+/* ?bench results: one card to screenshot, in a wide dialog */
+.bench-dialog { max-height: 90vh; overflow: auto; }
+.bench-card { border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 10px; margin-top: 8px; font-size: var(--type-sm); display: grid; gap: 4px; }
+.bench-card .bench-title { font-weight: 600; }
+.bench-card table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.bench-card th, .bench-card td { padding: 3px 6px; text-align: right; white-space: nowrap; }
+.bench-card tbody tr { border-top: 1px solid var(--line-soft); }
+.bench-card .bench-what { text-align: left; white-space: normal; }
+.bench-card .bench-value { font-weight: 600; }
+.bench-card .bench-pass { font-weight: 600; color: var(--good); }
+.bench-card .bench-fail { font-weight: 600; color: var(--bad); }
 .machine-group + .machine-group { margin-top: 12px; }
 .machine-group h3 { margin: 0 0 6px; font-size: var(--type-sm); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .machine-list { display: flex; flex-direction: column; gap: 6px; }
@@ -402,3 +415,7 @@ section.ui-section { display: flex; flex-direction: column; gap: var(--space-2);
 .ui-check { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; font-size: var(--type-sm); color: var(--muted); }
 .ui-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .ui-note { margin: 0; font-size: var(--type-sm); color: var(--muted); }
+/* the preview's place against the view (OffscreenShow): a muted fact and its Show, in the preview bar or a tool panel */
+.preview-offscreen { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--muted); font-size: var(--type-sm); white-space: nowrap; }
+.preview-bar { max-width: calc(100% - 32px); }
+.preview-bar > span:first-child { white-space: normal; }

@@ -1,12 +1,12 @@
 /**
  * Engraved labels in the viewport: one small mesh per labelled copy, built in the geometry worker
- * (cached by part mesh + label) and drawn at the copy's transform in the label colour.
+ * (cached by part mesh + label, wrapped onto the part's surface) and drawn at the copy's transform in the label colour.
  */
 import * as THREE from 'three/webgpu';
 import type { Id, LabelPlacement } from '../core/model/types';
 import { VP } from './colors';
 
-export type LabelFetcher = (spec: { text: string } & LabelPlacement) => Promise<{ positions: Float32Array; indices: Uint32Array } | undefined>;
+export type LabelFetcher = (meshId: Id, spec: { text: string } & LabelPlacement) => Promise<{ positions: Float32Array; indices: Uint32Array } | undefined>;
 
 export class LabelLayer {
   readonly root = new THREE.Group();
@@ -16,10 +16,10 @@ export class LabelLayer {
 
   constructor(private fetch: LabelFetcher, private onReady: () => void) { this.root.name = 'labels'; }
 
-  private geometry(key: string, spec: { text: string } & LabelPlacement) {
+  private geometry(key: string, meshId: Id, spec: { text: string } & LabelPlacement) {
     let g = this.geoms.get(key);
     if (!g) {
-      g = this.fetch(spec).then((m) => {
+      g = this.fetch(meshId, spec).then((m) => {
         if (!m) return undefined;
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
@@ -43,7 +43,7 @@ export class LabelLayer {
       if (!d) {
         const entry: { key: string; mesh?: THREE.Mesh; pending?: THREE.Matrix4 } = { key, pending: it.matrix.clone() };
         this.drawn.set(it.id, entry);
-        void this.geometry(key, { text: it.label.text, ...it.label.placement }).then((g) => {
+        void this.geometry(key, it.meshId, { text: it.label.text, ...it.label.placement }).then((g) => {
           if (!g || this.drawn.get(it.id) !== entry) return;
           const mesh = new THREE.Mesh(g, this.material);
           mesh.matrixAutoUpdate = false;

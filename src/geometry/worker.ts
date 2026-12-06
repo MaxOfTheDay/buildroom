@@ -35,7 +35,7 @@ import { isProject, readProject, writeProject, type ProjectManifest } from '../i
 import { vertexNormals } from './normals';
 import { extentOf, type Extent } from './extent';
 import { contactRegion, type Contact } from './contact';
-import { engrave, findLabelPoint, labelMesh, type LabelFace, type LabelSpec } from './label';
+import { engrave, findLabelPoint, labelMesh, suggestLabelSpot, type LabelFace, type LabelSpec } from './label';
 
 export interface AutoNestRequest {
   groups: { meshId: string; linear: number[]; instanceIds: string[]; volume: number }[];
@@ -273,6 +273,22 @@ const api = {
     return storeDerived({ positions, indices: mesh.indices.slice() });
   },
   /**
+   * The same scale, stored, without detail levels or checks: a scaled mesh has its source's triangles, so the caller
+   * reuses the source's levels and inspection (`scale` spent ~370 of 504 ms at 1M triangles rebuilding them).
+   */
+  async scaleOnly(meshId: string, f: [number, number, number]): Promise<{ meshId: string; positions: Float32Array; bounds: { min: Vec3; max: Vec3 } } | undefined> {
+    const mesh = store.get(meshId);
+    if (!mesh) return undefined;
+    const positions = mesh.positions.slice();
+    for (let k = 0; k < positions.length; k += 3) { positions[k] *= f[0]; positions[k + 1] *= f[1]; positions[k + 2] *= f[2]; }
+    const newId = newWorkerMeshId();
+    const indices = mesh.indices.slice(); // its own copy: stored meshes never share buffers
+    store.set(newId, { positions, indices });
+    const b = bounds({ positions, indices });
+    const copy = positions.slice();
+    return transfer({ meshId: newId, positions: copy, bounds: { min: b.min, max: b.max } }, [copy.buffer as ArrayBuffer]);
+  },
+  /**
    * Cut a stored mesh with an axis plane (mesh coordinates). Returns each piece as a new stored
    * mesh, plus a preview mesh holding both pieces with the `above` piece's triangles listed.
    */
@@ -296,9 +312,13 @@ const api = {
   },
   /** Where a label goes on a face of a stored mesh (part coordinates). */
   labelPoint(meshId: string, face: LabelFace) { const m = store.get(meshId); return m ? findLabelPoint(m, face) : undefined; },
-  /** Display mesh of a label (part coordinates), transferred. */
-  async labelMesh(spec: LabelSpec): Promise<Mesh | undefined> {
-    const m = await labelMesh(spec);
+  /** Where a label of this text reads best on a stored mesh seen along `view` (part space), if anywhere. */
+  labelSuggest(meshId: string, view: [number, number, number], text: string, height: number) { const m = store.get(meshId); return m ? suggestLabelSpot(m, view, text, height) : undefined; },
+  /** Display mesh of a label on a stored mesh (part coordinates, wrapped onto its surface), transferred. */
+  async labelMesh(meshId: string, spec: LabelSpec): Promise<Mesh | undefined> {
+    const part = store.get(meshId);
+    if (!part) return undefined;
+    const m = await labelMesh(part, spec);
     return m && transfer(m, [m.positions.buffer as ArrayBuffer, m.indices.buffer as ArrayBuffer]);
   },
   /** Zipped 3MF build package of stored meshes, as compressed chunks (transferred, never joined). */

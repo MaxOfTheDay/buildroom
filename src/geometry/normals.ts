@@ -6,32 +6,38 @@ import type { Mesh } from './mesh';
  * move one way so the hull stays closed. Angle weights (not area weights) keep a box edge at 45° between its faces
  * however different the faces' sizes: with area weights a large top face pulled the edge normal almost onto itself,
  * so the hull barely grew past the narrow side and the outline broke up into dashes. Runs in the geometry worker,
- * only for meshes that get selected or hovered.
+ * once per mesh, soon after it is drawn (outline.ts warms it up before the first hover or click).
  */
 export function vertexNormals(m: Mesh): Float32Array {
+  // Plain arithmetic, no per-triangle arrays: 1M triangles took ~450 ms with small arrays per triangle, ~90 ms now
+  //.
   const p = m.positions, idx = m.indices, n = new Float32Array(p.length);
-  const e = [0, 0, 0, 0, 0, 0, 0, 0, 0]; // edges a→b, b→c, c→a
   for (let t = 0; t < idx.length; t += 3) {
-    const v = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3];
-    for (let k = 0; k < 3; k++) {
-      const from = v[k], to = v[(k + 1) % 3];
-      e[k * 3] = p[to] - p[from]; e[k * 3 + 1] = p[to + 1] - p[from + 1]; e[k * 3 + 2] = p[to + 2] - p[from + 2];
-    }
-    const nx = e[1] * e[5] - e[2] * e[4], ny = e[2] * e[3] - e[0] * e[5], nz = e[0] * e[4] - e[1] * e[3];
-    const nl = Math.hypot(nx, ny, nz);
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const abx = p[b] - p[a], aby = p[b + 1] - p[a + 1], abz = p[b + 2] - p[a + 2]; // edge a→b
+    const bcx = p[c] - p[b], bcy = p[c + 1] - p[b + 1], bcz = p[c + 2] - p[b + 2]; // edge b→c
+    const cax = p[a] - p[c], cay = p[a + 1] - p[c + 1], caz = p[a + 2] - p[c + 2]; // edge c→a
+    const nx = aby * bcz - abz * bcy, ny = abz * bcx - abx * bcz, nz = abx * bcy - aby * bcx;
+    const nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
     if (!(nl > 0)) continue; // degenerate: no direction to add
-    for (let k = 0; k < 3; k++) {
-      // angle at corner k, between the edge leaving it and the reversed edge arriving at it
-      const o = k * 3, q = ((k + 2) % 3) * 3;
-      const dot = -(e[o] * e[q] + e[o + 1] * e[q + 1] + e[o + 2] * e[q + 2]);
-      const len = Math.hypot(e[o], e[o + 1], e[o + 2]) * Math.hypot(e[q], e[q + 1], e[q + 2]);
-      const w = len > 0 ? Math.acos(Math.max(-1, Math.min(1, dot / len))) / nl : 0;
-      n[v[k]] += nx * w; n[v[k] + 1] += ny * w; n[v[k] + 2] += nz * w;
-    }
+    const lab = Math.sqrt(abx * abx + aby * aby + abz * abz), lbc = Math.sqrt(bcx * bcx + bcy * bcy + bcz * bcz), lca = Math.sqrt(cax * cax + cay * cay + caz * caz);
+    // angle at each corner, between the edge leaving it and the reversed edge arriving at it
+    const wa = cornerAngle(-(abx * cax + aby * cay + abz * caz), lab * lca) / nl;
+    const wb = cornerAngle(-(bcx * abx + bcy * aby + bcz * abz), lbc * lab) / nl;
+    const wc = cornerAngle(-(cax * bcx + cay * bcy + caz * bcz), lca * lbc) / nl;
+    n[a] += nx * wa; n[a + 1] += ny * wa; n[a + 2] += nz * wa;
+    n[b] += nx * wb; n[b + 1] += ny * wb; n[b + 2] += nz * wb;
+    n[c] += nx * wc; n[c + 1] += ny * wc; n[c + 2] += nz * wc;
   }
   for (let v = 0; v < n.length; v += 3) {
-    const l = Math.hypot(n[v], n[v + 1], n[v + 2]);
-    if (l > 0) { n[v] /= l; n[v + 1] /= l; n[v + 2] /= l; }
+    const x = n[v], y = n[v + 1], z = n[v + 2], l = Math.sqrt(x * x + y * y + z * z);
+    if (l > 0) { n[v] = x / l; n[v + 1] = y / l; n[v + 2] = z / l; }
   }
   return n;
+}
+
+function cornerAngle(dot: number, len: number) {
+  if (!(len > 0)) return 0;
+  const c = dot / len;
+  return Math.acos(c < -1 ? -1 : c > 1 ? 1 : c);
 }

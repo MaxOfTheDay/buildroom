@@ -90,8 +90,12 @@ export function addWorkerMesh(m: { meshId: Id; positions: Float32Array; lods: Ui
   meshes.add(m.meshId, m.positions, m.lods, m.bounds);
   if (m.refine) void refineLater(m.meshId);
 }
+/** Meshes shown with a quick level whose full levels are still being built. */
+const refining = new Set<Id>();
+export const levelsPending = (meshId: Id) => refining.has(meshId);
 async function refineLater(meshId: Id) {
-  const levels = await geometryWorker().refineLods(meshId).catch((e: unknown) => { console.warn('detail levels failed; the part keeps its quick level', e); return undefined; });
+  refining.add(meshId);
+  const levels = await geometryWorker().refineLods(meshId).catch((e: unknown) => { console.warn('detail levels failed; the part keeps its quick level', e); return undefined; }).finally(() => refining.delete(meshId));
   const gpu = meshes.buffers(meshId);
   if (!levels || !gpu) return; // released meanwhile
   meshes.setLods(meshId, [gpu.lods[0], ...levels]);
