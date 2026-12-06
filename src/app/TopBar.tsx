@@ -5,6 +5,7 @@ import { Icon } from '../ui/icons';
 import { useScene, undo, redo, setStage, goToHistory, run } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
 import { SettingsMenu } from './SettingsMenu';
+import { UpdateNotice } from './UpdateNotice';
 import { openPalette } from './CommandPalette';
 import { Button } from '../ui/components/button';
 import { Kbd } from '../ui/components/kbd';
@@ -52,6 +53,7 @@ export function TopBar() {
       <IconAction label="Redo" tip={nextRedo ? `Redo ${nextRedo}` : 'Nothing to redo'} keys={canRedo ? `${MOD}Shift+Z` : undefined} disabled={!canRedo} onClick={redo}><Redo2 /></IconAction>
       <HistoryMenu />
       <span className="divider" aria-hidden="true" />
+      <UpdateNotice />
       <IconAction label="Search commands" tip="Search commands and parts" keys={`${MOD}K`} onClick={openPalette}><Search /></IconAction>
       <SettingsMenu />
       {/* the build's end goal: primary once pre-flight is green, otherwise it carries what blocks release */}
