@@ -12,7 +12,7 @@ import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
 import { startDrag } from '../ui/pointer-drag';
 import { PlaneHandle } from '../ui/components/plane-handle';
-import { sectionStore, setPlane, setSectionMode, toggleSection, useSection } from './section';
+import { probeStore, sectionStore, setPlane, setSectionMode, toggleSection, useSection } from './section';
 import { addShortcut } from './shortcuts';
 
 const K = { x: 0, y: 1, z: 2 } as const;
@@ -43,18 +43,23 @@ export function useSectionBinding(vp?: Viewport, inter?: Interaction) {
     const apply = () => {
       const s = sectionStore.getState();
       vp.parts.setSection(s.open ? sectionClip(s) : undefined);
-      planes.update(s.open ? s : undefined, sectionFrame(vp.volumeBounds(), inter.allBox()));
+      const frame = sectionFrame(vp.volumeBounds(), inter.allBox());
+      planes.update(s.open ? s : undefined, frame);
+      // the graph's hovered height, unless the Z cut already sits there
+      const z = probeStore.getState().z;
+      planes.updateProbe(z !== undefined && !(s.open && s.axes.z.on && Math.abs(s.axes.z.pos - z) < 0.05) ? z : undefined, frame);
       vp.invalidate();
     };
     apply();
     const off = sectionStore.subscribe(apply);
+    const offProbe = probeStore.subscribe(apply);
     const offKey = addShortcut((e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== 's') return false;
       const b = inter.allBox();
       toggleSection(b.isEmpty() ? undefined : b.getCenter(new THREE.Vector3()).toArray() as [number, number, number]);
       return true;
     });
-    return () => { off(); offKey(); vp.scene.remove(planes.root); planes.dispose(); vp.parts.setSection(undefined); };
+    return () => { off(); offProbe(); offKey(); vp.scene.remove(planes.root); planes.dispose(); vp.parts.setSection(undefined); };
   }, [vp, inter]);
   // the plane outlines follow the volume and the parts
   useEffect(() => { if (vp && inter) { const s = sectionStore.getState(); if (s.open) sectionStore.setState({}); } }, [build, machine, vp, inter]);

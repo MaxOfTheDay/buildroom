@@ -11,6 +11,7 @@ import { Button } from '../ui/components/button';
 import { IssueNote, SeverityIcon } from '../ui/components/severity';
 import { getTechnology } from '../tech';
 import type { MachineProfile, TechnologyId } from '../core/model/types';
+import { ExternalLink } from '../ui/components/external-link';
 
 const known = (m: MachineProfile) => m.buildVolume.x > 0 && m.buildVolume.y > 0 && m.buildVolume.z > 0;
 const profileDims = (m: MachineProfile) => (known(m) ? volumeLabel(m.buildVolume, m.buildVolumeShape) : 'volume unknown');
@@ -134,7 +135,7 @@ export function MachinePanel() {
           <>
             <p className="muted">
               {profileDims(machine)}{machine.buildVolumeShape === 'cylinder' ? ' (cylindrical chamber)' : ''}, from{' '}
-              {machine.source ? <a href={machine.source} target="_blank" rel="noreferrer">{machine.sourceLabel ?? 'source'}</a> : 'the profile'}.
+              {machine.source ? <ExternalLink href={machine.source}>{machine.sourceLabel ?? 'source'}</ExternalLink> : 'the profile'}.
             </p>
             {machine.sourceStatus === 'unconfirmed' && <IssueNote severity="warning">Not confirmed by the manufacturer: this figure comes from {machine.sourceLabel ?? 'a third-party source'}. Check it against your machine before you rely on it.</IssueNote>}
             {machine.note && <IssueNote severity="info">{machine.note}</IssueNote>}
