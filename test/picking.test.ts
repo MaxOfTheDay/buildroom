@@ -11,7 +11,7 @@ function cube(): PartGpu {
   return { positions, lods, center: new THREE.Vector3(), radius: Math.sqrt(75) };
 }
 const at = (x: number, y = 0, z = 0) => new THREE.Matrix4().makeTranslation(x, y, z);
-const draw = (id: string, m: THREE.Matrix4) => ({ id, matrix: m, selected: false, outside: false });
+const draw = (id: string, m: THREE.Matrix4) => ({ id, matrix: m, selected: false });
 
 // camera on −Y looking along +Y: "front" is the smaller y
 const cam = new THREE.PerspectiveCamera(35, 1, 1, 1e5);

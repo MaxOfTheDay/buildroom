@@ -8,6 +8,7 @@ import { uniform, positionWorld, vec3, float, mix, step, max, fract, length, sel
 import { HEIGHT_RAMP } from './view-modes';
 import type { Id } from '../core/model/types';
 import { heatDraw } from './heatmap';
+import { VOLUME_TOL } from '../machines';
 
 import { VP, VP_SCENE, VP_STATE, type VpScheme } from './colors';
 import { outlineMaterial, outlineNormals, setOutlineLook, setOutlineScale } from './outline';
@@ -39,7 +40,7 @@ const vol = {
   max: uniform(new THREE.Vector3()),
   cylinder: uniform(0),
 };
-const EPS = 0.01; // mm: a face lying on the wall is inside
+const EPS = VOLUME_TOL; // the check's tolerance: a face lying on the wall (or the plate) is inside, here and in the issue
 /** Out-of-volume look: shade factor for the material outside, hatch period and line share in screen pixels. */
 export const OUTSIDE_LOOK = { shade: 0.62, period: 7, line: 0.24, wall: 1.4 } as const;
 function outsideNodes() {
@@ -102,7 +103,7 @@ const REST_PX = [90, 25];
 const MOVE_PX = [600, 140];
 
 export interface PartGpu { positions: Float32Array; lods: Uint32Array[]; center: THREE.Vector3; radius: number }
-export interface InstanceDraw { id: Id; matrix: THREE.Matrix4; selected: boolean; active?: boolean; outside: boolean; hidden?: boolean; tint?: string }
+export interface InstanceDraw { id: Id; matrix: THREE.Matrix4; selected: boolean; active?: boolean; hidden?: boolean; tint?: string }
 const HIGHLIGHT: string = VP.affected;
 
 /** How the parts are drawn outside the heatmap. */
