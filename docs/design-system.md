@@ -141,9 +141,10 @@ A fix button changes things for the user, often several at once: the stage heade
 
 1. **The label names the target.** One part by name ("Repair Cracked bauble", like "Set units of "Bell""), several by count in scope words ("Repair 3 parts"). A row that already names its one part keeps the bare verb.
 2. **Pointing shows the target.** Hover or keyboard focus lights every copy it will change in the 3D view and their rows in the parts list (`Hover.targets`, the hovered-row look); its card lists each part, its copies and what it gets ("Cracked bauble ×3 close open edges (8 edges · 1 hole)").
-3. **A shape fix says its reach.** On one picked copy of several, "all 3 copies" sits beside it (Repair changes the part).
-4. **The result names what was done**, past tense: the toast says "Repaired Cracked bauble (3 copies) and Inside-out star" (`Command.result`); history uses the same names in the command's verb ("Repair Cracked bauble and Inside-out star").
-5. **One entry per screen.** The Issues panel offers Repair only while the stage header doesn't. No ellipsis on fixes: every fix opens a preview or asks on the card, and that is the confirmation.
+3. **It touches only what it names.** A fix on a row or a group moves only that row's or group's copies (an overlap's other copy too), never the rest of the build: "Nest 2 copies apart", "Nest Snowflake inside", "Drop Star topper to plate", "Fix 3 copies" for a mix (`placementTarget`). A row keeps the verb ("Nest apart", "Drop to plate"). Whole-build actions say "all": the Place panel's "Nest all 10", "Arrange all 10", next to "Nest 3 selected", "Arrange 3 selected"; they light their copies too (`lights`). A fix never replaces the selection to do its work (`instances.dropCopies`, `build.autoNest` with `ids`). In Place, the next step offers the stage's own fix before a mesh error only the source can fix.
+4. **A shape fix says its reach.** On one picked copy of several, "all 3 copies" sits beside it (Repair changes the part).
+5. **The result names what was done**, past tense: the toast says "Repaired Cracked bauble (3 copies) and Inside-out star" (`Command.result`); history uses the same names in the command's verb ("Repair Cracked bauble and Inside-out star"). Nest and drop say "Nested 2 copies of Ornament hook", "Dropped Star topper to the plate"; a nest of some copies says how many move and which stay outside, never "Everything fits" for the build.
+6. **One entry per screen.** The Issues panel offers Repair only while the stage header doesn't. No ellipsis on fixes: every fix opens a preview or asks on the card, and that is the confirmation.
 
 Review: https://claude.ai/artifact/WUBghMeuQ7ExFWS7EiLRec
 

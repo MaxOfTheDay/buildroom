@@ -117,7 +117,7 @@ export default async function (page: Page) {
   const unitsRow = page.locator('.tray-list .issue-row', { hasText: 'Possibly wrong units' }).first();
   await unitsRow.click({ button: 'right', position: { x: 200, y: 10 } }); await page.waitForTimeout(300);
   out.issueMenu = await q<string[]>(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].slice(0, 3).map((m) => m.textContent)`);
-  out.issueMenuLeadsWithFix = (out.issueMenu as string[])[0]?.startsWith('Set file units');
+  out.issueMenuLeadsWithFix = /^Set (file units|units of)/.test((out.issueMenu as string[])[0] ?? ''); // the fix, named with its part ("Fix buttons")
   await shot('rows-issue-menu');
   await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   // hovering an issue lights its part in the 3D view, as the parts list does

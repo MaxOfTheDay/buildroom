@@ -44,10 +44,16 @@ describe('next step', () => {
     expect(nextStep(input('inspect', [err('d', 'non-manifold', 'p3')]))).toEqual({ kind: 'issue', issueId: 'd', label: 'Show issue' });
   });
 
-  it('fixes placement errors with the technology\'s auto-place command', async () => {
-    await box(2);
-    const overlap: Issue = { id: 'o', severity: 'error', kind: 'collision', title: 'overlap', fixCommandId: 'build.autoNest' };
-    expect(nextStep(input('validate', [overlap]))).toMatchObject({ kind: 'command', commandId: 'build.autoNest', label: 'Auto-nest build' });
+  it('fixes placement errors by nesting only the copies they name', async () => {
+    await box(3);
+    const [a, b] = Object.keys(scene.getState().build.instances);
+    const overlap: Issue = { id: 'o', severity: 'error', kind: 'collision', title: 'overlap', instanceId: a, others: [b], fixCommandId: 'build.autoNest' };
+    const step = nextStep(input('validate', [overlap]));
+    expect(step).toMatchObject({ kind: 'command', commandId: 'build.autoNest', label: 'Nest 2 copies apart' });
+    expect(step.kind === 'command' && step.target?.instanceIds).toEqual([a, b]);
+    // in Place the stage's own fix goes before a mesh error only the source can fix
+    expect(nextStep(input('place', [err('d', 'non-manifold', 'p3'), overlap]))).toMatchObject({ label: 'Nest 2 copies apart' });
+    expect(nextStep(input('validate', [err('d', 'non-manifold', 'p3'), overlap]))).toMatchObject({ kind: 'issue' });
   });
 
   it('waits while checks run and nothing blocks yet', async () => {

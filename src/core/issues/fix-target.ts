@@ -13,6 +13,8 @@ export interface FixTarget {
   commandId: string;
   /** The button's words: verb + target. */
   label: string;
+  /** The verb alone, for a row that already names its part ("Repair", "Nest apart", "Drop to plate"). */
+  verb: string;
   partIds: Id[];
   /** Every copy the fix changes. */
   instanceIds: Id[];
@@ -46,6 +48,7 @@ export function repairTarget(build: Readonly<Build>, issues: readonly Issue[]): 
   return {
     commandId: 'parts.repair',
     label: partIds.length === 1 ? `Repair ${lines[0].name}` : `Repair ${count(partIds.length, 'part')}`,
+    verb: 'Repair',
     partIds,
     instanceIds: partIds.flatMap((p) => copiesOf(build, p)),
     lines,
@@ -57,6 +60,51 @@ export function unitsTarget(build: Readonly<Build>, partId: Id, detail?: string)
   const part = build.parts[partId];
   if (!part) return undefined;
   const name = partLabel(part.name);
-  return { commandId: 'parts.setUnits', label: `Set units of "${name}"`, partIds: [partId], instanceIds: copiesOf(build, partId),
+  return { commandId: 'parts.setUnits', label: `Set units of "${name}"`, verb: 'Set file units', partIds: [partId], instanceIds: copiesOf(build, partId),
     lines: [{ partId, name, copies: copiesOf(build, partId).length, what: `choose its file units${detail ? ` (${detail})` : ''}` }] };
+}
+
+const PLACEMENT_FIXES = new Set(['instances.dropToFloor', 'build.autoNest']);
+/** Issues a placement fix answers: copies below the plate (drop) or outside, overlapping, too close (nest). */
+export const placementIssues = (issues: readonly Issue[]) => issues.filter((i) => !!i.instanceId && PLACEMENT_FIXES.has(i.fixCommandId ?? ''));
+
+/**
+ * The placement fix for some issues, moving only the copies they name (an overlap's other copy too) and never the
+ * rest of the build: "Drop Star topper to plate" when every copy only sits below the plate, else a nest of just
+ * those copies ("Nest 2 copies apart" for overlaps, "Nest 2 copies inside" for copies outside, "Fix 4 copies" for a
+ * mix). Locked copies are left out; none left, no fix.
+ */
+export function placementTarget(build: Readonly<Build>, issues: readonly Issue[]): FixTarget | undefined {
+  const own = placementIssues(issues).filter((i) => build.instances[i.instanceId!]);
+  if (!own.length) return undefined;
+  const free = (id: Id) => !!build.instances[id] && !build.instances[id].locked;
+  const drop = own.every((i) => i.fixCommandId === 'instances.dropToFloor');
+  const ids = uniq(own.flatMap((i) => [i.instanceId!, ...(drop ? [] : i.others ?? [])])).filter(free);
+  if (!ids.length) return undefined;
+  // what each copy gets, by part: dropped, moved clear of another copy, or nested back inside
+  const what = (id: Id) => {
+    const mine = own.filter((i) => i.instanceId === id || i.others?.includes(id));
+    if (drop) return 'drop to the plate';
+    const clear = mine.filter((i) => i.kind === 'collision' || i.kind === 'spacing');
+    if (clear.length) {
+      const other = clear[0].instanceId === id ? clear[0].others?.[0] : clear[0].instanceId;
+      const name = other && build.parts[build.instances[other]?.partId] ? partLabel(build.parts[build.instances[other].partId].name) : 'another copy';
+      return `move clear of ${name}`;
+    }
+    return 'nest back inside the volume';
+  };
+  const byPart = new Map<Id, Id[]>();
+  for (const id of ids) { const p = build.instances[id].partId; byPart.set(p, [...(byPart.get(p) ?? []), id]); }
+  const lines = [...byPart].map(([partId, copies]) => ({ partId, name: partLabel(build.parts[partId]?.name ?? 'Part'), copies: copies.length, what: uniq(copies.map(what)).join(', ') }));
+  const n = ids.length;
+  const one = n === 1 ? lines[0].name : undefined;
+  const kinds = new Set(own.map((i) => i.kind));
+  const apart = [...kinds].every((k) => k === 'collision' || k === 'spacing');
+  const inside = [...kinds].every((k) => k === 'out-of-volume' || k === 'keep-out');
+  const label = drop ? `Drop ${one ?? count(n, 'copy', 'copies')} to plate`
+    : apart ? `Nest ${count(n, 'copy', 'copies')} apart`
+    : inside ? `Nest ${one ?? count(n, 'copy', 'copies')} inside`
+    : `Fix ${count(n, 'copy', 'copies')}`;
+  const verb = drop ? 'Drop to plate' : apart ? 'Nest apart' : inside ? 'Nest inside' : 'Fix';
+  return { commandId: drop ? 'instances.dropCopies' : 'build.autoNest', label, verb, partIds: [...byPart.keys()], instanceIds: ids, lines };
 }
