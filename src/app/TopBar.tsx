@@ -131,7 +131,9 @@ export function useSaveState() {
     : file.build === build ? `Saved to ${file.name}`
     : `Changed since ${file.name}${file.at ? ` (${time(file.at)})` : ''}`;
   const storage = storageNote(useStorage((s) => s));
-  const problem = auto.status === 'error' || auto.status === 'other-tab' || auto.status === 'off' || !!storage?.warn;
+  // An empty build has nothing to lose, so it never warns (first-run review round 2)
+  const empty = Object.keys(build.parts).length === 0;
+  const problem = !empty && (auto.status === 'error' || auto.status === 'other-tab' || auto.status === 'off' || !!storage?.warn);
   return { browser: storage?.warn && auto.status === 'saved' ? storage.text : browser, storage, inFile, problem, fileCurrent: !!file.build && file.build === build };
 }
 

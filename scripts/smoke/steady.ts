@@ -29,7 +29,7 @@ export default async function (page: Page) {
     }, t0);
   }
   const part = (name: string) => page.getByText(name, { exact: true }).first();
-  await step('add the sample build', () => page.getByRole('button', { name: /^Add sample build/ }).first().click(), 8000);
+  await step('add the sample build', () => page.getByRole('button', { name: /^Try the sample build/ }).first().click(), 8000);
   await step('select a part', () => part('Cracked bauble').click());
   await step('select another part', () => part('Bell in inches').click());
   await step('clear selection (Esc)', () => page.keyboard.press('Escape'));
