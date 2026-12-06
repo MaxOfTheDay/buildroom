@@ -1,3 +1,5 @@
+import { PlaneHandle } from './components/plane-handle';
+import { AXIS_COLOR } from '../viewport/section';
 import { PointerChip } from './components/pointer-chip';
 import * as React from 'react';
 import { ChevronDown, Moon, Redo2, Sun, Undo2 } from 'lucide-react';
@@ -225,6 +227,14 @@ export function Gallery() {
         <Section title="Pointer chip" note="Pick tools (Lay flat, Label): what a click does where the pointer is. Warning tone when the click works but the result is poor.">
           {([['Goes down', '5.1 cm²'], ['Click to place', '7.3 × 5 mm'], ['May tip over', 'its weight is not over this face', 'warn'], ['Crosses an edge', 'the text would break up', 'warn']] as const).map(([t, d, tone]) => (
             <div key={t} className="relative h-16 w-72 rounded-md bg-vp"><PointerChip x={0} y={0} text={t} detail={d} tone={tone} /></div>
+          ))}
+        </Section>
+
+        <Section title="Plane handle" note="Section view and Cut: the knob drags the plane, the tag takes a typed value; dashed when the plane is off screen and the handle waits at the edge.">
+          {([['Z', '23 mm', false, AXIS_COLOR.z], ['X', '41.5', false, AXIS_COLOR.x], ['Y', '-12', true, AXIS_COLOR.y]] as const).map(([a, v, pinned, color]) => (
+            <div key={a} className="relative h-12 w-72 rounded-md bg-vp">
+              <PlaneHandle x={24} y={24} color={color} axis={a} value={v} pinned={pinned} label={`${a} plane position`} now={0} onPress={() => {}} editor={(done) => <Button size="sm" onClick={done}>Done</Button>} />
+            </div>
           ))}
         </Section>
       </div>

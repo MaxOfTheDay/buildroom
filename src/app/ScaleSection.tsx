@@ -1,3 +1,4 @@
+import { OffscreenShow } from './OffscreenShow';
 import { useEffect, useState } from 'react';
 import { scene, useScene } from '../core/model/store';
 import { startPreview, cancelPreview } from '../core/commands/preview';
@@ -12,6 +13,7 @@ import { ToolPanel } from '../ui/components/tool-panel';
 import { applyTool, cancelTool, useToolPreview } from './tool-preview';
 import { axisPermutation } from '../core/model/axes';
 import { SCALE_PCT } from '../core/commands/ops/scale';
+import { setScaleMark } from './tool-marks';
 
 type F = [number, number, number];
 
@@ -33,6 +35,17 @@ export function ScaleSection() {
   const key = partIds.map((p) => `${p}:${parts[p]?.meshId}`).join(','); // applying a scale makes a new mesh: start again from 100 %
   // a new selection starts from 100 %; leaving it drops a running scale preview
   useEffect(() => { setPct([100, 100, 100]); return () => { if (scenePreviewIsScale()) cancelPreview(); }; }, [key]);
+  // while the preview is on, the view keeps the copies' size before the change (tool-marks.ts)
+  const markKey = preview ? `${key}|${pct.join(',')}` : '';
+  useEffect(() => {
+    if (!markKey) { setScaleMark(undefined); return; }
+    const b1 = partIds.length === 1 ? meshes.info(parts[partIds[0]]!.meshId)?.bounds : undefined;
+    const now = b1?.max.map((v, k) => v - b1.min[k]);
+    const sel = selection.map((i) => instances[i]).find(Boolean);
+    const pm = partIds.length === 1 && sel ? axisPermutation(sel.transform) : [0, 1, 2];
+    setScaleMark({ partIds, now: now && pm.map((j) => now[j]), after: now && pm.map((j) => (now[j] * pct[j]) / 100) });
+  }, [markKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => setScaleMark(undefined), []);
   if (!partIds.length) return null;
 
   const show = (next: F) => {
@@ -62,7 +75,7 @@ export function ScaleSection() {
   const status = preview ? preview.message : 'Enter a percentage to see the result.';
 
   return (
-    <ToolPanel status={status} busy={!!preview?.loading} applyDisabled={!preview} onApply={() => void applyTool()} onCancel={cancelTool}>
+    <ToolPanel notice={<OffscreenShow />} status={status} busy={!!preview?.loading} applyDisabled={!preview} onApply={() => void applyTool()} onCancel={cancelTool}>
       <Section title="Scale part" titleHidden hint={`Changes the part itself, so all ${copies} ${copies === 1 ? 'copy' : 'copies'} follow. Use it for shrinkage compensation; a file without units is fixed with File units on the part card.`}>
         {!fits && after && <Note>At {fmtLengths(after)} the part no longer fits the build volume in any orientation.</Note>}
         {after && <AxisFields label="Size" unit={unit}>
