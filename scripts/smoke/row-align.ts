@@ -3,7 +3,8 @@
  * sample build with a wide spacing (so "Too close" is a group of pairs), with the Issues list and a group open, a
  * part's copies open, a part selected, the Export checks, the right-click menu, the history and the palette, it
  * measures every flex row on screen (`ALIGN_PROBE`): a title and its muted meta share a baseline, icons, chevrons,
- * marks and buttons sit on the row's middle, the text's optical middle too (1 px). It also checks the group counts
+ * marks and buttons sit on the row's middle, the text's optical middle too (1 px); a row that wraps keeps them on
+ * its first line. It also checks the group counts
  * copies, not pairs. Fails on the old group row, whose chevron inside the title lifted "Too close" 2.4 px above
  * "17 copies". Run without --drop. SMOKE_SHOT_DIR saves screenshots.
  */
@@ -21,6 +22,8 @@ export default async function (page: Page) {
   const measure = async (state: string) => {
     if (dir) await page.screenshot({ path: `${dir}/row-align-${state}.png` });
     for (const f of await q<Finding[]>(`(${ALIGN_PROBE})('flex-lines', 1)`)) findings.push({ ...f, where: `${state}: ${f.where}` });
+    // rows that wrap in a narrow pane keep their icon and fix on the first line (taller than one line, so judged here)
+    for (const f of await q<Finding[]>(`(${ALIGN_PROBE})('.list-row, .export-list > li', 1)`)) if (f.kind === 'first-line') findings.push({ ...f, where: `${state}: ${f.where}` });
   };
   await page.getByRole('button', { name: /sample build/i }).first().click();
   await page.waitForFunction(() => Object.keys((window as any).__buildroom.scene.getState().build.instances).length > 0, null, { timeout: 30000 });

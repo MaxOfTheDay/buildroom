@@ -22,7 +22,7 @@
 .save-state svg { width: 14px; height: 14px; flex: none; }
 .sample-popover { width: 380px; }
 .sample-gallery { display: flex; flex-direction: column; max-height: min(560px, 75vh); }
-.sample-gallery header { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line-soft); }
+.sample-gallery header { display: flex; align-items: center; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--line-soft); }
 .sample-gallery h3, .sample-gallery h4 { margin: 0; }
 .sample-gallery h4 { margin-bottom: 6px; font-weight: 500; }
 .sample-scroll { flex: 1; min-height: 0; overflow-y: auto; }
@@ -299,7 +299,9 @@
 
 /* Validate: pre-flight checklist */
 .export-list { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: var(--type-md); }
-.export-list > li { display: flex; gap: 10px; align-items: center; }
+.export-list > li { display: flex; gap: 10px; align-items: flex-start; }
+/* the button sits on the title's line, not on the paragraph's middle (not by baseline: a button with an icon takes its baseline from the icon) */
+.export-list > li > button { margin-top: -4px; }
 
 /* panel resize handle and the collapsed panel's reopen strip */
 /* Pane handles (Pane.tsx): a 6 px grip on the edge that faces the viewport. */
@@ -390,7 +392,7 @@
 .vp-swatch { background: var(--swatch); display: inline-block; width: 12px; height: 12px; border-radius: var(--corner-sm); flex: none; }
 
 /* Settings menu: label left, control right */
-.settings-menu { display: flex; flex-direction: column; gap: 10px; font-size: var(--type-md); }
+.settings-menu { display: flex; flex-direction: column; gap: 10px; font-size: var(--type-md); min-width: 22rem; } /* as wide as its widest row, so every control ends on one edge */
 .update-slot { display: inline-flex; width: var(--size-control); } /* reserved even when empty: the bar never shifts */
 .update-notice { display: flex; flex-direction: column; gap: 10px; font-size: var(--type-md); }
 .settings-foot { display: flex; justify-content: flex-start; margin: -4px 0 -6px -8px; }
