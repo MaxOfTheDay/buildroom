@@ -40,7 +40,7 @@ const IDLE_GAP_MS = 100;
 /** Frame cost (CPU + GPU, while moving) above which edge smoothing pauses during gestures: headroom for 60 Hz. */
 const MOTION_AA_MS = 14;
 const WARM_CHUNK = 60;             // level meshes per idle slot for warmParts (~10 ms of setup on Max's laptop)
-const WARM_ORDER = ['xray', 'wireframe', 'solid'] as const; // slowest first switch first
+const WARM_ORDER = ['xray', 'solid'] as const; // slowest first switch first; Wireframe draws its own twins (parts.ts WireMaterial)
 const idle = (fn: (left: () => number) => void) => ('requestIdleCallback' in window ? requestIdleCallback((d) => fn(() => d.timeRemaining()), { timeout: 3000 }) : setTimeout(() => fn(() => 0), 500));            // a gap between interactive frames longer than this is a pause, not a frame
 
 export type CameraView = 'iso' | 'top' | 'front' | 'right' | 'bottom' | 'back' | 'left';
