@@ -133,7 +133,6 @@
     "br(no-raw-colour)": 6
   },
   "src/viewport/viewport.ts": {
-    "br(no-raw-colour)": 3,
     "unicorn(no-useless-spread)": 1
   }
 }

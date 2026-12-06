@@ -30,3 +30,19 @@ describe('viewport colours', () => {
     }
   });
 });
+
+describe('scene look (VP_SCENE)', () => {
+  const lum = (c: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const hue = (c: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return Math.max(r, g, b) - Math.min(r, g, b); };
+  for (const [name, C] of Object.entries(VP_SCENE)) {
+    it(`${name}: backdrop, plate and lines stay neutral`, () => {
+      for (const c of [C.bg, C.bgTop, C.plate, C.gridMinor, C.gridMajor, C.plateEdge, C.edges]) expect(hue(c), c).toBeLessThanOrEqual(32); // cool greys, no real hue
+    });
+    it(`${name}: plate lines step up from the plate: minor grid, major grid, outline`, () => {
+      const d = (c: string) => Math.abs(lum(c) - lum(C.plate));
+      expect(d(C.gridMinor)).toBeLessThan(d(C.gridMajor));
+      expect(d(C.gridMajor)).toBeLessThan(d(C.plateEdge));
+      expect(C.volumeOpacity).toBeLessThan(1); // walls fainter than the plate outline
+    });
+  }
+});
