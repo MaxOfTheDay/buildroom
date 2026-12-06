@@ -521,8 +521,50 @@ export class PartLayer {
     return out;
   }
 
+  /** Bumped by every sync, so the viewport knows when drawn parts may need warming again. */
+  syncCount = 0;
+  /** Level meshes already drawn once per look by `warmLook` (their render objects exist). */
+  private warmed: Partial<Record<PartLook, WeakSet<THREE.Object3D>>> = {};
+
+  /**
+   * Prepare a look's per-object render setup a few meshes at a time (viewport.ts `warmParts`). Render objects are
+   * made per mesh and material the first time one is drawn: the first switch to X-ray made ~830 at once on Max's
+   * laptop (300 parts, transparent both-sided = two passes per mesh; 87 ms of CPU plus GPU setup), and Wireframe's
+   * line budget draws coarser levels that Solid never drew (~410). Every detail level is warmed, so zooming to a
+   * level not drawn yet costs nothing either. Shows only up to `n` not-yet-warmed level meshes (at least one copy
+   * each, wherever its matrix puts it) with the look's material and returns the call that puts everything back; the
+   * caller draws in between and draws the scene as it is again before the browser paints, so the warm frame is
+   * never seen. Undefined when every mesh is warm for that look.
+   */
+  needsWarm(look: PartLook): boolean {
+    const done = this.warmed[look];
+    for (const d of this.draws.values()) for (const m of d.levels) if (!done?.has(m)) return true;
+    return false;
+  }
+
+  warmLook(look: PartLook, n: number): (() => void) | undefined {
+    const done = (this.warmed[look] ??= new WeakSet());
+    const pick: THREE.InstancedMesh[] = [];
+    for (const d of this.draws.values()) {
+      for (const m of d.levels) if (!done.has(m)) pick.push(m);
+      if (pick.length >= n) break;
+    }
+    if (!pick.length) return undefined;
+    const shown = new Set<THREE.Object3D>(pick);
+    const vis = this.root.children.map((o) => o.visible);
+    const saved = pick.map((m) => ({ material: m.material, count: m.count }));
+    for (const o of this.root.children) o.visible = shown.has(o);
+    const pm = partMaterial(look);
+    for (const m of pick) { m.material = pm; m.count = Math.max(1, m.count); done.add(m); }
+    return () => {
+      this.root.children.forEach((o, i) => { o.visible = vis[i]; });
+      pick.forEach((m, i) => { m.material = saved[i].material; m.count = saved[i].count; });
+    };
+  }
+
   /** Replace the set of drawn parts. `gpu(meshId)` returns buffers once the mesh has arrived. */
   sync(parts: { key: Id; meshId: Id; instances: InstanceDraw[] }[], gpu: (meshId: Id) => PartGpu | undefined) {
+    this.syncCount++;
     const seen = new Set<Id>();
     let n = 0;
     for (const p of parts) {
