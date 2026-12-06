@@ -13,7 +13,8 @@
     "spike:geometry": "tsx spikes/geometry/bench.ts",
     "spike:nesting": "tsx spikes/nesting/bench.ts",
     "spike:viewport": "vite build --config spikes/viewport/vite.config.ts",
-    "lint": "tsx scripts/lint/run.ts"
+    "lint": "tsx scripts/lint/run.ts",
+    "licences": "tsx scripts/licences/check.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
