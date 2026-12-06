@@ -1,12 +1,12 @@
-import type { Command, Id } from '../../model/types';
+import type { Command, Id, Issue } from '../../model/types';
 import { edit } from '../../model/build';
 import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
 import { geometryWorker, meshes, addWorkerMesh } from '../../../geometry/client';
-import { setInspection } from '../../issues/store';
-import { previewHost, type MeshSwap } from '../preview';
+import { setInspection, issuesStore } from '../../issues/store';
+import { previewHost, setPreviewMessage, type MeshSwap } from '../preview';
 import type { RepairReport } from '../../../geometry/repair';
-import { diffBuilds, whatParts } from '../../model/diff';
+import { diffBuilds, partNames } from '../../model/diff';
 
 export interface RepairParams { partIds: Id[] }
 
@@ -35,22 +35,27 @@ export const repairParts: Command<RepairParams> = registerCommand<RepairParams>(
   palette: 'preview',
   label: 'Repair',
   announce: true,
-  describe: (_p, before, after) => `Repair ${whatParts(before, diffBuilds(before, after).partsChanged)}`,
+  describe: (_p, before, after) => `Repair ${partNames(before, diffBuilds(before, after).partsChanged)}`,
+  result: (_p, before, after) => `Repaired ${partNames(before, diffBuilds(before, after).partsChanged)}`,
   stages: ['inspect'],
   isAvailable: (ctx) => Object.keys(ctx.build.parts).length > 0,
-  // selected parts, or every part when nothing is selected (the palette)
-  defaultParams: (ctx) => {
-    const sel = [...new Set(ctx.selection.map((i) => ctx.build.instances[i]?.partId).filter(Boolean))] as Id[];
-    return { partIds: sel.length ? sel : Object.keys(ctx.build.parts) };
-  },
+  // the selected parts that have something to repair, else every part that has (the palette); a clean selection
+  // would preview nothing
+  defaultParams: (ctx) => ({ partIds: repairTargets(ctx.selection.map((i) => ctx.build.instances[i]?.partId).filter(Boolean) as Id[], issuesStore.getState().issues) }),
   async preview(ctx, { partIds }) {
     const swaps = new Map<Id, MeshSwap>();
+    const reports: RepairReport[] = [];
     for (const pid of partIds) {
       const part = ctx.build.parts[pid];
       if (!part) continue;
       const r = await repaired(part.meshId);
-      if (r && r.report.addedTriangles + r.report.flipped + r.report.removedDegenerate + r.report.removedDuplicate > 0) swaps.set(pid, { meshId: r.meshId, highlight: r.report.added });
+      if (!r) continue;
+      reports.push(r.report);
+      // green = every triangle the repair adds or turns (removed ones are gone, so nothing to mark)
+      if (r.report.addedTriangles + r.report.flipped + r.report.removedDegenerate + r.report.removedDuplicate > 0) swaps.set(pid, { meshId: r.meshId, highlight: changedTriangles(r.report) });
     }
+    const names = partIds.map((id) => ctx.build.parts[id]?.name).filter(Boolean) as string[];
+    setPreviewMessage(repairMessage(names, reports));
     const undo = previewHost().swapMeshes(swaps);
     return { dispose: undo };
   },
@@ -76,3 +81,40 @@ export const repairParts: Command<RepairParams> = registerCommand<RepairParams>(
     });
   },
 });
+
+/** Triangles of the repaired mesh that the preview marks: added (hole fills) and turned outward. */
+export function changedTriangles(r: Pick<RepairReport, 'added' | 'turned'>): Uint32Array {
+  if (!r.turned?.length) return r.added;
+  if (!r.added.length) return r.turned;
+  const out = new Uint32Array(r.added.length + r.turned.length);
+  out.set(r.turned); out.set(r.added, r.turned.length);
+  return out;
+}
+
+/** Parts a repair should act on: the given ones that have something to repair, else every part that has. */
+export function repairTargets(partIds: Id[], issues: readonly Pick<Issue, 'fixCommandId' | 'partId'>[]): Id[] {
+  const fixable = [...new Set(issues.filter((i) => i.fixCommandId === 'parts.repair' && i.partId).map((i) => i.partId!))];
+  const asked = [...new Set(partIds)];
+  const hit = asked.filter((id) => fixable.includes(id));
+  return hit.length ? hit : fixable.length ? fixable : asked;
+}
+
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * What the repair preview shows, in words: what changes, and "green" only when something green is on screen
+ * (hole fills and turned triangles; removed triangles leave nothing to mark).
+ */
+export function repairMessage(names: string[], reports: Pick<RepairReport, 'holesFilled' | 'addedTriangles' | 'flipped' | 'removedDegenerate' | 'removedDuplicate'>[]): string {
+  const what = names.length === 1 ? names[0] : names.length ? count(names.length, 'part') : 'The build';
+  const sum = (k: 'holesFilled' | 'addedTriangles' | 'flipped' | 'removedDegenerate' | 'removedDuplicate') => reports.reduce((n, r) => n + r[k], 0);
+  const holes = sum('holesFilled'), flipped = sum('flipped'), empty = sum('removedDegenerate'), dup = sum('removedDuplicate');
+  const steps: string[] = [];
+  if (holes) steps.push(`closes ${count(holes, 'hole')}`);
+  if (flipped) steps.push(`turns ${count(flipped, 'inside-out triangle')} outward`);
+  if (empty) steps.push(`removes ${count(empty, 'empty triangle')}`);
+  if (dup) steps.push(`removes ${count(dup, 'duplicate triangle')}`);
+  if (!steps.length) return `${what}: nothing to repair.`;
+  const green = holes && flipped ? 'Green shows the new and turned triangles.' : holes ? 'Green shows what is added.' : flipped ? 'Green shows the turned triangles.' : '';
+  return `Repair ${what}: ${steps.join(', ')}.${green ? ` ${green}` : ''}`;
+}

@@ -76,8 +76,12 @@ export interface Support {           // reserved for metal PBF / VPP
   kind: string;                      // defined by the technology module
 }
 
-/** Where an engraved label sits, in part coordinates: surface point, face normal, text height and engraving depth (mm). */
-export interface LabelPlacement { point: Vec3; normal: Vec3; height: number; depth: number }
+/**
+ * Where an engraved label sits, in part coordinates: surface point, the normal it was placed with (averaged over the
+ * label's footprint when drawn and engraved), text height and engraving depth (mm), turn about the normal (degrees),
+ * and `flat` to lay it on the tangent plane instead of wrapping it onto the surface.
+ */
+export interface LabelPlacement { point: Vec3; normal: Vec3; height: number; depth: number; rotation?: number; flat?: boolean }
 
 export interface AnalysisSummary {
   triangles: number;
@@ -159,6 +163,8 @@ export interface Issue {
   /** Why it matters and what helps, one or two sentences; the same for every issue of a kind (shown in a hint). */
   hint?: string;
   fixCommandId?: string;
+  /** Other copies the issue is about (an overlap's other copy): its fix moves them too. */
+  others?: Id[];
 }
 
 export type Validator = (build: Build, machine: MachineProfile) => Issue[] | Promise<Issue[]>;
@@ -206,6 +212,11 @@ export interface Command<P = void> {
   mergeKey?(params: P): string | undefined;
   /** Confirm the result: a toast with Undo and a brief highlight of the copies it changed (background work). */
   announce?: boolean;
+  /**
+   * The toast's words for what was done, past tense with names ("Repaired Bauble (3 copies) and Star").
+   * Defaults to the history label.
+   */
+  result?(params: P, before: Readonly<Build>, after: Readonly<Build>): string;
 }
 
 // ---------------------------------------------------------------- technology modules (CLAUDE.md §7)

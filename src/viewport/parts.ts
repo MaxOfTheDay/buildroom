@@ -102,6 +102,8 @@ export function setShaderVolume(v: { min: [number, number, number]; max: [number
 
 /** Selected triangles (full detail) above which selected copies follow the normal detail levels; outlines double them. */
 export const OUTLINE_BUDGET = 1_500_000;
+/** Triangles Wireframe draws as lines at most, while coarser levels exist (each part steps down together). */
+export const WIRE_BUDGET = 250_000;
 /** Projected radius in pixels above which a level is used at rest; index = level. */
 const REST_PX = [90, 25];
 /** While interacting with slow frames (quality.ts), detail is reduced: full detail only for very large parts. */
@@ -254,7 +256,41 @@ class PartDraw {
   }
 
   /** Assign instances to LOD levels for this camera. Returns drawn triangles. */
-  update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false, look: PartLook = 'solid', caps = false, hovered: ReadonlySet<Id> = new Set(), fullDetailSelected = true, ready: () => void = () => {}, siblings: ReadonlySet<Id> = new Set()): number {
+  /**
+   * Each copy's detail level for this camera (255 = hidden). `coarser` steps every copy that many levels down
+   * (Wireframe's line budget), selected copies included.
+   */
+  levelsFor(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel: number | undefined, fullDetailSelected: boolean, coarser = 0): Uint8Array {
+    const nLevels = this.levels.length;
+    const thresholds = interacting ? MOVE_PX : REST_PX;
+    const c = new THREE.Vector3();
+    const levelOf = new Uint8Array(this.instances.length).fill(255);
+    this.instances.forEach((inst, k) => {
+      if (inst.hidden) return;
+      let level = nLevels - 1;
+      if (forceLevel !== undefined) level = Math.min(forceLevel, nLevels - 1);
+      else if (nLevels > 1) {
+        c.copy(this.gpu.center).applyMatrix4(inst.matrix);
+        const dist = Math.max(1e-3, c.distanceTo(camera.position));
+        const px = (this.gpu.radius * this.scales[k] / dist) * pxPerUnitAtDist1;
+        level = thresholds.findIndex((t) => px >= t);
+        if (level < 0 || level >= nLevels) level = nLevels - 1;
+        if (inst.selected && fullDetailSelected) level = 0; // selected parts at full detail, within the budget
+        level = Math.min(level + coarser, nLevels - 1);
+      }
+      levelOf[k] = level;
+    });
+    return levelOf;
+  }
+
+  /** Triangles drawn for these levels (levelsFor). */
+  trianglesAt(levelOf: Uint8Array): number {
+    let n = 0;
+    for (const l of levelOf) if (l !== 255) n += this.gpu.lods[l].length / 3;
+    return n;
+  }
+
+  update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false, look: PartLook = 'solid', caps = false, hovered: ReadonlySet<Id> = new Set(), fullDetailSelected = true, ready: () => void = () => {}, siblings: ReadonlySet<Id> = new Set(), coarser = 0): number {
     // caps only where the cut would otherwise look hollow: in Solid. Wireframe and X-ray show the inside anyway
     // (caps there fill every part with its back faces), and the heatmap draws its own mesh.
     this.setCaps(caps && look === 'solid' && !heatmap && this.levels.length > 0);
@@ -271,30 +307,14 @@ class PartDraw {
     };
     if (heatmap) {
       const tris = this.updateHeat();
-      if (tris >= 0) { this.instances.forEach((inst, k) => { if (!inst.hidden) mark(inst, k, 0); }); return tris + this.drawOutlines(outlined, ready); }
+      // marks over the heatmap too: a preview's green (repair, cut) must show in every colour mode
+      if (tris >= 0) { this.placeHighlight(); this.instances.forEach((inst, k) => { if (!inst.hidden) mark(inst, k, 0); }); return tris + this.drawOutlines(outlined, ready); }
     }
     if (this.heat) { this.heat.visible = false; this.heat.count = 0; }
     const nLevels = this.levels.length;
     const counts = new Array(nLevels).fill(0);
-    const thresholds = interacting ? MOVE_PX : REST_PX;
-    const c = new THREE.Vector3();
     const tmp = new THREE.Color();
-    // each copy's detail level for this camera (255 = hidden)
-    const levelOf = new Uint8Array(this.instances.length).fill(255);
-    this.instances.forEach((inst, k) => {
-      if (inst.hidden) return;
-      let level = nLevels - 1;
-      if (forceLevel !== undefined) level = Math.min(forceLevel, nLevels - 1);
-      else if (nLevels > 1) {
-        c.copy(this.gpu.center).applyMatrix4(inst.matrix);
-        const dist = Math.max(1e-3, c.distanceTo(camera.position));
-        const px = (this.gpu.radius * this.scales[k] / dist) * pxPerUnitAtDist1;
-        level = thresholds.findIndex((t) => px >= t);
-        if (level < 0 || level >= nLevels) level = nLevels - 1;
-        if (inst.selected && fullDetailSelected) level = 0; // selected parts at full detail, within the budget
-      }
-      levelOf[k] = level;
-    });
+    const levelOf = this.levelsFor(camera, pxPerUnitAtDist1, interacting, forceLevel, fullDetailSelected, coarser);
     const w = this.written;
     const write = this.dirty || !w || w.epoch !== shadeEpoch || w.levels.length !== levelOf.length || levelOf.some((l, k) => l !== w.levels[k]);
     for (const ids of this.ids) ids.length = 0;
@@ -313,13 +333,7 @@ class PartDraw {
       this.ids[level].push(inst.id);
     });
     if (write) { this.written = { levels: levelOf, epoch: shadeEpoch }; this.dirty = false; }
-    if (this.highlight) {
-      const h = this.highlight;
-      let n = 0;
-      for (const inst of this.instances) if (!inst.hidden && n < h.instanceMatrix.count) h.setMatrixAt(n++, inst.matrix);
-      h.count = n;
-      h.instanceMatrix.needsUpdate = true;
-    }
+    this.placeHighlight();
     let tris = 0;
     this.levels.forEach((m, l) => {
       m.count = counts[l];
@@ -334,6 +348,16 @@ class PartDraw {
       tris += counts[l] * this.gpu.lods[l].length / 3;
     });
     return tris + this.drawOutlines(outlined, ready);
+  }
+
+  /** The highlight overlay (issue triangles, preview marks) on every drawn copy, whichever way the part is drawn. */
+  private placeHighlight() {
+    const h = this.highlight;
+    if (!h) return;
+    let n = 0;
+    for (const inst of this.instances) if (!inst.hidden && n < h.instanceMatrix.count) h.setMatrixAt(n++, inst.matrix);
+    h.count = n;
+    h.instanceMatrix.needsUpdate = true;
   }
 
   /** Copies drawn with an outline now (smoke tests). */
@@ -361,6 +385,8 @@ class PartDraw {
   }
 
   isHeat(o: THREE.Object3D) { return o === this.heat; }
+  /** The full-detail geometry (part space). */
+  get full() { return this.geoms[0]; }
   /** The coarsest detail level's geometry (hover picks against it until a level's BVH is ready). */
   get coarsest() { return this.geoms[this.geoms.length - 1]; }
   /** Detail level a level mesh or its section cap draws, or -1. */
@@ -374,7 +400,6 @@ class PartDraw {
     const hd = heatDraw(this.meshId);
     if (!hd) return -1; // until the textures arrive, keep drawing the normal mesh
     for (const m of this.levels) m.count = 0;
-    if (this.highlight) this.highlight.count = 0;
     if (!this.heat || this.heat.geometry !== hd.geometry || this.heat.instanceMatrix.count < this.instances.length) {
       if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); }
       const heat = new THREE.InstancedMesh(hd.geometry, hd.material, Math.max(4, this.instances.length));
@@ -520,6 +545,26 @@ export class PartLayer {
     this.invalidate();
   }
 
+  /**
+   * The surface of one copy's own mesh along rays in its part space, through the full-detail level's picking BVH
+   * (microseconds per ray, nothing else in the way). Undefined until that BVH is built (it is requested here).
+   * Label samples the surface under a label with it on every pointer move.
+   */
+  ownSurface(id: Id): ((origin: readonly number[], dir: readonly number[]) => { distance: number; normal: [number, number, number] } | undefined) | undefined {
+    for (const d of this.draws.values()) {
+      if (!d.instances.some((i) => i.id === id)) continue;
+      const g = d.full as THREE.BufferGeometry & { boundsTree?: { raycastFirst(r: THREE.Ray, side: THREE.Side): THREE.Intersection | null } };
+      if (!g?.boundsTree) { if (g) requestBvh(g); return undefined; }
+      const bvh = g.boundsTree, ray = new THREE.Ray();
+      return (o, dir) => {
+        ray.origin.set(o[0], o[1], o[2]); ray.direction.set(dir[0], dir[1], dir[2]);
+        const hit = bvh.raycastFirst(ray, THREE.DoubleSide);
+        return hit?.face ? { distance: hit.distance, normal: [hit.face.normal.x, hit.face.normal.y, hit.face.normal.z] } : undefined;
+      };
+    }
+    return undefined;
+  }
+
   /** Instance id for a hit on a level mesh, its section cap or the heatmap. */
   idFor(mesh: THREE.Object3D, instanceId: number): Id | undefined {
     for (const d of this.draws.values()) {
@@ -594,7 +639,16 @@ export class PartLayer {
     let selectedTris = 0;
     for (const d of this.draws.values()) for (const i of d.instances) if (i.selected && !i.hidden) selectedTris += d.gpu.lods[0].length / 3;
     const fullDetail = selectedTris <= OUTLINE_BUDGET;
-    for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel, this.heatmap, this.look, !!this.section, this.hovered, fullDetail, this.invalidate, this.siblings);
+    // Wireframe draws every edge as a line, about 4× the cost of a shaded triangle on an integrated GPU (69 ms vs 18.5 ms
+    // for 0.77M triangles full screen on Max's laptop): step every part down a level until the lines fit the budget
+    let coarser = 0;
+    if (this.look === 'wireframe' && this.forceLevel === undefined && !this.heatmap) {
+      const draws = [...this.draws.values()];
+      const most = Math.max(0, ...draws.map((d) => d.gpu.lods.length - 1));
+      const total = (k: number) => draws.reduce((n, d) => n + d.trianglesAt(d.levelsFor(camera, pxPerUnit, interacting, undefined, fullDetail, k)), 0);
+      while (coarser < most && total(coarser) > WIRE_BUDGET) coarser++;
+    }
+    for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel, this.heatmap, this.look, !!this.section, this.hovered, fullDetail, this.invalidate, this.siblings, coarser);
     this.drawnTriangles = tris;
   }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { engrave, findLabelPoint, labelMesh, textStrokes, textWidth } from '../src/geometry/label';
+import { engrave, findLabelPoint, labelMesh, labelSolid, suggestLabelSpot, textStrokes, textWidth } from '../src/geometry/label';
+import { manifold } from '../src/geometry/cut';
 import { boxMesh } from '../src/geometry/client';
 import { analyzeMesh } from '../src/geometry/analysis';
 import { bounds } from '../src/geometry/mesh';
@@ -23,7 +24,7 @@ describe('labels', () => {
     expect(a.watertight).toBe(true);
     expect(vol(box) - a.volume).toBeGreaterThan(5);           // material removed
     expect(bounds(engraved).max[2]).toBeCloseTo(10, 4);      // nothing added above the face
-    const shown = (await labelMesh(spec))!;
+    const shown = (await labelMesh(box, spec))!;
     const sb = bounds(shown);
     expect(sb.min[2]).toBeGreaterThan(9.3);
     expect(sb.max[2]).toBeLessThan(10.2);
@@ -33,9 +34,54 @@ describe('labels', () => {
     const box = boxMesh(60, 30, 20);
     const at = findLabelPoint(box, '-y')!;
     expect(at.point[1]).toBeCloseTo(-15, 4);
-    const sb = bounds((await labelMesh({ text: 'H', ...at, height: 8, depth: 0.5 }))!);
+    const sb = bounds((await labelMesh(box, { text: 'H', ...at, height: 8, depth: 0.5 }))!);
     expect(sb.max[2] - sb.min[2]).toBeGreaterThan(7);        // text runs up Z
     expect(sb.max[1] - sb.min[1]).toBeLessThan(1);           // and is thin across the face
+  });
+});
+
+/** A cone frustum (radius 30 → 10 over 40 mm, 96 sides) as a mesh: a curved, sloped surface like the tree's tiers. */
+async function cone() {
+  const { Manifold } = await manifold();
+  const m = Manifold.cylinder(40, 30, 10, 96);
+  const g = m.getMesh();
+  m.delete();
+  return { positions: Float32Array.from(g.vertProperties), indices: Uint32Array.from(g.triVerts) };
+}
+
+describe('labels on curved, sloped surfaces', () => {
+  it('engraves every letter to its depth on a cone (the old flat slab lost a third)', async () => {
+    const mesh = await cone();
+    // the slope at mid height, facing −y and up
+    const at = { point: [0, -20, 20] as [number, number, number], normal: [0, -0.894, 0.447] as [number, number, number] };
+    const spec = { text: 'TREE-01', ...at, height: 5, depth: 0.5 };
+    const planned = (await labelSolid(mesh, spec, 0))!;
+    const want = planned.volume();
+    planned.delete();
+    const out = await engrave(mesh, spec);
+    const a = analyzeMesh(out);
+    expect(a.watertight).toBe(true);
+    expect((vol(mesh) - a.volume) / want).toBeGreaterThan(0.97);
+    expect((vol(mesh) - a.volume) / want).toBeLessThan(1.03);
+    // the shown label lies on the surface: no point more than a hair outside the cone
+    const shown = (await labelMesh(mesh, spec))!;
+    for (let k = 0; k < shown.positions.length; k += 3) {
+      const z = shown.positions[k + 2], r = 30 - (20 * z) / 40;
+      expect(Math.hypot(shown.positions[k], shown.positions[k + 1])).toBeLessThan(r + 0.15);
+    }
+  });
+
+  it('keeps labels on flat faces exactly as before', async () => {
+    const box = boxMesh(60, 30, 10);
+    const spec = { text: 'AB', ...findLabelPoint(box, '+z')!, height: 6, depth: 0.6 };
+    const flat = await engrave(box, { ...spec, flat: true }), wrapped = await engrave(box, spec);
+    expect(vol(wrapped)).toBeCloseTo(vol(flat), 1);
+  });
+
+  it('suggests a spot facing the eye', async () => {
+    const mesh = await cone();
+    const s = suggestLabelSpot(mesh, [0, 1, 0], '01', 5)!; // looking along +y: the −y side faces the eye
+    expect(s.normal[1]).toBeLessThan(-0.5);
   });
 });
 

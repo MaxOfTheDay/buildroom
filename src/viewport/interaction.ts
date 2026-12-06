@@ -349,6 +349,14 @@ export class Interaction {
     return { distance: d[0] * dir[0] + d[1] * dir[1] + d[2] * dir[2], normal: hit.normal };
   }
 
+  /**
+   * A probe of one copy's surface in its part space: its own mesh's BVH when built (fast, unaffected by other
+   * copies), otherwise rays through the drawn scene (`probeSurface`).
+   */
+  surfaceProbe(id: Id, transform: ArrayLike<number>): (origin: readonly number[], dir: readonly number[]) => { distance: number; normal: readonly number[] } | undefined {
+    return this.vp.parts.ownSurface(id) ?? ((o, d) => this.probeSurface(id, transform, o, d));
+  }
+
   /** Double-click focuses: on a copy, select it and frame it; on empty space, frame every copy. */
   private onDoubleClick = (e: MouseEvent) => {
     if (e.button !== 0 || e.shiftKey || this.gizmo.dragging) return;

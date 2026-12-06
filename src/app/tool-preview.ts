@@ -1,4 +1,4 @@
-import { scene, useScene } from '../core/model/store';
+import { scene, useScene, undo, redo } from '../core/model/store';
 import { applyPreview, cancelPreview } from '../core/commands/preview';
 import { closeTool, drawerStore, TOOL_COMMAND, type Tool } from './drawer';
 
@@ -23,4 +23,13 @@ export async function applyTool() {
 export function cancelTool() {
   if (toolPreview()) cancelPreview();
   closeTool();
+}
+
+/**
+ * Undo / redo from the keys or the top bar: while a preview is open they step back out of it (as Cancel does) and
+ * leave the history alone; undoing the step before an open preview changed the build under it.
+ */
+export function historyStep(dir: 'undo' | 'redo') {
+  if (scene.getState().preview) { if (toolPreview()) cancelTool(); else cancelPreview(); return; }
+  if (dir === 'undo') undo(); else redo();
 }

@@ -10,11 +10,33 @@ import { manifold } from './cut';
 import type { Mesh } from './mesh';
 import type { Vec3 } from '../core/model/types';
 
-import { textStrokes, textWidth, LABEL_CHARS, labelFrame as frame } from './label-font';
+import { strokeWidth, textStrokes, textWidth, LABEL_CHARS } from './label-font';
+import { labelFrame, labelSurface, type LabelSurface, type SurfaceProbe } from './label-surface';
 export { textStrokes, textWidth, LABEL_CHARS };
 
 export type LabelFace = '+z' | '-z' | '+x' | '-x' | '+y' | '-y';
-export interface LabelSpec { text: string; point: Vec3; normal: Vec3; height: number; depth: number }
+/**
+ * A label in part coordinates: centre point on the surface, the normal it was placed with (a face normal or a side's
+ * axis; the label averages it over its footprint), text height, engraving depth, turn about the normal in degrees,
+ * and `flat` to lay it on the tangent plane instead of wrapping it onto the surface.
+ */
+export interface LabelSpec { text: string; point: Vec3; normal: Vec3; height: number; depth: number; rotation?: number; flat?: boolean }
+
+/** The surface along a ray, from the part's BVH (worker). */
+export function meshProbe(mesh: Mesh): SurfaceProbe {
+  const bvh = bvhOf(mesh);
+  const ray = new Ray();
+  return (o, d) => {
+    ray.origin.set(o[0], o[1], o[2]); ray.direction.set(d[0], d[1], d[2]);
+    const hit = bvh.raycastFirst(ray, DoubleSide);
+    return hit?.face ? { distance: hit.distance, normal: hit.face.normal.toArray() } : undefined;
+  };
+}
+
+/** The surface under a label on a stored mesh, sampled finely enough to engrave from (≤ 0.5 mm). */
+export function labelSurfaceOn(mesh: Mesh, spec: LabelSpec): LabelSurface {
+  return labelSurface(meshProbe(mesh), spec.text, spec.height, spec.point, spec.normal, { spacing: Math.min(0.5, spec.height / 8), rotation: spec.rotation, flat: spec.flat });
+}
 
 /**
  * Where a label goes on a face of the part (part coordinates): a ray from outside the bounding box
@@ -37,12 +59,15 @@ export function findLabelPoint(mesh: Mesh, face: LabelFace): { point: Vec3; norm
   return undefined;
 }
 
-/** The engraving tool body in part coordinates: bars from `depth` below the surface to 1 mm above it. */
-export async function labelSolid(spec: LabelSpec, above = 1) {
+/**
+ * The engraving tool body in part coordinates: the strokes as bars from `depth` below the surface to `above` mm over
+ * it, built flat in the label frame, refined and wrapped onto the surface (`labelSurfaceOn`), so the depth is the same
+ * under every point of the text on curved parts too.
+ */
+export async function labelSolid(mesh: Mesh, spec: LabelSpec, above = 1, surface = labelSurfaceOn(mesh, spec)) {
   const { Manifold } = await manifold();
-  const { u, v } = frame(spec.normal);
-  const w = spec.normal, h = spec.height;
-  const stroke = Math.max(0.15 * h, 0.5);
+  const h = spec.height;
+  const stroke = strokeWidth(h);
   const bars = textStrokes(spec.text).map(([x0, y0, x1, y1]) => {
     const len = Math.hypot(x1 - x0, y1 - y0) * h;
     const ang = Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI;
@@ -54,11 +79,51 @@ export async function labelSolid(spec: LabelSpec, above = 1) {
   if (!bars.length) return undefined;
   const text = Manifold.union(bars);
   for (const b of bars) b.delete();
-  // label frame → part coordinates (column-major 4×4)
-  const p = spec.point;
-  const placed = text.transform([u[0], u[1], u[2], 0, v[0], v[1], v[2], 0, w[0], w[1], w[2], 0, p[0], p[1], p[2], 1]);
+  // fine enough to follow the surface between its samples; flat labels need no extra vertices
+  const fine = spec.flat ? text : text.refineToLength(Math.max(0.3, h / 10));
+  const { n } = surface;
+  const placed = fine.warp((p) => {
+    const s = surface.at(p[0], p[1]);
+    p[0] = s[0] + n[0] * p[2]; p[1] = s[1] + n[1] * p[2]; p[2] = s[2] + n[2] * p[2];
+  });
+  if (fine !== text) fine.delete();
   text.delete();
   return placed;
+}
+
+/**
+ * Where a label of this text and height lies best on a mesh seen along `view` (part space, from the eye into the
+ * part): rays across the part's outline as seen from there, each hit scored by how squarely it faces the eye, how
+ * close it is to the middle, whether the label fits there (no edge, no tight bend) and whether there is room
+ * around it (a broad face rather than a stub or a rim). Undefined if nothing is hit.
+ */
+export function suggestLabelSpot(mesh: Mesh, view: Vec3, text: string, height: number): { point: Vec3; normal: Vec3 } | undefined {
+  const bvh = bvhOf(mesh);
+  const probe = meshProbe(mesh);
+  const bb = bvh.getBoundingBox(new Box3());
+  const c = bb.getCenter(new Vector3());
+  const r = bb.getSize(new Vector3()).length() / 2;
+  const d = new Vector3(...view).normalize();
+  const { u, v } = labelFrame(d.toArray().map((x) => -x));
+  let best: { point: Vec3; normal: Vec3; score: number } | undefined;
+  const N = 9;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const a = ((i / (N - 1)) * 2 - 1) * 0.8, b = ((j / (N - 1)) * 2 - 1) * 0.8;
+    const o = c.clone().addScaledVector(new Vector3(...u), a * r).addScaledVector(new Vector3(...v), b * r).addScaledVector(d, -2 * r);
+    const hit = bvh.raycastFirst(new Ray(o, d), DoubleSide);
+    if (!hit?.face) continue;
+    const normal = hit.face.normal.toArray() as Vec3;
+    const facing = -d.dot(hit.face.normal);
+    if (facing <= 0.2) continue;
+    const point = hit.point.toArray() as Vec3;
+    const s = labelSurface(probe, text, height, point, normal, { spacing: height / 2, maxColumns: 24 });
+    if (s.fit === 'edge') continue;
+    // room around it: a spot where the label would also fit at twice the size is a broad face, not a stub or a rim
+    const room = s.fit === 'ok' && labelSurface(probe, `${text}${text}`, height * 2, point, normal, { spacing: height, maxColumns: 24 }).fit === 'ok';
+    const score = (s.fit === 'ok' ? 2 : 0) + (room ? 1 : 0) + 0.5 * facing - 0.3 * Math.hypot(a, b);
+    if (!best || score > best.score) best = { point, normal, score };
+  }
+  return best && { point: best.point, normal: best.normal };
 }
 
 const toMesh = (g: { numProp: number; vertProperties: Float32Array; triVerts: Uint32Array }): Mesh => {
@@ -68,9 +133,9 @@ const toMesh = (g: { numProp: number; vertProperties: Float32Array; triVerts: Ui
   return { positions, indices: Uint32Array.from(g.triVerts) };
 };
 
-/** Mesh of the visible label (for the viewport): the bars from the surface down to the engraving depth, lifted a hair. */
-export async function labelMesh(spec: LabelSpec): Promise<Mesh | undefined> {
-  const s = await labelSolid({ ...spec, point: [spec.point[0] + spec.normal[0] * 0.05, spec.point[1] + spec.normal[1] * 0.05, spec.point[2] + spec.normal[2] * 0.05] }, 0);
+/** Mesh of the visible label (for the viewport): the engraving's shape on the surface, its top a hair above it. */
+export async function labelMesh(mesh: Mesh, spec: LabelSpec): Promise<Mesh | undefined> {
+  const s = await labelSolid(mesh, spec, 0.05);
   if (!s) return undefined;
   const m = toMesh(s.getMesh());
   s.delete();
@@ -84,7 +149,7 @@ export async function engrave(mesh: Mesh, spec: LabelSpec): Promise<Mesh> {
   input.merge();
   const part = new Manifold(input);
   if (part.status() !== 'NoError') { part.delete(); throw new Error('The part is not a closed solid. Repair it before labelling.'); }
-  const tool = await labelSolid(spec);
+  const tool = await labelSolid(mesh, spec);
   if (!tool) { const m = toMesh(part.getMesh()); part.delete(); return m; }
   const cut = part.subtract(tool);
   const out = toMesh(cut.getMesh());

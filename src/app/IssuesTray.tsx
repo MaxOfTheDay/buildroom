@@ -20,7 +20,9 @@ import { startPreview } from '../core/commands/preview';
 import type { Issue } from '../core/model/types';
 import { activeInteraction, activeViewport } from './ViewportHost';
 import { PaneHandle, PaneToggle, usePane, type PaneSpec } from './Pane';
-import { askFileUnits } from './drawer';
+import { placementIssues, placementTarget, repairTarget, unitsTarget, type FixTarget } from '../core/issues/fix-target';
+import { FixButton, runFix } from './FixButton';
+import { useNextStep } from './NextStepButton';
 
 type Filter = 'all' | 'error' | 'warning' | 'info';
 
@@ -35,27 +37,32 @@ export function showIssue(issue: Issue, also: Issue[] = []) {
   requestAnimationFrame(() => { if (activeViewport && activeInteraction) activeViewport.frameBox(activeInteraction.selectionBox()); });
 }
 
-/** Run an issue's fix: repair takes the part, placement fixes act on the selected instance. */
-export function fix(i: Issue) {
-  if (i.fixCommandId === 'parts.repair') return startPreview('parts.repair', { partIds: [i.partId!] });
-  // the units are the user's call: select the part and put its File units choice in front of them
-  if (i.fixCommandId === 'parts.setUnits') { if (i.instanceId) select([i.instanceId]); askFileUnits(); return; }
-  // commands with a preview open it (preview before commit); the rest run directly
-  if (getCommand(i.fixCommandId!)?.preview) return startPreview(i.fixCommandId!, {});
-  if (i.instanceId) select([i.instanceId]);
-  return run(i.fixCommandId!);
+/**
+ * What fixing these issues changes, if one fix answers them all (docs/design-system.md, "Fix buttons"): Repair takes
+ * their parts, placement fixes only their copies (an overlap's other copy too), never the rest of the build.
+ */
+export function fixTarget(issues: Issue[]): FixTarget | undefined {
+  const b = scene.getState().build;
+  const id = issues[0]?.fixCommandId;
+  if (!id) return undefined;
+  if (issues.every((i) => i.fixCommandId === 'parts.repair')) return repairTarget(b, issues);
+  if (id === 'parts.setUnits' && issues.length === 1 && issues[0].partId) return unitsTarget(b, issues[0].partId, issues[0].detail);
+  if (placementIssues(issues).length === issues.length) return placementTarget(b, issues);
+  return undefined;
 }
 
-/** One fix for a group of issues of one kind (IssueGroup): repair takes all their parts, a previewed command opens once. */
+/** Run an issue's fix on exactly what it names. */
+export function fix(i: Issue) { fixAll([i]); }
+
+/** One fix for several issues (an IssueGroup, a ×N row): on their parts or copies only; the selection stays. */
 export function fixAll(issues: Issue[]) {
+  const t = fixTarget(issues);
+  if (t) return runFix(t);
+  // a fix without a target of its own: previewed commands open their preview, the rest run
   const id = issues[0]?.fixCommandId;
   if (!id) return;
-  if (id === 'parts.repair') return startPreview('parts.repair', { partIds: [...new Set(issues.map((i) => i.partId!))] });
-  if (getCommand(id)?.preview) return startPreview(id, {});
-  // copy fixes (Drop to plate) act on the selection: select the copies the issues name
-  const copies = issues.map((i) => i.instanceId).filter((x): x is string => !!x);
-  if (copies.length) select(copies);
-  return run(id);
+  if (getCommand(id)?.preview) return void startPreview(id, {});
+  return void run(id);
 }
 
 /** Rows drawn per group at once; a 200-copy build can raise hundreds of spacing warnings. */
@@ -74,7 +81,15 @@ export function IssueGroups({ issues, label, className }: { issues: Issue[]; lab
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; lead: { label: string; icon: React.ReactNode; run(): void }[] }>();
   const name = (i: Issue) => partLabel(build.parts[i.partId!]?.name ?? '');
   const fixLabel = (id?: string) => (id && getCommand(id)?.label) || undefined;
-  const rowFix = (i: Issue) => fixLabel(i.fixCommandId) && <Button variant="outline" size="xs" onClick={() => fix(i)}>{fixLabel(i.fixCommandId)}</Button>;
+  // a fix says what it touches (docs/design-system.md, "Fix buttons"): pointing at it lights its copies
+  // the row names its part, so its fix keeps the verb ("Repair", "Nest apart"); the card still lists the copies it moves
+  const rowFix = (xs: Issue[]) => {
+    const t = fixTarget(xs);
+    if (t) return <FixButton plain={t.commandId === 'parts.repair' || t.commandId === 'parts.setUnits'} variant="outline" size="xs" target={t} run={() => runFix(t)}>{t.verb}</FixButton>;
+    const l = fixLabel(xs[0]?.fixCommandId);
+    return l ? <Button variant="outline" size="xs" onClick={() => fixAll(xs)}>{l}</Button> : undefined;
+  };
+  const rowFixLabel = (xs: Issue[]) => fixTarget(xs)?.label ?? fixLabel(xs[0]?.fixCommandId);
   // right-click on an issue: it is shown (its copies selected), then the menu offers its fix above the part's actions
   const menuFor = (shown: Issue, all: Issue[], fixIt?: { label: string; run(): void }) => (at: { x: number; y: number }) => {
     showIssue(shown, all);
@@ -88,24 +103,27 @@ export function IssueGroups({ issues, label, className }: { issues: Issue[]; lab
       {groups.map((g) => {
         if (g.issues.length === 1) {
           const i = g.issues[0];
-          const l = fixLabel(i.fixCommandId);
+          const l = rowFixLabel([i]);
           return <IssueRow key={g.key} severity={i.severity} title={i.title} part={name(i)} detail={i.detail} hint={i.hint}
-            focused={i.id === focused} onShow={() => showIssue(i)} action={rowFix(i)} onHover={hoverOn(i)}
+            focused={i.id === focused} onShow={() => showIssue(i)} action={rowFix([i])} onHover={hoverOn(i)}
             onMenu={menuFor(i, [], l ? { label: l, run: () => fix(i) } : undefined)} />;
         }
-        const gl = g.groupFix && fixLabel(g.groupFix);
+        // one fix for the group: its own command, or a placement fix that gives each copy its own step
+        const gt = fixTarget(g.issues);
+        const gl = (g.groupFix || gt) && (gt?.label ?? fixLabel(g.groupFix));
         return (
           <IssueGroup key={g.key} severity={g.severity} title={g.title} summary={g.summary} hint={g.hint}
             focused={g.issues.some((i) => i.id === focused)} open={openGroups.has(g.key)}
             onOpenChange={(o) => setOpenGroups((s) => { const n = new Set(s); if (o) n.add(g.key); else n.delete(g.key); return n; })}
             onMenu={menuFor(g.issues[0], g.issues, gl ? { label: gl, run: () => fixAll(g.issues) } : undefined)}
-            action={gl && <Button variant="outline" size="xs" onClick={() => fixAll(g.issues)}>{gl}</Button>}>
+            action={gl && (gt ? <FixButton variant="outline" size="xs" target={gt} run={() => fixAll(g.issues)} />
+              : <Button variant="outline" size="xs" onClick={() => fixAll(g.issues)}>{gl}</Button>)}>
             {g.rows.slice(0, MAX_ROWS).map((r) => {
-              const l = !g.groupFix && fixLabel(r.issue.fixCommandId);
+              const rl = rowFixLabel(r.issues);
               return <IssueRow key={r.issue.id} part={name(r.issue)} count={r.issues.length} detail={r.issue.detail}
                 focused={r.issues.some((i) => i.id === focused)} onShow={() => showIssue(r.issue, r.issues)} onHover={hoverOn(r.issue)}
-                onMenu={menuFor(r.issue, r.issues, l ? { label: l, run: () => fix(r.issue) } : gl ? { label: gl, run: () => fixAll(r.issues) } : undefined)}
-                action={!g.groupFix && rowFix(r.issue)} />;
+                onMenu={menuFor(r.issue, r.issues, rl ? { label: rl, run: () => fixAll(r.issues) } : undefined)}
+                action={!gl && rowFix(r.issues)} />;
             })}
             {g.rows.length > MAX_ROWS && <ListRow className="issue-row nested" level={2}><span className="issue-row-indent" /><span className="issue-row-muted">{g.rows.length - MAX_ROWS} more</span></ListRow>}
           </IssueGroup>
@@ -140,8 +158,11 @@ export function IssuesTray() {
   const open = !pane.hidden && issues.length > 0;
   const setOpen = (o: boolean) => setPane({ ...pane, hidden: !o });
   const shown = useMemo(() => issues.filter((i) => filter === 'all' || i.severity === filter), [issues, filter]);
-  const fixable = [...new Set(issues.filter((i) => i.fixCommandId === 'parts.repair').map((i) => i.partId!))];
-  const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
+  const build = useScene((s) => s.build);
+  const step = useNextStep(stage);
+  // one Repair per screen: the panel offers it only while the stage header doesn't (it leaves harmless warnings alone)
+  const repair = useMemo(() => (step.kind === 'command' && step.commandId === 'parts.repair' ? undefined : repairTarget(build, issues)), [step, build, issues]);
+  const canRepair = !!repair && !!getCommand('parts.repair');
   // nothing to report on an empty build: the welcome card is the only thing to read
   if (stage === 'machine' || (empty && pending === 0)) return null;
   // VS Code's convention: the counts are always there, the same width and place; zero is a quiet grey
@@ -172,7 +193,7 @@ export function IssuesTray() {
             ))}
           </ToggleGroup>
           <div className="spacer" />
-          {open && canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Wrench />Repair {plural(fixable.length, 'part')}…</Button>}
+          {open && canRepair && <FixButton size="sm" variant="outline" target={repair!} run={() => startPreview('parts.repair', { partIds: repair!.partIds })} note="Opens a preview first."><Wrench />{repair!.label}</FixButton>}
         </div>
         <CollapsibleContent>
           {shown.length === 0 ? (

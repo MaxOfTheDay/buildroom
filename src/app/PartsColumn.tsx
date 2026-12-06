@@ -47,9 +47,14 @@ function MiddleName({ name }: { name: string }) {
  * the viewport no longer re-renders every row and the selected part below (150 parts: ~60 ms per hovered part).
  */
 function HoverRow({ part, instance, open, ...row }: RowProps & Omit<React.ComponentProps<'li'>, 'onClick'> & { part?: string; instance?: string; open?: boolean }) {
-  const hovered = useHover((h) => !!h.instance && (instance ? h.instance === instance
-    // the part's row, unless its copies are open: then the copy's own row lights
-    : !open && scene.getState().build.instances[h.instance]?.partId === part));
+  const hovered = useHover((h) => {
+    const insts = scene.getState().build.instances;
+    // a pointed-at fix lights the rows of the copies it will change (its part's row while the copies are closed)
+    if (h.targets?.length) return instance ? h.targets.includes(instance) : !open && h.targets.some((id) => insts[id]?.partId === part);
+    return !!h.instance && (instance ? h.instance === instance
+      // the part's row, unless its copies are open: then the copy's own row lights
+      : !open && insts[h.instance]?.partId === part);
+  });
   return <ListRow hovered={hovered} {...row} />;
 }
 

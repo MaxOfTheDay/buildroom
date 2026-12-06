@@ -8,7 +8,7 @@ import { LoaderCircle } from 'lucide-react';
 import { useIssues } from '../core/issues/store';
 import { useDrawerRequest } from './drawer';
 import type { Viewport } from '../viewport/viewport';
-import { setHover as setPointerHover } from '../core/model/hover';
+import { setHover as setPointerHover, clearPointerHover } from '../core/model/hover';
 import type { Interaction } from '../viewport/interaction';
 
 /**
@@ -60,12 +60,12 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
       setPointerHover({ instance: id });
     };
     const onMove = (e: PointerEvent) => {
-      if (e.buttons) { at = undefined; setPointerHover({}); return; } // dragging: orbit, pan or gizmo
-      if (layFlatStore.getState().picking) { at = undefined; setHover(undefined); setPointerHover({}); return; } // the face is marked, not the copy
+      if (e.buttons) { at = undefined; clearPointerHover(); return; } // dragging: orbit, pan or gizmo
+      if (layFlatStore.getState().picking) { at = undefined; setHover(undefined); clearPointerHover(); return; } // the face is marked, not the copy
       at = { x: e.clientX, y: e.clientY };
       if (!frame) frame = requestAnimationFrame(go);
     };
-    const onLeave = () => { at = undefined; cancelAnimationFrame(frame); frame = 0; setHover(undefined); setPointerHover({}); };
+    const onLeave = () => { at = undefined; cancelAnimationFrame(frame); frame = 0; setHover(undefined); clearPointerHover(); };
     const onKey = (e: KeyboardEvent) => {
       const step = e.shiftKey ? 45 : 15;
       const k = e.key;

@@ -34,6 +34,19 @@ export function newCopies(build: Readonly<Build>, ids: Id[]): string {
   if (parts.size === 1) { const n = build.parts[[...parts][0]!]?.name; if (n) return ids.length === 1 ? partLabel(n) : `${count(ids.length, 'copy', 'copies')} of ${partLabel(n)}`; }
   return count(ids.length, 'copy', 'copies');
 }
+/**
+ * Parts by name, with their copy count: "Bauble", "Bauble (3 copies) and Star", "Bauble, Star and Bell",
+ * "Bauble, Star and 3 more parts". For toasts and history of commands that change shapes (Repair).
+ */
+export function partNames(build: Readonly<Build>, ids: readonly Id[], max = 3): string {
+  const names = ids.filter((id) => build.parts[id]).map((id) => {
+    const n = Object.values(build.instances).filter((i) => i.partId === id).length;
+    return `${partLabel(build.parts[id].name)}${n > 1 ? ` (${count(n, 'copy', 'copies')})` : ''}`;
+  });
+  if (!names.length) return count(ids.length, 'part');
+  if (names.length > max) return `${names.slice(0, max - 1).join(', ')} and ${count(names.length - max + 1, 'more part', 'more parts')}`;
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
 export function whatParts(build: Readonly<Build>, ids: Id[]): string {
   const n = ids.length === 1 ? build.parts[ids[0]]?.name : undefined;
   return n ? partLabel(n) : count(ids.length, 'part');

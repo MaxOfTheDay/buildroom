@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Command, Id, Mat4, Vec3 } from '../../model/types';
+import type { Build, Command, CommandContext, Id, Mat4, Vec3 } from '../../model/types';
 import { edit, newId } from '../../model/build';
 import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
@@ -105,23 +105,47 @@ export const duplicateInstances: Command<void> = registerCommand<void>({
   selectAfter: (_c, _p, patches) => patches.filter((p) => p.path[0] === 'instances' && p.op === 'add').map((p) => String(p.path[1])),
 });
 
-/** Lowers (or raises) each selected instance so its lowest point touches the plate. Exact, from the mesh in the worker. */
+/** Lowers (or raises) each copy so its lowest point touches the plate. Exact, from the mesh in the worker. */
+async function dropApply(ctx: CommandContext, ids: Id[]) {
+  const moves: [Id, number][] = [];
+  for (const id of ids) {
+    const i = ctx.build.instances[id];
+    const b = await abortable(exactWorldBounds(ctx.build.parts[i.partId].meshId, i.transform), ctx.signal);
+    if (!b) return [];
+    if (Math.abs(b.min[2]) > 1e-4) moves.push([id, -b.min[2]]);
+  }
+  return edit(ctx.build, (d) => { for (const [id, dz] of moves) d.instances[id].transform = translate(d.instances[id].transform, [0, 0, dz]); });
+}
+const dropWords = {
+  describe: (_p: unknown, before: Readonly<Build>, after: Readonly<Build>) => `Drop ${whatCopies(before, diffBuilds(before, after).changed)} to plate`,
+  result: (_p: unknown, before: Readonly<Build>, after: Readonly<Build>) => `Dropped ${whatCopies(before, diffBuilds(before, after).changed)} to the plate`,
+};
+
+/** Drops the selected copies to the plate. */
 export const dropToFloor: Command<void> = registerCommand<void>({
   id: 'instances.dropToFloor',
   label: 'Drop to plate',
-  describe: (_p, before, after) => `Drop ${whatCopies(before, diffBuilds(before, after).changed)} to plate`,
+  announce: true,
+  ...dropWords,
   stages: ['place'],
   isAvailable: (ctx) => unlocked(ctx).length > 0,
-  async apply(ctx) {
-    const moves: [Id, number][] = [];
-    for (const id of unlocked(ctx)) {
-      const i = ctx.build.instances[id];
-      const b = await abortable(exactWorldBounds(ctx.build.parts[i.partId].meshId, i.transform), ctx.signal);
-      if (!b) return [];
-      if (Math.abs(b.min[2]) > 1e-4) moves.push([id, -b.min[2]]);
-    }
-    return edit(ctx.build, (d) => { for (const [id, dz] of moves) d.instances[id].transform = translate(d.instances[id].transform, [0, 0, dz]); });
-  },
+  apply: (ctx) => dropApply(ctx, unlocked(ctx)),
+});
+
+/**
+ * Drops the copies an issue names, leaving the selection alone (docs/design-system.md, "Fix buttons": a fix never
+ * replaces the selection to do its work). Not in the palette: it needs the issue's copies.
+ */
+export interface DropCopiesParams { ids: Id[] }
+export const dropCopies: Command<DropCopiesParams> = registerCommand<DropCopiesParams>({
+  id: 'instances.dropCopies',
+  label: 'Drop to plate',
+  palette: 'hidden',
+  announce: true,
+  ...dropWords,
+  stages: ['place'],
+  isAvailable: (ctx) => Object.values(ctx.build.instances).some((i) => !i.locked),
+  apply: (ctx, { ids }) => dropApply(ctx, ids.filter((id) => ctx.build.instances[id] && !ctx.build.instances[id].locked)),
 });
 
 /** New transforms for arranging the selected (or all) unlocked instances on the plate, keeping their orientation. */

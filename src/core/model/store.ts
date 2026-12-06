@@ -105,7 +105,8 @@ async function runNow<P>(cmdOrId: Command<P> | string, params?: P): Promise<bool
     const extra: Partial<SceneState> = sel ? { selection: sel } : {};
     if (cmd.announce || Date.now() - started > ANNOUNCE_AFTER_MS) {
       const d = diffBuilds(before, build);
-      extra.result = { id: ++resultSeq, text: history.entries[history.index - 1].label, entry: history.index, instances: [...d.added, ...d.changed] };
+      const text = cmd.result?.(p, before, build) ?? history.entries[history.index - 1].label;
+      extra.result = { id: ++resultSeq, text, entry: history.index, instances: [...d.added, ...d.changed] };
     }
     setBuild(build, extra);
     return true;

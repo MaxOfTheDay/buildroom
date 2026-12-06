@@ -57,3 +57,13 @@ describe('wall thickness ranges', () => {
     expect(Array.from(full).filter((d) => d < 0.8).length).toBeGreaterThan(0);
   });
 });
+
+describe('repair preview', () => {
+  it('reports the turned triangles by their id in the repaired mesh', () => {
+    const m = load('broken_Housing_flipped.stl');
+    const { flip } = orientation(m);
+    const { report } = repairMesh(m);
+    expect(report.turned.length).toBe(10);
+    expect([...report.turned]).toEqual([...flip.keys()].filter((t) => flip[t]));
+  });
+});

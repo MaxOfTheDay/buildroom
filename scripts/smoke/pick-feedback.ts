@@ -57,7 +57,7 @@ export default async function (page: Page) {
     menuShowsFace: menuMarks.region > 0,
     flatShowsFace: flat.marks.region > 0 && /^(Goes down|May tip over|Rests on an edge|Already down)/.test(flat.chip ?? '') && flat.cursor === 'crosshair',
     escClears: cleared.chip === null && cleared.marks.region === 0,
-    labelFollows: label.marks.lines > 0 && /^(Click to place|Crosses an edge)/.test(label.chip ?? '') && label.cursor === 'crosshair',
-    nothingOverEmpty: empty.chip === null && empty.marks.lines === 0,
+    labelFollows: label.marks.region > 0 && /^(Click to place|Crosses an edge|Bends too much)/.test(label.chip ?? '') && label.cursor === 'crosshair',
+    nothingOverEmpty: empty.chip === null && empty.marks.lines === 0 && empty.marks.region === 0,
   };
 }

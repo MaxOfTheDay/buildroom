@@ -53,6 +53,9 @@ jobs:
           echo "::group::copies (part vs copy scope, on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/copies.ts npx tsx scripts/smoke.ts /tmp/smoke-copies.png
           echo "::endgroup::"
+          echo "::group::preview-marks (repair and cut previews draw their green marks, on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/preview-marks.ts npx tsx scripts/smoke.ts /tmp/smoke-preview-marks.png
+          echo "::endgroup::"
           echo "::group::cross-section (graph steps, hover, click cuts, whole volume; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/cross-section.ts npx tsx scripts/smoke.ts /tmp/smoke-cross-section.png
           echo "::endgroup::"
@@ -61,6 +64,12 @@ jobs:
           echo "::endgroup::"
           echo "::group::rows (a lit row is one target; one Tab stop per list)"
           SMOKE_STEPS=$PWD/scripts/smoke/rows.ts npx tsx scripts/smoke.ts /tmp/smoke-rows.png
+          echo "::endgroup::"
+          echo "::group::fix-buttons (a fix names, lights and reports its target; on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/fix-buttons.ts npx tsx scripts/smoke.ts /tmp/smoke-fix-buttons.png
+          echo "::endgroup::"
+          echo "::group::fix-scope (placement fixes move only the copies they name; on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/fix-scope.ts npx tsx scripts/smoke.ts /tmp/smoke-fix-scope.png
           echo "::endgroup::"
           echo "::group::steady (layout shift and input-to-paint per action, report only)"
           SMOKE_STEPS=$PWD/scripts/smoke/steady.ts npx tsx scripts/smoke.ts /tmp/smoke-steady.png

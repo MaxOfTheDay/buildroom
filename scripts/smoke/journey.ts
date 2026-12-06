@@ -1,6 +1,6 @@
 /**
  * Journey fixes (review "Buildroom journey review", do-first list): no false rail ticks and no stage counts, Set
- * units asks at the button without selecting, one Auto-nest button in Place, a tool survives a move between edit
+ * units asks at the button without selecting, one Nest all button in Place, a tool survives a move between edit
  * stages and its preview ends with it, a selected part slides on a plain drag in Select mode, Export holds the checks
  * and "Download anyway", and machine details are a dialog. Runs on the sample build (no --drop).
  */
@@ -39,10 +39,11 @@ export default async function (page: Page) {
   await settle();
   r.unitsSet = await q<boolean>(`Object.values(window.__buildroom.scene.getState().build.parts).some((p) => p.unitsRead === 'in')`);
 
-  // 3. Place: one Auto-nest button with a menu; no selection-scoped buttons
+  // 3. Place: one Nest all button with a menu; no selection-scoped buttons
   await q(`window.__buildroom.setStage('place')`); await page.waitForTimeout(400);
   const panel = page.locator('aside.panel');
-  r.oneAutoNest = (await panel.getByRole('button', { name: /^Auto-nest$/ }).count()) === 1 && (await panel.getByRole('button', { name: /selected|Arrange/ }).count()) === 0;
+  const placement = panel.locator('section[aria-label=Placement]');
+  r.oneAutoNest = (await placement.getByRole('button', { name: /^Nest all \d+$/ }).count()) === 1 && (await placement.getByRole('button', { name: /selected|Arrange/ }).count()) === 0;
   await panel.getByRole('button', { name: 'More ways to arrange' }).click();
   r.arrangeMenu = await page.getByRole('menuitem').allTextContents();
   await page.keyboard.press('Escape');

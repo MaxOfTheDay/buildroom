@@ -15,7 +15,7 @@ import { LabelLayer } from './labels';
 import { VP } from './colors';
 import { hover } from '../core/model/hover';
 import type { MarkedCopy } from './selection-marks';
-import { geometryWorker } from '../geometry/client';
+import { ensureInWorker, geometryWorker } from '../geometry/client';
 import type { LabelPlacement } from '../core/model/types';
 
 const STATUS = { ok: VP.ok, warning: VP.warningTint, error: VP.errorTint };
@@ -48,7 +48,7 @@ export function bindViewport(vp: Viewport) {
   let moved = new Map<Id, THREE.Matrix4>();
   /** Labels shown by a command preview, by instance (undefined hides the copy's own label). */
   let previewLabels: Map<Id, { text: string; placement: LabelPlacement } | undefined> | undefined;
-  const labels = new LabelLayer((spec) => geometryWorker().labelMesh(spec), () => vp.invalidate());
+  const labels = new LabelLayer(async (meshId, spec) => { await ensureInWorker([meshId]); return geometryWorker().labelMesh(meshId, spec); }, () => vp.invalidate());
   vp.scene.add(labels.root);
   const ADDED = VP.added;
   /** Copies an announced command just changed, tinted briefly so the eye finds what moved (off with reduced motion). */
@@ -117,11 +117,12 @@ export function bindViewport(vp: Viewport) {
     vp.invalidate();
   };
 
-  /** Hovered copies: the one under the pointer, or every copy of the part hovered in the parts list. */
+  /** Hovered copies: the one under the pointer, every copy of the part hovered in the parts list, or a pointed-at fix's targets. */
   const syncHover = (s: SceneState) => {
     const h = hover.getState();
     const ids = new Set<Id>(h.instance && s.build.instances[h.instance] ? [h.instance] : []);
     if (h.part) for (const i of Object.values(s.build.instances)) if (i.partId === h.part) ids.add(i.id);
+    for (const id of h.targets ?? []) if (s.build.instances[id]) ids.add(id);
     for (const id of visibility.getState().hidden) ids.delete(id); // nothing marks what is hidden
     vp.parts.setHover(ids);
     // one copy of a part picked: its other copies get the faintest outline, since shape tools change them too

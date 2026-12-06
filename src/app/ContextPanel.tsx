@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useSettings } from '../core/settings';
 import { fmtLength } from '../core/units';
 import { LengthField } from './LengthField';
@@ -8,6 +8,7 @@ import { PaneHandle, PaneRail, PaneToggle, usePane, type PaneSpec } from './Pane
 
 const PANE: PaneSpec = { id: 'panel', min: 300, max: 560, initial: 360, label: 'panel' };
 import { Action } from './Action';
+import { lights } from './FixButton';
 import type { Issue, StageId } from '../core/model/types';
 import { useScene, context } from '../core/model/store';
 import { InspectSection } from './InspectSection';
@@ -110,7 +111,6 @@ const NEST_BLOCKED: Record<NonNullable<ReturnType<typeof autoNestBlocker>>, stri
 function ArrangeSection() {
   useSettings((s) => s.displayUnits);
   const any = useScene((s) => Object.keys(s.build.instances).length > 0);
-  const n = useScene((s) => s.selection.length);
   const machine = useScene((s) => s.machine);
   const settings = usePlaceSettings((s) => s);
   const spacing = effectiveSpacing(machine, settings);
@@ -118,28 +118,32 @@ function ArrangeSection() {
   const blocker = useScene(() => autoNestBlocker(context()));
   const canNest = blocker === null;
   const busy = useScene((s) => !!s.preview);
+  const instances = useScene((s) => s.build.instances);
+  const selection = useScene((s) => s.selection);
+  const free = useMemo(() => Object.values(instances).filter((i) => !i.locked).map((i) => i.id), [instances]);
+  const picked = useMemo(() => selection.filter((id) => instances[id] && !instances[id].locked), [selection, instances]);
   if (!any) return null;
   const why = blocker ? NEST_BLOCKED[blocker] : '';
   return (
     <Section title="Placement">
-      {/* One way to arrange: the whole build by default; a selection is only ever an explicit choice in the menu.
-          The stage header holds the one primary (the build's next step). */}
+      {/* One way to arrange: the whole build by default; a selection is only ever an explicit choice in the menu. Each
+          entry says its reach and lights the copies it moves (docs/design-system.md, "Fix buttons"). The stage header
+          holds the one primary (the build's next step). */}
       <Actions>
         <span className="inline-flex">
           {canNest
             ? <Action variant="outline" size="sm" disabled={busy} tip="Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply."
-                onClick={() => void startPreview('build.autoNest', {})}><Boxes />Auto-nest</Action>
+                {...lights(free)} onClick={() => void startPreview('build.autoNest', {})}><Boxes />Nest all {free.length}</Action>
             : <Action variant="outline" size="sm" disabled={busy} tip="Lay every unlocked copy out side by side on the plate, one layer"
-                onClick={() => void startPreview('instances.arrange', { all: true })}><LayoutGrid />Arrange on plate</Action>}
+                {...lights(free)} onClick={() => void startPreview('instances.arrange', { all: true })}><LayoutGrid />Arrange all {free.length}</Action>}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="icon-sm" disabled={busy} aria-label="More ways to arrange" className="-ml-px"><ChevronDown /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              {canNest && <DropdownMenuItem onSelect={() => void startPreview('build.autoNest', {})}><Boxes />Auto-nest whole build</DropdownMenuItem>}
-              {canNest && n > 0 && <DropdownMenuItem onSelect={() => void startPreview('build.autoNest', { selectionOnly: true })}><Boxes />Auto-nest {plural(n, 'selected copy', 'selected copies')} around the rest</DropdownMenuItem>}
-              <DropdownMenuItem onSelect={() => void startPreview('instances.arrange', { all: true })}><LayoutGrid />Arrange whole build on plate</DropdownMenuItem>
-              {n > 0 && <DropdownMenuItem onSelect={() => void startPreview('instances.arrange', undefined)}><LayoutGrid />Arrange {plural(n, 'selected copy', 'selected copies')} on plate</DropdownMenuItem>}
+              {canNest && picked.length > 0 && <DropdownMenuItem {...lights(picked)} onSelect={() => void startPreview('build.autoNest', { selectionOnly: true })}><Boxes />Nest {picked.length} selected around the rest</DropdownMenuItem>}
+              <DropdownMenuItem {...lights(free)} onSelect={() => void startPreview('instances.arrange', { all: true })}><LayoutGrid />Arrange all {free.length} on the plate</DropdownMenuItem>
+              {picked.length > 0 && <DropdownMenuItem {...lights(picked)} onSelect={() => void startPreview('instances.arrange', undefined)}><LayoutGrid />Arrange {picked.length} selected on the plate</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
         </span>
