@@ -31,6 +31,7 @@ import { Toolbar } from '../ui/components/icon-button';
 import { Button } from '../ui/components/button';
 import { gpuSupport } from '../viewport/support';
 import { Welcome } from './Welcome';
+import { useAutosave } from './autosave';
 
 export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
@@ -53,6 +54,14 @@ export function ViewportHost() {
   const keptCamera = useRef<Viewport['cameraState']>(undefined);
   const restarted = useRef(false); // a restarted view keeps its camera instead of framing the plate
   const empty = useScene((s) => Object.keys(s.build.instances).length === 0);
+  // parts are on their way (an import, the sample build, a restore): no invitation to add them while they come; the job strip says what is happening
+  const arriving = useScene((s) => s.jobs.length > 0);
+  // on load, wait for autosave to say whether a build comes back (usually a few ms), so the welcome card never flashes before a restored build;
+  // at most a second: a slow restore is a job by then, and a stuck storage must not hide the card
+  const starting = useAutosave((s) => s.status === 'starting');
+  const [graceOver, setGraceOver] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setGraceOver(true), 1000); return () => clearTimeout(t); }, []);
+  const welcome = empty && !arriving && !(starting && !graceOver);
   const { vol } = useVolume();
   useWindowFileDrop();
   const dragging = useFileDragging();
@@ -142,7 +151,7 @@ export function ViewportHost() {
         : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}
       {error && <div className="vp-empty"><div><b>This browser can't draw the 3D view</b>{error}</div></div>}
       {!error && lost && <div className="vp-empty"><div className="vp-stopped"><b>The 3D view stopped</b>{LOST}<Button variant="primary" onClick={restart}>Restart view</Button></div></div>}
-      {!error && !lost && empty && <div className="vp-empty"><Welcome /></div>}
+      {!error && !lost && welcome && <div className="vp-empty"><Welcome /></div>}
       {!vol.known && <div className="vp-warning">Build volume unknown: set it under Machine.</div>}
       {stats && showStats() && (
         <div className="vp-stats" aria-live="off">
