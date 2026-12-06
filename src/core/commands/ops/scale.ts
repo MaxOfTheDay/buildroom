@@ -11,6 +11,7 @@ import { meshes } from '../../../geometry/client';
 import { whatParts } from '../../model/diff';
 import { worldBounds, type Box } from '../../model/bounds';
 import { effectiveVolume } from '../../../machines';
+import { scaleLabels } from '../../model/label-follow';
 
 export interface ScaleParams { partIds: Id[]; factors: [number, number, number] }
 type Scaled = { meshId: Id; analysis?: AnalysisSummary };
@@ -98,6 +99,7 @@ export const scaleParts: Command<ScaleParams> = registerCommand<ScaleParams>({
       for (const [pid, r] of out) {
         d.parts[pid].meshId = r.meshId;
         if (r.analysis) d.parts[pid].analysis = r.analysis;
+        scaleLabels(d, pid, factors); // labels sit in part coordinates: they move with the surface
       }
     });
   },
