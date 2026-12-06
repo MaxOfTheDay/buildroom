@@ -78,6 +78,28 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 15. **A status mark you can see, you can follow.** Every severity mark that sits on an object (a part's row, a copy) is a `SeverityMark` (`severity.tsx`): no button chrome, pointer cursor and a soft hover ring; hover says what it is in words (the issue's message, "+N more"), click shows it (selects the part, frames it, highlights the issue; the tray does not open). Summary marks belong to the thing they summarise and follow its click: a stage's count is on the stage button (click = go to the stage). An issue note in a panel (part checks, pre-flight) is itself the link (`IssueNote onShow`): clicking it shows the issue, its title is the keyboard path, and there is no separate "Show" button. Pure facts (lock, ×count) get a tooltip, no click. Never a bare `SeverityIcon` where the user will expect to act. Guard: `scripts/smoke/status-marks.ts` (in CI).
 16. **Handles are deliberate.** The viewport's own drag is the camera. A handle (gizmo arrow or ring, plane handle) takes a press only on its thin visible shape, never on a zone around the pivot; in Move mode the selected part itself is the move handle. Handles use the axis tokens, quiet at rest, the selection colour while hovered or dragged (`src/viewport/gizmo-style.ts`).
 
+## Calm: steady, layered, quick
+
+Review: https://claude.ai/artifact/SPKbLhEb9nGPpCkG9NhTMk. These hold for every screen and every new feature.
+
+1. **Regions are fixed.** Top bar, rail, parts pane, viewport, right panel, issues tray and status line exist in every stage, state and selection (the tray leaves out only Machine, which has no parts). Only their contents change, in place: a new section never appears above an existing one.
+2. **Three levels of detail.** *Always*: where you are and what's next (rail, stage header with its one next step, parts list, status line). *On selection*: the part (inspector, strip tools, gizmo on W/E). *On demand*: detail and explanation (ⓘ, menus, palette, history, heatmaps, full issue text). Nothing climbs a level by itself: background results update counts and badges, they never open a pane or a tray; hover never adds controls (rule 10 above).
+3. **One place says "working".** Background checks (inspecting parts, measuring walls, checking placement) report only in the status line (`useActivity` in `src/app/StatusLine.tsx`); commands over 200 ms use the job strip with progress and Cancel. Don't add "Checking…" lines to panels or the tray; a panel shows its last counts.
+4. **Latency budgets.** Direct manipulation (drag, hover highlight, gizmo) answers within one frame. Any click or key gets visible acknowledgement (pressed, selected, stage switched) within 100 ms; derived content may follow. Over 200 ms: job strip. Over 1 s: result toast. The thing you touched reacts first.
+5. **Motion only for things that pass over the layout.** Menus, tooltips and toasts may fade or slide in ≤ 160 ms. Pane sizes, the tray, panel sections and the camera never animate; the camera moves only on an explicit framing (F, a view, load). `prefers-reduced-motion` turns motion off (tokens.css).
+6. **Measured.** `scripts/smoke/steady.ts` replays everyday actions and reports layout shift and input-to-paint per action. Run it before and after a layout change.
+
+## Issues panel
+
+The build's issue list, docked under the viewport (`src/app/IssuesTray.tsx`). Users call it **Issues**; never "tray", "problems" or "pane" in the UI.
+
+- **Where:** every stage but Machine, always the same place. Its header line has one height whether the build is empty, clean or broken.
+- **Header, always visible:** chevron, "Issues", then either the counts with their status icons ("3 errors", "1 warning", "2 notes"; words neutral, colour only on the icon) or what holds instead: "No parts yet", "Not checked yet", "No issues". Nothing else at rest: no buttons, no filter chips.
+- **Opening:** closed on a first visit. Opens only when asked: a click on the header, or on a count (which also filters to that severity; a second click shows all). It then stays as the user left it, across stages and reloads. New issues change the counts, never the panel: no auto-open, no flash, no colour pulse.
+- **Open:** a resizable list (`Pane` handle on its top edge); list-wide actions (Repair N parts, Preview) appear in the header only while open. A row shows the part and the issue; a click shows it on the part. Pre-flight and the part inspector link to the same issues; they never open the panel for you.
+- **Words:** an *issue* is anything a check found; an *error* blocks export, a *warning* doesn't, a *note* is information. Counts are "N errors", never "Errors N". "Checking…" is never shown here: running checks are in the status line.
+- Guard: `scripts/smoke/issues-panel.ts` (CI) checks the header is in every stage at the same place and height, closed by default, still closed after a new error, and that a count opens the list filtered.
+
 ## Lint
 
 `npm run lint` (also in CI) enforces the parts of these rules a machine can check: no raw colours outside `tokens.css` and `src/viewport/colors.ts`; font size, radius, shadow and z-index from tokens in CSS; no raw `<button>`, `<input>`, `<select>` or `title=` in `src/app`; no Tailwind arbitrary values (`text-[13px]`) in `src/app`; inline `style` only for positions, sizes and CSS variables; no hand-written `pointerup`/`pointercancel`/`mouseup` listeners, `setPointerCapture` or `onPointerUp`/`onMouseDown` props outside `startDrag`. Our rules live in `scripts/lint/plugin.mjs` and `stylelint.config.mjs`. Problems that existed when the rules arrived are baselined (`scripts/lint/baseline.json`) and shown as a count; new code must pass.
