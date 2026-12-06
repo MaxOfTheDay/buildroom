@@ -45,3 +45,13 @@ describe('selection scope: a part is the shape, a copy is where one sits', () =>
     expect(shapeReach(build, ['c'])).toBe('');
   });
 });
+
+import { freeName } from '../src/core/commands/ops/import';
+describe('names on add', () => {
+  it('numbers a taken name, after the highest free one', () => {
+    expect(freeName('Bauble', new Set(['Tree']))).toBe('Bauble');
+    expect(freeName('Bauble', new Set(['Bauble']))).toBe('Bauble 2');
+    expect(freeName('Bauble', new Set(['Bauble', 'Bauble 2']))).toBe('Bauble 3');
+    expect(freeName('Bauble 2', new Set(['Bauble', 'Bauble 2']))).toBe('Bauble 3');
+  });
+});
