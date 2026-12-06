@@ -16,7 +16,7 @@ import { setLabelTags } from './LabelTags';
 import { Button } from '../ui/components/button';
 import { Input } from '../ui/components/input';
 import { NumberField } from '../ui/components/number-field';
-import { CheckField, Field, Section } from '../ui/components/panel';
+import { CheckField, Field, Note, Section } from '../ui/components/panel';
 import { ToolPanel } from '../ui/components/tool-panel';
 import { applyTool, cancelTool, useToolPreview } from './tool-preview';
 import { clearLabelSpot, labelSpotStore, setLabelGhost, setLabelSpots, suggestSpots, useLabelSpotHow, useLabelSpots, useLabelSuggesting } from './label-spot';
@@ -146,9 +146,10 @@ export function LabelSection() {
           </ToggleGroup>
         </Field>
         <Field label="Text height"><LengthField label="Label text height" value={p.height} digits={1} step={0.5} min={1} max={100} onCommit={(v) => update({ height: v })} /></Field>
-        <Field label={p.raised ? 'Raised by' : 'Depth'} note={readable ?? size}>
+        <Field label={p.raised ? 'Raised by' : 'Depth'}>
           <LengthField label={p.raised ? 'Label raised by' : 'Engraving depth'} value={p.depth} digits={2} step={0.1} min={0.1} max={5} onCommit={(v) => update({ depth: v })} />
         </Field>
+        <Note>{readable ?? size}</Note>
       </Section>
     </ToolPanel>
   );
