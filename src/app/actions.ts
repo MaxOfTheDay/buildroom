@@ -9,7 +9,7 @@
  * - `commandId`: the scene command it wraps, so the palette does not list it twice.
  */
 import * as React from 'react';
-import { ArrowDownToDot, ArrowDownToLine, Copy, Info, RefreshCw, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, RotateCw, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, LayoutGrid, Eye, EyeOff, Focus, type LucideIcon } from 'lucide-react';
+import { ArrowDownToDot, ArrowDownToLine, Copy, Info, RefreshCw, MonitorDown, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, RotateCw, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, LayoutGrid, Eye, EyeOff, Focus, type LucideIcon } from 'lucide-react';
 import { run, scene, select, setStage } from '../core/model/store';
 import { useScene } from '../core/model/store';
 import { issuesStore, useIssues } from '../core/issues/store';
@@ -28,6 +28,7 @@ import { openAddMenu } from './AddMenu';
 import { openFiles } from './PartsColumn';
 import { layFlatOn, layFlatStore, startFacePick, stopFacePick, useLayFlat, type FaceHit } from './lay-flat';
 import { setAboutOpen } from './about';
+import { install, installWay } from './install';
 import { setUpdateOpen, updateStore } from './updates';
 
 /** What every action reads to decide whether it applies. Built from the stores in one place. */
@@ -201,6 +202,8 @@ const ACTIONS: Action[] = [
   // the app itself (Settings menu footer, palette)
   { id: 'app.update', group: 'app', label: 'New version: reload', icon: RefreshCw, keywords: ['update', 'upgrade', 'refresh', 'version'],
     visible: () => updateStore.getState().available, run: () => setUpdateOpen(true) },
+  { id: 'app.install', group: 'app', label: 'Install Buildroom', icon: MonitorDown, keywords: ['install', 'app', 'desktop', 'dock', 'pwa', 'offline'],
+    visible: () => installWay() !== null, run: () => void install() },
   { id: 'app.about', group: 'app', label: 'About Buildroom', icon: Info, keywords: ['version', 'licence', 'license', 'credits', 'open source'], run: () => setAboutOpen(true) },
   { id: 'build.export', group: 'file', label: 'Export build', icon: 'export', keywords: ['download', '3mf', 'job summary'], visible: (c) => c.hasParts, run: () => setStage('export') },
 ];
