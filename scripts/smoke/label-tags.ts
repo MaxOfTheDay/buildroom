@@ -1,6 +1,6 @@
 /**
  * Label numbering: with several copies selected, Label numbers them as the plate reads (front row first, left to
- * right) and tags each copy with its text while the tool is open; Emboss raises it. Run without --drop (it adds the sample build).
+ * right) and tags each copy with its text while the tool is open; Emboss raises it; the part card names it and removes it. Run without --drop (it adds the sample build).
  */
 import type { Page } from 'playwright-core';
 export default async function (page: Page) {
@@ -30,5 +30,13 @@ export default async function (page: Page) {
   await page.waitForFunction(() => (document.querySelector('.tool-panel-status')?.textContent ?? '').startsWith('Raises '), null, { timeout: 30000 });
   if (!(await page.locator('.tool-panel').getByText('Raised by').count())) throw new Error('no Raised by field');
   await page.screenshot({ path: process.env.LABEL_SHOT2 ?? '/tmp/label-emboss.png' });
-  return { copies: n, frontRow: row, emboss: true };
+  // applied: the part card names the label (first … last), and × removes it
+  await page.locator('.tool-panel').getByRole('button', { name: 'Apply' }).click();
+  await page.waitForFunction(() => /Label \(raised\)/.test(document.querySelector('.part-card')?.textContent ?? ''), null, { timeout: 15000 });
+  const card = await q<string>(`document.querySelector('.part-card').textContent`);
+  if (!/01 … 12/.test(card)) throw new Error(`card label reads: ${card}`);
+  await page.screenshot({ path: process.env.LABEL_SHOT3 ?? '/tmp/label-card.png' });
+  await page.locator('.part-card').getByRole('button', { name: 'Remove label' }).click();
+  await page.waitForFunction(() => !Object.values((window as unknown as { __buildroom: { scene: { getState(): { build: { instances: Record<string, { label?: object }> } } } } }).__buildroom.scene.getState().build.instances).some((i) => i.label), null, { timeout: 15000 });
+  return { copies: n, frontRow: row, emboss: true, card: 'ok' };
 }
