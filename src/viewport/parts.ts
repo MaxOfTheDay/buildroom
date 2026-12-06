@@ -17,13 +17,14 @@ import { outlineMaterial, outlineNormals, setOutlineLook, setOutlineScale } from
 // part shades and the selection colour follow the viewport background (setPartScheme)
 let PALETTE: THREE.Color[] = VP_SCENE.dark.parts.map((c) => new THREE.Color(c));
 /** Outline colours per state (docs/design-system.md, "States on parts"): selected, the active copy of several, hovered. */
-const OUTLINE = { selected: new THREE.Color(), active: new THREE.Color(), hover: new THREE.Color() };
+const OUTLINE = { selected: new THREE.Color(), active: new THREE.Color(), hover: new THREE.Color(), sibling: new THREE.Color() };
 export function setPartScheme(s: VpScheme) {
   PALETTE = VP_SCENE[s].parts.map((c) => new THREE.Color(c));
   const sel = new THREE.Color(VP_SCENE[s].selected);
   OUTLINE.selected.copy(sel);
   OUTLINE.active.copy(sel).lerp(WHITE, VP_STATE.activeLift);
   OUTLINE.hover.copy(sel).lerp(new THREE.Color(VP_SCENE[s].bg), VP_STATE.hoverFade);
+  OUTLINE.sibling.copy(sel).lerp(new THREE.Color(VP_SCENE[s].bg), VP_STATE.siblingFade);
 }
 const OUTSIDE = new THREE.Color(VP.error);
 const WHITE = new THREE.Color('#ffffff');
@@ -152,6 +153,7 @@ class PartDraw {
   readonly ids: Id[][] = [];          // per level: instance index -> instance id (for picking)
   instances: InstanceDraw[] = [];
   private colorIndex: number;
+  get colourIndex() { return this.colorIndex; }
   /** This part's neutral shade in the current viewport scheme. */
   get color() { return PALETTE[this.colorIndex % PALETTE.length]; }
   private capacity = 0;
@@ -239,13 +241,13 @@ class PartDraw {
   }
 
   /** Assign instances to LOD levels for this camera. Returns drawn triangles. */
-  update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false, look: PartLook = 'solid', caps = false, hovered: ReadonlySet<Id> = new Set(), fullDetailSelected = true, ready: () => void = () => {}): number {
+  update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false, look: PartLook = 'solid', caps = false, hovered: ReadonlySet<Id> = new Set(), fullDetailSelected = true, ready: () => void = () => {}, siblings: ReadonlySet<Id> = new Set()): number {
     // caps only where the cut would otherwise look hollow: in Solid. Wireframe and X-ray show the inside anyway
     // (caps there fill every part with its back faces), and the heatmap draws its own mesh.
     this.setCaps(caps && look === 'solid' && !heatmap && this.levels.length > 0);
     const outlined: { level: number; k: number; color: THREE.Color }[] = [];
     const mark = (inst: InstanceDraw, k: number, level: number) => {
-      const color = inst.active ? OUTLINE.active : inst.selected ? OUTLINE.selected : hovered.has(inst.id) ? OUTLINE.hover : undefined;
+      const color = inst.active ? OUTLINE.active : inst.selected ? OUTLINE.selected : hovered.has(inst.id) ? OUTLINE.hover : siblings.has(inst.id) ? OUTLINE.sibling : undefined;
       if (color) outlined.push({ level, k, color });
     };
     if (heatmap) {
@@ -419,6 +421,8 @@ export class PartLayer {
   detail = 1;
   /** Copies under the pointer (a copy in the viewport, or every copy of a part hovered in the list). */
   private hovered: ReadonlySet<Id> = new Set();
+  /** Unselected copies of a part some of whose copies are selected. */
+  private siblings: ReadonlySet<Id> = new Set();
   private colorSeq = 0;
 
   constructor(private invalidate: () => void) {}
@@ -430,8 +434,9 @@ export class PartLayer {
     for (const p of parts) {
       const key = `${p.key}:${p.meshId}`;
       let d = this.draws.get(key);
+      const g = gpu(p.meshId);
+      if (d && g && d.gpu !== g) { d.dispose(); d = new PartDraw(this.root, g, d.colourIndex, p.meshId); this.draws.set(key, d); } // new detail levels, same look
       if (!d) {
-        const g = gpu(p.meshId);
         if (!g) continue;
         d = new PartDraw(this.root, g, this.colorSeq++, p.meshId);
         this.draws.set(key, d);
@@ -512,12 +517,19 @@ export class PartLayer {
     let selectedTris = 0;
     for (const d of this.draws.values()) for (const i of d.instances) if (i.selected && !i.hidden) selectedTris += d.gpu.lods[0].length / 3;
     const fullDetail = selectedTris <= OUTLINE_BUDGET;
-    for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel, this.heatmap, this.look, !!this.section, this.hovered, fullDetail, this.invalidate);
+    for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel, this.heatmap, this.look, !!this.section, this.hovered, fullDetail, this.invalidate, this.siblings);
     this.drawnTriangles = tris;
   }
 
   /** Copies drawn with an outline now (selected and hovered; smoke tests). */
   outlinedCount() { let n = 0; for (const d of this.draws.values()) n += d.outlinedCount; return n; }
+
+  /** The other copies of a selected part: the faintest outline (they change with Scale part, Cut and Repair). */
+  setSiblings(ids: ReadonlySet<Id>) {
+    if (ids.size === this.siblings.size && [...ids].every((id) => this.siblings.has(id))) return;
+    this.siblings = ids;
+    this.invalidate();
+  }
 
   /** The hovered copies: a faint outline (selected copies keep theirs). */
   setHover(ids: ReadonlySet<Id>) {

@@ -11,6 +11,7 @@ import { issuesStore } from './core/issues/store';
 import { visibility } from './core/model/visibility';
 import { meshes, geometryWorker } from './geometry/client';
 import { checkForUpdate } from './app/updates';
+import { fileStore, projectBlob } from './app/project';
 
 // ?ui opens the design-system gallery instead of the app.
 const uiGallery = /[?&]ui\b/.test(location.search);
@@ -19,5 +20,6 @@ createRoot(document.getElementById('root')!).render(<StrictMode><Suspense><Root 
 
 // Debug handle for smoke tests and the console (?debug or dev server only).
 if (import.meta.env.DEV || /[?&]debug\b/.test(location.search)) {
-  (window as unknown as Record<string, unknown>).__buildroom = { ...store, issues: issuesStore, visibility, meshCount: () => meshes.ids().length, workerMeshCount: () => geometryWorker().meshCount(), viewport: () => host.activeViewport, interaction: () => host.activeInteraction, checkUpdate: () => checkForUpdate() };
+  (window as unknown as Record<string, unknown>).__buildroom = { ...store, issues: issuesStore, visibility, meshCount: () => meshes.ids().length, workerMeshCount: () => geometryWorker().meshCount(), viewport: () => host.activeViewport, interaction: () => host.activeInteraction, checkUpdate: () => checkForUpdate(),
+    project: { blob: () => projectBlob(store.scene.getState().build), file: () => fileStore.getState() } };
 }

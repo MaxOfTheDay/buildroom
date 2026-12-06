@@ -34,7 +34,7 @@ export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => 
       if (r.degenerateTriangles > 0) out.push({ ...base, id: `${part.id}:degenerate`, severity: 'warning', kind: 'degenerate', location: {},
         title: 'Empty triangles', detail: plural(r.degenerateTriangles, 'triangle'), hint: HINT.degenerate, fixCommandId: 'parts.repair' });
       if (r.thickness && r.thickness.thin.length > 0) out.push({ ...base, id: `${part.id}:thin`, severity: 'warning', kind: 'thin-wall', location: { triangles: r.thickness.thin },
-        title: 'Thin walls', detail: `${fmtLength(minOf(r.thickness.perTriangle), 2)} (min ${fmtLength(r.thickness.minWall, 2)})${r.thickness.done < 1 ? ' · measuring' : ''}`, hint: HINT['thin-wall'] });
+        title: 'Thin walls', detail: `${fmtLength(r.thickness.min ?? minOf(r.thickness.perTriangle), 2)} (min ${fmtLength(r.thickness.minWall, 2)})${r.thickness.done < 1 ? ' · measuring' : ''}`, hint: HINT['thin-wall'] });
     }
     const mi = info(part.meshId);
     // a tiny part in a file without units, read as mm and not decided yet: probably inches or centimetres
