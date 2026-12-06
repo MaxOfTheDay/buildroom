@@ -8,7 +8,7 @@ import { proxy } from 'comlink';
 import type { Id } from '../model/types';
 import { geometryWorker, meshes } from '../../geometry/client';
 import { isWorkerMesh } from '../../geometry/mesh-resources';
-import { getInspection, setThickness, issuesStore } from './store';
+import { getInspection, setThickness, issuesStore, setCheckFailed, clearCheckFailed } from './store';
 
 type ChunkListener = (meshId: Id, from: number, values: Float32Array, minWall: number) => void;
 const listeners = new Set<ChunkListener>();
@@ -94,6 +94,10 @@ async function pump() {
           push();
         }));
         push(true);
+        clearCheckFailed(meshId, 'thickness');
+      } catch (e) {
+        // one mesh failing must not stop the queue; the partial result stays, and the next edit measures it again
+        setCheckFailed(meshId, 'thickness', e);
       } finally {
         current = undefined;
         active = undefined;

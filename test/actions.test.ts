@@ -22,6 +22,11 @@ describe('action registry', () => {
     expect(matchesKeys('Delete', ev('Backspace'))).toBe(true);
     expect(matchesKeys('F2', ev('F2'))).toBe(true);
     expect(matchesKeys('1', ev('1', { altKey: true }))).toBe(false);
+    // view digits by physical key: AZERTY types '&' on the 1 key without Shift; the numpad works too
+    expect(matchesKeys('1', { ...ev('&'), code: 'Digit1' })).toBe(true);
+    expect(matchesKeys('3', { ...ev('3'), code: 'Numpad3' })).toBe(true);
+    expect(matchesKeys('7', { ...ev('è'), code: 'Digit7' })).toBe(true);
+    expect(matchesKeys('1', { ...ev('&'), code: 'Digit2' })).toBe(false);
   });
   it('hides part actions without a selection and reports why New is disabled on an empty build', () => {
     expect(actionState('part.remove').visible).toBe(false);
