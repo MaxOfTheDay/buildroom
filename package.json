@@ -14,9 +14,11 @@
     "spike:nesting": "tsx spikes/nesting/bench.ts",
     "spike:viewport": "vite build --config spikes/viewport/vite.config.ts",
     "lint": "tsx scripts/lint/run.ts",
-    "licences": "tsx scripts/licences/check.ts"
+    "licences": "tsx scripts/licences/check.ts",
+    "icons": "tsx scripts/make-icons.ts"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "5.3.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",

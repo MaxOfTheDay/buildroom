@@ -13,6 +13,8 @@ import { ViewportHost } from './ViewportHost';
 import { TooltipProvider } from '../ui/components/tooltip';
 import { CommandPalette } from './CommandPalette';
 import { AboutDialog } from './AboutDialog';
+import { InstallDialog } from './InstallDialog';
+import { startInstall } from './install';
 import { startUpdateChecks } from './updates';
 import { startAutosave, autosaveCurrent, autosaveStore } from './autosave';
 
@@ -36,6 +38,9 @@ export function App() {
   useEffect(installShortcuts, []);
   useEffect(startIssues, []);
   useEffect(startUpdateChecks, []);
+  useEffect(startInstall, []);
+  const buildName = useScene((s) => s.build.name);
+  useEffect(() => { document.title = buildName ? `${buildName} · Buildroom` : 'Buildroom'; }, [buildName]); // window and taskbar title of the installed app
   useEffect(() => startMeshGc(), []);
   useEffect(warnBeforeLeaving, []);
   useEffect(() => (AUTOSAVE ? startAutosave() : undefined), []);
@@ -54,6 +59,7 @@ export function App() {
       </div>
       <CommandPalette />
       <AboutDialog />
+      <InstallDialog />
     </div>
     </TooltipProvider>
   );

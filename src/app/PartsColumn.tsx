@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EditableName } from '../ui/components/editable-name';
 import { ActionMenu, isMenuKey } from './PartMenu';
 import { startRename, stopRename, useRename } from './drawer';
@@ -24,8 +24,12 @@ import { setHover, useHover } from '../core/model/hover';
 import { issueText } from '../core/issues/copy';
 
 const PANE: PaneSpec = { id: 'parts', min: 200, max: 420, initial: 240, label: 'parts list' };
-/** The selected part under the list: its height (the list takes the rest and keeps at least four rows). */
-const INSPECTOR: PaneSpec = { id: 'partInspector', min: 140, max: 900, initial: 360, label: 'selected part' };
+/**
+ * The selected part under the list. By default the split follows content (app.css "parts column split"): the list
+ * and the inspector each take what they need, and only when both need more than there is do they share the height
+ * and scroll. Dragging the split line gives the inspector a height of the user's; a double-click goes back to content.
+ */
+const INSPECTOR: PaneSpec = { id: 'partSplit', min: 120, max: 900, initial: 0, label: 'selected part' };
 
 /** A long name keeps its start and its end ("Oddball Christ…Bauble"): the start shrinks, the last characters stay. */
 function MiddleName({ name }: { name: string }) {
@@ -53,6 +57,7 @@ export function PartsColumn() {
   const [pane, setPane] = usePane(PANE);
   const addOpen = useAddMenuOpen(); // the Add menu opened from elsewhere (empty viewport, palette) needs its button
   const [insp, setInsp] = usePane(INSPECTOR);
+  const inspector = useRef<HTMLDivElement>(null);
   // the selected part's tools and numbers live here: picking a tool or Move/Rotate brings a hidden column back
   useEffect(() => drawerStore.subscribe((s, p) => { if ((s.tool && s.nonce !== p.nonce) || (s.mode !== p.mode && s.mode !== 'select') || s.unitsAsk !== p.unitsAsk) setPane((v) => ({ ...v, hidden: false })); }), [setPane]);
   const stage = useScene((s) => s.stage);
@@ -93,6 +98,7 @@ export function PartsColumn() {
         <h2>Parts{list.length > 0 && <span className="muted"> {list.length}</span>}</h2>
         <AddMenu />
       </header>
+      <div className="parts-col-split" style={{ '--list-rows': Math.min(list.length, 4) || 1, ...(insp.size ? { '--inspector-h': `${insp.size}px` } : {}) } as React.CSSProperties}>
       {list.length === 0 ? null : (
         <ul className="parts-col-list">{list.map((p) => {
           const own = Object.values(instances).filter((i) => i.partId === p.id);
@@ -142,13 +148,14 @@ export function PartsColumn() {
           );
         })}</ul>
       )}
-      {hasSelection && <>
-        {/* Enter on the split line is ignored: the selected part shows whenever something is selected */}
-        <div className="parts-col-inspector" style={{ '--inspector-h': `${insp.size}px` } as React.CSSProperties}>
-          <PaneHandle spec={INSPECTOR} edge="top" state={insp} set={(s) => setInsp({ ...s, hidden: false })} />
+      {hasSelection && (
+        // Enter on the split line is ignored: the selected part shows whenever something is selected
+        <div className="parts-col-inspector" ref={inspector}>
+          <PaneHandle spec={INSPECTOR} edge="top" state={insp} set={(s) => setInsp({ ...s, hidden: false })} measure={() => inspector.current?.offsetHeight ?? 0} />
           <PartInspector stage={stage} />
         </div>
-      </>}
+      )}
+      </div>
       {dragging && <div className="parts-col-drop" aria-hidden="true">Drop files to add parts</div>}
       <ActionMenu at={menuAt} fixed onClose={() => setMenuAt(undefined)} />
       {import.meta.env.DEV && <div className="toolrow"><Button variant="outline" size="xs" onClick={() => run('debug.addTestBox')}>Add test box</Button></div>}
