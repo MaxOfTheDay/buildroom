@@ -1,0 +1,48 @@
+/**
+ * Viewport states (docs/design-system.md, "States on parts"): selection brackets show in every colour mode,
+ * hover is shared between the viewport and the parts list, and Colour by Issues puts a clickable mark on a part
+ * with a problem (Grip's thin wall, in the clean fixture set).
+ * SMOKE_HASH='?debug&noautosave' SMOKE_STEPS=$PWD/scripts/smoke/viewport-states.ts npx tsx scripts/smoke.ts /tmp/s.png --drop <STLs>
+ */
+import type { Page } from 'playwright-core';
+
+export default async function (page: Page) {
+  const q = <T>(fn: string) => page.evaluate(fn) as Promise<T>;
+  const out: Record<string, unknown> = {};
+  const id = await q<string>(`(() => {
+    const B = window.__buildroom, s = B.scene.getState();
+    const id = Object.values(s.build.instances).find((i) => s.build.parts[i.partId].name.startsWith('Grip')).id;
+    B.select([]);
+    B.viewport().framePlate(B.interaction().allBox());
+    return id;
+  })()`);
+  await page.waitForTimeout(800);
+  // brackets follow the selection, in a data colour mode too
+  out.bracketsHiddenWithoutSelection = await q(`!window.__buildroom.viewport().marks.root.visible`);
+  await q(`(() => { const B = window.__buildroom; B.issues.setState({ colour: 'height' }); B.select(Object.keys(B.scene.getState().build.instances).slice(0, 2)); })()`);
+  await page.waitForTimeout(300);
+  out.bracketsInHeightMode = await q(`window.__buildroom.viewport().marks.root.visible`);
+  // hovering a copy in the viewport lights its row
+  const spot = await q<[number, number]>(`(() => {
+    const B = window.__buildroom, vp = B.viewport(); B.select(['${id}']);
+    const b = B.interaction().selectionBox(); B.select([]); const c = b.getCenter(b.min.clone()).project(vp.camera);
+    const r = vp.renderer.domElement.getBoundingClientRect(); return [r.left + (c.x + 1) / 2 * r.width, r.top + (1 - c.y) / 2 * r.height];
+  })()`);
+  await page.mouse.move(...spot);
+  await page.waitForTimeout(400);
+  out.rowLitByViewportHover = (await page.locator('.parts-col-list li.hovered').count()) === 1;
+  await page.mouse.move(5, 5);
+  // Colour by Issues: one mark for the copy outside, and clicking it selects it and shows the issue
+  await q(`window.__buildroom.issues.setState({ colour: 'issues' })`);
+  await page.waitForTimeout(1500);
+  out.marks = await page.locator('.vp-issue-mark button').count();
+  out.markNamesIssue = /wall/i.test((await page.locator('.vp-issue-mark button').first().getAttribute('aria-label')) ?? '');
+  await page.locator('.vp-issue-mark button').first().click();
+  await page.waitForTimeout(500);
+  out.markClickSelects = await q(`window.__buildroom.scene.getState().selection.includes('${id}')`);
+  out.markClickShowsIssue = await q(`!!window.__buildroom.issues.getState().focused`);
+  await q(`window.__buildroom.issues.setState({ colour: 'plain' })`);
+  await page.waitForTimeout(300);
+  out.noMarksInPlain = (await page.locator('.vp-issue-mark').count()) === 0;
+  return out;
+}
