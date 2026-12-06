@@ -4,6 +4,7 @@ import { runInteractionBench, type InteractionRow } from './bench-interaction';
 import { BUILD_INFO } from './about';
 import { runBench, type BenchRow } from './bench';
 import { Button } from '../ui/components/button';
+import { Dialog, DialogContent, DialogTitle } from '../ui/components/dialog';
 
 export const benchMode = () => /[?&]bench\b/.test(location.search);
 
@@ -38,6 +39,7 @@ export function BenchSection() {
   const [env, setEnv] = useState('');
   const [running, setRunning] = useState(false);
   const [when, setWhen] = useState('');
+  const [shown, setShown] = useState(false); // the results card, wide enough to read in one screenshot
   useEffect(() => { const t = setInterval(() => { if (activeViewport?.stats.backend) { void environment(activeViewport.stats.backend).then(setEnv); clearInterval(t); } }, 200); return () => clearInterval(t); }, []);
   const start = async (what: 'all' | 'orbit' | 'interaction') => {
     const vp = activeViewport, inter = activeInteraction;
@@ -47,6 +49,7 @@ export function BenchSection() {
       if (what !== 'interaction') await runBench(vp, (r) => setRows((x) => [...x, r]), setStatus);
       if (what !== 'orbit') await runInteractionBench(vp, inter, (r) => setIRows((x) => [...x, r]), setStatus);
       setStatus('Done.');
+      setShown(true);
     } catch (e) { setStatus(`Failed: ${e instanceof Error ? e.message : String(e)}`); }
     finally { setRunning(false); }
   };
@@ -67,38 +70,43 @@ export function BenchSection() {
         <Button variant="outline" disabled={(!rows.length && !irows.length) || running} onClick={() => void navigator.clipboard.writeText(text())}>Copy results</Button>
       </div>
       {status && <p className="muted" aria-live="polite">{status}</p>}
-      {(rows.length > 0 || irows.length > 0) && (
+      {total > 0 && !running && <p>{mark(passed === total)} {passed} of {total} on target</p>}
+      {(rows.length > 0 || irows.length > 0) && <Button variant="outline" onClick={() => setShown(true)}>Show results</Button>}
+      <Dialog open={shown} onOpenChange={setShown}>
+        <DialogContent className="bench-dialog sm:max-w-3xl" aria-describedby={undefined}>
+          <DialogTitle className="text-base font-semibold">Benchmark results</DialogTitle>
         <div className="bench-card">
-          <div className="bench-title">Buildroom {BUILD_INFO.version}{BUILD_INFO.commit ? ` · ${BUILD_INFO.commit}` : ''} · {when}</div>
-          <div className="muted">{env}</div>
-          {total > 0 && <div>{mark(passed === total)} {passed} of {total} on target</div>}
-          {rows.length > 0 && (
-            <table>
-              <thead><tr><th className="bench-what">Orbit</th><th>Triangles</th><th>Drawn</th><th>Calls</th><th>FPS</th><th>p95</th></tr></thead>
-              <tbody>{rows.map((r, i) => (
-                <tr key={i}>
-                  <td className="bench-what">{r.step} · {r.mode === 'M1' ? 'as in the app' : 'full detail'}</td><td>{fmt(r.triangles)}</td><td>{fmt(r.drawn)}</td><td>{r.drawCalls}</td>
-                  <td className={r.fps >= 55 ? 'bench-pass' : r.fps < 30 ? 'bench-fail' : 'bench-value'}>{r.fps.toFixed(0)}</td><td>{r.p95.toFixed(0)} ms</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          )}
-          {irows.length > 0 && (
-            <table>
-              <thead><tr><th className="bench-what">Interaction</th><th>Median</th><th>p95</th><th>Target</th><th aria-label="On target" /></tr></thead>
-              <tbody>{irows.map((r, i) => (
-                <tr key={i}>
-                  <td className="bench-what">{r.step}<span className="muted"> · {r.scene}{r.note ? ` · ${r.note}` : ''}</span></td>
-                  <td className="bench-value">{val(r.median, r.unit)}</td>
-                  <td>{r.unit === 'fps' ? '' : val(r.p95, r.unit)}</td>
-                  <td>{r.unit === 'fps' ? '≥' : '≤'} {r.target}</td>
-                  <td>{mark(passes(r))}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          )}
-        </div>
-      )}
+            <div className="bench-title">Buildroom {BUILD_INFO.version}{BUILD_INFO.commit ? ` · ${BUILD_INFO.commit}` : ''} · {when}</div>
+            <div className="muted">{env}</div>
+            {total > 0 && <div>{mark(passed === total)} {passed} of {total} on target</div>}
+            {rows.length > 0 && (
+              <table>
+                <thead><tr><th className="bench-what">Orbit</th><th>Triangles</th><th>Drawn</th><th>Calls</th><th>FPS</th><th>p95</th></tr></thead>
+                <tbody>{rows.map((r, i) => (
+                  <tr key={i}>
+                    <td className="bench-what">{r.step} · {r.mode === 'M1' ? 'as in the app' : 'full detail'}</td><td>{fmt(r.triangles)}</td><td>{fmt(r.drawn)}</td><td>{r.drawCalls}</td>
+                    <td className={r.fps >= 55 ? 'bench-pass' : r.fps < 30 ? 'bench-fail' : 'bench-value'}>{r.fps.toFixed(0)}</td><td>{r.p95.toFixed(0)} ms</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            )}
+            {irows.length > 0 && (
+              <table>
+                <thead><tr><th className="bench-what">Interaction</th><th>Median</th><th>p95</th><th>Target</th><th aria-label="On target" /></tr></thead>
+                <tbody>{irows.map((r, i) => (
+                  <tr key={i}>
+                    <td className="bench-what">{r.step}<span className="muted"> · {r.scene}{r.note ? ` · ${r.note}` : ''}</span></td>
+                    <td className="bench-value">{val(r.median, r.unit)}</td>
+                    <td>{r.unit === 'fps' ? '' : val(r.p95, r.unit)}</td>
+                    <td>{r.unit === 'fps' ? '≥' : '≤'} {r.target}</td>
+                    <td>{mark(passes(r))}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
