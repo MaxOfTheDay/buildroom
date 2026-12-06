@@ -13,6 +13,8 @@ import { machineName, machinesByVendor, startMachineId } from '../machines';
 import { getTechnology } from '../tech';
 import { Separator } from '../ui/components/separator';
 import { actionContext, actionIcon, actionsIn, labelOf } from './actions';
+import { installWay, useInstall } from './install';
+import { useUpdate } from './updates';
 
 /** One row: label (with an optional hint) left, control right. */
 function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
@@ -42,6 +44,7 @@ export function SettingsMenu() {
   const [theme, setTheme] = useThemeChoice();
   const s = useSettings((a) => a);
   const cadQuality = useCadQuality();
+  useInstall(installWay); useUpdate((u) => u.available); // the app actions below follow these while the menu is open
   return (
     <Popover>
       <Tooltip>
@@ -91,9 +94,9 @@ export function SettingsMenu() {
           <Choice label="Viewport quality" value={s.viewportQuality} options={[{ id: 'auto', label: 'Auto' }, { id: 'high', label: 'High' }, { id: 'battery', label: 'Battery' }]} onChange={(v) => setSetting('viewportQuality', v)} />
         </Row>
         <Separator />
-        {/* app-level actions (About Buildroom) from the registry, quiet at the foot of the menu */}
+        {/* app-level actions (New version, Install, About) from the registry, quiet at the foot of the menu */}
         <div className="settings-foot">
-          {actionsIn('app').map((a) => { const c = actionContext(); return (
+          {actionsIn('app').filter((a) => a.visible?.(actionContext()) ?? true).map((a) => { const c = actionContext(); return (
             <Button key={a.id} variant="ghost" size="xs" className="text-muted-foreground" onClick={() => a.run(c)}>{actionIcon(a, c)}{labelOf(a, c)}</Button>
           ); })}
         </div>

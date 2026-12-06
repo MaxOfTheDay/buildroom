@@ -13,7 +13,8 @@ const args = process.argv.slice(2);
 const out = args[0] && !args[0].startsWith('--') ? args.shift()! : '/tmp/buildroom.png';
 const drop = args[0] === '--drop' ? args.slice(1) : [];
 const root = 'dist';
-const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm' };
+const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }; // as GitHub Pages serves them
 const server = createServer(async (req, res) => {
   try {
     const path = join(root, decodeURIComponent((req.url ?? '/').split('?')[0]).replace(/\/$/, '/index.html'));
@@ -23,7 +24,9 @@ const server = createServer(async (req, res) => {
   } catch { res.writeHead(404); res.end(); }
 }).listen(4318);
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  // headless Chrome hides scrollbars; SMOKE_SCROLLBARS=1 shows them (screenshots of scrolling panes)
+  ignoreDefaultArgs: process.env.SMOKE_SCROLLBARS ? ['--hide-scrollbars'] : undefined });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(e.message));

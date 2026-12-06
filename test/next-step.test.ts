@@ -16,7 +16,7 @@ function input(stage: StageId, issues: Issue[], o: Partial<NextStepInput> = {}, 
     autoPlace: { commandId: 'build.autoNest', label: 'Auto-nest build', done: false }, partName: () => 'Bell', ...o };
 }
 const box = async (n = 1) => { for (let k = 0; k < n; k++) await run('debug.addTestBox', { at: [k * 40, 0, 0] }); };
-const err = (id: string, kind: string, partId: string, fix?: string): Issue => ({ id, severity: 'error', kind, partId, message: kind, fixCommandId: fix });
+const err = (id: string, kind: string, partId: string, fix?: string): Issue => ({ id, severity: 'error', kind, partId, title: kind, fixCommandId: fix });
 
 describe('next step', () => {
   it('says nothing on an empty build', () => {
@@ -32,20 +32,20 @@ describe('next step', () => {
   it('repairs every repairable part in one step, before anything else', async () => {
     await box();
     const issues = [err('a', 'open-edges', 'p1', 'parts.repair'), err('b', 'flipped-normals', 'p2', 'parts.repair'), err('c', 'flipped-normals', 'p2', 'parts.repair'),
-      err('d', 'non-manifold', 'p3'), { id: 'u', severity: 'warning', kind: 'units', partId: 'p4', message: 'tiny', fixCommandId: 'parts.setUnits' } as Issue];
+      err('d', 'non-manifold', 'p3'), { id: 'u', severity: 'warning', kind: 'units', partId: 'p4', title: 'tiny', fixCommandId: 'parts.setUnits' } as Issue];
     expect(nextStep(input('validate', issues))).toEqual({ kind: 'command', commandId: 'parts.repair', label: 'Repair 2 parts', partIds: ['p1', 'p2'] });
   });
 
   it('then scales a part in the wrong units, then shows what only CAD can fix', async () => {
     await box();
-    const units = { id: 'u', severity: 'warning', kind: 'units', partId: 'p4', message: 'tiny', fixCommandId: 'parts.setUnits' } as Issue;
+    const units = { id: 'u', severity: 'warning', kind: 'units', partId: 'p4', title: 'tiny', fixCommandId: 'parts.setUnits' } as Issue;
     expect(nextStep(input('inspect', [units, err('d', 'non-manifold', 'p3')]))).toEqual({ kind: 'command', commandId: 'parts.setUnits', label: 'Set units of "Bell"', partIds: ['p4'] });
     expect(nextStep(input('inspect', [err('d', 'non-manifold', 'p3')]))).toEqual({ kind: 'issue', issueId: 'd', label: 'Show issue' });
   });
 
   it('fixes placement errors with the technology\'s auto-place command', async () => {
     await box(2);
-    const overlap: Issue = { id: 'o', severity: 'error', kind: 'collision', message: 'overlap', fixCommandId: 'build.autoNest' };
+    const overlap: Issue = { id: 'o', severity: 'error', kind: 'collision', title: 'overlap', fixCommandId: 'build.autoNest' };
     expect(nextStep(input('validate', [overlap]))).toMatchObject({ kind: 'command', commandId: 'build.autoNest', label: 'Auto-nest build' });
   });
 
@@ -72,7 +72,7 @@ describe('next step', () => {
 
   it('warnings never block the walk', async () => {
     await box(1);
-    const thin: Issue = { id: 't', severity: 'warning', kind: 'thin-wall', partId: 'p', message: 'thin' };
+    const thin: Issue = { id: 't', severity: 'warning', kind: 'thin-wall', partId: 'p', title: 'thin' };
     expect(nextStep(input('validate', [thin]))).toMatchObject({ kind: 'stage', stage: 'export' });
   });
 });
