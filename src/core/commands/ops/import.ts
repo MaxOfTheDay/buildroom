@@ -24,6 +24,8 @@ export interface ImportParams {
   placeFree?: boolean;
   /** Name the build this, but only when it had no parts yet (adding a sample build to an empty build). */
   buildName?: string;
+  /** What the history calls this import instead of "Import N parts" ("Add sample build"); the part count follows. */
+  what?: string;
   /**
    * Keep every file's parts as new parts. By default a part identical to one already in the build (same name, same
    * mesh bit for bit, same units) joins it as more copies, and a new part whose name is taken gets a number.
@@ -68,10 +70,11 @@ export const importParts: Command<ImportParams> = registerCommand({
   label: 'Add parts',
   stages: ['inspect', 'place'],
   announce: true,
-  describe: (_p, before, after) => {
+  describe: (p, before, after) => {
     const parts = Object.keys(after.parts).length - Object.keys(before.parts).length;
     const copies = Object.keys(after.instances).length - Object.keys(before.instances).length;
     const joined = Object.values(after.parts).filter((p) => before.parts[p.id] && before.parts[p.id].quantity !== p.quantity).length;
+    if (p.what) return `${p.what} (${count(parts, 'part')})`;
     return joined && !parts ? `Add ${count(copies, 'copy', 'copies')} to ${count(joined, 'part')}`
       : joined ? `Import ${count(parts, 'part')}, add copies to ${count(joined, 'part')}` : `Import ${count(parts, 'part')}`;
   },

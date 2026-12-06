@@ -2,7 +2,7 @@ import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { Build, Command, CommandContext, GeometryClient, Id, MachineProfile, Patch, PreviewItem, StageId } from './types';
 import { emptyBuild } from './build';
-import { History, applyWithInverse, orderToKeep } from '../commands/history';
+import { History, applyWithInverse, baseLabel, orderToKeep, type HistoryBase } from '../commands/history';
 import { getCommand } from '../commands/registry';
 import { diffBuilds } from './diff';
 import { getMachine, startMachineId } from '../../machines';
@@ -10,12 +10,17 @@ import { settings } from '../settings';
 
 export interface Job { id: number; label: string; fraction: number; message?: string; abort: AbortController; started: number }
 
+export interface HistoryRow { label: string; undone: boolean; commandId: string; at: number; ids: Id[] }
+
 export interface SceneState {
   build: Build;
   machine: MachineProfile;          // resolved from build.machineId
   selection: Id[];                  // instance ids (UI state, not undoable)
   stage: StageId;
-  historyLabels: { label: string; undone: boolean; commandId: string }[];
+  /** The history list, oldest first: label, undone (redo brings it back), command, time, copies it added or changed. */
+  historyLabels: HistoryRow[];
+  /** What the state before the oldest row is (history list's bottom row). */
+  historyBase: HistoryBase & { trimmed: boolean };
   canUndo: boolean;
   /** The build came from a file or autosave: its history starts there (undo can't go back further). */
   opened?: boolean;
@@ -29,12 +34,13 @@ export interface SceneState {
 }
 
 const history = new History();
+const baseRow = (): SceneState['historyBase'] => ({ ...history.base, trimmed: history.dropped > 0 });
 import { meshes } from '../../geometry/client';
 const geometry: GeometryClient = meshes;
 
 const initial = (): SceneState => {
   const machine = getMachine(startMachineId(settings.getState().defaultMachineId));
-  return { build: emptyBuild(machine.id, machine.technology), machine, selection: [], stage: 'inspect', historyLabels: [], canUndo: false, canRedo: false, jobs: [] };
+  return { build: emptyBuild(machine.id, machine.technology), machine, selection: [], stage: 'inspect', historyLabels: [], historyBase: baseRow(), canUndo: false, canRedo: false, jobs: [] };
 };
 
 /** The scene store. Only the command runner and undo/redo change `build`. */
@@ -47,7 +53,8 @@ function setBuild(build: Build, extra: Partial<SceneState> = {}) {
   scene.setState({
     build, machine, selection, ...extra,
     canUndo: history.canUndo, canRedo: history.canRedo,
-    historyLabels: history.entries.map((e, i) => ({ label: e.label, undone: i >= history.index, commandId: e.commandId })),
+    historyLabels: history.entries.map((e, i) => ({ label: e.label, undone: i >= history.index, commandId: e.commandId, at: e.at, ids: e.ids })),
+    historyBase: baseRow(),
   });
 }
 
@@ -129,16 +136,20 @@ function record<P>(cmd: Command<P>, p: P, before: Build, after: Build, forward: 
   const mk = cmd.mergeKey?.(p);
   const key = mk === undefined ? undefined : `${cmd.id}:${mk}`;
   const now = Date.now();
-  const top = key ? history.mergeable(key, now) : undefined;
+  const top = key ? history.mergeable(key, now, cmd.mergeWindowMs) : undefined;
+  const d = diffBuilds(before, after);
+  const ids = [...d.added, ...d.changed];
   if (top?.merge) {
     top.forward = [...top.forward, ...forward];
     top.inverse = [...inverse, ...top.inverse];
     top.order ??= orderToKeep(top.merge.before, top.inverse);
     top.merge.at = now;
+    top.at = now;
+    top.ids = [...new Set([...top.ids, ...ids])].filter((id) => after.instances[id]);
     top.label = cmd.describe?.(p, top.merge.before, after) ?? cmd.label;
     return;
   }
-  history.push({ commandId: cmd.id, label: cmd.describe?.(p, before, after) ?? cmd.label, forward, inverse, merge: key ? { key, at: now, before } : undefined, order: orderToKeep(before, inverse) });
+  history.push({ commandId: cmd.id, label: cmd.describe?.(p, before, after) ?? cmd.label, forward, inverse, at: now, ids, merge: key ? { key, at: now, before } : undefined, order: orderToKeep(before, inverse) });
 }
 
 /** Undo the announced result from its toast, only while it is still the newest step. */
@@ -192,6 +203,26 @@ const goNow = (done: number) => {
   while (history.index < target) redoNow();
 };
 export function goToHistory(done: number) { if (running) queue = queue.then(() => goNow(done)); else goNow(done); }
+/** Steps applied now (the history list's current row: 0 = its bottom row). */
+export const historyIndex = () => history.index;
+
+/**
+ * After the history list closed on a state more than one step from where it opened, say where the build is now and
+ * offer the way back ("Back to “Star topper × 2 → 3”, 5 steps undone" · Redo 5 steps); the copies those steps added or
+ * changed get the result highlight. A single step stays silent, like Undo.
+ */
+export function announceJump(from: number) {
+  const to = history.index, n = Math.abs(to - from);
+  if (n < 2) return;
+  const back = to < from;
+  const span = history.entries.slice(Math.min(from, to), Math.max(from, to));
+  const build = scene.getState().build;
+  const instances = [...new Set(span.flatMap((e) => e.ids))].filter((id) => build.instances[id]);
+  const where = to === 0 ? baseLabel(history.base, history.dropped > 0) : history.entries[to - 1].label;
+  const text = back ? `Back to “${where}”, ${n} steps undone` : `Forward to “${where}”, ${n} steps redone`;
+  const action = { label: back ? `Redo ${n} steps` : `Undo ${n} steps`, run: () => goToHistory(from) };
+  scene.setState({ result: { id: ++resultSeq, text, entry: -1, instances, undoable: false, tone: 'info', action } });
+}
 
 export const select = (ids: Id[]) => scene.setState({ selection: ids });
 /**
@@ -210,9 +241,9 @@ export function onNewSession(fn: () => void) { sessionListeners.add(fn); return 
 let sessionSeq = 0;
 /** Bumps on every new session; async work started in an older one can compare and drop its result. */
 export const sessionId = () => sessionSeq;
-function newSession() {
+function newSession(base: HistoryBase = { kind: 'empty', at: Date.now() }) {
   sessionSeq++;
-  history.entries = []; history.index = 0;
+  history.reset(base);
   for (const fn of sessionListeners) fn();
 }
 
@@ -222,7 +253,7 @@ function newSession() {
  * Waits behind running commands like undo, so a command never finishes onto the wrong build.
  */
 export function loadBuild(build: Build, extra: Partial<SceneState> = {}): Promise<void> {
-  const swap = () => { newSession(); setBuild(build, { selection: [], result: undefined, error: undefined, opened: Object.keys(build.parts).length > 0, ...extra }); };
+  const swap = () => { newSession({ kind: Object.keys(build.instances).length ? 'restored' : 'empty', at: Date.now() }); setBuild(build, { selection: [], result: undefined, error: undefined, opened: Object.keys(build.parts).length > 0, ...extra }); };
   if (!running) { swap(); return Promise.resolve(); }
   const done = queue.then(swap);
   queue = done;

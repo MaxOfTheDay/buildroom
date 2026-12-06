@@ -7,10 +7,10 @@ import { importWithOffer } from './project';
  * Built-in samples go through the normal `parts.import` (one undo step) with fixed millimetre units,
  * and every copy goes to a free spot, so they never land on parts already in the build.
  */
-async function importSamples(ids: Id[], copies?: number[], buildName?: string): Promise<boolean> {
+async function importSamples(ids: Id[], copies?: number[], buildName?: string, what?: string): Promise<boolean> {
   try {
     const files = await fetchSampleFiles(ids);
-    return await importWithOffer({ files, copies, unitless: 'mm', placeFree: true, buildName });
+    return await importWithOffer({ files, copies, unitless: 'mm', placeFree: true, buildName, what });
   } catch (e) {
     scene.setState({ error: e instanceof Error ? e.message : String(e) });
     return false;
@@ -21,7 +21,7 @@ async function importSamples(ids: Id[], copies?: number[], buildName?: string): 
 export async function addSampleBuild(): Promise<boolean> {
   const m = await loadSampleManifest().catch((e: unknown) => { scene.setState({ error: e instanceof Error ? e.message : String(e) }); return undefined; });
   if (!m) return false;
-  const ok = await importSamples(m.build.parts.map((p) => p.id), m.build.parts.map((p) => p.copies), m.build.name);
+  const ok = await importSamples(m.build.parts.map((p) => p.id), m.build.parts.map((p) => p.copies), m.build.name, 'Add sample build');
   return ok;
 }
 

@@ -149,6 +149,17 @@ A fix button changes things for the user, often several at once: the stage heade
 
 Review: https://claude.ai/artifact/WUBghMeuQ7ExFWS7EiLRec
 
+## History list
+
+The clock next to Undo and Redo opens the history (`src/app/HistoryMenu.tsx`, also `Mod+Alt+Z` and History in the palette). It is a menu, not a docked panel: history is occasional, and regions stay fixed.
+
+- Newest first. Each row: the step's icon (the one its action wears elsewhere), its name from `Command.describe`, the time (date for older days).
+- The current state is the selected row with "Now". Steps after it are dimmed under "Undone: Redo brings these back", never struck through (a strike-through reads as deleted). The rest sit under "Done" once anything is undone.
+- The bottom row says what it is: "Empty build", "Restored from this browser" (a restore starts a new session with no history), or "Oldest kept state" once the 200-step limit has dropped steps. Every kept step is listed; the list scrolls.
+- Choosing a row goes to the state just after that step and keeps the list open; ↑/↓ step the build one state at a time; Enter or Esc closes. Pointing at a row or focusing it lights the copies that step added or changed (`Hover.targets`, as fix buttons do).
+- When the list closes more than one step from where it opened, an info toast says where the build is ("Back to “Star topper × 2 → 3”, 5 steps undone") with the way back ("Redo 5 steps"), and the copies those steps changed get the result highlight. One step stays silent, like Undo.
+- Changes to one part's copies merge into one row until another step comes (`Command.mergeWindowMs`).
+
 ## Panel layout
 
 Every pane (context panel, part inspector, part tools, settings) is built from the primitives in `src/ui/components/panel.tsx`, so spacing and alignment are decided once. Values live in `tokens.css`.

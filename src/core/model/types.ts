@@ -214,6 +214,8 @@ export interface Command<P = void> {
   describe?(params: P, before: Readonly<Build>, after: Readonly<Build>): string;
   /** Consecutive runs with the same key, less than a second apart, merge into one history entry (stepper clicks). */
   mergeKey?(params: P): string | undefined;
+  /** How close together runs with the same mergeKey must be to merge (default 1 s; Infinity = until another step comes). */
+  mergeWindowMs?: number;
   /** Confirm the result: a toast with Undo and a brief highlight of the copies it changed (background work). */
   announce?: boolean;
   /**
