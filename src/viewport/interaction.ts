@@ -14,6 +14,7 @@ import { VP } from './colors';
 import { quietGizmo } from './gizmo-style';
 import { isEditStage } from '../core/stages/stages';
 import { startDrag } from '../ui/pointer-drag';
+import { IS_MAC } from '../ui/shortcut';
 
 /**
  * What a drag on the selection does: nothing (select only, no gizmo), move or rotate.
@@ -159,9 +160,9 @@ export class Interaction {
     // The gizmo's listener is older, so a press on a handle is already its drag: follow it only to cancel it.
     if (this.gizmo.dragging) { startDrag(e, { end: (d) => { if (d.cancelled) this.cancelGizmo(); } }); return; }
     const { clientX: x0, clientY: y0, button } = e;
-    const shift = e.shiftKey, alt = e.altKey;
+    const shift = e.shiftKey, alt = e.altKey, macCtrl = IS_MAC && e.ctrlKey && !e.metaKey;
     // Move mode: a press on a selected, unlocked copy slides the selection on the plate (orbiting starts anywhere else)
-    if (button === 0 && !shift && !alt && this.slideOnPlate(e)) return;
+    if (button === 0 && !shift && !alt && !macCtrl && this.slideOnPlate(e)) return;
     // Shift+drag draws a selection box that adds; with a CAD mouse preset a plain left drag draws one too
     const box = button === 0 && (shift || !this.vp.leftOrbits);
     if (box) this.vp.controls.enabled = false;
@@ -179,6 +180,7 @@ export class Interaction {
         if (dragged) return; // that was an orbit or a pan
         if (button === 2) { for (const fn of this.contextListeners) fn(x0, y0); return; } // a right-click reopens a menu elsewhere
         if (button !== 0 || dismissed) return;
+        if (macCtrl) return; // Ctrl+click on a Mac is a right-click: the part menu opens from its contextmenu event
         const hits = this.pickAll(x0, y0);
         const sel = scene.getState().selection;
         // Alt+click picks the next copy behind the selected one under the pointer (and wraps), to reach parts
