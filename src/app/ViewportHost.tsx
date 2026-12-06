@@ -14,6 +14,7 @@ import { BuildMetrics } from './BuildMetrics';
 import { SectionHandles, SectionStrip, SectionToggle, useSectionBinding } from './SectionView';
 import { StatusLine } from './StatusLine';
 import { LockBadges } from './LockBadges';
+import { IssueMarkers } from './IssueMarkers';
 import { bindViewport } from '../viewport/bind';
 import { PreviewBar } from './PreviewBar';
 import { JobStrip } from './JobStrip';
@@ -110,6 +111,7 @@ export function ViewportHost() {
       </>}
       {vpReady && interReady && <PartMenu vp={vpReady} inter={interReady} />}
       {vpReady && <LockBadges vp={vpReady} />}
+      {vpReady && <IssueMarkers vp={vpReady} />}
       {vpReady && !empty && <ViewCube vp={vpReady} />}
       {!empty && (stage === 'place' || !editing ? <BuildMetrics suffix={vol.known ? volumeLabel(vol.size, vol.shape) : undefined} />
         : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}

@@ -4,13 +4,13 @@
  * instance goes to the level that fits its size on screen (coarser only while interacting with slow frames).
  */
 import * as THREE from 'three/webgpu';
-import { uniform, positionWorld, vec3, float, mix, step, max, fract, length, select, clamp, screenCoordinate } from 'three/tsl';
+import { uniform, positionWorld, vec3, float, mix, step, max, fract, length, select, clamp, screenCoordinate, varying, fwidth, smoothstep, abs } from 'three/tsl';
 import { HEIGHT_RAMP } from './view-modes';
 import type { Id } from '../core/model/types';
 import { heatDraw } from './heatmap';
 import { raycastInstances, requestBvh, dropBvh } from './pick';
 
-import { VP, VP_SCENE, type VpScheme } from './colors';
+import { VP, VP_SCENE, VP_STATE, type VpScheme } from './colors';
 
 // part shades and the selection colour follow the viewport background (setPartScheme)
 let PALETTE: THREE.Color[] = VP_SCENE.dark.parts.map((c) => new THREE.Color(c));
@@ -21,12 +21,12 @@ export function setPartScheme(s: VpScheme) {
 }
 const OUTSIDE = new THREE.Color(VP.error);
 const WHITE = new THREE.Color('#ffffff');
-/** A copy that sticks out is tinted this much towards the error colour as a whole; the part outside is hatched in full. */
-const OUTSIDE_TINT = 0.22;
 
 /**
- * Build volume for the fragment shader: every surface point outside it is hatched in the error colour,
- * so the user sees exactly which part of a copy sticks out (box, or cylinder by radius). Shared by every part.
+ * Build volume for the fragment shader. Out of volume is shown on the material that sticks out, nowhere else
+ * (docs/design-system.md, viewport rule "Mark the region, not the part"): the part keeps its shade, the surface
+ * outside the volume is a step darker with a fine red hatch, and a thin red line runs where the surface crosses
+ * the wall. Box, or cylinder by radius. Shared by every part.
  */
 const vol = {
   on: uniform(0),
@@ -35,14 +35,27 @@ const vol = {
   cylinder: uniform(0),
 };
 const EPS = 0.01; // mm: a face lying on the wall is inside
-function outsideNode() {
-  const p = positionWorld;
+/** Out-of-volume look: shade factor for the material outside, hatch period and line share in screen pixels. */
+export const OUTSIDE_LOOK = { shade: 0.62, period: 7, line: 0.24, wall: 1.4 } as const;
+function outsideNodes() {
+  // centroid sampling: with MSAA, an edge pixel's centre can lie outside its triangle, and the extrapolated position
+  // dipped below the plate, which drew a red fringe along the bottom edge of every part resting on it
+  const p = varying(positionWorld, 'vVolumePos').setInterpolation('perspective', 'centroid');
   const below = max(vol.min.sub(p), vec3(0)), above = max(p.sub(vol.max), vec3(0));
   const boxOut = step(EPS, max(max(below.x, below.y), max(max(below.z, above.x), max(above.y, above.z))));
   const centre = vol.min.xy.add(vol.max.xy).mul(0.5);
   const r = vol.max.x.sub(vol.min.x).mul(0.5);
-  const cylOut = max(step(EPS, length(p.xy.sub(centre)).sub(r)), max(step(EPS, vol.min.z.sub(p.z)), step(EPS, p.z.sub(vol.max.z))));
-  return select(vol.cylinder.greaterThan(0.5), cylOut, boxOut).mul(vol.on);
+  const radial = length(p.xy.sub(centre)).sub(r);
+  const cylOut = max(step(EPS, radial), max(step(EPS, vol.min.z.sub(p.z)), step(EPS, p.z.sub(vol.max.z))));
+  const cyl = vol.cylinder.greaterThan(0.5);
+  const out = select(cyl, cylOut, boxOut).mul(vol.on);
+  // signed distance to the walls and the top (not the plate: every part touches the plate), 0 where the surface
+  // crosses them; the line is about OUTSIDE_LOOK.wall pixels wide at any zoom. Faces lying in a wall plane get none.
+  const boxWall = max(max(max(vol.min.x.sub(p.x), p.x.sub(vol.max.x)), max(vol.min.y.sub(p.y), p.y.sub(vol.max.y))), p.z.sub(vol.max.z));
+  const d = select(cyl, max(radial, p.z.sub(vol.max.z)), boxWall);
+  const w = fwidth(d);
+  const wall = float(1).sub(smoothstep(float(0), w.mul(OUTSIDE_LOOK.wall), abs(d))).mul(step(1e-5, w)).mul(vol.on);
+  return { out, wall };
 }
 /** Colour by height (view-mode registry): a ramp on world Z from the plate to the top of the build. 0 = off. */
 const heightTop = uniform(0);
@@ -55,14 +68,15 @@ function heightNode() {
 }
 function outsideMaterial() {
   const m = new THREE.MeshStandardNodeMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0, flatShading: true });
-  const out = outsideNode();
+  const { out, wall } = outsideNodes();
   const base = heightNode();
-  // diagonal hatching in world millimetres: reads as "not allowed" at any zoom and in grey-scale
-  const stripe = step(0.5, fract(positionWorld.x.add(positionWorld.y).add(positionWorld.z).div(6)));
+  // fine diagonal hatch in screen pixels (like the section caps): the same density at any zoom, no aliasing far away
+  const hatch = step(1 - OUTSIDE_LOOK.line, fract(screenCoordinate.x.add(screenCoordinate.y).div(OUTSIDE_LOOK.period))).mul(out);
+  const ink = max(hatch, wall);
   const err = vec3(OUTSIDE.r, OUTSIDE.g, OUTSIDE.b);
-  // the instance colour multiplies colorNode; emissive keeps the error colour visible on dark or shaded faces
-  m.colorNode = mix(base, err, out.mul(0.6));
-  m.emissiveNode = err.mul(out.mul(mix(float(0.18), float(0.55), stripe)));
+  // the instance colour multiplies colorNode; emissive keeps the red lines readable on shaded faces
+  m.colorNode = mix(mix(base, base.mul(OUTSIDE_LOOK.shade), out), err, ink.mul(0.7));
+  m.emissiveNode = err.mul(ink.mul(0.45));
   return m;
 }
 
@@ -101,6 +115,27 @@ function capMaterial() {
 const CAP_HATCH = { period: 9, line: 0.25, fill: VP.capFill, ink: VP.capInk };
 let CAP_MATERIAL: THREE.MeshBasicNodeMaterial | undefined;
 
+/**
+ * One part material for every part: the shade comes from the instance colour and the volume, height and look are
+ * shared, so a material per part only multiplied node builds and pipelines (300 distinct parts = 300 materials).
+ */
+let PART_MATERIAL: THREE.MeshStandardNodeMaterial | undefined;
+let partLook: PartLook = 'solid';
+function partMaterial() { return PART_MATERIAL ??= outsideMaterial(); }
+
+/** Solid, wireframe or see-through (X-ray: copies inside or behind others stay visible); one switch for all parts. */
+function setPartLook(look: PartLook) {
+  if (look === partLook) return;
+  partLook = look;
+  const m = partMaterial();
+  m.wireframe = look === 'wireframe';
+  m.transparent = look === 'xray';
+  m.opacity = look === 'xray' ? XRAY_OPACITY : 1;
+  m.depthWrite = look !== 'xray';
+  m.side = look === 'xray' ? THREE.DoubleSide : THREE.FrontSide;
+  m.needsUpdate = true;
+}
+
 class PartDraw {
   readonly levels: THREE.InstancedMesh[] = [];
   /** Section caps: each level drawn again, back faces only, flat; where a plane cuts a part you look at its inside. */
@@ -112,7 +147,7 @@ class PartDraw {
   get color() { return PALETTE[this.colorIndex % PALETTE.length]; }
   private capacity = 0;
   private geoms: THREE.BufferGeometry[] = [];
-  private material: THREE.MeshStandardNodeMaterial;
+  private material = partMaterial();
   private scales: number[] = [];
   private highlight?: THREE.InstancedMesh;
   private heat?: THREE.InstancedMesh;
@@ -120,7 +155,6 @@ class PartDraw {
 
   constructor(readonly root: THREE.Group, readonly gpu: PartGpu, colorIndex: number, readonly meshId: Id) {
     this.colorIndex = colorIndex;
-    this.material = outsideMaterial();
     const pos = new THREE.BufferAttribute(gpu.positions, 3);
     for (const idx of gpu.lods) {
       const g = new THREE.BufferGeometry();
@@ -154,22 +188,6 @@ class PartDraw {
     }
   }
 
-  /** Assign instances to LOD levels for this camera. Returns drawn triangles. */
-  private look: PartLook = 'solid';
-
-  /** Solid, wireframe or see-through (X-ray: copies inside or behind others stay visible). */
-  private setLook(look: PartLook) {
-    if (look === this.look) return;
-    this.look = look;
-    const m = this.material;
-    m.wireframe = look === 'wireframe';
-    m.transparent = look === 'xray';
-    m.opacity = look === 'xray' ? XRAY_OPACITY : 1;
-    m.depthWrite = look !== 'xray';
-    m.side = look === 'xray' ? THREE.DoubleSide : THREE.FrontSide;
-    m.needsUpdate = true;
-  }
-
   /** Show or drop the cap twins; they share each level's geometry and instance matrices. */
   setCaps(on: boolean) {
     if (on && !this.caps.length) {
@@ -188,8 +206,8 @@ class PartDraw {
     }
   }
 
-  update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false, look: PartLook = 'solid', caps = false): number {
-    this.setLook(look);
+  /** Assign instances to LOD levels for this camera. Returns drawn triangles. */
+  update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false, look: PartLook = 'solid', caps = false, hovered: ReadonlySet<Id> = new Set()): number {
     // caps only where the cut would otherwise look hollow: in Solid. Wireframe and X-ray show the inside anyway
     // (caps there fill every part with its back faces), and the heatmap draws its own mesh.
     this.setCaps(caps && look === 'solid' && !heatmap && this.levels.length > 0);
@@ -216,8 +234,10 @@ class PartDraw {
       const m = this.levels[level];
       const i = counts[level]++;
       m.setMatrixAt(i, inst.matrix);
-      tmp.copy(inst.selected ? SELECTED : this.tints[k] ?? (heightTop.value > 0 ? WHITE : this.color));
-      if (inst.outside) tmp.lerp(OUTSIDE, OUTSIDE_TINT);
+      tmp.copy(this.tints[k] ?? (heightTop.value > 0 ? WHITE : this.color));
+      // selection and hover pull the shade towards the selection blue instead of replacing it, so the form still reads
+      if (inst.selected) tmp.lerp(SELECTED, VP_STATE.selectedMix);
+      else if (hovered.has(inst.id)) tmp.lerp(SELECTED, VP_STATE.hoverMix);
       m.setColorAt(i, tmp);
       this.ids[level].push(inst.id);
     });
@@ -311,8 +331,7 @@ class PartDraw {
     if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); } // geometry and material belong to heatmap.ts
     this.setCaps(false);
     for (const m of this.levels) { this.root.remove(m); m.dispose(); }
-    for (const g of this.geoms) { dropBvh(g); g.dispose(); }
-    this.material.dispose();
+    for (const g of this.geoms) { dropBvh(g); g.dispose(); } // the material is shared by every part (partMaterial)
   }
 }
 
@@ -334,6 +353,8 @@ export class PartLayer {
   look: PartLook = 'solid';
   /** LOD bias from the quality setting: > 1 keeps full detail for smaller parts on screen. */
   detail = 1;
+  /** Copies under the pointer (a copy in the viewport, or every copy of a part hovered in the list). */
+  private hovered: ReadonlySet<Id> = new Set();
   private colorSeq = 0;
 
   constructor(private invalidate: () => void) {}
@@ -420,8 +441,16 @@ export class PartLayer {
   update(camera: THREE.PerspectiveCamera, heightPx: number, interacting: boolean) {
     const pxPerUnit = this.detail * heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     let tris = 0;
-    for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel, this.heatmap, this.look, !!this.section);
+    setPartLook(this.look);
+    for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel, this.heatmap, this.look, !!this.section, this.hovered);
     this.drawnTriangles = tris;
+  }
+
+  /** The hovered copies: drawn a light step towards the selection colour. */
+  setHover(ids: ReadonlySet<Id>) {
+    if (ids.size === this.hovered.size && [...ids].every((id) => this.hovered.has(id))) return;
+    this.hovered = ids;
+    this.invalidate();
   }
 
   /** Colour by height up to `top` mm (undefined turns it off). */
