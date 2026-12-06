@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import type { Build, Command, CommandContext, GeometryClient, Id, MachineProfile, Patch, StageId } from './types';
+import type { Build, Command, CommandContext, GeometryClient, Id, MachineProfile, Patch, PreviewItem, StageId } from './types';
 import { emptyBuild } from './build';
 import { History, applyWithInverse, baseLabel, type HistoryBase } from '../commands/history';
 import { getCommand } from '../commands/registry';
@@ -28,7 +28,7 @@ export interface SceneState {
   /** The last announced command result (toast with Undo, brief highlight). `entry` = history length right after it. */
   result?: { id: number; text: string; entry: number; instances: Id[]; action?: { label: string; run(): void }; undoable?: false; tone?: 'info' };
   /** A command preview on screen, waiting for Apply or Cancel. */
-  preview?: { commandId: string; label: string; loading: boolean; message?: string };
+  preview?: { commandId: string; label: string; loading: boolean; message?: string; items?: PreviewItem[] };
 }
 
 const history = new History();

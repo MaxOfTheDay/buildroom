@@ -74,6 +74,9 @@ jobs:
           echo "::group::history (Now row, dimmed undone, hover lights, stays open, jump note; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/history.ts npx tsx scripts/smoke.ts /tmp/smoke-history.png
           echo "::endgroup::"
+          echo "::group::fix-preview (a fix's preview lists each part; untick leaves it out; on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/fix-preview.ts npx tsx scripts/smoke.ts /tmp/smoke-fix-preview.png
+          echo "::endgroup::"
           echo "::group::steady (layout shift and input-to-paint per action, report only)"
           SMOKE_STEPS=$PWD/scripts/smoke/steady.ts npx tsx scripts/smoke.ts /tmp/smoke-steady.png
           echo "::endgroup::"
