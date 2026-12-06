@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronDown, Eye, Wrench } from 'lucide-react';
 import { partLabel } from '../core/model/diff';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/components/collapsible';
@@ -15,7 +15,7 @@ import { activeInteraction, activeViewport } from './ViewportHost';
 import { PaneHandle, usePane, type PaneSpec } from './Pane';
 import { askFileUnits } from './drawer';
 
-type Filter = 'all' | 'error' | 'warning';
+type Filter = 'all' | 'error' | 'warning' | 'info';
 const SEV_LABEL = { error: 'Error', warning: 'Warning', info: 'Info' } as const;
 
 export function showIssue(issue: Issue) {
@@ -38,18 +38,20 @@ export function fix(i: Issue) {
 /** Rows drawn at once; a 200-copy build can raise hundreds of spacing warnings. */
 const MAX_ROWS = 100;
 
-/** Open height is the user's (handle on the top edge), never the content's: the list scrolls. */
-const PANE: PaneSpec = { id: 'tray', min: 120, max: 520, initial: 220, label: 'issues list' };
+/** Open height is the user's (handle on the top edge), never the content's: the list scrolls. Closed on a first visit. */
+const PANE: PaneSpec = { id: 'issues', min: 120, max: 520, initial: 220, label: 'issues list', initialHidden: true };
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /**
- * Issues tray. With nothing to report it is a one-line strip; it opens by itself when a new error appears
- * and otherwise remembers whether the user left it open. Machine and Validate leave it out: Machine has no
- * parts to check and Validate lists the same issues in its pre-flight.
+ * Issues: the build's issue list, docked under the viewport in every stage but Machine (which has no parts).
+ * One header line, always the same height and place: "Issues", then the counts ("3 errors · 1 warning") or
+ * what holds instead ("No parts yet", "No issues"). The list opens only on request (the header, or a count,
+ * which also filters) and stays as the user left it: new issues update the counts, never the panel
+ * (docs/design-system.md, "Calm" rule 2, and "Issues panel"). Running checks show in the status line.
  */
 export function IssuesTray() {
   const [pane, setPane] = usePane(PANE);
-  const open = !pane.hidden;
-  const setOpen = (o: boolean) => setPane({ ...pane, hidden: !o });
   const stage = useScene((s) => s.stage);
   const [filter, setFilter] = useState<Filter>('all');
   const issues = useIssues((s) => s.issues);
@@ -57,6 +59,8 @@ export function IssuesTray() {
   const pending = useIssues((s) => s.pending);
   const focused = useIssues((s) => s.focused);
   const build = useScene((s) => s.build);
+  const open = !pane.hidden && issues.length > 0;
+  const setOpen = (o: boolean) => setPane({ ...pane, hidden: !o });
   const shown = issues.filter((i) => filter === 'all' || i.severity === filter);
   const fixable = [...new Set(issues.filter((i) => i.fixCommandId === 'parts.repair').map((i) => i.partId!))];
   // one pass over the instances, not one per issue row (200 copies × hundreds of spacing issues)
@@ -68,48 +72,37 @@ export function IssuesTray() {
   const copies = (pid?: string) => (pid ? copyCount.get(pid) ?? 0 : 0);
   const hasParts = Object.keys(build.parts).length > 0;
   const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
-  // a new error opens the tray, whatever the user chose before
-  const lastErrors = useRef(counts.error);
-  useEffect(() => { if (counts.error > lastErrors.current) setPane((p) => ({ ...p, hidden: false })); lastErrors.current = counts.error; }, [counts.error, setPane]);
-
-  if (stage === 'machine' || stage === 'validate') return null;
-  if (issues.length === 0) {
-    return (
-      <section className="tray strip" aria-label="Issues">
-        <div className="tray-head">
-          <h2>Issues</h2>
-          <span className="text-xs text-muted-foreground" role="status">
-            {pending > 0 ? `Checking ${pending} part${pending === 1 ? '' : 's'}…` : !hasParts ? 'None yet' : 'None'}
-          </span>
-        </div>
-      </section>
-    );
-  }
+  if (stage === 'machine') return null;
+  const empty = !hasParts ? 'No parts yet' : issues.length === 0 ? (pending > 0 ? 'Not checked yet' : 'No issues') : undefined;
+  const sevs = (['error', 'warning', 'info'] as const).filter((v) => counts[v] > 0);
+  const word = { error: 'error', warning: 'warning', info: 'note' } as const;
 
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen}>
       <section className={cn('tray', open && 'open')} aria-label="Issues" style={open ? { height: pane.size } : undefined}>
         {open && <PaneHandle spec={PANE} edge="top" state={pane} set={setPane} />}
         <div className="tray-head">
-          <CollapsibleTrigger className="flex items-center gap-2 rounded-sm">
-            <h2>Issues</h2><ChevronDown className={cn('size-3.5 text-muted-foreground transition-transform', !open && 'rotate-180')} />
+          <CollapsibleTrigger className="flex items-center gap-2 rounded-sm" disabled={!!empty} aria-label={open ? 'Close the issues list' : 'Open the issues list'}>
+            <ChevronDown className={cn('size-3.5 text-muted-foreground', !open && 'rotate-180', empty && 'invisible')} aria-hidden="true" /><h2>Issues</h2>
           </CollapsibleTrigger>
-          {issues.length > 0 && (
-            <ToggleGroup type="single" size="sm" variant="outline" spacing={1} aria-label="Filter issues" value={filter}
-              onValueChange={(f) => { if (f) { setFilter(f as Filter); setOpen(true); } }}>
-              <ToggleGroupItem value="all" className="h-6 rounded-full px-2.5 text-xs data-[state=on]:bg-selected data-[state=on]:text-selected-foreground">All {issues.length}</ToggleGroupItem>
-              <ToggleGroupItem value="error" className="h-6 rounded-full px-2.5 text-xs data-[state=on]:bg-selected data-[state=on]:text-selected-foreground">Errors {counts.error}</ToggleGroupItem>
-              <ToggleGroupItem value="warning" className="h-6 rounded-full px-2.5 text-xs data-[state=on]:bg-selected data-[state=on]:text-selected-foreground">Warnings {counts.warning}</ToggleGroupItem>
+          {empty ? <span className="text-xs text-muted-foreground" role="status">{empty}</span> : (
+            // the counts are the filter: a click opens the list showing that severity, a second click shows all
+            <ToggleGroup type="single" size="sm" variant="default" spacing={1} aria-label="Show issues of one kind" value={open && filter !== 'all' ? filter : ''}
+              onValueChange={(f) => { setFilter((f || 'all') as Filter); setOpen(true); }}>
+              {sevs.map((v) => (
+                <ToggleGroupItem key={v} value={v} className="h-6 gap-1.5 px-2 text-xs font-normal">
+                  <SeverityIcon severity={v} decorative />{plural(counts[v], word[v])}
+                </ToggleGroupItem>
+              ))}
             </ToggleGroup>
           )}
-          {pending > 0 && <span className="text-xs text-muted-foreground">Checking {pending} part{pending === 1 ? '' : 's'}…</span>}
           <div className="spacer" />
-          {canRepair && <Button size="sm" variant="outline" onClick={() => run('parts.repair', { partIds: fixable })}><Wrench />Repair {fixable.length} part{fixable.length === 1 ? '' : 's'}</Button>}
-          {canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Eye />Preview</Button>}
+          {open && canRepair && <Button size="sm" variant="outline" onClick={() => run('parts.repair', { partIds: fixable })}><Wrench />Repair {plural(fixable.length, 'part')}</Button>}
+          {open && canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Eye />Preview</Button>}
         </div>
         <CollapsibleContent>
           {shown.length === 0 ? (
-            <p>{`No ${filter === 'error' ? 'errors' : filter === 'warning' ? 'warnings' : 'notes'}. Choose All to see the rest.`}</p>
+            <p>{`No ${filter === 'error' ? 'errors' : filter === 'warning' ? 'warnings' : 'notes'}.`}</p>
           ) : (
             <div className="tray-list">
               <table>

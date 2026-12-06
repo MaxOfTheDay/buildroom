@@ -223,7 +223,7 @@ export function actionIcon(a: Action, c: ActionContext): React.ReactNode {
 // ---------------------------------------------------------------- keys
 
 /** 'Mod+Shift+D' against a key event. */
-export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>): boolean {
+export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'> & { code?: string }): boolean {
   const parts = keys.split('+');
   const key = parts.pop()!.toLowerCase();
   const mod = parts.includes('Mod'), shift = parts.includes('Shift'), alt = parts.includes('Alt');
@@ -231,6 +231,8 @@ export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKe
   // Shift only matters when named or for letters (Shift+1 types '!', so digits are matched by key alone)
   if (shift !== e.shiftKey && /^[a-z]$/.test(key)) return false;
   const k = e.key.toLowerCase();
+  // digits by physical key too: on AZERTY the digit row types & é " ' … without Shift (the rail's Alt+n does the same)
+  if (/^[0-9]$/.test(key) && (e.code === `Digit${key}` || e.code === `Numpad${key}`)) return true;
   return k === key || (key === 'delete' && k === 'backspace');
 }
 
