@@ -20,6 +20,9 @@ const FIELD_SAFE = new Set(['s', 'o']);
 export function installShortcuts() {
   const onKey = (e: KeyboardEvent) => {
     const mod = e.ctrlKey || e.metaKey;
+    // Esc that a popup already used to close itself (Radix prevents it) closes only that: it must not also step the
+    // selection up or clear it (the right-click menu's Esc used to deselect the part it was opened on)
+    if (e.key === 'Escape' && e.defaultPrevented) return;
     // in a field the keys are text editing, except the app's file keys (Save, Open), which a field never uses:
     // without this, Ctrl+S in the build name opened the browser's own Save dialog
     if (typing(e.target)) {
