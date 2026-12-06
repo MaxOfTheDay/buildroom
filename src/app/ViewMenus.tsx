@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadio
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { HEAT_LEGEND } from '../viewport/heatmap';
 import { useSettings } from '../core/settings';
+import { useScene } from '../core/model/store';
 import { fmtLen, fmtLength } from '../core/units';
 
 const TRIGGER = 'h-7 gap-1.5 rounded-md px-2 text-xs font-medium text-vp-ink hover:bg-vp-line hover:text-white data-[state=open]:bg-vp-line';
@@ -59,8 +60,21 @@ export function ColourLegend() {
   const colour = useIssues((s) => s.colour);
   const minWall = useIssues((s) => s.minWall);
   const measuring = useIssues((s) => s.measuring);
+  const counts = useIssues((s) => s.counts);
+  // highlighted triangles: every issue's while none is focused, else the focused one's (viewport/bind.ts)
+  const focusedArea = useIssues((s) => s.issues.some((i) => !!i.location?.triangles?.length && (!s.focused || s.focused === i.id)));
+  const selected = useScene((s) => s.selection.length > 0);
   useSettings((s) => s.displayUnits); // lengths follow the mm/inch setting
-  if (colour === 'issues') return <div className="vp-legend"><span><i style={{ background: 'var(--vp-error)' }} />Error</span><span><i style={{ background: 'var(--vp-warning)' }} />Warning</span><span><i style={{ background: 'var(--vp-affected)' }} />Affected area</span><span><i style={{ background: 'var(--vp-selected)' }} />Selected</span></div>;
+  if (colour === 'issues') {
+    // only the colours on screen now: a legend entry for a colour nobody can see is one more thing to read
+    const shown = [
+      counts.error > 0 && ['var(--vp-error-tint)', 'Error'],
+      counts.warning > 0 && ['var(--vp-warning-tint)', 'Warning'],
+      focusedArea && ['var(--vp-affected)', 'Affected area'],
+      selected && ['var(--vp-selected)', 'Selected'],
+    ].filter((e): e is [string, string] => !!e);
+    return shown.length ? <div className="vp-legend">{shown.map(([c, t]) => <span key={t}><i style={{ background: c }} />{t}</span>)}</div> : null;
+  }
   if (colour === 'thickness') return (
     <div className="vp-legend">
       <span><i style={{ background: HEAT_LEGEND.thin }} />Below {fmtLength(minWall, 2)}</span>

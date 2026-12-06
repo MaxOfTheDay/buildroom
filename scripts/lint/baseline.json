@@ -14,7 +14,6 @@
   },
   "src/app/ContextPanel.tsx": {
     "br(no-title-attr)": 2,
-    "eslint(no-unused-vars)": 1,
     "jsx-a11y(no-noninteractive-element-interactions)": 1,
     "jsx-a11y(no-static-element-interactions)": 1,
     "jsx-a11y(prefer-tag-over-role)": 2
@@ -26,7 +25,7 @@
     "react(set-state-in-effect)": 1
   },
   "src/app/InspectSection.tsx": {
-    "br(style-positions-only)": 15,
+    "br(style-positions-only)": 1,
     "jsx-a11y(prefer-tag-over-role)": 1
   },
   "src/app/IssuesTray.tsx": {
@@ -100,11 +99,7 @@
     "jsx-a11y(prefer-tag-over-role)": 3
   },
   "src/app/ViewMenus.tsx": {
-    "br(style-positions-only)": 10
-  },
-  "src/app/ViewTriad.tsx": {
-    "br(no-raw-colour)": 1,
-    "jsx-a11y(prefer-tag-over-role)": 2
+    "br(style-positions-only)": 7
   },
   "src/app/ViewportHost.tsx": {
     "br(no-raw-colour)": 1,
@@ -147,7 +142,7 @@
     "react(set-state-in-effect)": 1
   },
   "src/viewport/heatmap.ts": {
-    "br(no-raw-colour)": 8
+    "br(no-raw-colour)": 3
   },
   "src/viewport/parts.ts": {
     "br(no-raw-colour)": 2,

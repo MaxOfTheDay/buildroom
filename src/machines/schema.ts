@@ -33,4 +33,3 @@ export function parseMachineProfile(json: unknown): MachineProfile {
 }
 
 /** True when a profile value is still unknown (0). */
-export const hasUnknownVolume = (m: MachineProfile) => m.buildVolume.x <= 0 || m.buildVolume.y <= 0 || m.buildVolume.z <= 0;

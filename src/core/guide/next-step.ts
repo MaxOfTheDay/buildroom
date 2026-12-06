@@ -25,7 +25,7 @@ export interface NextStepInput {
   stageLabel(stage: StageId): string;
   /** The technology's auto-place command, if it has one, and whether it ran on this build since the last import. */
   autoPlace?: { commandId: string; label: string; done: boolean };
-  /** Part name for labels such as 'Scale "Bell"'. */
+  /** Part name for labels such as 'Set units of "Bell"'. */
   partName(partId: string): string;
 }
 
@@ -51,7 +51,7 @@ export function nextStep(i: NextStepInput): NextStep {
   }
   // 3. a part that looks like it was modelled in other units: the most likely mistake, fixed per part
   const units = issues.find((x) => x.kind === 'units' && x.fixCommandId && x.partId);
-  if (units) return { kind: 'command', commandId: units.fixCommandId!, label: `Scale "${i.partName(units.partId!)}"`, partIds: [units.partId!] };
+  if (units) return { kind: 'command', commandId: units.fixCommandId!, label: `Set units of "${i.partName(units.partId!)}"`, partIds: [units.partId!] };
   // 4. errors only the source can fix: show the first one
   const meshError = issues.filter((x) => x.severity === 'error' && MESH_FIRST.includes(x.kind)).sort((a, b) => MESH_FIRST.indexOf(a.kind) - MESH_FIRST.indexOf(b.kind))[0];
   if (meshError) return { kind: 'issue', issueId: meshError.id, label: 'Show issue' };

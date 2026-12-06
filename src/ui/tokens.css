@@ -44,6 +44,8 @@
   /* Viewport state colours (tints on parts, the same on both backgrounds): src/viewport/colors.ts (test/ui/vp-colors.test.ts). */
   --vp-error: #f0646d;      /* copies with an error: tint */
   --vp-warning: #e0b65a;
+  --vp-error-tint: #cd8a95;   /* whole copy with an error in the Issues view (muted) */
+  --vp-warning-tint: #c5b38b;
   --vp-affected: #ff1f3d;   /* the triangles an issue affects: full red */
   --vp-added: #34d399;
 }

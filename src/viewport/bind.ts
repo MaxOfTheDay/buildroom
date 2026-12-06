@@ -9,13 +9,13 @@ import type { InstanceDraw, PartGpu } from './parts';
 import { colourSource } from './view-modes';
 import { issuesStore, type IssuesState } from '../core/issues/store';
 import { setPreviewHost, type MeshSwap } from '../core/commands/preview';
-import { initHeatmaps, setHeatMinWall } from './heatmap';
+import { initHeatmaps, setHeatMinWall, gpuVerifier } from './heatmap';
 import { LabelLayer } from './labels';
 import { VP } from './colors';
 import { geometryWorker } from '../geometry/client';
 import type { LabelPlacement } from '../core/model/types';
 
-const STATUS = { ok: VP.ok, warning: VP.warning, error: VP.error };
+const STATUS = { ok: VP.ok, warning: VP.warningTint, error: VP.errorTint };
 const FLASH_MS = 900;
 
 const gpuCache = new Map<Id, PartGpu>();
@@ -128,7 +128,7 @@ export function bindViewport(vp: Viewport) {
     sync(scene.getState());
   });
   sync(scene.getState());
-  const unHeat = initHeatmaps(() => vp.invalidate());
+  const unHeat = initHeatmaps(() => vp.invalidate(), gpuVerifier(vp.renderer, vp.camera));
   setPreviewHost({
     swapMeshes(m) {
       swaps = m;

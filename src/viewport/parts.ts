@@ -4,10 +4,11 @@
  * instance goes to the level that fits its size on screen (coarser only while interacting with slow frames).
  */
 import * as THREE from 'three/webgpu';
-import { uniform, positionWorld, vec3, float, mix, step, max, fract, length, select, clamp } from 'three/tsl';
+import { uniform, positionWorld, vec3, float, mix, step, max, fract, length, select, clamp, screenCoordinate } from 'three/tsl';
 import { HEIGHT_RAMP } from './view-modes';
 import type { Id } from '../core/model/types';
 import { heatDraw } from './heatmap';
+import { raycastInstances, requestBvh, dropBvh } from './pick';
 
 import { VP, VP_SCENE, type VpScheme } from './colors';
 
@@ -87,7 +88,18 @@ const HIGHLIGHT: string = VP.affected;
 export type PartLook = 'solid' | 'wireframe' | 'xray';
 const XRAY_OPACITY = 0.28;
 
-const CAP_MATERIAL = new THREE.MeshBasicMaterial({ color: VP.cap, side: THREE.BackSide });
+/**
+ * Section caps: the part's own shade (instance colour), a step darker, with a fine diagonal hatch in screen space,
+ * the drafting convention for "cut material". Unlit, so the cut reads as one flat face. No hue: a cut is not a state.
+ */
+function capMaterial() {
+  const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
+  const line = step(1 - CAP_HATCH.line, fract(screenCoordinate.x.add(screenCoordinate.y).div(CAP_HATCH.period)));
+  m.colorNode = vec3(mix(float(CAP_HATCH.fill), float(CAP_HATCH.ink), line));
+  return m;
+}
+const CAP_HATCH = { period: 9, line: 0.25, fill: VP.capFill, ink: VP.capInk };
+let CAP_MATERIAL: THREE.MeshBasicNodeMaterial | undefined;
 
 class PartDraw {
   readonly levels: THREE.InstancedMesh[] = [];
@@ -162,8 +174,9 @@ class PartDraw {
   setCaps(on: boolean) {
     if (on && !this.caps.length) {
       this.caps = this.levels.map((m) => {
-        const c = new THREE.InstancedMesh(m.geometry, CAP_MATERIAL, this.capacity);
+        const c = new THREE.InstancedMesh(m.geometry, CAP_MATERIAL ??= capMaterial(), this.capacity);
         c.instanceMatrix = m.instanceMatrix;
+        c.instanceColor = m.instanceColor; // the part's shade (or selection), darkened by the cap material
         c.frustumCulled = false;
         // pickable: where the section cuts a part, its cap is what you see and click (back faces only)
         this.root.add(c);
@@ -177,7 +190,9 @@ class PartDraw {
 
   update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false, look: PartLook = 'solid', caps = false): number {
     this.setLook(look);
-    this.setCaps(caps && this.levels.length > 0);
+    // caps only where the cut would otherwise look hollow: in Solid. Wireframe and X-ray show the inside anyway
+    // (caps there fill every part with its back faces), and the heatmap draws its own mesh.
+    this.setCaps(caps && look === 'solid' && !heatmap && this.levels.length > 0);
     if (heatmap) { const tris = this.updateHeat(); if (tris >= 0) return tris; }
     if (this.heat) { this.heat.visible = false; this.heat.count = 0; }
     const nLevels = this.levels.length;
@@ -227,6 +242,8 @@ class PartDraw {
   }
 
   isHeat(o: THREE.Object3D) { return o === this.heat; }
+  /** The coarsest detail level's geometry (hover picks against it until a level's BVH is ready). */
+  get coarsest() { return this.geoms[this.geoms.length - 1]; }
   /** Detail level a level mesh or its section cap draws, or -1. */
   levelOf(o: THREE.Object3D) { const l = this.levels.indexOf(o as THREE.InstancedMesh); return l >= 0 ? l : this.caps.indexOf(o as THREE.InstancedMesh); }
 
@@ -294,7 +311,7 @@ class PartDraw {
     if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); } // geometry and material belong to heatmap.ts
     this.setCaps(false);
     for (const m of this.levels) { this.root.remove(m); m.dispose(); }
-    for (const g of this.geoms) g.dispose();
+    for (const g of this.geoms) { dropBvh(g); g.dispose(); }
     this.material.dispose();
   }
 }
@@ -364,9 +381,21 @@ export class PartLayer {
    * detail level, its section cap where a plane cuts it), never a hidden mesh (three raycasts invisible objects
    * too, e.g. the heatmap after leaving that mode) and never a point the section cut away.
    */
-  pick(ray: THREE.Raycaster): Id[] {
+  pick(ray: THREE.Raycaster, fast = false): Id[] {
+    // what intersectObjects(children) did, but level meshes and caps go through a per-geometry BVH (src/viewport/pick.ts)
+    const hits: THREE.Intersection[] = [];
+    for (const o of this.root.children) {
+      if (!o.visible || !ray.layers.test(o.layers)) continue;
+      const d = o instanceof THREE.InstancedMesh ? [...this.draws.values()].find((x) => x.levelOf(o) >= 0) : undefined;
+      if (!d) { o.raycast(ray, hits); continue; }
+      const mesh = o as THREE.InstancedMesh;
+      requestBvh(mesh.geometry);
+      const ready = !!(mesh.geometry as { boundsTree?: unknown }).boundsTree;
+      raycastInstances(mesh, fast && !ready ? d.coarsest : mesh.geometry, ray, hits);
+    }
+    hits.sort((a, b) => a.distance - b.distance);
     const out: Id[] = [];
-    for (const h of ray.intersectObjects(this.root.children, false)) {
+    for (const h of hits) {
       if (h.instanceId === undefined || !h.object.visible || this.isClipped(h.point)) continue;
       const id = this.idFor(h.object, h.instanceId);
       if (id && !out.includes(id)) out.push(id);
