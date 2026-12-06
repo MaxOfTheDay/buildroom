@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Pencil } from 'lucide-react';
 import { useScene } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Button } from '../ui/components/button';
 import { Hint } from '../ui/components/hint';
 import { TruncatedTooltip } from '../ui/components/tooltip';
+import { Field, SectionHintSlot } from '../ui/components/panel';
 import { PartCopies } from './PartCopies';
 import { useDrawerRequest, closeTool, startRename, useRename, type Tool } from './drawer';
 import { run } from '../core/model/store';
@@ -46,21 +47,25 @@ export function PartInspector({ stage }: { stage: StageId }) {
 /** One tool for the selection: back, "Part › Tool", then its settings. Esc goes back. */
 function ToolView({ tool, title }: { tool: Tool; title: string }) {
   const back = useRef<HTMLButtonElement>(null);
+  // the tool's Section has no title row of its own (this header names it): its ⓘ goes here, next to the name
+  const [hintSlot, setHintSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { back.current?.focus({ preventScroll: true }); }, [tool]);
   const body = tool === 'scale' ? <ScaleSection /> : tool === 'cut' ? <CutSection /> : <LabelSection />;
   return <>
     <header className="inspector-head">
       <Button ref={back} variant="ghost" size="icon-xs" aria-label={`Back to ${title}`} title="Back (Esc)" onClick={closeTool}><ChevronLeft /></Button>
       <h2 className="truncate"><span className="crumb">{title} ›</span> {toolLabel(tool)}</h2>
+      <span ref={setHintSlot} className="hint-slot" />
     </header>
     {/* Esc goes back through the global shortcut (cancels a running preview first) */}
-    <div className="inspector-body tool-body">{body}</div>
+    <SectionHintSlot.Provider value={hintSlot}><div className="inspector-body tool-body">{body}</div></SectionHintSlot.Provider>
   </>;
 }
 
 /**
  * Name (rename with ✎ or F2), size, facts behind ⓘ, a units chip only when the file had none, and the
- * part's instant actions. Then its problems, and the numeric position while Move or Rotate is on.
+ * part's instant actions, with its problems (and their fixes) first, right under the name. Then the numeric position
+ * while Move or Rotate is on.
  */
 function PartCard({ stage }: { stage: StageId }) {
   const sum = useSelectionSummary();
@@ -79,11 +84,14 @@ function PartCard({ stage }: { stage: StageId }) {
         </>}
         {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
-      <div className="part-card-meta"><p className="muted">{sum.size}</p><PartCopies stage={stage} /></div>
+      {/* attention first: what needs doing and its fix, straight under the name; nothing when the part is clean */}
+      {hasIssues && <PartIssues />}
+      <Field label="Size" wide>{sum.size}</Field>
+      <PartCopies stage={stage} />
       {single && <FileUnitsField partId={partIds} stage={stage} />}
-      <PartActions />
+      {/* Repair sits on the part's check, where the problem is named */}
+      <PartActions omit={hasIssues ? ['part.repair'] : undefined} />
     </div>
-    {hasIssues && <PartIssues />}
     {EDIT_STAGES.includes(stage) && mode !== 'select' && <TransformSection lockable={stage === 'place'} />}
   </>;
 }
@@ -107,12 +115,11 @@ function FileUnitsField({ partId, stage }: { partId: string; stage: StageId }) {
   if (!part || !units) return null;
   const editable = EDIT_STAGES.includes(stage);
   return (
-    <div className="part-card-units">
-      <span id="file-units-label" className="muted inline-flex items-center gap-1">File units<Hint>The file has no units. Choose what it was modelled in: the part is rescaled once, every copy follows, and undo puts it back.</Hint></span>
+    <Field label="File units" labelId="file-units-label" hint="The file has no units. Choose what it was modelled in: the part is rescaled once, every copy follows, and undo puts it back.">
       <Select value={units} disabled={!editable} onValueChange={(v) => void run('parts.setUnits', { partIds: [partId], units: v as FileUnits })}>
-        <SelectTrigger ref={trigger} size="sm" className="w-24" aria-labelledby="file-units-label"><SelectValue /></SelectTrigger>
+        <SelectTrigger ref={trigger} className="w-full" aria-labelledby="file-units-label"><SelectValue /></SelectTrigger>
         <SelectContent>{FILE_UNITS.map((u) => <SelectItem key={u} value={u}>{FILE_UNIT_LABEL[u]}</SelectItem>)}</SelectContent>
       </Select>
-    </div>
+    </Field>
   );
 }

@@ -1,7 +1,8 @@
 /** Click the first issue's part name: Issues view, part selected and framed, triangles highlighted. */
 import type { Page } from 'playwright-core';
+import { openIssues } from './open-issues';
 export default async function (page: Page) {
-  await page.waitForFunction(() => document.querySelectorAll('.tray-list tbody tr').length > 0, null, { timeout: 20000 });
+  await openIssues(page);
   await page.locator('.tray-list').locator('.row-link').first().click();
   await page.waitForTimeout(800);
   return page.evaluate(() => ({

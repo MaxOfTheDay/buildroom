@@ -23,9 +23,9 @@ export function PartStrip() {
 }
 
 /** Things done to the selection at once (with undo; Repair previews), on the part card. */
-export function PartActions() {
+export function PartActions({ omit = [] }: { omit?: string[] } = {}) {
   const c = useActionContext();
-  const shown = CARD_ACTIONS.map(getAction).filter((a) => actionState(a.id, c).visible);
+  const shown = CARD_ACTIONS.filter((id) => !omit.includes(id)).map(getAction).filter((a) => actionState(a.id, c).visible);
   if (!shown.length) return null;
   return (
     <Toolbar label="Part actions" className="part-actions">
@@ -42,7 +42,7 @@ export function ActionButton({ action, c, surface = 'panel', tooltipSide }: { ac
   if (!st.visible) return null;
   // modes and part tools are one radio group (one checked); other actions are independent toggles (pressed)
   const exclusive = EXCLUSIVE_GROUPS.includes(action.group);
-  return <IconButton surface={surface} tooltipSide={tooltipSide} label={st.label} keys={action.keys} disabledReason={st.reason}
+  return <IconButton surface={surface} tooltipSide={tooltipSide} label={st.label} detail={st.detail} keys={action.keys} disabledReason={st.reason}
     pressed={exclusive ? undefined : st.pressed} checked={exclusive ? !!st.pressed : undefined}
     icon={actionIcon(action, c)} onClick={() => runAction(action.id, c)} />;
 }

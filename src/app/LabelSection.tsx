@@ -7,7 +7,7 @@ import { labelText } from '../core/commands/ops/label';
 import { Button } from '../ui/components/button';
 import { Input } from '../ui/components/input';
 import { NumberField } from '../ui/components/number-field';
-import { Hint } from '../ui/components/hint';
+import { Actions, Field, Section } from '../ui/components/panel';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 
 const FACES: [LabelFace, string][] = [['+z', 'Top'], ['-z', 'Bottom'], ['-y', 'Front'], ['+y', 'Back'], ['-x', 'Left'], ['+x', 'Right']];
@@ -29,22 +29,22 @@ export function LabelSection() {
     if (force || labelPreviewOn()) void startPreview('instances.label', { ids, ...all });
   };
   return (
-    <section>
-      <h2>Label</h2>
-      <Hint corner>Engraves text into each selected copy, for serial numbers or job ids. {'{n}'} counts up ({'{nn}'} → 01, 02 …). Letters, digits and - _ / + = only.</Hint>
-      <div className="field-row"><label htmlFor="label-text">Text</label>
-        <Input id="label-text" className="h-7" value={p.text} onChange={(e) => update({ text: e.target.value })} /></div>
-      <p className="muted mt-1">{ids.length > 1 ? `${labelText(p.text, p.start ?? 1)} … ${labelText(p.text, (p.start ?? 1) + ids.length - 1)}` : labelText(p.text, p.start ?? 1)}</p>
-      <ToggleGroup type="single" variant="outline" size="sm" spacing={1} aria-label="Side of the part" value={p.face} className="mt-2 flex-wrap" onValueChange={(v) => { if (v) update({ face: v as LabelFace }); }}>
-        {FACES.map(([f, l]) => <ToggleGroupItem key={f} value={f}>{l}</ToggleGroupItem>)}
-      </ToggleGroup>
-      <div className="field-row mt-2"><label>Text height</label><LengthField size="sm" label="Label text height" value={p.height} digits={1} step={0.5} min={1} max={100} onCommit={(v) => update({ height: v })} /></div>
-      <div className="field-row mt-2"><label>Depth</label><LengthField size="sm" label="Engraving depth" value={p.depth} digits={2} step={0.1} min={0.1} max={5} onCommit={(v) => update({ depth: v })} /></div>
-      <div className="field-row mt-2"><label>First number</label><NumberField size="sm" label="First label number" value={p.start ?? 1} digits={0} min={0} max={99999} onCommit={(v) => update({ start: v })} /></div>
-      <div className="toolrow mt-2">
+    <Section title="Label" titleHidden hint={<>Engraves text into each selected copy, for serial numbers or job ids. {'{n}'} counts up ({'{nn}'} → 01, 02 …). Letters, digits and - _ / + = only.</>}>
+      <Field label="Text" htmlFor="label-text" note={ids.length > 1 ? `${labelText(p.text, p.start ?? 1)} … ${labelText(p.text, (p.start ?? 1) + ids.length - 1)}` : labelText(p.text, p.start ?? 1)}>
+        <Input id="label-text" value={p.text} onChange={(e) => update({ text: e.target.value })} />
+      </Field>
+      <Field label="Side" labelId="label-side" stacked>
+        <ToggleGroup type="single" variant="outline" size="sm" spacing={1} aria-labelledby="label-side" value={p.face} className="flex-wrap" onValueChange={(v) => { if (v) update({ face: v as LabelFace }); }}>
+          {FACES.map(([f, l]) => <ToggleGroupItem key={f} value={f}>{l}</ToggleGroupItem>)}
+        </ToggleGroup>
+      </Field>
+      <Field label="Text height"><LengthField label="Label text height" value={p.height} digits={1} step={0.5} min={1} max={100} onCommit={(v) => update({ height: v })} /></Field>
+      <Field label="Depth"><LengthField label="Engraving depth" value={p.depth} digits={2} step={0.1} min={0.1} max={5} onCommit={(v) => update({ depth: v })} /></Field>
+      <Field label="First number"><NumberField label="First label number" value={p.start ?? 1} digits={0} min={0} max={99999} onCommit={(v) => update({ start: v })} /></Field>
+      <Actions>
         <Button size="sm" variant="outline" onClick={() => update({}, true)}>Preview labels</Button>
         {labelled > 0 && <Button size="sm" variant="ghost" onClick={() => void startPreview('instances.label', { ids, ...p, text: '' })}>Remove labels</Button>}
-      </div>
-    </section>
+      </Actions>
+    </Section>
   );
 }

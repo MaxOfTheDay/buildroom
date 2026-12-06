@@ -11,6 +11,8 @@ import { NAV_HELP } from '../viewport/navigation';
 import { setCadQuality, useCadQuality } from '../io/import-settings';
 import { machineName, machinesByVendor, startMachineId } from '../machines';
 import { getTechnology } from '../tech';
+import { Separator } from '../ui/components/separator';
+import { actionContext, actionIcon, actionsIn, labelOf } from './actions';
 
 /** One row: label (with an optional hint) left, control right. */
 function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
@@ -56,13 +58,13 @@ export function SettingsMenu() {
         </Row>
         <Row label="Mouse" hint={NAV_HELP[s.navigation].help}>
           <Select value={s.navigation} onValueChange={(v) => setSetting('navigation', v as typeof s.navigation)}>
-            <SelectTrigger size="sm" className="w-36" aria-label="Mouse navigation"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-36" aria-label="Mouse navigation"><SelectValue /></SelectTrigger>
             <SelectContent>{NAVIGATION.map((n) => <SelectItem key={n} value={n}>{NAV_HELP[n].label}</SelectItem>)}</SelectContent>
           </Select>
         </Row>
         <Row label="New builds on" hint="The machine a new build starts on. Change the machine of the current build in the top bar.">
           <Select value={startMachineId(s.defaultMachineId)} onValueChange={(v) => setSetting('defaultMachineId', v)}>
-            <SelectTrigger size="sm" className="w-44" aria-label="Machine for new builds"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-44" aria-label="Machine for new builds"><SelectValue /></SelectTrigger>
             <SelectContent className="max-h-80">
               {machinesByVendor().filter((g) => getTechnology(g.technology)).map((g) => ( // only machines a build can use now
                 <SelectGroup key={`${g.technology}:${g.vendor}`}>
@@ -88,6 +90,13 @@ export function SettingsMenu() {
         <Row label="Viewport quality" hint={QUALITY_HELP}>
           <Choice label="Viewport quality" value={s.viewportQuality} options={[{ id: 'auto', label: 'Auto' }, { id: 'high', label: 'High' }, { id: 'battery', label: 'Battery' }]} onChange={(v) => setSetting('viewportQuality', v)} />
         </Row>
+        <Separator />
+        {/* app-level actions (About Buildroom) from the registry, quiet at the foot of the menu */}
+        <div className="settings-foot">
+          {actionsIn('app').map((a) => { const c = actionContext(); return (
+            <Button key={a.id} variant="ghost" size="xs" className="text-muted-foreground" onClick={() => a.run(c)}>{actionIcon(a, c)}{labelOf(a, c)}</Button>
+          ); })}
+        </div>
       </PopoverContent>
     </Popover>
   );

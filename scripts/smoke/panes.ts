@@ -22,8 +22,12 @@ export default async function (page: Page) {
   const start = await where();
   const out: Record<string, unknown> = { start };
   const toggle = page.locator('section.tray button').first();
-  if (await toggle.count()) { await toggle.click(); await page.waitForTimeout(250); out.trayToggleKeeps = await where() === start; await toggle.click(); await page.waitForTimeout(250); }
-  if (await drag('.tray .pane-handle', 0, -100)) out.trayDragKeeps = await where() === start;
+  // the issues list is closed until asked for: open it, drag its handle, close it again
+  if (await toggle.count()) {
+    await toggle.click(); await page.waitForTimeout(250); out.trayToggleKeeps = await where() === start;
+    if (await drag('.tray .pane-handle', 0, -100)) out.trayDragKeeps = await where() === start;
+    await toggle.click(); await page.waitForTimeout(250);
+  }
   await drag('.panel .pane-handle', -120, 0);
   out.panelDragKeeps = await where() === start;
   await drag('.parts-col .pane-handle', 80, 0);

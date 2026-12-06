@@ -3,9 +3,7 @@ import { scene, useScene } from '../core/model/store';
 import { startPreview, cancelPreview } from '../core/commands/preview';
 import { Button } from '../ui/components/button';
 import { NumberField } from '../ui/components/number-field';
-import { Checkbox } from '../ui/components/checkbox';
-import { Label } from '../ui/components/label';
-import { Hint } from '../ui/components/hint';
+import { Actions, AxisFields, CheckField, Section } from '../ui/components/panel';
 
 type F = [number, number, number];
 
@@ -36,17 +34,13 @@ export function ScaleSection() {
   const copies = Object.values(instances).filter((i) => partIds.includes(i.partId)).length;
 
   return (
-    <section>
-      <h2>Scale part</h2>
-      <Hint corner>Changes the part itself, so all {copies} {copies === 1 ? 'copy' : 'copies'} follow. Use it for shrinkage compensation; a file without units is fixed with File units on the part card.</Hint>
-      <div className="xyz">
-        <span /><span>X</span><span>Y</span><span>Z</span>
-        <span>Scale</span>
-        {[0, 1, 2].map((k) => <NumberField key={k} size="sm" label={`Scale ${'XYZ'[k]} in percent`} unit="%" value={pct[k]} digits={2} step={0.1} min={0.1} max={100000} onCommit={(v) => setAxis(k, v)} />)}
-      </div>
-      <div className="mt-2 flex items-center gap-2"><Checkbox id="scale-uniform" checked={uniform} onCheckedChange={(c) => setUniform(c === true)} /><Label htmlFor="scale-uniform" className="text-xs font-normal text-muted-foreground">Same on every axis</Label></div>
-      {preview?.commandId === 'parts.scale' && <div className="toolrow mt-2"><Button size="sm" variant="ghost" onClick={() => show([100, 100, 100])}>Reset</Button></div>}
-    </section>
+    <Section title="Scale part" titleHidden hint={`Changes the part itself, so all ${copies} ${copies === 1 ? 'copy' : 'copies'} follow. Use it for shrinkage compensation; a file without units is fixed with File units on the part card.`}>
+      <AxisFields label="Scale" unit="%">
+        {[0, 1, 2].map((k) => <NumberField key={k} prefix={'XYZ'[k]} label={`Scale ${'XYZ'[k]} in percent`} value={pct[k]} digits={2} step={0.1} min={0.1} max={100000} onCommit={(v) => setAxis(k, v)} />)}
+      </AxisFields>
+      <CheckField id="scale-uniform" label="Same on every axis" checked={uniform} onCheckedChange={setUniform} />
+      {preview?.commandId === 'parts.scale' && <Actions><Button size="sm" variant="ghost" onClick={() => show([100, 100, 100])}>Reset</Button></Actions>}
+    </Section>
   );
 }
 

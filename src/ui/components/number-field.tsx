@@ -1,6 +1,10 @@
 import * as React from 'react';
 import { cn } from '@/ui/cn';
 import { checkRange, formatNumber, parseNumber, stepValue } from '@/ui/numeric';
+import { startDrag } from '@/ui/pointer-drag';
+
+/** Pixels of horizontal drag on the prefix per `step` (scrubbing). */
+export const SCRUB_PX = 4;
 
 /**
  * Numeric input for dense panels (Carbon number-input guidance, without stepper buttons).
@@ -9,23 +13,32 @@ import { checkRange, formatNumber, parseNumber, stepValue } from '@/ui/numeric';
  * - Accepts a decimal comma and simple arithmetic (`120/3`).
  * - Invalid input (not a number, out of range) marks the field and keeps the text on Enter; blur reverts it.
  * - NaN value shows the placeholder (e.g. "Mixed" for a multi-selection).
- * - Right-aligned tabular figures, unit shown inside the field.
+ * - Right-aligned tabular figures, unit shown inside the field (or once on the row, with an axis `prefix` inside).
+ * - Looks: the shared `.ui-control` (theme.css; docs/design-system.md "Inputs"): quiet fill at rest, border on hover,
+ *   sunken + accent while editing, red when invalid, bare value when `readOnly`.
+ * - Scrubbing: dragging sideways on the `prefix` changes the value by `step` per 4 px (Shift ×10, Alt ×0.1) and
+ *   commits once on release; Esc or a cancelled press puts the value back. ↑/↓ do the same from the keyboard.
  */
 export function NumberField({
-  value, onCommit, label, unit, step = 1, digits = 2, min, max, disabled, placeholder, size = 'default', className, id,
+  value, onCommit, label, unit, prefix, step = 1, digits = 2, min, max, disabled, readOnly, placeholder, size = 'row', className, id,
 }: {
   value: number;
   onCommit(v: number): void;
   /** Accessible name; required because dense panels often label fields with a column header. */
   label: string;
   unit?: string;
+  /** A short tag before the value, e.g. the axis letter in AxisFields (the unit then goes on the row's label). */
+  prefix?: string;
   step?: number;
   digits?: number;
   min?: number;
   max?: number;
   disabled?: boolean;
+  /** Shows the value only (selectable, focusable, no editing). */
+  readOnly?: boolean;
   placeholder?: string;
-  size?: 'default' | 'sm';
+  /** `row` (--size-row) everywhere; `lg` (--size-control) only in dialogs. */
+  size?: 'row' | 'lg';
   className?: string;
   id?: string;
 }) {
@@ -34,7 +47,9 @@ export function NumberField({
   const [focused, setFocused] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const handled = React.useRef(false); // Enter/Escape already handled: the blur that follows must not commit again
-  React.useEffect(() => { if (!focused) { setText(shown); setError(null); } }, [shown, focused]);
+  const [scrubbing, setScrubbing] = React.useState(false);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => { if (!focused && !scrubbing) { setText(shown); setError(null); } }, [shown, focused, scrubbing]);
 
   /** Returns true when the text was accepted (committed or unchanged). */
   const commit = (t: string): boolean => {
@@ -52,17 +67,43 @@ export function NumberField({
   return (
     <div
       data-slot="number-field"
-      className={cn(
-        'group/nf relative flex w-full min-w-0 items-center rounded-md border border-input bg-field transition-[color,box-shadow]',
-        'focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50',
-        'has-[[aria-invalid=true]]:border-destructive has-[[aria-invalid=true]]:ring-destructive/20',
-        'has-[:disabled]:opacity-50',
-        size === 'sm' ? 'h-7' : 'h-8',
-        className,
-      )}
+      data-size={size === 'lg' ? 'lg' : undefined}
+      className={cn('ui-control', className)}
       title={error ?? undefined}
     >
+      {prefix && (
+        <span
+          aria-hidden
+          data-scrub={disabled || readOnly ? undefined : ''}
+          className="ui-control-affix pl-2 font-medium"
+          onPointerDown={disabled || readOnly ? undefined : (e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            const base = parseNumber(text) ?? (Number.isFinite(value) ? value : 0);
+            let latest = text;
+            setScrubbing(true);
+            startDrag(e, {
+              cursor: 'ew-resize',
+              move: ({ dx, dragged, event }) => {
+                if (!dragged) return;
+                const steps = Math.round(dx / SCRUB_PX);
+                let v = stepValue(base, step, steps, { shift: event.shiftKey, alt: event.altKey });
+                if (min !== undefined) v = Math.max(min, v);
+                if (max !== undefined) v = Math.min(max, v);
+                latest = formatNumber(+v.toFixed(digits), digits);
+                setText(latest);
+              },
+              end: ({ dragged, cancelled }) => {
+                setScrubbing(false);
+                if (!dragged) { inputRef.current?.focus(); return; }
+                if (cancelled || !commit(latest)) revert();
+              },
+            });
+          }}
+        >{prefix}</span>
+      )}
       <input
+        ref={inputRef}
         id={id}
         aria-label={label}
         aria-invalid={error ? true : undefined}
@@ -72,11 +113,13 @@ export function NumberField({
         value={text}
         placeholder={placeholder}
         disabled={disabled}
-        className="h-full w-full min-w-0 bg-transparent px-2 text-right text-sm tabular-nums outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+        readOnly={readOnly}
+        className="h-full w-full min-w-0 bg-transparent px-2 text-right tabular-nums outline-none disabled:cursor-not-allowed"
         onFocus={(e) => { setFocused(true); handled.current = false; e.currentTarget.select(); }}
         onBlur={() => { setFocused(false); if (!handled.current && !commit(text)) revert(); handled.current = false; }}
         onChange={(e) => { setText(e.target.value); if (error) setError(null); }}
         onKeyDown={(e) => {
+          if (readOnly) return;
           if (e.key === 'Enter') { if (commit(text)) { handled.current = true; e.currentTarget.blur(); } }
           else if (e.key === 'Escape') { revert(); handled.current = true; e.currentTarget.blur(); }
           else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -87,7 +130,7 @@ export function NumberField({
           }
         }}
       />
-      {unit && <span aria-hidden className="pointer-events-none pr-2 text-xs text-muted-foreground">{unit}</span>}
+      {unit && <span aria-hidden className="ui-control-affix pr-2">{unit}</span>}
     </div>
   );
 }

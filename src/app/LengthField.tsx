@@ -13,11 +13,17 @@ export function inchStep(mm: number): number {
  * NumberField for a length: value, min, max and step are millimetres; it shows and takes the
  * display units from Settings and always commits millimetres.
  */
-export function LengthField({ value, onCommit, min, max, step = 1, digits = 2, ...rest }: Omit<ComponentProps<typeof NumberField>, 'unit'>) {
+export function LengthField({ value, onCommit, min, max, step = 1, digits = 2, showUnit = true, ...rest }: Omit<ComponentProps<typeof NumberField>, 'unit'> & {
+  /** false: the unit is shown once on the row (AxisFields with `useLengthUnit()`). */
+  showUnit?: boolean;
+}) {
   const u = useSettings((s) => s.displayUnits);
   const conv = (v: number | undefined) => (v === undefined ? undefined : toDisplay(v, u));
   return (
-    <NumberField {...rest} unit={u} value={toDisplay(value, u)} min={conv(min)} max={conv(max)} digits={lengthDigits(digits, u)}
+    <NumberField {...rest} unit={showUnit ? u : undefined} value={toDisplay(value, u)} min={conv(min)} max={conv(max)} digits={lengthDigits(digits, u)}
       step={u === 'in' ? inchStep(step) : step} onCommit={(v) => onCommit(fromDisplay(v, u))} />
   );
 }
+
+/** The length unit fields show now (Settings), for a row label such as AxisFields. */
+export const useLengthUnit = () => useSettings((s) => s.displayUnits);

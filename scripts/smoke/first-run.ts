@@ -6,6 +6,7 @@
  * Usage: SMOKE_HASH='?debug&noautosave' SMOKE_STEPS=$PWD/scripts/smoke/first-run.ts npx tsx scripts/smoke.ts /tmp/fr.png
  */
 import type { Page } from 'playwright-core';
+import { openIssues } from './open-issues';
 import { readFile } from 'node:fs/promises';
 import { read3mf } from '../../src/io/importers/3mf';
 
@@ -55,6 +56,7 @@ export default async function (page: Page) {
   await note('repaired');
   // 3. parts in the wrong units: the tray's fix focuses the part card's File units; choose inch
   for (const u of (await issues()).filter((i) => i.kind === 'units')) {
+    await openIssues(page);
     await page.locator('.tray-list tr', { hasText: 'set its file units' }).first().getByRole('button').last().click();
     await page.waitForTimeout(400);
     const units = page.getByRole('combobox', { name: 'File units' });
@@ -75,7 +77,7 @@ export default async function (page: Page) {
   const metric = () => page.locator('.vp-metrics').first().textContent().catch(() => '');
   r.metricsBefore = await metric();
   await note('place');
-  await page.getByRole('button', { name: /^Auto-nest build/ }).first().click();
+  await page.getByRole('button', { name: /^Auto-nest/ }).first().click();
   await page.waitForFunction(() => /fits|not fit/.test(document.querySelector('.preview-bar')?.textContent ?? ''), null, { timeout: 60000 });
   await page.waitForTimeout(3000);
   await page.locator('.preview-bar').getByRole('button', { name: 'Apply' }).click();
