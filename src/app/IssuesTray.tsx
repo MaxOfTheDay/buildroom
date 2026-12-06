@@ -6,6 +6,7 @@ import { Button } from '../ui/components/button';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { SeverityIcon } from '../ui/components/severity';
 import { cn } from '../ui/cn';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { useIssues, focusIssue } from '../core/issues/store';
 import { useScene, run, select } from '../core/model/store';
 import { getCommand } from '../core/commands/registry';
@@ -70,32 +71,34 @@ export function IssuesTray() {
     return m;
   }, [build.instances]);
   const copies = (pid?: string) => (pid ? copyCount.get(pid) ?? 0 : 0);
-  const hasParts = Object.keys(build.parts).length > 0;
   const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
   if (stage === 'machine') return null;
-  const empty = !hasParts ? 'No parts yet' : issues.length === 0 ? (pending > 0 ? 'Not checked yet' : 'No issues') : undefined;
-  const sevs = (['error', 'warning', 'info'] as const).filter((v) => counts[v] > 0);
+  // VS Code's convention: the counts are always there, the same width and place; zero is a quiet grey
+  const sevs = (['error', 'warning', 'info'] as const).filter((v) => v !== 'info' || counts.info > 0);
   const word = { error: 'error', warning: 'warning', info: 'note' } as const;
+  const none = issues.length === 0;
 
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen}>
       <section className={cn('tray', open && 'open')} aria-label="Issues" style={open ? { height: pane.size } : undefined}>
         {open && <PaneHandle spec={PANE} edge="top" state={pane} set={setPane} />}
         <div className="tray-head">
-          <CollapsibleTrigger className="flex items-center gap-2 rounded-sm" disabled={!!empty} aria-label={open ? 'Close the issues list' : 'Open the issues list'}>
-            <ChevronDown className={cn('size-3.5 text-muted-foreground', !open && 'rotate-180', empty && 'invisible')} aria-hidden="true" /><h2>Issues</h2>
+          <CollapsibleTrigger className="flex items-center gap-2 rounded-sm" disabled={none} aria-label={open ? 'Close the issues list' : 'Open the issues list'}>
+            <ChevronDown className={cn('size-3.5 text-muted-foreground', !open && 'rotate-180', none && 'invisible')} aria-hidden="true" /><h2>Issues</h2>
           </CollapsibleTrigger>
-          {empty ? <span className="text-xs text-muted-foreground" role="status">{empty}</span> : (
-            // the counts are the filter: a click opens the list showing that severity, a second click shows all
-            <ToggleGroup type="single" size="sm" variant="default" spacing={1} aria-label="Show issues of one kind" value={open && filter !== 'all' ? filter : ''}
-              onValueChange={(f) => { setFilter((f || 'all') as Filter); setOpen(true); }}>
-              {sevs.map((v) => (
-                <ToggleGroupItem key={v} value={v} className="h-6 gap-1.5 px-2 text-xs font-normal">
-                  <SeverityIcon severity={v} decorative />{plural(counts[v], word[v])}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          )}
+          {/* the counts are the filter: a click opens the list showing that severity, a second click shows all */}
+          <ToggleGroup type="single" size="sm" variant="default" spacing={1} aria-label="Show issues of one kind" value={open && filter !== 'all' ? filter : ''}
+            onValueChange={(f) => { setFilter((f || 'all') as Filter); setOpen(true); }}>
+            {sevs.map((v) => (
+              <Tooltip key={v}>
+                <TooltipTrigger asChild><ToggleGroupItem value={v} disabled={counts[v] === 0} aria-label={plural(counts[v], word[v])} className="h-6 gap-1 px-1.5 text-xs font-normal tabular-nums disabled:opacity-100">
+                  <SeverityIcon severity={v} decorative className={cn('size-3.5', counts[v] === 0 && 'text-muted-foreground')} />
+                  <span className={cn(counts[v] === 0 && 'text-muted-foreground')}>{counts[v]}</span>
+                </ToggleGroupItem></TooltipTrigger>
+                <TooltipContent>{pending > 0 ? `${plural(counts[v], word[v])} so far` : plural(counts[v], word[v])}</TooltipContent>
+              </Tooltip>
+            ))}
+          </ToggleGroup>
           <div className="spacer" />
           {open && canRepair && <Button size="sm" variant="outline" onClick={() => run('parts.repair', { partIds: fixable })}><Wrench />Repair {plural(fixable.length, 'part')}</Button>}
           {open && canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Eye />Preview</Button>}
@@ -107,7 +110,7 @@ export function IssuesTray() {
             <div className="tray-list">
               <table>
                 <thead className="sr-only">
-                  <tr><th scope="col">Severity</th><th scope="col">Part (shows it)</th><th scope="col">Problem</th><th scope="col">Fix</th></tr>
+                  <tr><th scope="col">Severity</th><th scope="col">Part (shows it)</th><th scope="col">Issue</th><th scope="col">Fix</th></tr>
                 </thead>
                 <tbody>
                   {shown.slice(0, MAX_ROWS).map((i) => (

@@ -1,6 +1,6 @@
 /**
  * Issues panel rules (docs/design-system.md, "Issues panel"): one header line in the same place and height in
- * every stage; the list is closed until asked for and a new error does not open it; a count opens the list
+ * every stage, counts always shown (zero quietly); the list is closed until asked for and a new error does not open it; a count opens the list
  * filtered to that severity. Run with fixtures dropped (CI: 8 clean STLs, one thin-wall warning).
  */
 import type { Page } from 'playwright-core';
@@ -19,13 +19,13 @@ export default async function (page: Page) {
   r.inEveryStage = all.every(Boolean);
   r.samePlace = all.every((h) => h && h.top === all[0]!.top && h.height === all[0]!.height);
   r.closedByDefault = all.every((h) => h && !h.open);
-  r.countsInHeader = /1 warning/.test(all[0]?.text ?? '');
+  r.countsInHeader = await page.evaluate(() => { const items = [...document.querySelectorAll('section.tray .tray-head [role=radio]')].map((b) => b.getAttribute('aria-label')); return items.includes('0 errors') && items.includes('1 warning'); });
   // a new error (two copies on top of each other) changes the counts, not the panel
   await br(`(async () => { const b = window.__buildroom; b.setStage('place'); const ids = Object.keys(b.scene.getState().build.instances); b.select(ids); const m = Array.from(b.scene.getState().build.instances[ids[0]].transform); m[12] += 3; await b.run('instances.move', { transforms: { [ids[1]]: m } }); })()`);
   await page.waitForFunction(() => (window as any).__buildroom.issues.getState().counts.error > 0, null, { timeout: 30000 });
   await page.waitForTimeout(400);
   const afterError = await head();
-  r.newErrorKeepsItClosed = !!afterError && !afterError.open && /error/.test(afterError.text);
+  r.newErrorKeepsItClosed = !!afterError && !afterError.open && await page.locator('section.tray [role=radio][aria-label$="error"], section.tray [role=radio][aria-label$="errors"]').first().getAttribute('aria-label') !== '0 errors';
   // a count opens the list, showing only that severity
   await page.getByRole('radio', { name: /error/ }).first().click();
   await page.waitForTimeout(300);
