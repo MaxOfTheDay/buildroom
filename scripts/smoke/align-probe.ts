@@ -37,9 +37,23 @@ export const ALIGN_PROBE = `(selector, tol = 1) => {
     const label = row.textContent.trim().replace(/\\s+/g, ' ').slice(0, 60);
     // text runs: elements with their own text, not inside a small control of the row (a button's label is the button's business)
     const runs = [...row.querySelectorAll('*')].concat(row).filter((e) => ownText(e) && vis(e) && shown(e) && !(e.closest(CONTROL) && row.contains(e.closest(CONTROL)) && e.closest(CONTROL) !== row));
-    // a row that wraps to several lines is laid out on purpose (narrow panes); judge one-line rows only
-    const lines = new Set(runs.map((e) => Math.round(e.getBoundingClientRect().top / 6)));
-    if (runs.length && Math.max(...runs.map((e) => e.getBoundingClientRect().bottom)) - Math.min(...runs.map((e) => e.getBoundingClientRect().top)) > 1.6 * parseFloat(getComputedStyle(runs[0]).lineHeight || '20')) continue;
+    // a row that wraps (narrow panes) puts its lead and trailing pieces on its first line, not on the middle of the block
+    const lh = runs.length ? parseFloat(getComputedStyle(runs[0]).lineHeight) || 20 : 20;
+    const isPiece = (ch) => ch.matches('svg, img, ' + CONTROL) || (!ownText(ch) && !ch.querySelector('*:not(svg):not(path):not(circle):not(line):not(rect):not(polyline):not(g)') && ch.querySelector('svg'));
+    const textBottom = runs.length ? Math.max(...runs.map((e) => e.getBoundingClientRect().bottom)) : 0;
+    const wrapped = runs.length && (textBottom - Math.min(...runs.map((e) => e.getBoundingClientRect().top)) > 1.6 * lh
+      || [...row.children].some((ch) => vis(ch) && ch.getBoundingClientRect().top >= textBottom - 1));
+    if (wrapped) {
+      const first = runs.reduce((a, e) => e.getBoundingClientRect().top < a.getBoundingClientRect().top ? e : a);
+      const firstMid = baseline(first) - 0.36 * parseFloat(getComputedStyle(first).fontSize);
+      for (const p of [...row.children].flatMap((ch) => isPiece(ch) ? [ch] : [...ch.children].filter((g) => isPiece(g) && !g.closest('[data-row-main]')))) {
+        const pb2 = p.getBoundingClientRect();
+        if (!vis(p) || pb2.top >= textBottom - 1) continue; // a piece that wrapped below the text has a line of its own
+        const d = pb2.top + pb2.height / 2 - firstMid;
+        if (Math.abs(d) > tol + 0.5) out.push({ kind: 'first-line', where, row: label, delta: +d.toFixed(1), detail: name(p) + ' h' + pb2.height.toFixed(0) });
+      }
+      continue;
+    }
     const bases = runs.map((e) => ({ e, y: baseline(e), fs: parseFloat(getComputedStyle(e).fontSize) }));
     if (bases.length > 1) {
       const ys = bases.map((b) => b.y), d = Math.max(...ys) - Math.min(...ys);

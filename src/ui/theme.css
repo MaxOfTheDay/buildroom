@@ -92,10 +92,17 @@
  */
 @layer components {
   .issue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .issue-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--size-row); padding: 2px var(--space-2); font-size: var(--type-md); }
+  .issue-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); min-height: var(--size-row); padding: 2px var(--space-2); font-size: var(--type-md); }
+  /* First-line slot (docs/design-system.md "Row anatomy" 3): every piece sits in the 24 px of the first line, so a
+     row that wraps in a narrow pane keeps its icon and fix beside its title instead of centring them on the block */
+  .issue-row > svg { margin-block: 4px; }
+  .issue-row-text { line-height: 20px; padding-top: 2px; }
   .issue-row[data-current] { color: inherit; }
-  /* a check's issues sit under it, one indent in (Validate) */
-  .issue-list-sub { padding-left: 20px; }
+  /* a check's issues sit under it, starting under its label (Export checks) */
+  .issue-list-sub { padding-left: calc(16px + var(--space-2)); } /* under the check's label, not its icon */
+  /* One content edge (design-system "Panel layout"): in a pane, a list's icons start at the pane's edge with its
+     titles and labels, and the rows' fills reach out into the inset */
+  :is(.panel-body, .inspector-body) .issue-list:not(.issue-list .issue-list) { margin-inline: calc(-1 * var(--space-2)); }
   .issue-row-indent { flex: none; width: 16px; }
   /* a narrow pane (the part inspector) moves the detail, then the fix, to the next line rather than cutting them */
   .issue-row-text { flex: 1 1 9rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); overflow: hidden; white-space: nowrap; }
@@ -108,7 +115,7 @@
      row, so status icons stand in one column and a group's rows start under its title */
   .issue-list:has(> .issue-group) > .issue-row, .issue-row.nested { padding-left: calc(var(--space-2) + 20px); }
   .issue-group > .issue-row { padding-left: calc(var(--space-2) + 2px); }
-  .issue-group-chevron { flex: none; width: 12px; height: 12px; color: var(--muted); margin-right: -2px; }
+  .issue-row > .issue-group-chevron { flex: none; width: 12px; height: 12px; color: var(--muted); margin-right: -2px; margin-block: 6px; }
   .issue-group > .issue-list { padding-bottom: var(--space-1); }
 }
 
