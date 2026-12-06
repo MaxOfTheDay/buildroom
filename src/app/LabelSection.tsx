@@ -88,7 +88,7 @@ export function LabelSection() {
             <Input id="label-text" value={p.text} onChange={(e) => update({ text: e.target.value })} />
             <div className="flex gap-1">
             <Button size="xs" variant="ghost" aria-label="Add a number" onClick={() => insert('{nn}')}>+ Number</Button>
-            <Button size="xs" variant="ghost" aria-label="Add the part's name" onClick={() => insert('{part}')}>+ Name</Button>
+            <Button size="xs" variant="ghost" aria-label="Add the part's name to the text" onClick={() => insert('{part}')}>+ Name</Button>
             <Button size="xs" variant="ghost" aria-label="Add today's date" onClick={() => insert('{date}')}>+ Date</Button>
             </div>
           </div>
