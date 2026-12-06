@@ -35,7 +35,7 @@ import { isProject, readProject, writeProject, type ProjectManifest } from '../i
 import { vertexNormals } from './normals';
 import { extentOf, type Extent } from './extent';
 import { contactRegion, type Contact } from './contact';
-import { engrave, findLabelPoint, labelMesh, type LabelFace, type LabelSpec } from './label';
+import { engrave, findLabelPoint, labelMesh, suggestLabelSpot, type LabelFace, type LabelSpec } from './label';
 
 export interface AutoNestRequest {
   groups: { meshId: string; linear: number[]; instanceIds: string[]; volume: number }[];
@@ -312,9 +312,13 @@ const api = {
   },
   /** Where a label goes on a face of a stored mesh (part coordinates). */
   labelPoint(meshId: string, face: LabelFace) { const m = store.get(meshId); return m ? findLabelPoint(m, face) : undefined; },
-  /** Display mesh of a label (part coordinates), transferred. */
-  async labelMesh(spec: LabelSpec): Promise<Mesh | undefined> {
-    const m = await labelMesh(spec);
+  /** Where a label of this text reads best on a stored mesh seen along `view` (part space), if anywhere. */
+  labelSuggest(meshId: string, view: [number, number, number], text: string, height: number) { const m = store.get(meshId); return m ? suggestLabelSpot(m, view, text, height) : undefined; },
+  /** Display mesh of a label on a stored mesh (part coordinates, wrapped onto its surface), transferred. */
+  async labelMesh(meshId: string, spec: LabelSpec): Promise<Mesh | undefined> {
+    const part = store.get(meshId);
+    if (!part) return undefined;
+    const m = await labelMesh(part, spec);
     return m && transfer(m, [m.positions.buffer as ArrayBuffer, m.indices.buffer as ArrayBuffer]);
   },
   /** Zipped 3MF build package of stored meshes, as compressed chunks (transferred, never joined). */

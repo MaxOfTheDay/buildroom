@@ -15,7 +15,7 @@ import { LabelLayer } from './labels';
 import { VP } from './colors';
 import { hover } from '../core/model/hover';
 import type { MarkedCopy } from './selection-marks';
-import { geometryWorker } from '../geometry/client';
+import { ensureInWorker, geometryWorker } from '../geometry/client';
 import type { LabelPlacement } from '../core/model/types';
 
 const STATUS = { ok: VP.ok, warning: VP.warningTint, error: VP.errorTint };
@@ -48,7 +48,7 @@ export function bindViewport(vp: Viewport) {
   let moved = new Map<Id, THREE.Matrix4>();
   /** Labels shown by a command preview, by instance (undefined hides the copy's own label). */
   let previewLabels: Map<Id, { text: string; placement: LabelPlacement } | undefined> | undefined;
-  const labels = new LabelLayer((spec) => geometryWorker().labelMesh(spec), () => vp.invalidate());
+  const labels = new LabelLayer(async (meshId, spec) => { await ensureInWorker([meshId]); return geometryWorker().labelMesh(meshId, spec); }, () => vp.invalidate());
   vp.scene.add(labels.root);
   const ADDED = VP.added;
   /** Copies an announced command just changed, tinted briefly so the eye finds what moved (off with reduced motion). */

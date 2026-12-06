@@ -16,8 +16,12 @@ import { engravedText, missingChars, textWidth } from '../../../geometry/label-f
 export type LabelFace = '+z' | '-z' | '+x' | '-x' | '+y' | '-y';
 /** A spot clicked on a part, in part space: copies of that part put their label there instead of on `face`. */
 export interface LabelSpot { partId: Id; point: Vec3; normal: Vec3 }
-/** `faceSpace: 'build'`: `face` is a side as each copy sits ('+z' = the side facing up), else a side of the part itself. */
-export interface LabelParams { ids: Id[]; text: string; face: LabelFace; faceSpace?: 'build' | 'part'; height: number; depth: number; start?: number; at?: LabelSpot }
+/**
+ * `faceSpace: 'build'`: `face` is a side as each copy sits ('+z' = the side facing up), else a side of the part itself.
+ * `spots` (or the older single `at`): a spot per part (clicked or suggested); copies of a part with a spot get it,
+ * the rest go on `face`. `rotation` turns the text about the normal (degrees); `flat` keeps it off the surface's curve.
+ */
+export interface LabelParams { ids: Id[]; text: string; face: LabelFace; faceSpace?: 'build' | 'part'; height: number; depth: number; start?: number; at?: LabelSpot; spots?: LabelSpot[]; rotation?: number; flat?: boolean }
 
 type Placer = (meshId: Id, face: LabelFace) => Promise<{ point: Vec3; normal: Vec3 } | undefined>;
 let placer: Placer = async (meshId, face) => {
@@ -62,17 +66,19 @@ async function resolve(ctx: Parameters<Command['isAvailable']>[0], p: LabelParam
     if (!part) continue;
     if (!p.text.trim()) { out.set(id, undefined); continue; }
     const face = p.faceSpace === 'build' ? partFaceFor(inst.transform, p.face) : p.face;
-    const at = p.at?.partId === part.id ? { point: p.at.point, normal: p.at.normal } : await spot(part.meshId, face);
+    const own = p.spots?.find((s) => s.partId === part.id) ?? (p.at?.partId === part.id ? p.at : undefined);
+    const at = own ? { point: own.point, normal: own.normal } : await spot(part.meshId, face);
     if (!at) throw new Error(`No surface found on that side of ${part.name}`);
     const text = labelText(p.text, n, part.name);
     // a side has a known width; a clicked spot does not (the surface around it may be any shape)
     const info = ctx.geometry.info(part.meshId);
-    if (tooWide && info && !(p.at?.partId === part.id)) {
+    if (tooWide && info && !own) {
       const size = [0, 1, 2].map((k) => info.bounds.max[k] - info.bounds.min[k]) as Vec3;
       const room = sideWidth(size, face), width = textWidth(text, p.height);
       if (width > room) tooWide.push({ text, width, room, part: part.name });
     }
-    out.set(id, { text, placement: { ...at, height: p.height, depth: p.depth }, template: p.text, start: p.start ?? 1, ...(p.at?.partId === part.id ? {} : { side: p.face }) });
+    const turn = ((((p.rotation ?? 0) % 360) + 540) % 360) - 180; // -180…180, 0 left out so old labels stay equal
+    out.set(id, { text, placement: { ...at, height: p.height, depth: p.depth, ...(turn ? { rotation: turn } : {}), ...(p.flat ? { flat: true } : {}) }, template: p.text, start: p.start ?? 1, ...(own ? {} : { side: p.face }) });
     n++;
   }
   return out;
