@@ -17,7 +17,7 @@ import { analyzeMesh } from './analysis';
 import { wallThickness } from './thickness';
 import { packMesh, packedBuffers, packedBytes } from './bvh';
 import { bounds, transformMesh, type Mesh } from './mesh';
-import { importAny, summarize } from '../io/import';
+import { importAny, summarize, ImportCancelled, type ImportStep } from '../io/import';
 import type { ImportOptions } from '../io/formats';
 import { inspectMesh } from './inspect';
 import { repairMesh, type RepairReport } from './repair';
@@ -45,6 +45,8 @@ let nesting: Worker | undefined;
 import type { AnalysisSummary, MeshInspection, SourceFormat, Units, Vec3 } from '../core/model/types';
 
 const store = new Map<string, Mesh>();
+/** Imports asked to stop (`cancelImport`); each import checks between its steps. */
+const cancelledImports = new Set<number>();
 
 /**
  * Detail levels to send with a new mesh: level 0 copied (the canonical index buffer stays here). Large meshes get
@@ -77,22 +79,42 @@ export interface WorkerImport { fileName: string; format: SourceFormat; units: U
 
 const api = {
   /** Parse a file (any format in io/formats.ts, or a zip/gzip of them), keep the meshes, return GPU copies (transferred). */
-  async importFile(buf: ArrayBuffer, fileName: string, options?: ImportOptions): Promise<WorkerImport> {
+  async importFile(buf: ArrayBuffer, fileName: string, options?: ImportOptions, importId?: number, onStep?: (step: ImportStep) => void): Promise<WorkerImport> {
     const t0 = performance.now();
-    const results = await importAny(buf, fileName, options);
+    // between steps: report, let a waiting cancelImport() message in, stop if it came
+    const step = async (st: ImportStep) => {
+      onStep?.(st);
+      if (importId === undefined) return;
+      await new Promise((res) => setTimeout(res, 0));
+      if (cancelledImports.delete(importId)) throw new ImportCancelled();
+    };
+    const results = await importAny(buf, fileName, options, 0, step);
     const r = results[0];
     const parts: WorkerPart[] = [];
     const buffers: ArrayBuffer[] = [];
-    for (const res of results) for (const p of res.parts) {
-      const meshId = newWorkerMeshId();
-      store.set(meshId, p.mesh);
-      const positions = p.mesh.positions.slice();
-      const { lods, refine } = await viewLods(meshId, p.mesh);
-      buffers.push(positions.buffer, ...lods.map((l) => l.buffer as ArrayBuffer));
-      parts.push({ name: p.name, meshId, positions, lods, refine, bounds: p.bounds, analysis: p.analysis, placements: p.placements, source: { fileName: res.fileName, format: res.format, units: res.units } });
+    const total = results.reduce((n, x) => n + x.parts.length, 0);
+    const kept: string[] = [];
+    try {
+      for (const res of results) for (const p of res.parts) {
+        await step({ kind: 'view', fraction: 0.85 + 0.15 * parts.length / total, entry: results.length > 1 ? res.fileName.slice(res.fileName.indexOf('/') + 1) : undefined });
+        const meshId = newWorkerMeshId();
+        kept.push(meshId);
+        store.set(meshId, p.mesh);
+        const positions = p.mesh.positions.slice();
+        const { lods, refine } = await viewLods(meshId, p.mesh);
+        buffers.push(positions.buffer, ...lods.map((l) => l.buffer as ArrayBuffer));
+        parts.push({ name: p.name, meshId, positions, lods, refine, bounds: p.bounds, analysis: p.analysis, placements: p.placements, source: { fileName: res.fileName, format: res.format, units: res.units } });
+      }
+    } catch (e) {
+      for (const id of kept) api.release(id); // cancelled part-way: nothing of this file stays
+      throw e;
+    } finally {
+      if (importId !== undefined) cancelledImports.delete(importId);
     }
     return transfer({ fileName: results.length > 1 ? fileName : r.fileName, format: r.format, units: r.units, parts, warnings: results.flatMap((x) => x.warnings), ms: performance.now() - t0 }, buffers);
   },
+  /** Stop import `importId` at its next step (between read, shape check and view levels); it rejects with ImportCancelled. */
+  cancelImport(importId: number) { cancelledImports.add(importId); },
   analyze(mesh: Mesh) {
     const r = analyzeMesh(mesh);
     return transfer(r, [r.problemTriangles.buffer]);

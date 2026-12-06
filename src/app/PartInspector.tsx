@@ -18,6 +18,8 @@ import { EditableName } from '../ui/components/editable-name';
 import { toolLabel, toolApplies, PartActions } from './PartStrip';
 import { PartIssues } from './InspectSection';
 import { TransformSection, useSelectionSummary } from './TransformSection';
+import { isPartial, selectionScope, shapeReach } from '../core/model/scope';
+import { runAction } from './actions';
 import { ScaleSection } from './ScaleSection';
 import { CutSection } from './CutSection';
 import { LabelSection } from './LabelSection';
@@ -50,11 +52,13 @@ function ToolView({ tool, title }: { tool: Tool; title: string }) {
   // the tool's Section has no title row of its own (this header names it): its ⓘ goes here, next to the name
   const [hintSlot, setHintSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { back.current?.focus({ preventScroll: true }); }, [tool]);
+  // Scale part and Cut change the shape, so every copy of the part; Label marks only the selected copies
+  const reach = useScene((s) => (tool === 'label' ? '' : shapeReach(s.build, [...new Set(s.selection.map((id) => s.build.instances[id]?.partId).filter((p): p is string => !!p))])));
   const body = tool === 'scale' ? <ScaleSection /> : tool === 'cut' ? <CutSection /> : <LabelSection />;
   return <>
     <header className="inspector-head">
       <Button ref={back} variant="ghost" size="icon-xs" aria-label={`Back to ${title}`} title="Back (Esc)" onClick={closeTool}><ChevronLeft /></Button>
-      <h2 className="truncate"><span className="crumb">{title} ›</span> {toolLabel(tool)}</h2>
+      <h2 className="truncate"><span className="crumb">{title} ›</span> {toolLabel(tool)}{reach && <span className="crumb"> · {reach}</span>}</h2>
       <span ref={setHintSlot} className="hint-slot" />
     </header>
     {/* Esc goes back through the global shortcut (cancels a running preview first) */}
@@ -75,6 +79,7 @@ function PartCard({ stage }: { stage: StageId }) {
   const hasIssues = useIssues((s) => single && s.issues.some((i) => i.partId === partIds));
   const rename = useRename();
   const partName = useScene((s) => (single ? s.build.parts[partIds]?.name : undefined) ?? '');
+  const partial = useScene((s) => isPartial(selectionScope(s.build, s.selection)));
   if (!sum) return null;
   return <>
     <div className="part-card">
@@ -86,6 +91,8 @@ function PartCard({ stage }: { stage: StageId }) {
           : <TruncatedTooltip content={sum.title}><h2 className="truncate">{sum.title}</h2></TruncatedTooltip>}
         {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
+      {/* which copies the card speaks for: a part is the shape, a copy is where one sits (src/core/model/scope.ts) */}
+      {sum.scope && <p className="part-scope muted">{sum.scope}{partial && <> · <Button variant="quiet" size="inline" onClick={() => runAction('select.allCopies')}>Select all copies</Button></>}</p>}
       {/* attention first: what needs doing and its fix, straight under the name; nothing when the part is clean */}
       {hasIssues && <PartIssues />}
       <Field label="Size" wide>{sum.size}</Field>

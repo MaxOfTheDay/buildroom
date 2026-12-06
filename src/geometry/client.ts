@@ -2,9 +2,10 @@ import type { GeometryClient, Id, MeshInfo, Vec3 } from '../core/model/types';
 import type { Mesh } from './mesh';
 import { bounds } from './mesh';
 import { isWorkerMesh } from './mesh-resources';
-import { wrap, transfer, type Remote } from 'comlink';
+import { wrap, transfer, proxy, type Remote } from 'comlink';
 import type { GeometryApi, WorkerImport } from './worker';
 import type { ImportOptions } from '../io/formats';
+import type { ImportStep } from '../io/import';
 
 /**
  * Main-thread side of the geometry store. Holds MeshInfo (bounds, triangle counts)
@@ -85,9 +86,22 @@ async function refineLater(meshId: Id) {
 }
 
 /** Read a file and hand its bytes to the worker (transferred, not copied). Registers the returned meshes. */
-export async function importFile(file: File, options?: ImportOptions): Promise<WorkerImport> {
+let importSeq = 0;
+/**
+ * Read a file in the worker and register its meshes. `onStep` follows its steps (read, shape, view…);
+ * `signal` stops the worker at its next step, so Cancel frees it instead of leaving it busy.
+ */
+export async function importFile(file: File, options?: ImportOptions, { signal, onStep }: { signal?: AbortSignal; onStep?: (step: ImportStep) => void } = {}): Promise<WorkerImport> {
   const buf = await file.arrayBuffer();
-  const r = await geometryWorker().importFile(transfer(buf, [buf]), file.name, options);
+  const id = ++importSeq;
+  const stop = () => void geometryWorker().cancelImport(id);
+  signal?.addEventListener('abort', stop, { once: true });
+  let r: WorkerImport;
+  try {
+    r = await geometryWorker().importFile(transfer(buf, [buf]), file.name, options, id, onStep && proxy(onStep));
+  } finally {
+    signal?.removeEventListener('abort', stop);
+  }
   for (const p of r.parts) addWorkerMesh(p);
   return r;
 }
