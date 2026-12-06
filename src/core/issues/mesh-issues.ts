@@ -33,16 +33,16 @@ export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => 
         title: 'Inside-out faces', detail: plural(r.flippedTriangles, 'triangle'), hint: HINT['flipped-normals'], fixCommandId: 'parts.repair' });
       if (r.degenerateTriangles > 0) out.push({ ...base, id: `${part.id}:degenerate`, severity: 'warning', kind: 'degenerate', location: {},
         title: 'Empty triangles', detail: plural(r.degenerateTriangles, 'triangle'), hint: HINT.degenerate, fixCommandId: 'parts.repair' });
-      if (r.thickness && r.thickness.thin.length > 0) out.push({ ...base, id: `${part.id}:thin`, severity: 'warning', kind: 'thin-wall', location: { triangles: r.thickness.thin },
-        title: 'Thin walls', detail: `${fmtLength(r.thickness.min ?? minOf(r.thickness.perTriangle), 2)} (min ${fmtLength(r.thickness.minWall, 2)})${r.thickness.done < 1 ? ' · measuring' : ''}`, hint: HINT['thin-wall'] });
     }
     const mi = info(part.meshId);
     // a tiny part in a file without units, read as mm and not decided yet: probably inches or centimetres
-    if (mi && part.unitsDetected === 'unknown' && !part.unitsRead && part.unitsAssumed !== 'in') {
-      const ext = Math.max(...mi.bounds.max.map((v, k) => v - mi.bounds.min[k]));
-      if (ext < TINY_MM) out.push({ ...base, id: `${part.id}:units`, severity: 'warning', kind: 'units', location: {},
-        title: 'Possibly wrong units', detail: `${fmtLength(ext, 2)} across`, hint: HINT.units, fixCommandId: 'parts.setUnits' });
-    }
+    const ext = mi ? Math.max(...mi.bounds.max.map((v, k) => v - mi.bounds.min[k])) : Infinity;
+    const unitsInDoubt = !!mi && part.unitsDetected === 'unknown' && !part.unitsRead && part.unitsAssumed !== 'in' && ext < TINY_MM;
+    if (unitsInDoubt) out.push({ ...base, id: `${part.id}:units`, severity: 'warning', kind: 'units', location: {},
+      title: 'Possibly wrong units', detail: `${fmtLength(ext, 2)} across`, hint: HINT.units, fixCommandId: 'parts.setUnits' });
+    // size checks mean nothing while the size itself is in doubt: walls are reported once the units are set
+    if (!unitsInDoubt && r?.thickness && r.thickness.thin.length > 0) out.push({ ...base, id: `${part.id}:thin`, severity: 'warning', kind: 'thin-wall', location: { triangles: r.thickness.thin },
+      title: 'Thin walls', detail: `${fmtLength(r.thickness.min ?? minOf(r.thickness.perTriangle), 2)} (min ${fmtLength(r.thickness.minWall, 2)})${r.thickness.done < 1 ? ' · measuring' : ''}`, hint: HINT['thin-wall'] });
   }
   return out;
 }

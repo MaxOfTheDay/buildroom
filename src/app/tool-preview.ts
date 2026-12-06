@@ -1,9 +1,8 @@
 import { scene, useScene, undo, redo } from '../core/model/store';
 import { applyPreview, cancelPreview } from '../core/commands/preview';
-import { closeTool, drawerStore, type Tool } from './drawer';
+import { closeTool, drawerStore, TOOL_COMMAND, type Tool } from './drawer';
 
-/** The command each part tool previews and applies. */
-export const TOOL_COMMAND: Record<Tool, string> = { scale: 'parts.scale', cut: 'parts.cut', label: 'instances.label' };
+export { TOOL_COMMAND };
 
 /** The open tool's preview, when one is on screen (or loading). */
 export function toolPreview() {

@@ -7,7 +7,7 @@ import type { TechnologyModule } from '../../core/model/types';
 export const metalPbfStub: TechnologyModule = {
   id: 'metal-pbf',
   label: 'Metal powder bed fusion (not available yet)',
-  stages: ['machine', 'inspect', 'support', 'place', 'validate', 'export'],
+  stages: ['inspect', 'support', 'place', 'export'],
   placement: { mode: 'plate-2d', autoPlaceCommandId: 'instances.arrange', checkSpacing: true },
   validators: [],
   metrics: () => [],

@@ -276,3 +276,9 @@ export interface OutputAdapter {
   export(build: Readonly<Build>, ctx: ExportContext): Promise<{ fileName: string; blob: Blob }[]>;
 }
 
+
+/**
+ * One part a preview changes, as the preview bar lists it (fix buttons rule 4): its name, what changes on it, the
+ * copies it lights on hover, and whether the fix still includes it (unticked = left as it is).
+ */
+export interface PreviewItem { id: Id; name: string; change: string; copies: Id[]; on: boolean }

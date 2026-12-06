@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import type { Build, Command, CommandContext, GeometryClient, Id, MachineProfile, Patch, StageId } from './types';
+import type { Build, Command, CommandContext, GeometryClient, Id, MachineProfile, Patch, PreviewItem, StageId } from './types';
 import { emptyBuild } from './build';
 import { History, applyWithInverse } from '../commands/history';
 import { getCommand } from '../commands/registry';
@@ -23,7 +23,7 @@ export interface SceneState {
   /** The last announced command result (toast with Undo, brief highlight). `entry` = history length right after it. */
   result?: { id: number; text: string; entry: number; instances: Id[]; action?: { label: string; run(): void }; undoable?: false; tone?: 'info' };
   /** A command preview on screen, waiting for Apply or Cancel. */
-  preview?: { commandId: string; label: string; loading: boolean; message?: string };
+  preview?: { commandId: string; label: string; loading: boolean; message?: string; items?: PreviewItem[] };
 }
 
 const history = new History();
@@ -191,7 +191,11 @@ const goNow = (done: number) => {
 export function goToHistory(done: number) { if (running) queue = queue.then(() => goNow(done)); else goNow(done); }
 
 export const select = (ids: Id[]) => scene.setState({ selection: ids });
-export const setStage = (stage: StageId) => scene.setState({ stage });
+/**
+ * Validate is part of Export (readiness checks above the downloads), and the machine is a setting (top-bar picker,
+ * Machine details), not a stage: old names land where that work now lives.
+ */
+export const setStage = (stage: StageId) => { if (stage === 'machine') return; scene.setState({ stage: stage === 'validate' ? 'export' : stage }); };
 
 const sessionListeners = new Set<() => void>();
 /**

@@ -2,15 +2,15 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useSettings } from '../core/settings';
 import { fmtLength } from '../core/units';
 import { LengthField } from './LengthField';
-import { ArrowRight, Boxes, LayoutGrid } from 'lucide-react';
+import { Boxes, ChevronDown, LayoutGrid } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
 import { PaneHandle, PaneRail, PaneToggle, usePane, type PaneSpec } from './Pane';
 
 const PANE: PaneSpec = { id: 'panel', min: 300, max: 560, initial: 360, label: 'panel' };
 import { Action } from './Action';
 import { lights } from './FixButton';
 import type { Issue, StageId } from '../core/model/types';
-import { useScene, context, setStage } from '../core/model/store';
-import { MachinePanel } from './MachinePicker';
+import { useScene, context } from '../core/model/store';
 import { InspectSection } from './InspectSection';
 import { BenchSection, benchMode } from './BenchSection';
 import { Button } from '../ui/components/button';
@@ -21,7 +21,6 @@ import { startPreview } from '../core/commands/preview';
 import { autoNestBlocker } from '../core/commands/ops/nest';
 import { useIssues } from '../core/issues/store';
 import { STAGES } from '../core/stages/stages';
-import { getTechnology } from '../tech';
 import { BuildSection } from './CrossSectionChart';
 import { ValidateSection, useRelease } from './ValidateSection';
 import { ExportSection } from './ExportSection';
@@ -46,35 +45,27 @@ export function ContextPanel({ stage }: { stage: StageId }) {
       <StageHeader stage={stage} label={label} />
       <div className="panel-body" ref={body}>
         {benchMode() && <BenchSection />}
-        {stage === 'machine' ? <MachinePanel /> : <>
-          {stage === 'inspect' && <InspectSection />}
-          {stage === 'place' && <ArrangeSection />}
-          {stage === 'place' && <BuildSection />}
-          {stage === 'validate' && <ValidateSection />}
-          {stage === 'export' && <ExportSection />}
-        </>}
+        {stage === 'inspect' && <InspectSection />}
+        {stage === 'place' && <ArrangeSection />}
+        {stage === 'place' && <BuildSection />}
+        {/* Export answers one question: is it ready, and the files. The checks sit above the downloads. */}
+        {stage === 'export' && <ValidateSection />}
+        {stage === 'export' && <ExportSection />}
       </div>
     </aside>
   );
 }
 
-/** Stage name, what state it is in, and the way on to the next stage. */
+/** Stage name, what state it is in, and the build's next step. */
 function StageHeader({ stage, label }: { stage: StageId; label: string }) {
-  const technology = useScene((s) => s.build.technology);
-  const shown = getTechnology(technology)?.stages ?? STAGES.map((s) => s.id);
-  const order = STAGES.filter((s) => shown.includes(s.id) && s.id !== 'machine');
-  const next = stage === 'machine' ? order[0] : order[order.findIndex((s) => s.id === stage) + 1];
   const status = useStageStatus(stage);
-  const release = useRelease();
-  const primary = stage === 'validate' && release.ready;
   return (
     <header className="panel-head">
       <div className="min-w-0 flex-1">
         <h2>{label}</h2>
         <p className="status" role="status">{status.severity && <SeverityIcon severity={status.severity} className="size-3.5" />}{status.text && <span>{status.text}</span>}</p>
       </div>
-      {stage === 'machine' ? next && <Button size="sm" variant={primary ? 'primary' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>
-        : <NextStepButton stage={stage} />}
+      <NextStepButton stage={stage} />
     </header>
   );
 }
@@ -85,30 +76,20 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
 function useStageStatus(stage: StageId): { text: string; severity?: Issue['severity'] } {
   const nParts = useScene((s) => Object.keys(s.build.parts).length);
   const nCopies = useScene((s) => Object.keys(s.build.instances).length);
-  const machine = useScene((s) => s.machine);
   const pending = useIssues((s) => s.pending);
   const checkingPlacement = useIssues((s) => s.checkingPlacement);
   const release = useRelease();
-  const count = (list: Issue[], sev: Issue['severity']) => list.filter((i) => i.severity === sev).length;
   switch (stage) {
-    case 'machine': return { text: `${machine.vendor} ${machine.model}` };
     case 'import': return { text: nParts ? `${plural(nParts, 'part')}, ${plural(nCopies, 'copy', 'copies')}` : 'No parts yet' };
-    case 'inspect': {
+    // Inspect and Place state what is there; how many problems is the Issues bar's job (one count, one place)
+    case 'inspect':
       if (!nParts) return { text: '' }; // empty build: the welcome card says what to do
       if (pending) return { text: `Checking ${plural(pending, 'part')}…` };
-      const mesh = release.checks.find((c) => c.id === 'mesh')?.issues ?? [], e = count(mesh, 'error'), w = count(mesh, 'warning');
-      if (e) return { text: `${plural(e, 'error')}${w ? `, ${plural(w, 'warning')}` : ''}`, severity: 'error' };
-      if (w) return { text: `${plural(w, 'warning')}, nothing blocking`, severity: 'warning' };
-      return { text: 'Every part is ready' };
-    }
-    case 'place': {
+      return { text: `${plural(nParts, 'part')} · ${plural(nCopies, 'copy', 'copies')}` };
+    case 'place':
       if (!nCopies) return { text: '' };
       if (checkingPlacement) return { text: 'Checking placement…' };
-      const placed = release.checks.find((c) => c.id === 'placement')?.issues ?? [], e = count(placed, 'error'), w = count(placed, 'warning');
-      if (e) return { text: `${plural(nCopies, 'copy', 'copies')}, ${plural(e, 'placement error')}`, severity: 'error' };
-      if (w) return { text: `${plural(nCopies, 'copy', 'copies')}, ${plural(w, 'spacing warning')}`, severity: 'warning' };
-      return { text: `${plural(nCopies, 'copy', 'copies')}, no overlaps` };
-    }
+      return { text: plural(nCopies, 'copy', 'copies') };
     case 'validate':
     case 'export':
       if (!nCopies) return { text: '' };
@@ -122,7 +103,7 @@ function useStageStatus(stage: StageId): { text: string; severity?: Issue['sever
 /** What the Place panel says when auto-nest can't run (technology: the panel isn't shown for it). */
 const NEST_BLOCKED: Record<NonNullable<ReturnType<typeof autoNestBlocker>>, string> = {
   technology: 'Auto-nest fills the volume, which this technology does not do.',
-  volume: 'Needs a build volume: set one under Machine.',
+  volume: 'Needs a build volume: enter one in Machine details (machine menu in the top bar).',
   nothing: 'Add parts to auto-nest.',
   locked: 'Every copy is locked: unlock one to auto-nest.',
 };
@@ -130,7 +111,6 @@ const NEST_BLOCKED: Record<NonNullable<ReturnType<typeof autoNestBlocker>>, stri
 function ArrangeSection() {
   useSettings((s) => s.displayUnits);
   const any = useScene((s) => Object.keys(s.build.instances).length > 0);
-  const n = useScene((s) => s.selection.length);
   const machine = useScene((s) => s.machine);
   const settings = usePlaceSettings((s) => s);
   const spacing = effectiveSpacing(machine, settings);
@@ -146,15 +126,27 @@ function ArrangeSection() {
   const why = blocker ? NEST_BLOCKED[blocker] : '';
   return (
     <Section title="Placement">
-      {/* The stage header holds the one primary (the build's next step) and the overlap status; a selection only adds a narrower option. */}
-      {/* each button says its reach and lights the copies it moves (docs/design-system.md, "Fix buttons") */}
+      {/* One way to arrange: the whole build by default; a selection is only ever an explicit choice in the menu. Each
+          entry says its reach and lights the copies it moves (docs/design-system.md, "Fix buttons"). The stage header
+          holds the one primary (the build's next step). */}
       <Actions>
-        <Action variant="outline" size="sm" disabled={!canNest || busy} tip={`Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply.${why ? ` ${why}` : ''}`}
-          {...lights(free)} onClick={() => void startPreview('build.autoNest', {})}><Boxes />Nest all {free.length}</Action>
-        {n > 0 && <Action variant="outline" size="sm" disabled={!canNest || busy} tip="Pack only the selected copies around the rest"
-          {...lights(picked)} onClick={() => void startPreview('build.autoNest', { selectionOnly: true })}>Nest {picked.length} selected</Action>}
-        <Action variant="outline" size="sm" tip={n ? 'Lay the selected copies out side by side on the plate, one layer' : 'Lay every unlocked copy out side by side on the plate, one layer'}
-          {...lights(n ? picked : free)} onClick={() => void startPreview('instances.arrange', undefined)}><LayoutGrid />{n ? `Arrange ${picked.length} selected` : `Arrange all ${free.length}`}</Action>
+        <span className="inline-flex">
+          {canNest
+            ? <Action variant="outline" size="sm" disabled={busy} tip="Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply."
+                {...lights(free)} onClick={() => void startPreview('build.autoNest', {})}><Boxes />Nest all {free.length}</Action>
+            : <Action variant="outline" size="sm" disabled={busy} tip="Lay every unlocked copy out side by side on the plate, one layer"
+                {...lights(free)} onClick={() => void startPreview('instances.arrange', { all: true })}><LayoutGrid />Arrange all {free.length}</Action>}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon-sm" disabled={busy} aria-label="More ways to arrange" className="-ml-px"><ChevronDown /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {canNest && picked.length > 0 && <DropdownMenuItem {...lights(picked)} onSelect={() => void startPreview('build.autoNest', { selectionOnly: true })}><Boxes />Nest {picked.length} selected around the rest</DropdownMenuItem>}
+              <DropdownMenuItem {...lights(free)} onSelect={() => void startPreview('instances.arrange', { all: true })}><LayoutGrid />Arrange all {free.length} on the plate</DropdownMenuItem>
+              {picked.length > 0 && <DropdownMenuItem {...lights(picked)} onSelect={() => void startPreview('instances.arrange', undefined)}><LayoutGrid />Arrange {picked.length} selected on the plate</DropdownMenuItem>}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
       </Actions>
       {why && <Note>{why}</Note>}
       <Field label="Minimum spacing" htmlFor={spacing.source === 'machine' ? undefined : 'min-spacing'} wide={spacing.source === 'machine'}

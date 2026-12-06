@@ -28,7 +28,11 @@ export function setPartScheme(s: VpScheme) {
   OUTLINE.active.copy(sel).lerp(WHITE, VP_STATE.activeLift);
   OUTLINE.hover.copy(sel).lerp(new THREE.Color(VP_SCENE[s].bg), VP_STATE.hoverFade);
   OUTLINE.sibling.copy(sel).lerp(new THREE.Color(VP_SCENE[s].bg), VP_STATE.siblingFade);
+  DIM_TO.set(VP_SCENE[s].bg);
 }
+/** Where a copy a preview leaves alone fades to (the scene background), and which copies those are now. */
+const DIM_TO = new THREE.Color();
+let dimmed: ReadonlySet<Id> = new Set();
 const OUTSIDE = new THREE.Color(VP.error);
 const WHITE = new THREE.Color('#ffffff');
 setPartScheme('dark');
@@ -326,6 +330,7 @@ class PartDraw {
         const m = this.levels[level];
         m.setMatrixAt(i, inst.matrix);
         tmp.copy(this.tints[k] ?? (heightTop.value > 0 ? WHITE : this.color));
+        if (dimmed.has(inst.id)) tmp.lerp(DIM_TO, VP_STATE.previewDim);
         // selection and hover never change the shade (it carries the colour mode): they are an outline around the copy
         m.setColorAt(i, tmp);
       }
@@ -661,6 +666,17 @@ export class PartLayer {
     this.siblings = ids;
     this.invalidate();
   }
+
+  /** Copies a preview leaves alone: drawn faded towards the background until the set is empty again. */
+  setDimmed(ids: ReadonlySet<Id>) {
+    if (ids.size === dimmed.size && [...ids].every((id) => dimmed.has(id))) return;
+    dimmed = ids;
+    shadeEpoch++;
+    this.invalidate();
+  }
+
+  /** Copies drawn faded now (smoke tests). */
+  dimmedCount() { return dimmed.size; }
 
   /** The hovered copies: a faint outline (selected copies keep theirs). */
   setHover(ids: ReadonlySet<Id>) {

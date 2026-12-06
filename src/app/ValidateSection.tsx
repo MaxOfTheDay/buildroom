@@ -26,14 +26,14 @@ function StateIcon({ state }: { state: ReleaseCheck['state'] }) {
 }
 
 /**
- * Validate stage: the release checks, one compact row each (state, label, the counted fact, the why behind ⓘ).
+ * The release checks, at the top of Export: one compact row each (state, label, the counted fact, the why behind ⓘ).
  * A check with issues lists them under it, grouped by kind with their one fix (the same rows as the Issues
  * panel), so what blocks export and how to fix it are on this screen. The stage header says whether it is ready.
  */
 export function ValidateSection() {
   const r = useRelease();
   return (
-    <Section title="Checks" titleHidden>
+    <Section title="Checks">
       <IssueList aria-label="Checks" className="checks">
         {r.checks.map((c) => (
           <Fragment key={c.id}>

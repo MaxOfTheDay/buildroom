@@ -12,6 +12,8 @@ export type NextStep =
   | { kind: 'none' }
   | { kind: 'wait'; label: string }
   | { kind: 'stage'; stage: StageId; label: string }
+  /** The build volume is unknown: open Machine details (a setting, not a stage). */
+  | { kind: 'machine'; label: string }
   | { kind: 'command'; commandId: string; label: string; partIds: string[]; target?: FixTarget }
   | { kind: 'issue'; issueId: string; label: string };
 
@@ -42,7 +44,7 @@ export function nextStep(i: NextStepInput): NextStep {
   const goStage = (s: StageId | undefined): NextStep => s ? { kind: 'stage', stage: s, label: i.stageLabel(s) } : { kind: 'none' };
 
   // 1. the volume must be known before anything can be checked against it
-  if (release.checks.find((c) => c.id === 'machine')?.state === 'error' && stages.includes('machine')) return { kind: 'stage', stage: 'machine', label: 'Set the build volume' };
+  if (release.checks.find((c) => c.id === 'machine')?.state === 'error') return { kind: 'machine', label: 'Set the build volume' };
 
   // 2. mesh errors repair can fix: one button for every repairable part
   const repairable = issues.filter((x) => x.severity === 'error' && x.fixCommandId === 'parts.repair');

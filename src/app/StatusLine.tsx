@@ -103,7 +103,7 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
   const what = ids.length ? `${obj[0].toUpperCase()}${obj.slice(1)} selected` : 'Nothing selected';
   const { mode, tool } = useDrawerRequest();
   // the one hint: what a drag on the selection does in this mode (it changes with the mode, so it is worth saying)
-  const hint = editing && !tool && ids.length ? (mode === 'translate' ? 'Drag to slide · Ctrl snaps 10 mm' : mode === 'rotate' ? 'Drag a ring to turn' : '') : '';
+  const hint = editing && !tool && ids.length ? (mode === 'rotate' ? 'Drag a ring to turn' : 'Drag the part to slide it · Ctrl snaps 10 mm') : '';
   const picking = useLayFlat((s) => s.picking);
   const hovering = hover && build.instances[hover] && !ids.includes(hover) ? nameOf(hover) : undefined;
 

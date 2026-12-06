@@ -12,7 +12,7 @@ import { fmtLength } from '../../core/units';
 export const polymerPbf: TechnologyModule = {
   id: 'polymer-pbf',
   label: 'Polymer powder bed fusion',
-  stages: ['machine', 'inspect', 'place', 'validate', 'export'],
+  stages: ['inspect', 'place', 'export'],
   placement: { mode: 'volume-3d', autoPlaceCommandId: 'build.autoNest', checkSpacing: true, spacingReason: 'Parts this close can fuse.' },
   validators: [
     // every copy inside the build volume (needs a known volume). The turned box corners only bound a copy: inside

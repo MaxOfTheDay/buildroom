@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useSettings } from '../core/settings';
 import { LengthField, useLengthUnit } from './LengthField';
 import { AxisFields } from '../ui/components/panel';
-import { useScene, run, setStage } from '../core/model/store';
+import { useScene, run } from '../core/model/store';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/components/dialog';
+import { setMachineDetailsOpen, useMachineDetailsOpen } from './machine-details';
 import { Check, ChevronDown } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../ui/components/command';
@@ -42,7 +44,7 @@ const matchAll = (value: string, search: string) => {
 
 /**
  * Top bar machine picker: a searchable list (vendor, model, size) instead of a long select. "Machine details"
- * opens the Machine panel for the volume source and manual entry. Choosing a machine is the
+ * opens a dialog for the volume source and manual entry (the machine is a setting, not a stage). Choosing a machine is the
  * `machine.select` command, so it is undoable.
  */
 export function MachineButton() {
@@ -78,7 +80,7 @@ export function MachineButton() {
             ))}
           </CommandList>
           <div className="border-t border-border p-1.5">
-            <Button variant="ghost" size="sm" className="w-full justify-start" onClick={() => { setOpen(false); setStage('machine'); }}>Machine details and build volume…</Button>
+            <Button variant="ghost" size="sm" className="w-full justify-start" onClick={() => { setOpen(false); setMachineDetailsOpen(true); }}>Machine details and build volume…</Button>
           </div>
         </Command>
       </PopoverContent>
@@ -86,8 +88,9 @@ export function MachineButton() {
   );
 }
 
-/** Machine stage panel: profile cards plus a build-volume entry when the profile leaves it unknown. */
-export function MachinePanel() {
+/** Machine details: where the build volume comes from, or its entry when the profile leaves it unknown. */
+export function MachineDetailsDialog() {
+  const open = useMachineDetailsOpen();
   const { machine, vol } = useVolume();
   // Draft until all three are entered; then each edit is one undoable command.
   const [draft, setDraft] = useState({ x: 0, y: 0, z: 0 });
@@ -98,45 +101,15 @@ export function MachinePanel() {
     else setDraft(next);
   };
   return (
-    <>
-      <section>
-        <h2 id="machine-list-label">Machine</h2>
-        {/* one radio group: Tab lands on the chosen machine, arrows move between machines, Space or Enter chooses */}
-        <div role="radiogroup" aria-labelledby="machine-list-label" onKeyDown={(e) => {
-          const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'];
-          if (!keys.includes(e.key)) return;
-          e.preventDefault();
-          const list = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=radio]:not(:disabled)')];
-          const i = list.indexOf(document.activeElement as HTMLButtonElement);
-          const next = list[(i + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
-          next?.focus(); // Space or Enter chooses: choosing is a command (history, resets an entered volume)
-        }}>
-        {machinesByVendor().map((g) => (
-          <div key={`${g.technology}:${g.vendor}`} className="machine-group">
-            <h3>{groupHeading(g)}</h3>
-            <div className="machine-list">
-              {g.machines.map((m) => (
-                <button key={m.id} className="machine-card" role="radio" aria-checked={m.id === machine.id} data-checked={m.id === machine.id} tabIndex={m.id === machine.id ? 0 : -1}
-                  disabled={!usable(m)} aria-disabled={!usable(m)} onClick={() => run('machine.select', { machineId: m.id })}>
-                  <b>{m.model}</b>
-                  <span>{known(m) ? profileDims(m) : 'Build volume not in the profile'}{m.process ? ` · ${m.process}` : ''}</span>
-                  {m.sourceStatus === 'unconfirmed' && <span><Unconfirmed /> · {m.sourceLabel ?? 'third-party source'}</span>}
-                  {!usable(m) && <span>Listed for reference: {NOT_YET}</span>}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-        </div>
-      </section>
-      <section>
-        <h2>Build volume</h2>
+    <Dialog open={open} onOpenChange={setMachineDetailsOpen}>
+      <DialogContent className="sm:max-w-md" aria-describedby="machine-details-desc">
+        <DialogTitle className="text-base font-semibold">{name(machine)}</DialogTitle>
+        <DialogDescription id="machine-details-desc" className="text-muted-foreground">
+          {known(machine) ? `Build volume ${profileDims(machine)}${machine.buildVolumeShape === 'cylinder' ? ' (cylindrical chamber)' : ''}${machine.process ? ` · ${machine.process}` : ''}` : 'Build volume not in the profile'}
+        </DialogDescription>
         {known(machine) ? (
           <>
-            <p className="muted">
-              {profileDims(machine)}{machine.buildVolumeShape === 'cylinder' ? ' (cylindrical chamber)' : ''}, from{' '}
-              {machine.source ? <ExternalLink href={machine.source}>{machine.sourceLabel ?? 'source'}</ExternalLink> : 'the profile'}.
-            </p>
+            <p className="muted">From {machine.source ? <ExternalLink href={machine.source}>{machine.sourceLabel ?? 'source'}</ExternalLink> : 'the profile'}.</p>
             {machine.sourceStatus === 'unconfirmed' && <IssueNote severity="warning">Not confirmed by the manufacturer: this figure comes from {machine.sourceLabel ?? 'a third-party source'}. Check it against your machine before you rely on it.</IssueNote>}
             {machine.note && <IssueNote severity="info">{machine.note}</IssueNote>}
           </>
@@ -147,8 +120,8 @@ export function MachinePanel() {
             {vol.userEntered && <Button variant="outline" size="sm" className="self-start" onClick={() => run('machine.setBuildVolume', undefined)}>Clear entered volume</Button>}
           </>
         )}
-      </section>
-    </>
+      </DialogContent>
+    </Dialog>
   );
 }
 
