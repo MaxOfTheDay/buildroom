@@ -266,6 +266,22 @@ export class Interaction {
     return this.vp.parts.pickFace(this.raycaster);
   }
 
+  /**
+   * The surface of one copy along a ray given in its part space (origin, direction): the distance to the first
+   * drawn face of that copy and the face's normal, or undefined when the ray meets nothing of it (Label's fit check).
+   */
+  probeSurface(id: Id, transform: ArrayLike<number>, origin: readonly number[], dir: readonly number[]): { distance: number; normal: [number, number, number] } | undefined {
+    const m = new THREE.Matrix4().fromArray(Array.from(transform));
+    const o = new THREE.Vector3(origin[0], origin[1], origin[2]);
+    const tip = o.clone().add(new THREE.Vector3(dir[0], dir[1], dir[2])).applyMatrix4(m);
+    o.applyMatrix4(m);
+    this.raycaster.set(o, tip.sub(o).normalize());
+    const hit = this.vp.parts.pickFace(this.raycaster);
+    if (!hit || hit.id !== id) return undefined;
+    const d = [0, 1, 2].map((k) => hit.point[k] - origin[k]);
+    return { distance: d[0] * dir[0] + d[1] * dir[1] + d[2] * dir[2], normal: hit.normal };
+  }
+
   /** Double-click focuses: on a copy, select it and frame it; on empty space, frame every copy. */
   private onDoubleClick = (e: MouseEvent) => {
     if (e.button !== 0 || e.shiftKey || this.gizmo.dragging) return;
