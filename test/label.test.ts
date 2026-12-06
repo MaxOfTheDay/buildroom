@@ -102,8 +102,9 @@ describe('label command', () => {
     await run('parts.setQuantity', { partId: pid, quantity: 3 });
     select(Object.keys(st().build.instances));
     expect(await run('instances.label', { ids: st().selection, text: 'J{nn}', face: '+z', height: 4, depth: 0.5 })).toBe(true);
-    const texts = Object.values(st().build.instances).map((i) => i.label?.text);
-    expect(texts).toEqual(['J01', 'J02', 'J03']);
+    // numbered as the plate reads: front row first, left to right
+    const byPlace = Object.values(st().build.instances).sort((a, b) => a.transform[13] - b.transform[13] || a.transform[12] - b.transform[12]);
+    expect(byPlace.map((i) => i.label?.text)).toEqual(['J01', 'J02', 'J03']);
     const req = threeMfRequest(st().build, { machine: st().machine }, 't');
     expect(req.items.every((i) => i.label && i.label.depth === 0.5)).toBe(true);
     undo();

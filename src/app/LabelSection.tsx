@@ -6,6 +6,9 @@ import { startPreview, cancelPreview } from '../core/commands/preview';
 import type { LabelFace, LabelParams } from '../core/commands/ops/label';
 import { labelText } from '../core/commands/ops/label';
 import { engravedText } from '../geometry/label-font';
+import { meshes } from '../geometry/client';
+import { labelOrder } from '../core/model/label-order';
+import { setLabelTags } from './LabelTags';
 import { Button } from '../ui/components/button';
 import { Input } from '../ui/components/input';
 import { NumberField } from '../ui/components/number-field';
@@ -27,19 +30,25 @@ export function LabelSection() {
   const instances = useScene((s) => s.build.instances);
   const ids = selection.filter((i) => instances[i]);
   const parts = useScene((s) => s.build.parts);
-  const nameOf = (k: number) => parts[instances[ids[k]]?.partId ?? '']?.name;
   // reopening on a labelled copy starts from its label, so the live preview shows it unchanged instead of overwriting it
   const labelledId = ids.find((i) => instances[i].label);
   const [p, setP] = useState<Omit<LabelParams, 'ids' | 'at' | 'spots'>>(() => {
     const l = labelledId ? instances[labelledId].label : undefined;
-    return { text: l ? l.template ?? l.text : '{nn}', face: l?.side ?? '+z', faceSpace: 'build', height: l?.placement.height ?? 5, depth: l?.placement.depth ?? 0.5, start: l?.start ?? 1, rotation: l?.placement.rotation ?? 0, flat: l?.placement.flat ?? false };
+    return { text: l ? l.template ?? l.text : '{nn}', face: l?.side ?? '+z', faceSpace: 'build', height: l?.placement.height ?? 5, depth: l?.placement.depth ?? 0.5, start: l?.start ?? 1, rotation: l?.placement.rotation ?? 0, flat: l?.placement.flat ?? false, order: l?.order ?? 'position' };
   });
   const preview = useToolPreview('label');
   const spots = useLabelSpots(); // a click on a selected copy places the label there; a new label starts at a suggested spot
   const how = useLabelSpotHow();
   const placing = useLabelSuggesting(); // waiting for a suggestion: no preview on a side meanwhile
   const key = ids.join(',');
-  const firstText = ids.length ? engravedText(labelText(p.text, p.start ?? 1, nameOf(0))) : '';
+  const build = useScene((s) => s.build);
+  // the text each copy gets, in numbering order (left to right by default), as the command will number them
+  const ordered = labelOrder(build, ids, p.order, (m) => meshes.info(m));
+  const texts = ordered.map((id, k) => engravedText(labelText(p.text, (p.start ?? 1) + k, parts[instances[id].partId]?.name)));
+  const firstText = texts[0] ?? '';
+  const numbered = /\{n+\}/.test(p.text);
+  useEffect(() => { setLabelTags(numbered || new Set(texts).size > 1 ? Object.fromEntries(ordered.map((id, k) => [id, texts[k]])) : {}); }, [texts.join('\n'), ordered.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => setLabelTags({}), []);
   // where a new selection starts: its label as it was (side or spot), else a suggested spot facing the camera
   useEffect(() => {
     if (!ids.length) return;
@@ -62,6 +71,7 @@ export function LabelSection() {
     setP(all);
     if (!placing) void startPreview('instances.label', { ids, ...all, spots });
   };
+  const insert = (token: string) => update({ text: p.text + (p.text && !/[-_/+=]$/.test(p.text) ? '-' : '') + token });
   const turn = (deg: number) => update({ rotation: ((((p.rotation ?? 0) + deg) % 360) + 540) % 360 - 180 });
   const where = spots.length ? (how === 'clicked' ? 'clicked' : 'auto') : p.face;
   const pickWhere = (v: string) => {
@@ -72,10 +82,33 @@ export function LabelSection() {
   };
   return (
     <ToolPanel notice={<OffscreenShow />} status={placing ? 'Finding a good spot…' : preview?.message} busy={placing || !!preview?.loading} applyDisabled={!preview || placing} onApply={() => void applyTool()} onCancel={cancelTool}>
-      <Section title="Label" titleHidden hint={<>Engraves text into each selected copy, for serial numbers or job ids. The text follows the surface under it. {'{n}'} counts up ({'{nn}'} → 01, 02 …), {'{part}'} is the part's name, {'{date}'} today as YYMMDD. Letters, digits and - _ / + = only.</>}>
-        <Field label="Text" htmlFor="label-text" note={ids.length > 1 ? `${firstText} … ${engravedText(labelText(p.text, (p.start ?? 1) + ids.length - 1, nameOf(ids.length - 1)))}` : firstText}>
-          <Input id="label-text" value={p.text} onChange={(e) => update({ text: e.target.value })} />
+      <Section title="Label" titleHidden hint={<>Engraves text into each selected copy, for serial numbers or job ids. The text follows the surface under it. {'{n}'} counts up ({'{nn}'} → 01, 02 …), left to right across the plate, front row first, {'{part}'} is the part's name, {'{date}'} today as YYMMDD. Letters, digits and - _ / + = only.</>}>
+        <Field label="Text" htmlFor="label-text" stacked note={texts.length > 1 ? (texts.length > 3 ? `${texts[0]}, ${texts[1]} … ${texts.at(-1)}` : texts.join(', ')) : firstText}>
+          <div className="flex w-full flex-col items-start gap-1">
+            <Input id="label-text" value={p.text} onChange={(e) => update({ text: e.target.value })} />
+            <div className="flex gap-1">
+            <Button size="xs" variant="ghost" aria-label="Add a number" onClick={() => insert('{nn}')}>+ Number</Button>
+            <Button size="xs" variant="ghost" aria-label="Add the part's name to the text" onClick={() => insert('{part}')}>+ Name</Button>
+            <Button size="xs" variant="ghost" aria-label="Add today's date" onClick={() => insert('{date}')}>+ Date</Button>
+            </div>
+          </div>
         </Field>
+        {numbered && (
+          <Field label="Numbering" labelId="label-order" stacked>
+            <div className="flex w-full gap-1">
+              {ids.length > 1 && (
+                <div className="min-w-0 flex-1"><Select value={p.order ?? 'position'} onValueChange={(v) => update({ order: v as 'position' | 'selection' })}>
+                  <SelectTrigger className="w-full" aria-labelledby="label-order"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="position">Left to right</SelectItem>
+                    <SelectItem value="selection">As selected</SelectItem>
+                  </SelectContent>
+                </Select></div>
+              )}
+              <NumberField label="First label number" prefix="from" className="w-24" value={p.start ?? 1} digits={0} min={0} max={99999} onCommit={(v) => update({ start: v })} />
+            </div>
+          </Field>
+        )}
         <Field label="Where" labelId="label-where" stacked note="Or click on the part to place it there.">
           <Select value={where} onValueChange={pickWhere}>
             <SelectTrigger className="w-full" aria-labelledby="label-where"><SelectValue /></SelectTrigger>
@@ -94,7 +127,6 @@ export function LabelSection() {
         </Field>
         <Field label="Text height"><LengthField label="Label text height" value={p.height} digits={1} step={0.5} min={1} max={100} onCommit={(v) => update({ height: v })} /></Field>
         <Field label="Depth"><LengthField label="Engraving depth" value={p.depth} digits={2} step={0.1} min={0.1} max={5} onCommit={(v) => update({ depth: v })} /></Field>
-        <Field label="First number"><NumberField label="First label number" value={p.start ?? 1} digits={0} min={0} max={99999} onCommit={(v) => update({ start: v })} /></Field>
         <CheckField id="label-follow" label="Follow the surface" checked={!p.flat} onCheckedChange={(c) => update({ flat: !c })} hint="On: the text wraps onto curved surfaces, so every letter is engraved to the same depth. Off: the text lies flat, touching the surface at its centre." />
         {labelled > 0 && <Actions><Button size="sm" variant="ghost" onClick={() => update({ text: '' })}>Remove labels</Button></Actions>}
       </Section>
