@@ -4,7 +4,7 @@ export default async function (page: Page) {
   const br = (f: string) => page.evaluate(f);
   await br(`(() => { const b = window.__buildroom; b.setStage('inspect'); b.select(Object.keys(b.scene.getState().build.instances)); })()`);
   await page.locator('.vp-tools').getByRole('radio', { name: 'Cut', exact: true }).click();
-  await page.waitForFunction(() => /Cutting/.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 30000 });
+  await page.waitForFunction(() => /Cuts /.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 30000 });
   const bar = await page.locator('.tool-panel-status').textContent();
   const previewBar = await page.locator('.preview-bar').count();
   const pieces = await page.locator('.tool-panel').getByText(/×/).count();

@@ -268,12 +268,14 @@ const api = {
    * Cut a stored mesh with an axis plane (mesh coordinates). Returns each piece as a new stored
    * mesh, plus a preview mesh holding both pieces with the `above` piece's triangles listed.
    */
-  async cut(meshId: string, axis: Axis, offset: number): Promise<{ pieces: { side: 'above' | 'below'; part: WorkerPart; inspection: MeshInspection }[]; preview: { part: WorkerPart; highlight: Uint32Array } } | undefined> {
+  async cut(meshId: string, axis: Axis, offset: number): Promise<{ pieces: { side: 'above' | 'below'; part: WorkerPart; inspection: MeshInspection; offset: Vec3 }[]; preview: { part: WorkerPart; highlight: Uint32Array } } | undefined> {
     const mesh = store.get(meshId);
     if (!mesh) return undefined;
     const { above, below } = await cutMesh(mesh, axis, offset);
     const pieces = [];
-    for (const [side, m] of [['below', below], ['above', above]] as const) if (m) pieces.push({ side, ...(await storeDerived(m)) });
+    // each piece is re-centred like an import (XY centre at 0, lowest point at 0), so Position, Scale and Turn act on
+    // the piece itself; `offset` is where that origin sat in the cut part's frame (the command keeps the piece in place)
+    for (const [side, m] of [['below', below], ['above', above]] as const) if (m) { const r = recentred(m); pieces.push({ side, offset: r.offset, ...(await storeDerived(r.mesh)) }); }
     // preview: both pieces in one mesh; the `above` piece highlighted
     const lo = below ?? { positions: new Float32Array(0), indices: new Uint32Array(0) }, hi = above ?? lo;
     const both: Mesh = { positions: new Float32Array(lo.positions.length + (above ? hi.positions.length : 0)), indices: new Uint32Array(lo.indices.length + (above ? hi.indices.length : 0)) };
@@ -374,6 +376,14 @@ export interface ProjectMesh { meshId: string; positions: Float32Array; lods: Ui
 /** A part saved without an analysis summary gets one now (files from older versions, parts saved mid-import). */
 function summarizeIf(m: ProjectManifest, k: number, mesh: Mesh): AnalysisSummary | undefined {
   return m.build.parts.some((p) => p.mesh === k && !p.analysis) ? summarize(mesh) : undefined;
+}
+/** A copy of `m` moved so its XY centre is at 0 and its lowest point at Z 0, and where that point was. */
+function recentred(m: Mesh): { mesh: Mesh; offset: Vec3 } {
+  const b = bounds(m);
+  const offset: Vec3 = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, b.min[2]];
+  const positions = new Float32Array(m.positions.length);
+  for (let k = 0; k < positions.length; k += 3) { positions[k] = m.positions[k] - offset[0]; positions[k + 1] = m.positions[k + 1] - offset[1]; positions[k + 2] = m.positions[k + 2] - offset[2]; }
+  return { mesh: { positions, indices: m.indices }, offset };
 }
 /** Keep a derived mesh (scale, cut, label) and return GPU copies plus its inspection, like repair does. */
 async function storeDerived(mesh: Mesh): Promise<{ part: WorkerPart; inspection: MeshInspection }> {

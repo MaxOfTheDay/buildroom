@@ -9,6 +9,8 @@ import { registerCommand } from '../registry';
 import { previewHost, setPreviewMessage, type MeshSwap } from '../preview';
 import { meshes } from '../../../geometry/client';
 import { whatParts } from '../../model/diff';
+import { worldBounds, type Box } from '../../model/bounds';
+import { effectiveVolume } from '../../../machines';
 
 export interface ScaleParams { partIds: Id[]; factors: [number, number, number] }
 type Scaled = { meshId: Id; analysis?: AnalysisSummary };
@@ -60,7 +62,9 @@ export const scaleParts: Command<ScaleParams> = registerCommand<ScaleParams>({
       if (r) swaps.set(pid, { meshId: r.meshId });
     }
     const pct = factors.map((v) => `${+(v * 100).toFixed(2)}%`);
-    setPreviewMessage(`Previewing ${partIds.length === 1 ? ctx.build.parts[partIds[0]]?.name ?? 'the part' : `${partIds.length} parts`} at ${new Set(pct).size === 1 ? pct[0] : pct.join(' × ')}. Every copy changes.`);
+    const crowd = crowding(ctx, swaps);
+    setPreviewMessage(`Previewing ${partIds.length === 1 ? ctx.build.parts[partIds[0]]?.name ?? 'the part' : `${partIds.length} parts`} at ${new Set(pct).size === 1 ? pct[0] : pct.join(' × ')}. Every copy changes.`
+      + (crowd ? ` ${crowd} ${crowd === 1 ? 'copy' : 'copies'} would then touch others or leave the volume: Auto-nest after Apply.` : ''));
     return { dispose: previewHost().swapMeshes(swaps) };
   },
   async apply(ctx, { partIds, factors }) {
@@ -82,3 +86,22 @@ export const scaleParts: Command<ScaleParams> = registerCommand<ScaleParams>({
     });
   },
 });
+
+/**
+ * How many copies newly touch another copy's box or leave the build volume once the parts in `swaps` take their new
+ * meshes (boxes, so "may touch"; the placement check decides after Apply). Copies already crowded before are not counted.
+ */
+function crowding(ctx: Parameters<typeof scaleParts.isAvailable>[0], swaps: Map<Id, { meshId: Id }>): number {
+  const all = Object.values(ctx.build.instances);
+  const box = (meshId: Id | undefined, t: ArrayLike<number>) => { const info = meshId ? ctx.geometry.info(meshId) : undefined; return info ? worldBounds(info.bounds, t) : undefined; };
+  const before = all.map((i) => box(ctx.build.parts[i.partId]?.meshId, i.transform));
+  const after = all.map((i, k) => (swaps.has(i.partId) ? box(swaps.get(i.partId)!.meshId, i.transform) : before[k]));
+  const v = effectiveVolume(ctx.machine, ctx.build.machineOverrides.buildVolume);
+  const vol: Box | undefined = v.known ? { min: v.min, max: v.max } : undefined;
+  const touch = (a: Box, b: Box) => [0, 1, 2].every((k) => a.min[k] < b.max[k] - 1e-3 && b.min[k] < a.max[k] - 1e-3);
+  const out = (b: Box) => !!vol && [0, 1, 2].some((k) => b.min[k] < vol.min[k] - 1e-3 || b.max[k] > vol.max[k] + 1e-3);
+  const crowded = (boxes: (Box | undefined)[], k: number) => { const b = boxes[k]; return !!b && (out(b) || boxes.some((o, j) => j !== k && !!o && touch(b, o))); };
+  let n = 0;
+  all.forEach((i, k) => { if (swaps.has(i.partId) && crowded(after, k) && !crowded(before, k)) n++; });
+  return n;
+}
