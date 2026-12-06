@@ -238,14 +238,18 @@
 
 /* Place: build metrics + cross-section chart */
 .xsection { margin: 0; }
-.xsection svg { width: 100%; height: auto; display: block; }
+.xsection-range { margin-bottom: var(--space-2); }
+.xsection svg { width: 100%; height: auto; display: block; cursor: crosshair; }
+.xsection svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .xsection .axis { stroke: var(--line-strong); stroke-width: 1; }
+.xsection .grid { stroke: var(--line); stroke-width: 1; }
 .xsection .tick { fill: var(--muted); font-size: var(--type-xs); font-variant-numeric: tabular-nums; }
 .xsection .area { fill: var(--accent-soft); }
-.xsection .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
-.xsection .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
-.xsection .dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
-.xsection figcaption { font-size: var(--type-sm); margin-top: 4px; }
+.xsection .line { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: miter; }
+.xsection .peak { fill: var(--accent); stroke: var(--panel); stroke-width: 1.5; }
+.xsection .hover { fill: var(--accent); opacity: 0.25; }
+.xsection .cut { stroke: var(--accent); stroke-width: 1.5; }
+.xsection figcaption { font-size: var(--type-sm); margin-top: 4px; font-variant-numeric: tabular-nums; }
 
 /* Validate: pre-flight checklist */
 .export-list { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: var(--type-md); }
