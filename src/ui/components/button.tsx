@@ -19,6 +19,8 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
         link: "text-primary underline-offset-4 hover:underline",
+        /** The clickable label of a list row: no look of its own, the row shows hover and selection. */
+        row: "text-inherit justify-start font-normal",
         /** A link inside a line of panel text: neutral (UI rule 7, links stay neutral), underlined so it reads as one. */
         quiet: "text-foreground underline decoration-muted-foreground underline-offset-2 hover:decoration-foreground",
       },
