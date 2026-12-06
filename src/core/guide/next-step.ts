@@ -46,10 +46,18 @@ export function nextStep(i: NextStepInput): NextStep {
   // 1. the volume must be known before anything can be checked against it
   if (release.checks.find((c) => c.id === 'machine')?.state === 'error') return { kind: 'machine', label: 'Set the build volume' };
 
-  // 2. mesh errors repair can fix: one button for every repairable part
+  const placementFix = (): NextStep | undefined => {
+    const t = placementTarget(build, issues.filter((x) => x.severity === 'error'));
+    return t ? { kind: 'command', commandId: t.commandId, label: t.label, partIds: [], target: t } : undefined;
+  };
+  // 2. mesh errors repair can fix: one button for every repairable part, unless a placement fix unblocks more copies
+  // (a smaller machine pushes most of the build outside: that is the bigger problem, journey review W8)
   const repairable = issues.filter((x) => x.severity === 'error' && x.fixCommandId === 'parts.repair');
   if (repairable.length) {
     const parts = uniq(repairable.map((x) => x.partId));
+    const repairCopies = Object.values(build.instances).filter((c) => parts.includes(c.partId)).length;
+    const p = placementFix();
+    if (p?.kind === 'command' && (p.target?.instanceIds.length ?? 0) > repairCopies) return p;
     // the label names its target: one part by name, several by count (their names are on the button's hover card)
     return { kind: 'command', commandId: 'parts.repair', label: parts.length === 1 ? `Repair ${i.partName(parts[0])}` : `Repair ${plural(parts.length, 'part')}`, partIds: parts };
   }
@@ -57,10 +65,6 @@ export function nextStep(i: NextStepInput): NextStep {
   const units = issues.find((x) => x.kind === 'units' && x.fixCommandId && x.partId);
   if (units) return { kind: 'command', commandId: units.fixCommandId!, label: `Set units of "${i.partName(units.partId!)}"`, partIds: [units.partId!] };
   // 5 first in Place: the stage's own fixes go before a mesh error only the source can fix
-  const placementFix = (): NextStep | undefined => {
-    const t = placementTarget(build, issues.filter((x) => x.severity === 'error'));
-    return t ? { kind: 'command', commandId: t.commandId, label: t.label, partIds: [], target: t } : undefined;
-  };
   if (stage === 'place') { const p = placementFix(); if (p) return p; }
   // 4. errors only the source can fix: show the first one
   const meshError = issues.filter((x) => x.severity === 'error' && MESH_FIRST.includes(x.kind)).sort((a, b) => MESH_FIRST.indexOf(a.kind) - MESH_FIRST.indexOf(b.kind))[0];

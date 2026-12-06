@@ -1,3 +1,4 @@
+import { changeMachine } from './machine-change';
 import { useState } from 'react';
 import { useSettings } from '../core/settings';
 import { LengthField, useLengthUnit } from './LengthField';
@@ -50,7 +51,7 @@ const matchAll = (value: string, search: string) => {
 export function MachineButton() {
   const { machine, vol } = useVolume();
   const [open, setOpen] = useState(false);
-  const choose = (id: string) => { setOpen(false); if (id !== machine.id) void run('machine.select', { machineId: id }); };
+  const choose = (id: string) => { setOpen(false); if (id !== machine.id) void changeMachine(id); };
   // the list opens on the machine you have (highlighted, in view), with the generic profile last
   const itemValue = (m: MachineProfile) => `${name(m)} ${profileDims(m)} ${m.process ?? ''} ${FAMILY[m.technology] ?? ''}`.trim();
   const groups = [...machinesByVendor()].sort((a, b) => Number(a.vendor === 'Generic') - Number(b.vendor === 'Generic'));

@@ -56,6 +56,18 @@ describe('next step', () => {
     expect(nextStep(input('export', [err('d', 'non-manifold', 'p3'), overlap]))).toMatchObject({ kind: 'issue' });
   });
 
+  it('puts a placement fix first when it unblocks more copies than repair (a smaller machine)', async () => {
+    await box(3);
+    const b = scene.getState().build;
+    const [a, c2, c3] = Object.keys(b.instances);
+    const pa = b.instances[a].partId;
+    const outside = [a, c2, c3].map((id): Issue => ({ id: `${id}:volume`, severity: 'error', kind: 'out-of-volume', instanceId: id, partId: b.instances[id].partId, title: 'out', fixCommandId: 'build.autoNest' }));
+    const repair = err('r', 'open-edges', pa, 'parts.repair');
+    expect(nextStep(input('inspect', [repair, ...outside]))).toMatchObject({ kind: 'command', commandId: 'build.autoNest' });
+    // one copy outside, one part to repair: repair stays first
+    expect(nextStep(input('inspect', [repair, outside[1]]))).toMatchObject({ commandId: 'parts.repair' });
+  });
+
   it('waits while checks run and nothing blocks yet', async () => {
     await box();
     expect(nextStep(input('inspect', [], {}, { ...idle, measuring: true }))).toEqual({ kind: 'wait', label: 'Checking…' });

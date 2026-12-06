@@ -2,7 +2,7 @@ import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { Build, Command, CommandContext, GeometryClient, Id, MachineProfile, Patch, PreviewItem, StageId } from './types';
 import { emptyBuild } from './build';
-import { History, applyWithInverse } from '../commands/history';
+import { History, applyWithInverse, orderToKeep } from '../commands/history';
 import { getCommand } from '../commands/registry';
 import { diffBuilds } from './diff';
 import { getMachine, startMachineId } from '../../machines';
@@ -17,6 +17,8 @@ export interface SceneState {
   stage: StageId;
   historyLabels: { label: string; undone: boolean; commandId: string }[];
   canUndo: boolean;
+  /** The build came from a file or autosave: its history starts there (undo can't go back further). */
+  opened?: boolean;
   canRedo: boolean;
   jobs: Job[];
   error?: string;
@@ -131,11 +133,12 @@ function record<P>(cmd: Command<P>, p: P, before: Build, after: Build, forward: 
   if (top?.merge) {
     top.forward = [...top.forward, ...forward];
     top.inverse = [...inverse, ...top.inverse];
+    top.order ??= orderToKeep(top.merge.before, top.inverse);
     top.merge.at = now;
     top.label = cmd.describe?.(p, top.merge.before, after) ?? cmd.label;
     return;
   }
-  history.push({ commandId: cmd.id, label: cmd.describe?.(p, before, after) ?? cmd.label, forward, inverse, merge: key ? { key, at: now, before } : undefined });
+  history.push({ commandId: cmd.id, label: cmd.describe?.(p, before, after) ?? cmd.label, forward, inverse, merge: key ? { key, at: now, before } : undefined, order: orderToKeep(before, inverse) });
 }
 
 /** Undo the announced result from its toast, only while it is still the newest step. */
@@ -219,7 +222,7 @@ function newSession() {
  * Waits behind running commands like undo, so a command never finishes onto the wrong build.
  */
 export function loadBuild(build: Build, extra: Partial<SceneState> = {}): Promise<void> {
-  const swap = () => { newSession(); setBuild(build, { selection: [], result: undefined, error: undefined, ...extra }); };
+  const swap = () => { newSession(); setBuild(build, { selection: [], result: undefined, error: undefined, opened: Object.keys(build.parts).length > 0, ...extra }); };
   if (!running) { swap(); return Promise.resolve(); }
   const done = queue.then(swap);
   queue = done;
