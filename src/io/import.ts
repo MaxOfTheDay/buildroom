@@ -15,7 +15,7 @@ import { readGltf } from './importers/gltf';
 import { readDae } from './importers/dae';
 import { readX3d, readVrml } from './importers/x3d';
 import { read3ds } from './importers/3ds';
-import { readCad } from './importers/cad';
+import { readCad, cadReaderLoaded } from './importers/cad';
 import { baseName, type RawPart } from './importers/common';
 import { DEFAULT_IMPORT_OPTIONS, FORMAT_LIST, extensionOf, formatFromExtension, formatInfo, isSupportedName, type ImportOptions } from './formats';
 import { bounds, dropCollapsed, type Mesh } from '../geometry/mesh';
@@ -98,6 +98,16 @@ export function prepareMesh(raw: Mesh, partName: string, warnings: string[]): Me
   return mesh;
 }
 
+/**
+ * Where an import is, for the job strip: `read` the file, open an `archive`, fetch the `cad-reader` (first CAD file
+ * only), check the `shape` (analysis), prepare the `view` (detail levels). `entry` names the file inside an archive.
+ */
+export type ImportStepKind = 'read' | 'archive' | 'cad-reader' | 'shape' | 'view';
+export interface ImportStep { kind: ImportStepKind; fraction: number; entry?: string }
+/** Called between steps; may throw to stop the import (Cancel). */
+export type StepHook = (step: ImportStep) => void | Promise<void>;
+const noStep: StepHook = () => {};
+
 /** What a reader gets besides the bytes. */
 export interface ReadContext {
   options: ImportOptions;
@@ -145,6 +155,9 @@ function finish(fileName: string, format: SourceFormat, raw: RawImport): ImportR
   };
 }
 
+/** Thrown by a step hook when the import was cancelled. */
+export class ImportCancelled extends Error { constructor() { super('Import cancelled'); } }
+
 const unsupported = (fileName: string) => new Error(`${fileName}: unsupported file type. Use ${FORMAT_LIST}.`);
 
 /** Synchronous import of one file of a format that needs no WASM (tests, samples). */
@@ -160,36 +173,53 @@ export function importBuffer(buf: ArrayBuffer, fileName: string, ctx: ReadContex
  * Import any supported file: archives (zip, gzip) are opened and every supported file inside is read.
  * Returns one result per model file. A zip entry that fails is reported as a warning on the first result.
  */
-export async function importAny(buf: ArrayBuffer, fileName: string, options: ImportOptions = DEFAULT_IMPORT_OPTIONS, depth = 0): Promise<ImportResult[]> {
+export async function importAny(buf: ArrayBuffer, fileName: string, options: ImportOptions = DEFAULT_IMPORT_OPTIONS, depth = 0, step: StepHook = noStep): Promise<ImportResult[]> {
   if (depth > 3) throw new Error(`${fileName}: archives nested too deeply`);
   const bytes = new Uint8Array(buf);
   const ext = extensionOf(fileName);
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    await step({ kind: 'archive', fraction: 0 });
     const inner = gunzipSync(bytes);
-    return importAny(inner.buffer.slice(inner.byteOffset, inner.byteOffset + inner.byteLength) as ArrayBuffer, ext === 'gz' ? fileName.slice(0, -3) : fileName, options, depth + 1);
+    return importAny(inner.buffer.slice(inner.byteOffset, inner.byteOffset + inner.byteLength) as ArrayBuffer, ext === 'gz' ? fileName.slice(0, -3) : fileName, options, depth + 1, (s) => step({ ...s, fraction: 0.1 + 0.9 * s.fraction }));
   }
   const format = detectFormat(fileName, buf);
-  if (format) return [finish(fileName, format, await readers[format](buf, fileName, { options }))];
-  if (bytes[0] === 0x50 && bytes[1] === 0x4b) return importZip(bytes, fileName, options, depth);
+  if (format) return [await readOne(buf, fileName, format, { options }, step)];
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) return importZip(bytes, fileName, options, depth, step);
   throw unsupported(fileName);
 }
 
-async function importZip(bytes: Uint8Array, fileName: string, options: ImportOptions, depth: number): Promise<ImportResult[]> {
+/**
+ * Read one model file, with a step before each stage. Weights come from measured costs (4M-triangle STL:
+ * read + weld 1.8 s, analysis 0.7 s, quick view level 0.5 s; the view step is the caller's).
+ */
+async function readOne(buf: ArrayBuffer, fileName: string, format: SourceFormat, ctx: ReadContext, step: StepHook): Promise<ImportResult> {
+  if (formatInfo(format).kind === 'cad' && !cadReaderLoaded()) await step({ kind: 'cad-reader', fraction: 0 });
+  await step({ kind: 'read', fraction: 0.02 });
+  const raw = await readers[format](buf, fileName, ctx);
+  await step({ kind: 'shape', fraction: 0.6 });
+  return finish(fileName, format, raw);
+}
+
+async function importZip(bytes: Uint8Array, fileName: string, options: ImportOptions, depth: number, step: StepHook = noStep): Promise<ImportResult[]> {
+  await step({ kind: 'archive', fraction: 0 });
   const files = unzipSync(bytes, { filter: (f) => !/(^|\/)(__MACOSX|\.)/.test(f.name) && !f.name.endsWith('/') });
   const byName = new Map(Object.entries(files).map(([k, v]) => [k.toLowerCase(), v]));
   const results: ImportResult[] = [];
   const failed: string[] = [];
-  for (const [name, data] of Object.entries(files)) {
-    if (!isSupportedName(name)) continue;
+  const entries = Object.entries(files).filter(([name]) => isSupportedName(name));
+  for (const [k, [name, data]] of entries.entries()) {
+    // each entry gets its share of the bar; its steps name it
+    const inner: StepHook = (st) => step({ ...st, entry: st.entry ?? name, fraction: 0.1 + 0.9 * (k + st.fraction) / entries.length });
     const dir = name.includes('/') ? name.slice(0, name.lastIndexOf('/') + 1) : '';
     const resolve = (uri: string) => byName.get((dir + decodeURIComponent(uri)).toLowerCase().replace(/(^|\/)\.\//g, '$1'));
     const buf = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
     const label = `${baseName(fileName)}/${name}`;
     try {
       const format = detectFormat(name, buf);
-      if (format) results.push(finish(label, format, await readers[format](buf, name, { options, resolve })));
-      else results.push(...await importAny(buf, label, options, depth + 1));
+      if (format) results.push(await readOne(buf, name, format, { options, resolve }, inner).then((r) => ({ ...r, fileName: label })));
+      else results.push(...await importAny(buf, label, options, depth + 1, inner));
     } catch (e) {
+      if (e instanceof ImportCancelled) throw e;
       failed.push(`${name}: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
