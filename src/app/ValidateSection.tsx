@@ -19,10 +19,10 @@ export function useRelease(): ReleaseStatus {
 }
 
 function StateIcon({ state }: { state: ReleaseCheck['state'] }) {
-  if (state === 'ok') return <CircleCheck className="size-4 shrink-0 text-good" aria-label="Passed" role="img" />;
-  if (state === 'pending') return <Circle className="size-4 shrink-0 text-muted-foreground" aria-label="Not checked yet" role="img" />;
-  if (state === 'running') return <LoaderCircle className="size-4 shrink-0 animate-spin text-muted-foreground" aria-label="Checking" role="img" />;
-  return <SeverityIcon severity={state} />;
+  if (state === 'ok') return <CircleCheck className="size-3.5 shrink-0 text-good" aria-label="Passed" role="img" />;
+  if (state === 'pending') return <Circle className="size-3.5 shrink-0 text-muted-foreground" aria-label="Not checked yet" role="img" />;
+  if (state === 'running') return <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label="Checking" role="img" />;
+  return <SeverityIcon severity={state} className="size-3.5" />;
 }
 
 /**

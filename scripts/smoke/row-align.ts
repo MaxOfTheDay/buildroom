@@ -58,6 +58,14 @@ export default async function (page: Page) {
   out.columns = cols;
   out.iconsInOneColumn = new Set(cols.icons).size === 1;
   out.groupRowsUnderTitle = Math.abs(cols.title - cols.nested) <= 1;
+  // one size per piece: every list row 28 px (one line), status icons in rows 14 px
+  out.sizes = await q<{ heights: number[]; icons: number[] }>(`(() => {
+    const vis = (e) => e.getBoundingClientRect().height > 0;
+    const rows = [...document.querySelectorAll('.parts-col-list > li, .tray-list .issue-row')].filter(vis);
+    return { heights: [...new Set(rows.map((r) => Math.round(r.getBoundingClientRect().height)))],
+      icons: [...new Set([...document.querySelectorAll('.parts-col-list .sev svg, .tray-list .issue-row [data-slot=severity-icon]')].filter(vis).map((i) => Math.round(i.getBoundingClientRect().height)))] }; })()`);
+  out.oneRowHeight = (out.sizes as { heights: number[] }).heights.join() === '28';
+  out.oneIconSize = (out.sizes as { icons: number[] }).icons.join() === '14';
   await measure('lists');
 
   await hook.click(); await page.waitForTimeout(500);
