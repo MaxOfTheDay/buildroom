@@ -15,6 +15,11 @@ import { meshes } from '../geometry/client';
 
 const TRIGGER = 'h-7 gap-1.5 rounded-md px-2 text-xs font-medium text-vp-ink hover:bg-vp-line hover:text-white data-[state=open]:bg-vp-line';
 
+/** A colour source's swatch: the picture of what that colour mode paints (menus, and the buttons that switch to it). */
+export function Swatch({ bg }: { bg: string }) {
+  return <i className="vp-swatch" aria-hidden="true" style={{ '--swatch': bg } as React.CSSProperties} />;
+}
+
 /** Display (draw style) and Colour by (colour source), each showing its current choice. Both read the view-mode registry. */
 export function ViewMenus() {
   const draw = useIssues((s) => s.draw);
@@ -26,8 +31,8 @@ export function ViewMenus() {
       items={DRAW_STYLES.map((x) => ({ id: x.id, label: x.label, hint: x.hint, icon: <Icon name={x.icon} /> }))}
       current={draw} onPick={(id) => setDraw(id as typeof draw)} />
     <Menu label="Colour by" value={c.label}
-      icon={<i className="vp-swatch" style={{ background: c.swatch }} />}
-      items={COLOUR_SOURCES.map((x) => ({ id: x.id, label: x.label, hint: x.hint, icon: <i className="vp-swatch" style={{ background: x.swatch }} /> }))}
+      icon={<Swatch bg={c.swatch} />}
+      items={COLOUR_SOURCES.map((x) => ({ id: x.id, label: x.label, hint: x.hint, icon: <Swatch bg={x.swatch} /> }))}
       current={colour} onPick={(id) => setColour(id as typeof colour)} />
   </>;
 }

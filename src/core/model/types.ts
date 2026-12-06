@@ -163,6 +163,8 @@ export interface Issue {
   /** Why it matters and what helps, one or two sentences; the same for every issue of a kind (shown in a hint). */
   hint?: string;
   fixCommandId?: string;
+  /** Other copies the issue is about (an overlap's other copy): its fix moves them too. */
+  others?: Id[];
 }
 
 export type Validator = (build: Build, machine: MachineProfile) => Issue[] | Promise<Issue[]>;

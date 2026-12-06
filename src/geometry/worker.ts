@@ -165,7 +165,7 @@ const api = {
     const positions = fixed.positions.slice();
     const inspection = inspectMesh(newId, fixed);
     const part: WorkerPart = { name: '', meshId: newId, positions, lods, refine, bounds: { min: b.min, max: b.max }, analysis: summarize(fixed), placements: [] };
-    return transfer({ part, report, inspection }, [positions.buffer as ArrayBuffer, ...lods.map((l) => l.buffer as ArrayBuffer), report.added.buffer as ArrayBuffer, inspection.edgeProblemTriangles.buffer as ArrayBuffer, inspection.flipped.buffer as ArrayBuffer]);
+    return transfer({ part, report, inspection }, [positions.buffer as ArrayBuffer, ...lods.map((l) => l.buffer as ArrayBuffer), report.added.buffer as ArrayBuffer, report.turned.buffer as ArrayBuffer, inspection.edgeProblemTriangles.buffer as ArrayBuffer, inspection.flipped.buffer as ArrayBuffer]);
   },
   /**
    * Wall thickness with a pool of sub-workers (one triangle range each); results stream

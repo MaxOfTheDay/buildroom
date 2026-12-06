@@ -5,6 +5,7 @@ import { ArrowLeftRight, X } from 'lucide-react';
 import { useScene } from '../core/model/store';
 import { IconButton, Toolbar } from '../ui/components/icon-button';
 import { Kbd } from '../ui/components/kbd';
+import { Icon } from '../ui/icons';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { AXIS_COLOR, SECTION_AXES, SectionPlanes, sectionClip, sectionFrame, sectionHandleCandidates, type SectionAxis } from '../viewport/section';
 import { reachableSpot } from '../viewport/handles';
@@ -71,9 +72,7 @@ export function SectionToggle({ inter }: { inter?: Interaction }) {
   return (
     <IconButton surface="viewport" label="Section view" keys="S" pressed={open}
       onClick={() => { const b = inter?.allBox(); toggleSection(b && !b.isEmpty() ? b.getCenter(new THREE.Vector3()).toArray() as [number, number, number] : undefined); }}
-      icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M12 2 21 7v5l-9 5-9-5V7z" /><path d="M3 12l9 5 9-5" /><path d="M2 14.5 12 20l10-5.5" strokeDasharray="2 2" />
-      </svg>} />
+      icon={<Icon name="section" />} />
   );
 }
 

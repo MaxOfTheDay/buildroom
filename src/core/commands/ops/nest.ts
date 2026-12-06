@@ -1,6 +1,7 @@
 /**
  * build.autoNest: packs every unlocked copy into the build volume (3D heightmap nest in a
- * worker). Locked copies stay where they are and are packed around. The preview shows the
+ * worker), or only the copies in `ids` (an issue's fix: "Nest 2 copies apart") or the selection. Locked copies and
+ * the ones left out stay where they are and are packed around. The preview shows the
  * best packing so far and keeps improving; Apply commits the one on screen.
  */
 import { fmtLength } from '../../units';
@@ -27,7 +28,14 @@ function keepOutObstacles(machine: CommandContext['machine']): AutoNestRequest['
   });
 }
 
-export interface NestParams { selectionOnly?: boolean }
+export interface NestParams { selectionOnly?: boolean; ids?: Id[] }
+
+/** The copies a nest moves: `ids`, else the selection (selectionOnly), else all; locked ones never. */
+export function nestChosen(ctx: Pick<CommandContext, 'build' | 'selection'>, p: NestParams): Id[] {
+  const from = p.ids ?? (p.selectionOnly ? ctx.selection : Object.keys(ctx.build.instances));
+  return from.filter((id) => ctx.build.instances[id] && !ctx.build.instances[id].locked);
+}
+const partial = (ctx: Pick<CommandContext, 'build' | 'selection'>, p: NestParams) => !!p.ids || !!p.selectionOnly;
 
 export type NestRunner = (req: AutoNestRequest, onImprove: (r: AutoNestResult) => void, signal?: AbortSignal) => Promise<AutoNestResult | undefined>;
 let runner: NestRunner = async (req, onImprove, signal) => {
@@ -51,7 +59,7 @@ function request(ctx: CommandContext, params: NestParams, budget: number): AutoN
   const v = effectiveVolume(ctx.machine, b.machineOverrides.buildVolume);
   const spacing = effectiveSpacing(ctx.machine, b.settings).value;
   const { rotations, voxel } = b.settings;
-  const chosen = new Set(params.selectionOnly ? ctx.selection : Object.keys(b.instances));
+  const chosen = new Set(nestChosen(ctx, params));
   const groups = new Map<string, AutoNestRequest['groups'][number]>();
   const fixed: AutoNestRequest['fixed'] = [];
   for (const inst of Object.values(b.instances)) {
@@ -74,8 +82,8 @@ function request(ctx: CommandContext, params: NestParams, budget: number): AutoN
 }
 
 /** The build as it is before the nest: its height (box bounds) and how many copies stick out of the volume. */
-export interface NestNow { height: number; outside: number }
-export function buildNow(ctx: Pick<CommandContext, 'build' | 'machine' | 'geometry'>): NestNow {
+export interface NestNow { height: number; outside: number; moving?: number; staysOutside?: number }
+export function buildNow(ctx: Pick<CommandContext, 'build' | 'machine' | 'geometry'>, chosen?: readonly Id[]): NestNow {
   let height = 0;
   for (const inst of Object.values(ctx.build.instances)) {
     const info = ctx.geometry.info(ctx.build.parts[inst.partId]?.meshId ?? '');
@@ -85,24 +93,33 @@ export function buildNow(ctx: Pick<CommandContext, 'build' | 'machine' | 'geomet
   }
   // the exact check's verdict (box corners would count turned or round copies near a wall)
   const out = new Set(issuesStore.getState().issues.filter((i) => i.kind === 'out-of-volume' && i.instanceId && ctx.build.instances[i.instanceId]).map((i) => i.instanceId));
-  return { height, outside: out.size };
+  if (!chosen) return { height, outside: out.size };
+  // a nest of some copies: the others outside stay there, and the sentence says so
+  const moving = new Set(chosen);
+  return { height, outside: [...out].filter((id) => moving.has(id!)).length, moving: moving.size, staysOutside: [...out].filter((id) => !moving.has(id!)).length };
 }
 
 /** The preview's sentence, compared with the build as it is now, so a worse result never reads as a plain success. */
 export function describeNest(r: Pick<AutoNestResult, 'unplaced' | 'buildHeight' | 'density' | 'pass' | 'passes'>, now?: NestNow) {
   const n = r.unplaced.length;
   const copies = (k: number) => `${k} ${k === 1 ? 'copy' : 'copies'}`;
-  const fit = n ? `${copies(n)} ${n === 1 ? 'does' : 'do'} not fit${now && now.outside !== n ? ` (${now.outside} now)` : ''}. ` : now?.outside ? `Everything fits (${copies(now.outside)} outside now). ` : 'Everything fits. ';
+  const stay = now?.staysOutside ? ` ${now.staysOutside} other ${now.staysOutside === 1 ? 'copy stays' : 'copies stay'} outside.` : '';
+  const fit = now?.moving !== undefined
+    // some copies: say how many move and what they leave as it is, never "Everything fits" for the whole build
+    ? (n ? `${copies(n)} of ${copies(now.moving)} ${n === 1 ? 'does' : 'do'} not fit.${stay} ` : `Moves ${copies(now.moving)}, all inside.${stay} `)
+    : n ? `${copies(n)} ${n === 1 ? 'does' : 'do'} not fit${now && now.outside !== n ? ` (${now.outside} now)` : ''}. ` : now?.outside ? `Everything fits (${copies(now.outside)} outside now). ` : 'Everything fits. ';
   const dh = now && now.height > 0 ? r.buildHeight - now.height : 0;
   const vs = Math.abs(dh) < 0.5 ? '' : dh > 0 ? `, ${fmtLength(dh, 0)} taller than now` : `, ${fmtLength(-dh, 0)} lower than now`;
-  return `${fit}Build height ${fmtLength(r.buildHeight, 0)}${vs}, packing density ${(r.density * 100).toFixed(1)}%` +
+  // the worker's density counts the moved copies only, so a partial nest leaves it out
+  const density = now?.moving !== undefined ? '' : `, packing density ${(r.density * 100).toFixed(1)}%`;
+  return `${fit}Build height ${fmtLength(r.buildHeight, 0)}${vs}${density}` +
     `${r.pass < r.passes ? ` (pass ${r.pass} of ${r.passes}, still improving…)` : '.'}`;
 }
 const describe = (r: AutoNestResult) => describeNest(r);
 
 /** Best result per build, from the preview: Apply commits exactly what is on screen. */
 let shown: { build: unknown; key: string; result: AutoNestResult } | undefined;
-const settingsKey = (ctx: CommandContext, p: NestParams) => JSON.stringify([ctx.build.settings, effectiveSpacing(ctx.machine, ctx.build.settings), p.selectionOnly ? ctx.selection : null]);
+const settingsKey = (ctx: CommandContext, p: NestParams) => JSON.stringify([ctx.build.settings, effectiveSpacing(ctx.machine, ctx.build.settings), partial(ctx, p) ? nestChosen(ctx, p) : null]);
 
 /**
  * Why auto-nest can't run now, or null when it can. The Place panel says this reason, so a build whose every copy
@@ -123,6 +140,7 @@ export const autoNest: Command<NestParams> = registerCommand<NestParams>({
   label: 'Auto-nest',
   announce: true,
   describe: (_p, before, after) => `Auto-nest ${whatCopies(before, diffBuilds(before, after).changed)}`,
+  result: (_p, before, after) => `Nested ${whatCopies(before, diffBuilds(before, after).changed)}`,
   stages: ['place'],
   // 3D nesting fills the volume: only for technologies that place that way (not plate-2d)
   isAvailable: (ctx) => autoNestBlocker(ctx) === null,
@@ -133,7 +151,7 @@ export const autoNest: Command<NestParams> = registerCommand<NestParams>({
     let first: (() => void) | undefined;
     const firstResult = new Promise<void>((res) => { first = res; });
     const key = settingsKey(ctx, params);
-    const now = buildNow(ctx);
+    const now = buildNow(ctx, partial(ctx, params) ? nestChosen(ctx, params) : undefined);
     const done = runner(request(ctx, params, PREVIEW_BUDGET_MS), (r) => {
       if (abort.signal.aborted) return;
       shown = { build: ctx.build, key, result: r };

@@ -28,18 +28,20 @@ export interface EditableNameProps extends Omit<React.ComponentProps<'button'>, 
   tooltip?: React.ReactNode;
   /** A single click starts editing too: only where clicking the name does nothing else. */
   editOnClick?: boolean;
-  /** Show a ✎ button after the name. */
+  /** A ✎ button after the name, shown while the pointer is over the name's row or the button has keyboard focus. */
   pencil?: boolean;
+  /** Shown between the name and the ✎ (e.g. a Hint), so the hidden ✎ leaves no gap after the name. */
+  after?: React.ReactNode;
   maxLength?: number;
   /** Class on the input while editing. */
   fieldClassName?: string;
 }
 
-export function EditableName({ value, label, editing, onEditingChange, onRename, display, tooltip, editOnClick, pencil,
+export function EditableName({ value, label, editing, onEditingChange, onRename, display, tooltip, editOnClick, pencil, after,
   maxLength = 120, className, fieldClassName, onClick, onKeyDown, ...button }: EditableNameProps) {
   if (editing) {
-    return <NameField value={value} label={label} maxLength={maxLength} className={fieldClassName}
-      onDone={(next) => { onEditingChange(false); if (next !== undefined) onRename(next); }} />;
+    return <><NameField value={value} label={label} maxLength={maxLength} className={fieldClassName}
+      onDone={(next) => { onEditingChange(false); if (next !== undefined) onRename(next); }} />{after}</>;
   }
   const name = (
     <button type="button" data-slot="editable-name" className={className} {...button}
@@ -55,7 +57,8 @@ export function EditableName({ value, label, editing, onEditingChange, onRename,
   );
   return <>
     <TruncatedTooltip content={tooltip ?? value}>{name}</TruncatedTooltip>
-    {pencil && <IconButton surface="ghost" className="size-6" label={`Rename ${label.replace(/ name$/i, '').toLowerCase()}`} keys="F2" icon={<Pencil />} onClick={() => onEditingChange(true)} />}
+    {after}
+    {pencil && <IconButton surface="ghost" className="name-pencil size-6" label={`Rename ${label.replace(/ name$/i, '').toLowerCase()}`} keys="F2" icon={<Pencil />} onClick={() => onEditingChange(true)} />}
   </>;
 }
 

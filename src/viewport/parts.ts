@@ -307,7 +307,8 @@ class PartDraw {
     };
     if (heatmap) {
       const tris = this.updateHeat();
-      if (tris >= 0) { this.instances.forEach((inst, k) => { if (!inst.hidden) mark(inst, k, 0); }); return tris + this.drawOutlines(outlined, ready); }
+      // marks over the heatmap too: a preview's green (repair, cut) must show in every colour mode
+      if (tris >= 0) { this.placeHighlight(); this.instances.forEach((inst, k) => { if (!inst.hidden) mark(inst, k, 0); }); return tris + this.drawOutlines(outlined, ready); }
     }
     if (this.heat) { this.heat.visible = false; this.heat.count = 0; }
     const nLevels = this.levels.length;
@@ -332,13 +333,7 @@ class PartDraw {
       this.ids[level].push(inst.id);
     });
     if (write) { this.written = { levels: levelOf, epoch: shadeEpoch }; this.dirty = false; }
-    if (this.highlight) {
-      const h = this.highlight;
-      let n = 0;
-      for (const inst of this.instances) if (!inst.hidden && n < h.instanceMatrix.count) h.setMatrixAt(n++, inst.matrix);
-      h.count = n;
-      h.instanceMatrix.needsUpdate = true;
-    }
+    this.placeHighlight();
     let tris = 0;
     this.levels.forEach((m, l) => {
       m.count = counts[l];
@@ -353,6 +348,16 @@ class PartDraw {
       tris += counts[l] * this.gpu.lods[l].length / 3;
     });
     return tris + this.drawOutlines(outlined, ready);
+  }
+
+  /** The highlight overlay (issue triangles, preview marks) on every drawn copy, whichever way the part is drawn. */
+  private placeHighlight() {
+    const h = this.highlight;
+    if (!h) return;
+    let n = 0;
+    for (const inst of this.instances) if (!inst.hidden && n < h.instanceMatrix.count) h.setMatrixAt(n++, inst.matrix);
+    h.count = n;
+    h.instanceMatrix.needsUpdate = true;
   }
 
   /** Copies drawn with an outline now (smoke tests). */
@@ -395,7 +400,6 @@ class PartDraw {
     const hd = heatDraw(this.meshId);
     if (!hd) return -1; // until the textures arrive, keep drawing the normal mesh
     for (const m of this.levels) m.count = 0;
-    if (this.highlight) this.highlight.count = 0;
     if (!this.heat || this.heat.geometry !== hd.geometry || this.heat.instanceMatrix.count < this.instances.length) {
       if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); }
       const heat = new THREE.InstancedMesh(hd.geometry, hd.material, Math.max(4, this.instances.length));
