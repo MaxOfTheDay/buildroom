@@ -8,6 +8,7 @@
 export const PERMISSIVE = new Set([
   'MIT', 'MIT-0', 'ISC', '0BSD', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'Zlib', 'BlueOak-1.0.0',
   'CC0-1.0', 'Unlicense', 'Python-2.0', 'CC-BY-4.0',
+  'OFL-1.1', // fonts (Inter): free to bundle and ship with software; only selling the font on its own is restricted
 ]);
 
 /**

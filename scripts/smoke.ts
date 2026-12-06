@@ -13,7 +13,8 @@ const args = process.argv.slice(2);
 const out = args[0] && !args[0].startsWith('--') ? args.shift()! : '/tmp/buildroom.png';
 const drop = args[0] === '--drop' ? args.slice(1) : [];
 const root = 'dist';
-const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm' };
+const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }; // as GitHub Pages serves them
 const server = createServer(async (req, res) => {
   try {
     const path = join(root, decodeURIComponent((req.url ?? '/').split('?')[0]).replace(/\/$/, '/index.html'));

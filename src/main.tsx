@@ -1,5 +1,6 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/inter/wght.css'; // self-hosted Inter (OFL-1.1): no third-party request, works offline
 import './ui/theme.css';
 import './ui/tokens.css';
 import './app/app.css';

@@ -6,7 +6,7 @@
  * Dark values follow IBM Carbon's g100 layering: background < panel < hover, borders get lighter, never darker.
  */
 :root {
-  --font: Inter, system-ui, sans-serif;
+  --font: 'Inter Variable', Inter, system-ui, sans-serif;
 
   /* Type: four sizes. xs badges and counts, sm labels and status, md body and controls, lg headings. */
   --type-xs: 11px;
