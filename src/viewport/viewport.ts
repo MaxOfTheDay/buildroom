@@ -492,5 +492,36 @@ export class Viewport {
     for (const fn of this.statsListeners) fn(s);
     for (const fn of this.cameraListeners) fn();
     if (s.interacting || this.continuous) this.invalidate(); // keep measuring while the gesture lasts
+    if (!this.looksWarm && s.instances > 0) this.warmLooks();
   };
+
+  /** The other looks' programs are built (or being built), once per viewport. */
+  private looksWarm = false;
+  private lookStandIns: THREE.InstancedMesh[] = [];
+  /**
+   * Once parts are drawn, build the Wireframe and X-ray programs at idle, one look per idle slot: their stand-ins
+   * (parts.lookStandIns, scaled to nothing) are drawn in one ordinary frame, so the renderer caches exactly what the
+   * real meshes look up when the look changes, and the first switch draws at once instead of stalling on a shader
+   * build (269 ms for the first Wireframe on Max's laptop). `compileAsync` did not help: it caches under a different
+   * render context, and the first switch still built its nodes.
+   */
+  private warmLooks() {
+    this.looksWarm = true;
+    const idle = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 500));
+    const looks = ['wireframe', 'xray', 'solid'] as const;
+    const step = (i: number) => idle(() => {
+      if (i >= looks.length) return;
+      const standIns = this.parts.lookStandIns(looks[i]);
+      if (!standIns) { this.looksWarm = false; return; }
+      for (const o of standIns) this.parts.root.add(o);
+      try { this.renderer.render(this.scene, this.camera); } catch { /* a look that fails to build fails again when chosen, with its own error */ }
+      // taken out of the scene but not disposed: disposing them would drop the cached builds they hold (the
+      // renderer frees a build when its last user goes), and they are a few bytes each
+      for (const o of standIns) this.parts.root.remove(o);
+      this.lookStandIns.push(...standIns);
+      this.invalidate(); // the warm frame drew the scene as it was: draw it again as it is
+      step(i + 1);
+    });
+    step(0);
+  }
 }

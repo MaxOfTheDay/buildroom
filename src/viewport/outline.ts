@@ -18,25 +18,24 @@ export function setOutlineScale(camera: THREE.PerspectiveCamera, viewHeightPx: n
   spread.value = OUTLINE_PX * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, viewHeightPx);
 }
 
-let MATERIAL: THREE.MeshBasicNodeMaterial | undefined;
-/** One material for every outline: the colour per copy comes from the instance colour (selected, active, hovered). */
-export function outlineMaterial() {
-  if (MATERIAL) return MATERIAL;
-  const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
+type Look = 'solid' | 'wireframe' | 'xray';
+const MATERIALS: Partial<Record<Look, THREE.MeshBasicNodeMaterial>> = {};
+/**
+ * One outline material per look for every outline: the colour per copy comes from the instance colour (selected,
+ * active, hovered). Wireframe and X-ray show no filled surface in front of the hull, so it draws as wires or
+ * see-through there. A material per look keeps each node build (see partMaterial in parts.ts).
+ */
+export function outlineMaterial(look: Look = 'solid') {
+  let m = MATERIALS[look];
+  if (m) return m;
+  m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
   // the instanced position is in world space here (the parts root is at the origin)
   m.positionNode = positionLocal.add(normalLocal.normalize().mul(cameraPosition.sub(positionLocal).length().mul(spread)));
-  return (MATERIAL = m);
-}
-/** Wireframe and X-ray show no filled surface in front of the hull, so it draws as wires or see-through there. */
-export function setOutlineLook(look: 'solid' | 'wireframe' | 'xray') {
-  const m = outlineMaterial();
-  const wire = look === 'wireframe', xray = look === 'xray';
-  if (m.wireframe === wire && m.transparent === xray) return;
-  m.wireframe = wire;
-  m.transparent = xray;
-  m.opacity = xray ? 0.45 : 1;
-  m.depthWrite = !xray;
-  m.needsUpdate = true;
+  m.wireframe = look === 'wireframe';
+  m.transparent = look === 'xray';
+  m.opacity = look === 'xray' ? 0.45 : 1;
+  m.depthWrite = look !== 'xray';
+  return (MATERIALS[look] = m);
 }
 
 const normals = new Map<Id, THREE.BufferAttribute | 'pending'>();

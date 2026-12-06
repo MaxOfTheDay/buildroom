@@ -12,7 +12,7 @@ import { VOLUME_TOL } from '../machines';
 import { raycastInstances, requestBvh, dropBvh } from './pick';
 
 import { VP, VP_SCENE, VP_STATE, type VpScheme } from './colors';
-import { outlineMaterial, outlineNormals, setOutlineLook, setOutlineScale } from './outline';
+import { outlineMaterial, outlineNormals, setOutlineScale } from './outline';
 
 // part shades and the selection colour follow the viewport background (setPartScheme)
 let PALETTE: THREE.Color[] = VP_SCENE.dark.parts.map((c) => new THREE.Color(c));
@@ -126,28 +126,29 @@ const CAP_HATCH = { period: 9, line: 0.25, fill: VP.capFill, ink: VP.capInk };
 let CAP_MATERIAL: THREE.MeshBasicNodeMaterial | undefined;
 
 /**
- * One part material for every part: the shade comes from the instance colour and the volume, height and look are
- * shared, so a material per part only multiplied node builds and pipelines (300 distinct parts = 300 materials).
+ * One part material per look (solid, wireframe, X-ray) for every part: the shade comes from the instance colour and
+ * the volume and height uniforms are shared, so a material per part only multiplied node builds and pipelines
+ * (300 distinct parts = 300 materials). One material per look, not one material re-flagged: changing a material's
+ * flags (needsUpdate) threw its node build away, so every look switch rebuilt it (73 ms each on Max's laptop);
+ * a material per look keeps each build, and `warmLooks` builds the ones not shown yet at idle.
  */
-let PART_MATERIAL: THREE.MeshStandardNodeMaterial | undefined;
-let partLook: PartLook = 'solid';
-function partMaterial() { return PART_MATERIAL ??= outsideMaterial(); }
-
-/** Solid, wireframe or see-through (X-ray: copies inside or behind others stay visible); one switch for all parts. */
-function setPartLook(look: PartLook) {
-  if (look === partLook) return;
-  partLook = look;
-  const m = partMaterial();
+const PART_MATERIALS: Partial<Record<PartLook, THREE.MeshStandardNodeMaterial>> = {};
+export function partMaterial(look: PartLook = 'solid') {
+  let m = PART_MATERIALS[look];
+  if (m) return m;
+  m = outsideMaterial();
   m.wireframe = look === 'wireframe';
   m.transparent = look === 'xray';
   m.opacity = look === 'xray' ? XRAY_OPACITY : 1;
   m.depthWrite = look !== 'xray';
   m.side = look === 'xray' ? THREE.DoubleSide : THREE.FrontSide;
-  m.needsUpdate = true;
+  return (PART_MATERIALS[look] = m);
 }
 
 class PartDraw {
   readonly levels: THREE.InstancedMesh[] = [];
+  /** The look its meshes are drawn with (their material). */
+  private look: PartLook = 'solid';
   /** Section caps: each level drawn again, back faces only, flat; where a plane cuts a part you look at its inside. */
   private caps: THREE.InstancedMesh[] = [];
   readonly ids: Id[][] = [];          // per level: instance index -> instance id (for picking)
@@ -158,7 +159,6 @@ class PartDraw {
   get color() { return PALETTE[this.colorIndex % PALETTE.length]; }
   private capacity = 0;
   private geoms: THREE.BufferGeometry[] = [];
-  private material = partMaterial();
   private scales: number[] = [];
   private highlight?: THREE.InstancedMesh;
   private heat?: THREE.InstancedMesh;
@@ -191,7 +191,7 @@ class PartDraw {
     this.setCaps(false);
     this.capacity = cap;
     for (const g of this.geoms) {
-      const m = new THREE.InstancedMesh(g, this.material, cap);
+      const m = new THREE.InstancedMesh(g, partMaterial(this.look), cap);
       m.count = 0;
       m.frustumCulled = false; // bounds change with instances; the whole build is usually in view
       m.setColorAt(0, this.color);
@@ -232,7 +232,7 @@ class PartDraw {
     g.setAttribute('normal', normal);
     g.setIndex(this.geoms[level].getIndex());
     g.boundingSphere = this.geoms[level].boundingSphere;
-    o = new THREE.InstancedMesh(g, outlineMaterial(), cap);
+    o = new THREE.InstancedMesh(g, outlineMaterial(this.look), cap);
     o.frustumCulled = false;
     o.raycast = () => {}; // a state mark, not the part: picking goes through the part itself
     o.count = 0;
@@ -245,6 +245,12 @@ class PartDraw {
     // caps only where the cut would otherwise look hollow: in Solid. Wireframe and X-ray show the inside anyway
     // (caps there fill every part with its back faces), and the heatmap draws its own mesh.
     this.setCaps(caps && look === 'solid' && !heatmap && this.levels.length > 0);
+    if (look !== this.look) {
+      this.look = look;
+      const pm = partMaterial(look), om = outlineMaterial(look);
+      for (const m of this.levels) m.material = pm;
+      for (const o of this.outlines) if (o) o.material = om;
+    }
     const outlined: { level: number; k: number; color: THREE.Color }[] = [];
     const mark = (inst: InstanceDraw, k: number, level: number) => {
       const color = inst.active ? OUTLINE.active : inst.selected ? OUTLINE.selected : hovered.has(inst.id) ? OUTLINE.hover : siblings.has(inst.id) ? OUTLINE.sibling : undefined;
@@ -345,7 +351,7 @@ class PartDraw {
       if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); }
       const heat = new THREE.InstancedMesh(hd.geometry, hd.material, Math.max(4, this.instances.length));
       heat.frustumCulled = false;
-      const picker = new THREE.InstancedMesh(this.geoms[0], this.material, 1);
+      const picker = new THREE.InstancedMesh(this.geoms[0], partMaterial(), 1);
       picker.instanceMatrix = heat.instanceMatrix;
       heat.raycast = (rc, hits) => {
         picker.count = heat.count;
@@ -426,6 +432,36 @@ export class PartLayer {
   private colorSeq = 0;
 
   constructor(private invalidate: () => void) {}
+
+  /**
+   * Stand-ins for a look (a part and an outline), one copy each scaled to nothing, with the same attributes as the
+   * real meshes, so drawing them once builds the node programs and pipelines the real
+   * meshes will reuse when the look changes (the renderer caches them by material and attribute layout). Without
+   * this the first Wireframe took 269 ms on Max's laptop. Undefined while no part is drawn.
+   */
+  lookStandIns(look: PartLook): THREE.InstancedMesh[] | undefined {
+    const d = this.draws.values().next().value;
+    if (!d) return undefined;
+    const tri = (names: [string, number][]) => {
+      const g = new THREE.BufferGeometry();
+      for (const [n, size] of names) g.setAttribute(n, new THREE.Float32BufferAttribute(new Float32Array(3 * size), size));
+      g.setIndex([0, 1, 2]);
+      return g;
+    };
+    const src = d.coarsest;
+    const partAttrs = Object.entries(src.attributes).map(([n, a]) => [n, (a as THREE.BufferAttribute).itemSize] as [string, number]);
+    const out: THREE.InstancedMesh[] = [];
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0); // draws nothing if a frame comes while they are in the scene
+    for (const [g, m] of [[tri(partAttrs), partMaterial(look)], [tri([['position', 3], ['normal', 3]]), outlineMaterial(look)]] as const) {
+      const o = new THREE.InstancedMesh(g, m, 1);
+      o.setMatrixAt(0, zero);
+      o.setColorAt(0, WHITE);
+      o.frustumCulled = false;
+      o.raycast = () => {};
+      out.push(o);
+    }
+    return out;
+  }
 
   /** Replace the set of drawn parts. `gpu(meshId)` returns buffers once the mesh has arrived. */
   sync(parts: { key: Id; meshId: Id; instances: InstanceDraw[] }[], gpu: (meshId: Id) => PartGpu | undefined) {
@@ -510,8 +546,6 @@ export class PartLayer {
   update(camera: THREE.PerspectiveCamera, heightPx: number, interacting: boolean) {
     const pxPerUnit = this.detail * heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     let tris = 0;
-    setPartLook(this.look);
-    setOutlineLook(this.look);
     setOutlineScale(camera, heightPx);
     // selected copies stay at full detail while that is cheap; a large selection follows the normal detail levels
     let selectedTris = 0;
