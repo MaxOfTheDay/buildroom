@@ -3,7 +3,7 @@
  * back faces only, each vertex pushed out along its smooth normal by a fixed number of screen pixels. Where the part
  * covers the hull, nothing shows; around its silhouette a thin rim does. It reuses the part's geometry and
  * detail level (no copy of the mesh), keeps the material and analysis colours underneath, and costs one draw of the
- * outlined copies only. Normals are computed once per mesh in the geometry worker, the first time it is outlined.
+ * outlined copies only. Normals are computed once per mesh in the geometry worker, at idle soon after the part is first drawn.
  */
 import * as THREE from 'three/webgpu';
 import { uniform, positionLocal, normalLocal, cameraPosition } from 'three/tsl';
@@ -38,20 +38,32 @@ export function outlineMaterial(look: Look = 'solid') {
   return (MATERIALS[look] = m);
 }
 
-const normals = new Map<Id, THREE.BufferAttribute | 'pending'>();
+/** Per mesh: the normal attribute, or the redraws waiting for it while the worker makes it. */
+const normals = new Map<Id, THREE.BufferAttribute | Set<() => void>>();
 meshes.onRelease((id) => normals.delete(id));
 /** The mesh's normal attribute once the worker has made it (undefined until then; `ready` redraws). */
 export function outlineNormals(meshId: Id, ready: () => void): THREE.BufferAttribute | undefined {
   const n = normals.get(meshId);
-  if (n && n !== 'pending') return n;
-  if (!n && typeof Worker !== 'undefined') { // no worker (unit tests): no outline
-    normals.set(meshId, 'pending');
-    void geometryWorker().vertexNormals(meshId).then((a) => {
-      if (normals.get(meshId) !== 'pending') return;
-      if (!a) { normals.delete(meshId); return; }
-      normals.set(meshId, new THREE.BufferAttribute(a, 3));
-      ready();
-    }).catch(() => normals.delete(meshId));
-  }
+  if (n instanceof THREE.BufferAttribute) return n;
+  if (n) { n.add(ready); return undefined; }
+  if (typeof Worker === 'undefined') return undefined; // no worker (unit tests): no outline
+  const waiting = new Set([ready]);
+  normals.set(meshId, waiting);
+  void geometryWorker().vertexNormals(meshId).then((a) => {
+    if (normals.get(meshId) !== waiting) return; // released meanwhile
+    if (!a) { normals.delete(meshId); return; }
+    normals.set(meshId, new THREE.BufferAttribute(a, 3));
+    for (const fn of waiting) fn();
+  }).catch(() => normals.delete(meshId));
   return undefined;
+}
+
+/**
+ * Make a mesh's outline normals ahead of the first hover or click, once the app is idle: made on demand, the first
+ * outline of a part waited for the worker (1M triangles: ~90 ms, behind any check already queued there).
+ */
+export function warmOutlineNormals(meshId: Id) {
+  if (normals.has(meshId) || typeof Worker === 'undefined') return;
+  const go = () => { if (meshes.info(meshId)) outlineNormals(meshId, () => {}); };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 200);
 }
