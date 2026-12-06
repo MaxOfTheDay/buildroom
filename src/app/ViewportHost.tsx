@@ -42,9 +42,38 @@ const showStats = () => /[?&]stats\b/.test(location.search) || import.meta.env.D
 const NO_GPU = 'Buildroom draws with WebGPU or WebGL 2, and neither is available. Turn on hardware acceleration in the browser\'s settings, or use an up-to-date Chrome, Edge, Firefox or Safari. Parts, checks and export still work.';
 const LOST = 'The graphics driver was reset or ran out of memory. Your build is kept.';
 
+/**
+ * Frame statistics (?stats, dev server). Its own component with its own subscription: the viewport host used to keep
+ * the numbers in its state, so every drawn frame re-rendered the whole viewport overlay (menus, cube, marks, status
+ * line), stats shown or not. Hovering 150 parts spent ~30 ms of script per pointer move there.
+ */
+function StatsPanel({ vp }: { vp: Viewport }) {
+  const [stats, setStats] = useState<ViewportStats>();
+  useEffect(() => {
+    let last = 0;
+    const off = vp.onStats((s) => { const now = performance.now(); if (now - last > 250) { last = now; setStats({ ...s }); } });
+    return () => { off(); };
+  }, [vp]);
+  if (!stats) return null;
+  return (
+    <div className="vp-stats" aria-live="off">
+      <span>Backend</span><b>{stats.backend}</b>
+      <span>Frames drawn</span><b>{stats.framesDrawn}</b>
+      <span>Last frame</span><b>{stats.lastFrameMs.toFixed(1)} ms</b>
+      <span>FPS moving</span><b>{stats.interactiveFps ? stats.interactiveFps.toFixed(0) : '–'}</b>
+      <span>Pixel ratio</span><b>{stats.pixelRatio.toFixed(2)}</b>
+      <span>Triangles</span><b>{stats.triangles.toLocaleString()}</b>
+      <label htmlFor="lod">Detail</label>
+      <select id="lod" defaultValue="auto" style={{ background: 'transparent', color: '#fff', border: 0, textAlign: 'right' }}
+        onChange={(e) => { const v = activeViewport; if (!v) return; v.parts.forceLevel = e.target.value === 'auto' ? undefined : Number(e.target.value); v.invalidate(); }}>
+        <option value="auto">Auto (LOD)</option><option value="0">Full</option><option value="1">Medium</option><option value="2">Low</option>
+      </select>
+    </div>
+  );
+}
+
 export function ViewportHost() {
   const ref = useRef<HTMLDivElement>(null);
-  const [stats, setStats] = useState<ViewportStats>();
   const [noGpu] = useState(() => !gpuSupport()); // asked once, before any renderer is made
   const [startError, setError] = useState<string>();
   const error = noGpu ? NO_GPU : startError;
@@ -108,8 +137,6 @@ export function ViewportHost() {
       cleanup.push(settings.subscribe(applySettings));
       cleanup.push(vp.onLost(() => { keptCamera.current = vp.cameraState; setLost(true); }));
       if (keptCamera.current) { vp.cameraState = keptCamera.current; keptCamera.current = undefined; restarted.current = Object.keys(scene.getState().build.instances).length > 0; }
-      let last = 0;
-      vp.onStats((s) => { const now = performance.now(); if (now - last > 250 || !s.interacting) { last = now; setStats({ ...s }); } });
       vp.invalidate();
     }).catch((e) => setError(`${NO_GPU} (${e instanceof Error ? e.message : String(e)})`));
     return () => {
@@ -153,21 +180,7 @@ export function ViewportHost() {
       {!error && lost && <div className="vp-empty"><div className="vp-stopped"><b>The 3D view stopped</b>{LOST}<Button variant="primary" onClick={restart}>Restart view</Button></div></div>}
       {!error && !lost && welcome && <div className="vp-empty"><Welcome /></div>}
       {!vol.known && <div className="vp-warning">Build volume unknown: set it under Machine.</div>}
-      {stats && showStats() && (
-        <div className="vp-stats" aria-live="off">
-          <span>Backend</span><b>{stats.backend}</b>
-          <span>Frames drawn</span><b>{stats.framesDrawn}</b>
-          <span>Last frame</span><b>{stats.lastFrameMs.toFixed(1)} ms</b>
-          <span>FPS moving</span><b>{stats.interactiveFps ? stats.interactiveFps.toFixed(0) : '–'}</b>
-          <span>Pixel ratio</span><b>{stats.pixelRatio.toFixed(2)}</b>
-          <span>Triangles</span><b>{stats.triangles.toLocaleString()}</b>
-          <label htmlFor="lod">Detail</label>
-          <select id="lod" defaultValue="auto" style={{ background: 'transparent', color: '#fff', border: 0, textAlign: 'right' }}
-            onChange={(e) => { const vp = activeViewport; if (!vp) return; vp.parts.forceLevel = e.target.value === 'auto' ? undefined : Number(e.target.value); vp.invalidate(); }}>
-            <option value="auto">Auto (LOD)</option><option value="0">Full</option><option value="1">Medium</option><option value="2">Low</option>
-          </select>
-        </div>
-      )}
+      {vpReady && showStats() && <StatsPanel vp={vpReady} />}
       <JobStrip />
       <ResultToast />
       <PreviewBar />

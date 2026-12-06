@@ -4,7 +4,7 @@ import { ActionMenu, isMenuKey } from './PartMenu';
 import { startRename, stopRename, useRename } from './drawer';
 import { useFileDragging } from './drop';
 import { ChevronDown, ChevronRight, Eye, EyeOff, Lock } from 'lucide-react';
-import { useScene, run, select } from '../core/model/store';
+import { scene, useScene, run, select } from '../core/model/store';
 import { PartInspector } from './PartInspector';
 import { drawerStore } from './drawer';
 import { useIssues } from '../core/issues/store';
@@ -38,6 +38,18 @@ function MiddleName({ name }: { name: string }) {
   return <><span className="nm-start">{name.slice(0, cut)}</span><span className="nm-end">{name.slice(cut)}</span></>;
 }
 
+/**
+ * A list row that lights up while its copy (or, for a part row, one of its copies) is under the pointer in the
+ * viewport. Only the rows whose state changes re-render: the column itself doesn't follow the hover, so moving over
+ * the viewport no longer re-renders every row and the selected part below (150 parts: ~60 ms per hovered part).
+ */
+function HoverRow({ part, instance, open, className, ...li }: React.LiHTMLAttributes<HTMLLIElement> & { part?: string; instance?: string; open?: boolean }) {
+  const hovered = useHover((h) => !!h.instance && (instance ? h.instance === instance
+    // the part's row, unless its copies are open: then the copy's own row lights
+    : !open && scene.getState().build.instances[h.instance]?.partId === part));
+  return <li className={`${className ?? ''}${hovered ? ' hovered' : ''}`.trim()} {...li} />;
+}
+
 /** Open the file dialog and add the chosen files as parts (Add, Ctrl+O, the palette); a saved build opens as the build. */
 export function openFiles() {
   const input = document.createElement('input');
@@ -68,15 +80,10 @@ export function PartsColumn() {
   const parts = useScene((s) => s.build.parts);
   const instances = useScene((s) => s.build.instances);
   const selection = useScene((s) => s.selection);
-  // the copy under the pointer in the viewport lights its part's row
-  const hoverInstance = useHover((h) => h.instance);
-  const hoveredPart = useScene((s) => (hoverInstance ? s.build.instances[hoverInstance]?.partId : undefined));
   const issues = useIssues((s) => s.issues);
   const hiddenSet = useVisibility((s) => s.hidden);
   // which parts show their copies (UI state: not saved, never opened by a selection)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
-  // the hovered copy has its own row when its part is open: light that row, not the part's
-  const hoverInstanceRow = useScene((s) => !!hoverInstance && !!s.build.instances[hoverInstance]) && !!hoverInstance && expanded.has(hoveredPart ?? '');
   const list = Object.values(parts);
 
   if (pane.hidden && !addOpen) {
@@ -136,7 +143,7 @@ export function PartsColumn() {
           };
           return (
             <Fragment key={p.id}>
-            <li className={`${picked ? 'picked' : ''}${some ? ' some' : ''}${own.length > 1 ? ' multi' : ''}${hoveredPart === p.id && !hoverInstanceRow ? ' hovered' : ''}${hiddenN ? ' off' : ''}${hiddenN && hiddenN === own.length ? ' all-off' : ''}`}
+            <HoverRow part={p.id} open={open} className={`${picked ? 'picked' : ''}${some ? ' some' : ''}${own.length > 1 ? ' multi' : ''}${hiddenN ? ' off' : ''}${hiddenN && hiddenN === own.length ? ' all-off' : ''}`}
               onPointerEnter={() => setHover({ part: p.id })} onPointerLeave={() => setHover({})}
               onContextMenu={(e) => { e.preventDefault(); menuFor(e, ids); }}
               onKeyDown={(e) => { if (!isMenuKey(e)) return; e.preventDefault(); menuFor(e, ids); }}>
@@ -163,7 +170,7 @@ export function PartsColumn() {
                 label={hiddenN === 0 ? (own.length > 1 ? 'Hide all copies' : 'Hide') : hiddenN === own.length ? 'Show' : `Show (${hiddenN} of ${own.length} hidden)`}
                 icon={hiddenN ? <EyeOff /> : <Eye />}
                 onClick={(e) => { e.stopPropagation(); if (hiddenN) show(ids); else hide(ids); }} />
-            </li>
+            </HoverRow>
             {open && own.map((c, k) => {
               const on = selection.includes(c.id), off = hiddenSet.has(c.id), csev = worstCopy(c.id);
               const pickCopy = (e: React.MouseEvent) => {
@@ -171,7 +178,7 @@ export function PartsColumn() {
                 else select([c.id]);
               };
               return (
-                <li key={c.id} className={`copy${on ? ' picked' : ''}${hoverInstance === c.id ? ' hovered' : ''}${off ? ' off all-off' : ''}`}>
+                <HoverRow key={c.id} instance={c.id} className={`copy${on ? ' picked' : ''}${off ? ' off all-off' : ''}`}>
                   <span className="tw" />
                   <span className="sev">{csev && <SeverityMark severity={csev.severity} label={markLabel(csev)} onShow={() => { select([c.id]); showIssue(csev); }} />}</span>
                   <Button variant="row" size="inline" className="name" aria-pressed={on} onClick={pickCopy}
@@ -181,7 +188,7 @@ export function PartsColumn() {
                   {c.locked && <span className="lk" aria-label="Locked"><Lock className="size-3" aria-hidden /></span>}
                   <IconButton surface="ghost" className="eye" tooltipSide="right" label={off ? 'Show' : 'Hide'} icon={off ? <EyeOff /> : <Eye />}
                     onClick={(e) => { e.stopPropagation(); if (off) show([c.id]); else hide([c.id]); }} />
-                </li>
+                </HoverRow>
               );
             })}
             </Fragment>
