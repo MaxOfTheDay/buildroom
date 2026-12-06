@@ -362,6 +362,8 @@
 .about-dialog { gap: 12px; padding: 20px; font-size: var(--type-md); }
 .about-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
 .about-facts dd { margin: 0; }
+.change-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.change-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
 
 /* Panel layout: Section, Field, AxisFields, Disclosure, Actions, Note (src/ui/components/panel.tsx; docs/design-system.md
