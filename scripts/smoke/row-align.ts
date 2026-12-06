@@ -59,6 +59,18 @@ export default async function (page: Page) {
 
   await hook.click(); await page.waitForTimeout(500);
   await measure('selected');
+  // one content edge per pane: section heads and a tool's header start where the field labels do (a stray
+  // `.parts-col header` rule once pushed both 30 px in)
+  const edge = (sel: string) => q<number | null>(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return e ? Math.round(e.getBoundingClientRect().left) : null; })()`);
+  await page.keyboard.press('w'); await page.waitForTimeout(400);
+  const label = await edge('.parts-col-inspector [data-slot=field] label, .parts-col-inspector .ui-field-label, .parts-col-inspector label');
+  const sectionHead = await edge('.parts-col-inspector .ui-section-head');
+  await page.keyboard.press('r'); await page.waitForTimeout(800);
+  const toolHead = await edge('.parts-col-inspector .inspector-head');
+  out.paneEdges = { label, sectionHead, toolHead };
+  out.oneContentEdge = label !== null && sectionHead === label && toolHead !== null && Math.abs(toolHead - label) <= 2; // the back button's box may sit on the pane inset
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await page.keyboard.press('v'); await page.waitForTimeout(300);
   await page.keyboard.press('Alt+3'); await page.waitForTimeout(1200);
   await measure('checks');
   await page.keyboard.press('Alt+1'); await page.waitForTimeout(600);

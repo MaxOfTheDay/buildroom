@@ -60,7 +60,8 @@
 .center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* parts column: the build's parts in every stage, between the rail and the viewport */
 .parts-col { flex: 0 0 240px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; padding: 10px 8px 10px 10px; gap: 6px; }
-.parts-col header { display: flex; align-items: center; gap: 4px; padding: 0 0 4px 30px; min-height: 32px; }
+/* the column's own header only: a bare `.parts-col header` also indented the inspector's tool header and section heads by 30 px */
+.parts-col > header { display: flex; align-items: center; gap: 4px; padding: 0 0 4px 30px; min-height: 32px; }
 .parts-col h2 { margin: 0; font-size: var(--type-md); font-weight: 600; }
 .parts-col .empty { font-size: var(--type-sm); color: var(--muted); margin: 4px 2px; }
 .parts-col-count { font-size: var(--type-xs); color: var(--muted); }
