@@ -12,6 +12,7 @@ import { VOLUME_TOL } from '../machines';
 import { raycastInstances, requestBvh, requestBvhIdle, dropBvh } from './pick';
 
 import { VP, VP_SCENE, VP_STATE, type VpScheme } from './colors';
+import { cutLineActive, cutLineMaterial, setCutLineColor, setCutLinePlanes } from './section-line';
 import { outlineMaterial, outlineNormals, setOutlineScale, warmOutlineNormals } from './outline';
 
 // part shades and the selection colour follow the viewport background (setPartScheme)
@@ -29,6 +30,7 @@ export function setPartScheme(s: VpScheme) {
   OUTLINE.hover.copy(sel).lerp(new THREE.Color(VP_SCENE[s].bg), VP_STATE.hoverFade);
   OUTLINE.sibling.copy(sel).lerp(new THREE.Color(VP_SCENE[s].bg), VP_STATE.siblingFade);
   DIM_TO.set(VP_SCENE[s].bg);
+  setCutLineColor(VP_SCENE[s].cutLine);
 }
 /** Where a copy a preview leaves alone fades to (the scene background), and which copies those are now. */
 const DIM_TO = new THREE.Color();
@@ -225,6 +227,51 @@ class PartDraw {
     this.dirty = true;
   }
 
+  private capsOn = false;
+  /** The heatmap's cap: the part's grey hatch where a plane cuts it, as in every other colour mode. */
+  private heatCap?: THREE.InstancedMesh;
+  private syncHeatCap() {
+    const h = this.heat;
+    const want = this.capsOn && !!h?.visible && h.count > 0;
+    if (!want) { if (this.heatCap) this.heatCap.visible = false; return; }
+    if (!this.heatCap || this.heatCap.instanceMatrix !== h!.instanceMatrix) {
+      if (this.heatCap) { this.root.remove(this.heatCap); this.heatCap.dispose(); }
+      const c = new THREE.InstancedMesh(this.geoms[0], CAP_MATERIAL ??= capMaterial(), h!.instanceMatrix.count);
+      c.instanceMatrix = h!.instanceMatrix;
+      for (let i = 0; i < c.count; i++) c.setColorAt(i, this.color); // every copy of a part has its shade
+      c.frustumCulled = false;
+      c.raycast = () => {}; // the heatmap mesh picks for this part
+      this.root.add(c);
+      this.heatCap = c;
+      this.heatCapEpoch = -1;
+    }
+    const c = this.heatCap;
+    if (this.heatCapEpoch !== shadeEpoch) { for (let i = 0; i < c.instanceMatrix.count; i++) c.setColorAt(i, this.color); c.instanceColor!.needsUpdate = true; this.heatCapEpoch = shadeEpoch; }
+    c.count = h!.count;
+    c.visible = true;
+  }
+  private heatCapEpoch = -1;
+
+  /** Cut line twins (src/viewport/section-line.ts): one per drawn mesh, sharing its geometry and matrices. */
+  private cutLines: THREE.InstancedMesh[] = [];
+  private syncCutLines() {
+    const heat = !!this.heat?.visible;
+    const srcs = !cutLineActive() ? [] : heat ? [this.heat!] : this.levels;
+    if (this.cutLines.length !== srcs.length || this.cutLines.some((t, k) => t.instanceMatrix !== srcs[k].instanceMatrix)) {
+      for (const t of this.cutLines) { this.root.remove(t); t.dispose(); }
+      this.cutLines = srcs.map((m, k) => {
+        const t = new THREE.InstancedMesh(heat ? this.geoms[0] : this.geoms[k], cutLineMaterial(), m.instanceMatrix.count);
+        t.instanceMatrix = m.instanceMatrix;
+        t.frustumCulled = false;
+        t.raycast = () => {};
+        t.renderOrder = 1;
+        this.root.add(t);
+        return t;
+      });
+    }
+    this.cutLines.forEach((t, k) => { t.count = srcs[k].count; });
+  }
+
   /** Show or drop the cap twins; they share each level's geometry and instance matrices. */
   setCaps(on: boolean) {
     if (on && !this.caps.length) {
@@ -300,10 +347,19 @@ class PartDraw {
     return n;
   }
 
-  update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false, look: PartLook = 'solid', caps = false, hovered: ReadonlySet<Id> = new Set(), fullDetailSelected = true, ready: () => void = () => {}, siblings: ReadonlySet<Id> = new Set(), coarser = 0): number {
+  /** Draw this frame (`draw`), then the section's heatmap cap and cut lines over whatever it drew. */
+  update(...args: Parameters<PartDraw['draw']>): number {
+    const tris = this.draw(...args);
+    this.syncHeatCap();
+    this.syncCutLines();
+    return tris;
+  }
+
+  private draw(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false, look: PartLook = 'solid', caps = false, hovered: ReadonlySet<Id> = new Set(), fullDetailSelected = true, ready: () => void = () => {}, siblings: ReadonlySet<Id> = new Set(), coarser = 0): number {
     // caps only where the cut would otherwise look hollow: in Solid. Wireframe and X-ray show the inside anyway
-    // (caps there fill every part with its back faces), and the heatmap draws its own mesh.
-    this.setCaps(caps && look === 'solid' && !heatmap && this.levels.length > 0);
+    // (caps there fill every part with its back faces). The heatmap draws its own mesh, with its own cap (heatCap).
+    this.setCaps(caps && look === 'solid' && this.levels.length > 0);
+    this.capsOn = caps && look === 'solid';
     if (look !== this.look) {
       this.look = look;
       const pm = partMaterial(look), om = outlineMaterial(look);
@@ -457,6 +513,8 @@ class PartDraw {
     this.setHighlight(undefined);
     if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); } // geometry and material belong to heatmap.ts
     this.setCaps(false);
+    if (this.heatCap) { this.root.remove(this.heatCap); this.heatCap.dispose(); }
+    for (const t of this.cutLines) { this.root.remove(t); t.dispose(); }
     for (const o of this.outlines) if (o) { this.root.remove(o); o.geometry.dispose(); o.dispose(); }
     for (const m of this.levels) { this.root.remove(m); m.dispose(); }
     for (const g of this.geoms) { dropBvh(g); g.dispose(); } // the material is shared by every part (partMaterial)
@@ -737,6 +795,7 @@ export class PartLayer {
     this.root.clippingPlanes = clip?.planes ?? [];
     this.root.clipIntersection = !!clip?.intersect;
     this.root.enabled = !!clip;
+    setCutLinePlanes(clip);
     this.invalidate();
   }
 
