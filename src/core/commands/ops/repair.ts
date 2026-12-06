@@ -2,7 +2,7 @@ import type { Command, Id } from '../../model/types';
 import { edit } from '../../model/build';
 import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
-import { geometryWorker, meshes } from '../../../geometry/client';
+import { geometryWorker, meshes, addWorkerMesh } from '../../../geometry/client';
 import { setInspection } from '../../issues/store';
 import { previewHost, type MeshSwap } from '../preview';
 import type { RepairReport } from '../../../geometry/repair';
@@ -21,7 +21,7 @@ function repaired(meshId: Id) {
   if (!p) {
     p = geometryWorker().repair(meshId).then((r) => {
       if (!r) return undefined;
-      meshes.add(r.part.meshId, r.part.positions, r.part.lods, r.part.bounds);
+      addWorkerMesh(r.part);
       setInspection(r.inspection);
       return { meshId: r.part.meshId, report: r.report, analysis: r.part.analysis };
     });

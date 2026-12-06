@@ -22,6 +22,8 @@ const FLASH_MS = 900;
 
 const gpuCache = new Map<Id, PartGpu>();
 meshes.onRelease((id) => gpuCache.delete(id));
+// new detail levels (the full ones after a quick coarse level) replace the buffers: the part is drawn again from them
+meshes.onChange((id) => gpuCache.delete(id));
 function gpuFor(meshId: Id): PartGpu | undefined {
   let g = gpuCache.get(meshId);
   if (g) return g;

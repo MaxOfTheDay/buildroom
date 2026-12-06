@@ -20,12 +20,12 @@ export interface CutResult { pieces: { side: 'above' | 'below'; meshId: Id; anal
 type Cutter = (meshId: Id, axis: CutAxis, offset: number) => Promise<CutResult | undefined>;
 
 let cutter: Cutter = async (meshId, axis, offset) => {
-  const { geometryWorker, meshes, ensureInWorker } = await import('../../../geometry/client');
+  const { geometryWorker, addWorkerMesh, ensureInWorker } = await import('../../../geometry/client');
   const { setInspection } = await import('../../issues/store');
   await ensureInWorker([meshId]);
   const r = await geometryWorker().cut(meshId, axis, offset);
   if (!r) return undefined;
-  for (const p of [...r.pieces, r.preview]) meshes.add(p.part.meshId, p.part.positions, p.part.lods, p.part.bounds);
+  for (const p of [...r.pieces, r.preview]) addWorkerMesh(p.part);
   for (const p of r.pieces) setInspection(p.inspection);
   return { pieces: r.pieces.map((p) => ({ side: p.side, meshId: p.part.meshId, analysis: p.part.analysis })), preview: { meshId: r.preview.part.meshId, highlight: r.preview.highlight } };
 };

@@ -152,6 +152,7 @@ class PartDraw {
   readonly ids: Id[][] = [];          // per level: instance index -> instance id (for picking)
   instances: InstanceDraw[] = [];
   private colorIndex: number;
+  get colourIndex() { return this.colorIndex; }
   /** This part's neutral shade in the current viewport scheme. */
   get color() { return PALETTE[this.colorIndex % PALETTE.length]; }
   private capacity = 0;
@@ -430,8 +431,9 @@ export class PartLayer {
     for (const p of parts) {
       const key = `${p.key}:${p.meshId}`;
       let d = this.draws.get(key);
+      const g = gpu(p.meshId);
+      if (d && g && d.gpu !== g) { d.dispose(); d = new PartDraw(this.root, g, d.colourIndex, p.meshId); this.draws.set(key, d); } // new detail levels, same look
       if (!d) {
-        const g = gpu(p.meshId);
         if (!g) continue;
         d = new PartDraw(this.root, g, this.colorSeq++, p.meshId);
         this.draws.set(key, d);
