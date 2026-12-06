@@ -1,5 +1,6 @@
 /**
- * Viewport states (docs/design-system.md, "States on parts"): selection brackets show in every colour mode,
+ * Viewport states (docs/design-system.md, "States on parts"): selected copies get an outline in every colour mode
+ * (no box at rest), hovered copies a faint one,
  * hover is shared between the viewport and the parts list, and Colour by Issues puts a clickable mark on a part
  * with a problem (Grip's thin wall, in the clean fixture set).
  * SMOKE_HASH='?debug&noautosave' SMOKE_STEPS=$PWD/scripts/smoke/viewport-states.ts npx tsx scripts/smoke.ts /tmp/s.png --drop <STLs>
@@ -17,11 +18,18 @@ export default async function (page: Page) {
     return id;
   })()`);
   await page.waitForTimeout(800);
-  // brackets follow the selection, in a data colour mode too
-  out.bracketsHiddenWithoutSelection = await q(`!window.__buildroom.viewport().marks.root.visible`);
+  const outlined = () => q<number>(`window.__buildroom.viewport().parts.outlinedCount()`);
+  // the outline follows the selection, in data colour modes too; the box shows only while dragging
+  out.noOutlineWithoutSelection = (await outlined()) === 0;
   await q(`(() => { const B = window.__buildroom; B.issues.setState({ colour: 'height' }); B.select(Object.keys(B.scene.getState().build.instances).slice(0, 2)); })()`);
+  await page.waitForTimeout(1200); // normals arrive from the worker
+  out.outlinesInHeightMode = (await outlined()) === 2;
+  out.noBoxAtRest = await q(`!window.__buildroom.viewport().marks.root.visible`);
+  await q(`window.__buildroom.issues.setState({ colour: 'thickness' })`);
+  await page.waitForTimeout(1500);
+  out.outlinesInWallThickness = (await outlined()) === 2;
+  await q(`(() => { const B = window.__buildroom; B.issues.setState({ colour: 'plain' }); B.select([]); })()`);
   await page.waitForTimeout(300);
-  out.bracketsInHeightMode = await q(`window.__buildroom.viewport().marks.root.visible`);
   // hovering a copy in the viewport lights its row
   const spot = await q<[number, number]>(`(() => {
     const B = window.__buildroom, vp = B.viewport(); B.select(['${id}']);
@@ -31,6 +39,7 @@ export default async function (page: Page) {
   await page.mouse.move(...spot);
   await page.waitForTimeout(400);
   out.rowLitByViewportHover = (await page.locator('.parts-col-list li.hovered').count()) === 1;
+  out.hoverOutline = (await outlined()) === 1;
   await page.mouse.move(5, 5);
   // Colour by Issues: one mark for the copy outside, and clicking it selects it and shows the issue
   await q(`window.__buildroom.issues.setState({ colour: 'issues' })`);
