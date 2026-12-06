@@ -24,6 +24,17 @@
   --size-control: 32px;
   --space: 4px;
 
+  /* Panel layout (src/ui/components/panel.tsx). Spacing steps on the 4 px grid; a pane's content sits --inset-pane
+     from its edges; rows in panels (fields, buttons, toggles) are --size-row high and values sit in a --width-value column. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --inset-pane: 12px;
+  --size-row: 28px;
+  --width-value: 104px;
+
   /* Elevation: panels are separated by borders; only things floating over the viewport get a shadow. */
   --elevation-overlay: 0 6px 20px rgb(0 0 0 / 0.35);
 

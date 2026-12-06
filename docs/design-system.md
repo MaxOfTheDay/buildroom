@@ -29,7 +29,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 
 - **Themes:** dark is the default; light is the original mockup look. The toggle sits in the top bar and is remembered (`src/ui/theme.ts`). Dark follows Carbon g100 layering: background < panel < hover; borders get lighter, never darker.
 - **Contrast is tested:** `test/ui/contrast.test.ts` checks every text pair at ≥ 4.5:1 and control borders at ≥ 3:1, in both themes. A new token pair in use gets a line in that test.
-- **Type:** Inter 14 px base, 12–13 px in dense panels, 15 px section headings. Tabular figures everywhere numbers appear.
+- **Type:** four sizes (`--type-xs/sm/md/lg`: 11/12/13/15 px); their roles in panels are under "Panel layout". Tabular figures everywhere numbers appear.
 - **Radius:** 6 px controls (`rounded-md`), 8–10 px cards and panels.
 
 ## Core components
@@ -44,7 +44,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | Checkbox | `checkbox.tsx` | Independent on/off options (uniform scale). |
 | Tooltip, Kbd | `tooltip.tsx`, `kbd.tsx` | Icon buttons always get a tooltip naming the action and its shortcut. Wrap disabled buttons in a span so the tooltip still explains why. Tooltips let the pointer through and close when it leaves the trigger (only `Hint` stays open under the pointer). `TruncatedTooltip` repeats a label only when it is cut off. They open on pointer hover or keyboard focus only (rule 14). See rule 10. |
 | Command, Dialog | `command.tsx` (cmdk), `dialog.tsx` | The command palette only (`src/app/CommandPalette.tsx`). Operations never open a dialog: their parameters live in the context panel. |
-| Collapsible | `collapsible.tsx` | Issues tray, advanced parameter groups. |
+| Collapsible | `collapsible.tsx` | Issues tray. Advanced parameters use `Disclosure` (Panel layout). |
 | Popover | `popover.tsx` | Small anchored menus that are not operations: history list, machine picker. |
 | Hint | `hint.tsx` | ⓘ with a tooltip for the why behind a control. Panels show labels, numbers and buttons; explanations go here, not in paragraphs. `corner` pins it to a section's top right. |
 | Tabs | `tabs.tsx` | Switching views inside a panel section. Active tab = selected fill, not primary. Part tools are not tabs: they sit in the floating part toolbar. |
@@ -61,8 +61,8 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 
 ## Usage rules
 
-1. **Density (Carbon compact).** Controls are 32 px (`default`), 28 px (`sm`) in dense rows such as the transform grid, 24 px (`xs`) inline in lists. Panel padding 20 px, 8–10 px between controls, 18–22 px between sections. Don't add larger sizes for chrome.
-2. **Numbers.** Right-aligned, tabular, unit shown, sensible digits (mm 1–2, degrees 0–1, % 0–1). Invalid input is marked in place (red border, message on hover) and never committed; out-of-range values are rejected, not clamped silently. X/Y/Z fields share one column header row instead of repeating labels.
+1. **Density (Carbon compact).** Controls are 32 px (`default`) in bars and empty states, 28 px (`sm`, `--size-row`) in panels, 24 px (`xs`) inline in lists and notes. Spacing follows "Panel layout" below. Don't add larger sizes for chrome.
+2. **Numbers.** Right-aligned, tabular, unit shown, sensible digits (mm 1–2, degrees 0–1, % 0–1). Invalid input is marked in place (red border, message on hover) and never committed; out-of-range values are rejected, not clamped silently. X/Y/Z fields carry the axis letter inside and the unit once on the row (`AxisFields`).
 3. **Issue states.** Colour goes on the status icon and the problem geometry only; labels and note text stay ink, notes have a left bar and no tinted fill. Issue counts appear on the rail and in the Issues tray, nowhere else. Three severities, each with its own shape *and* colour, never colour alone: error = octagon (blocks Validate), warning = triangle, info = circle. `IssueNote` is the inline notification (left bar, icon, one-sentence message, optional fix button); `SeverityCount` goes on the stage rail and tray header. Messages are plain language and name the part.
 4. **One primary in view, opt-in.** `Button` defaults to outline, so a new button never becomes a primary by accident. Clickable rows replace "Show" links. Everything else is outline or ghost. Destructive actions are undoable commands, so they use outline, not red.
 5. **Selected vs primary.** Selection, pressed toggles and the active stage use `--accent-soft`; full `--accent` fill is reserved for the primary action (and the active tool on the dark viewport).
@@ -94,11 +94,41 @@ Review: https://claude.ai/artifact/SPKbLhEb9nGPpCkG9NhTMk. These hold for every 
 The build's issue list, docked under the viewport (`src/app/IssuesTray.tsx`). Users call it **Issues**; never "tray", "problems" or "pane" in the UI.
 
 - **Where:** every stage but Machine, always the same place. Its header line has one height whether the build is empty, clean or broken.
-- **Header, always visible:** chevron, "Issues", then either the counts with their status icons ("3 errors", "1 warning", "2 notes"; words neutral, colour only on the icon) or what holds instead: "No parts yet", "Not checked yet", "No issues". Nothing else at rest: no buttons, no filter chips.
+- **Header, always visible:** chevron, "Issues", then one count per severity: status icon + number ("✕ 0  ⚠ 1"), the way an editor's status bar does it. A zero stays, greyed, so the line never changes shape and a clean build reads as zeros, not as a sentence. Notes appear only when there are any. The words ("1 warning", "0 errors", "2 warnings so far" while checks run) are in each count's tooltip and accessible name. No "No issues" / "No parts yet" text; with nothing to list the header is not a button. Nothing else at rest: no buttons, no filter chips.
 - **Opening:** closed on a first visit. Opens only when asked: a click on the header, or on a count (which also filters to that severity; a second click shows all). It then stays as the user left it, across stages and reloads. New issues change the counts, never the panel: no auto-open, no flash, no colour pulse.
 - **Open:** a resizable list (`Pane` handle on its top edge); list-wide actions (Repair N parts, Preview) appear in the header only while open. A row shows the part and the issue; a click shows it on the part. Pre-flight and the part inspector link to the same issues; they never open the panel for you.
 - **Words:** an *issue* is anything a check found; an *error* blocks export, a *warning* doesn't, a *note* is information. Counts are "N errors", never "Errors N". "Checking…" is never shown here: running checks are in the status line.
 - Guard: `scripts/smoke/issues-panel.ts` (CI) checks the header is in every stage at the same place and height, closed by default, still closed after a new error, and that a count opens the list filtered.
+
+## Panel layout
+
+Every pane (context panel, part inspector, part tools, settings) is built from the primitives in `src/ui/components/panel.tsx`, so spacing and alignment are decided once. Values live in `tokens.css`.
+
+| Piece | Use |
+|---|---|
+| `Section` | A titled group: title 13 px semibold, optional ⓘ (`hint`) and trailing `actions` on the title row. Sections are separated by a soft rule. A tool whose pane header already names it uses `titleHidden`: its ⓘ moves next to the header (`SectionHintSlot`). |
+| `Field` | One property: 12 px muted label left, control in the value column (`--width-value`, 104 px) right, so every field in a pane lines up. `wide` lets a segmented control or a plain value take its own width; `stacked` puts a long control under its label; `note` is a short line under the control (a range, what text will read). |
+| `AxisFields` | X/Y/Z values: label and unit once ("Position (mm)"), the axis letter inside each field (`NumberField prefix`), never a separate X/Y/Z header row or a unit per field. In narrow panes (< 300 px, the part inspector) one axis per row beside the label, so a value like −158.25 never clips; in wider panes the three sit side by side (container query). |
+| `CheckField` | An on/off option: box, clickable label, optional ⓘ. |
+| `Disclosure` | Advanced or rare settings, closed by default (one level down; it never opens by itself). |
+| `Actions` | The section's buttons, after its fields: left aligned, 8 px apart, wrapping. `size="sm"` (28 px). |
+| `Note` | A short muted line (a state, a reason). Explanations go in a Hint. |
+
+- **Rhythm:** 4 px grid (`--space-1…5`: 4, 8, 12, 16, 24). 8 px between rows in a section, 12 px and a rule between sections, `--inset-pane` (12 px) from a pane's edges. Rows are `--size-row` (28 px): fields and buttons in panels use `size="sm"`.
+- **Type:** pane title and the part's name 15 px semibold · section title 13 px semibold · field label 12 px muted · values and body 13 px · notes 12 px muted. Nothing else.
+- **Icons:** 16 px in buttons and toolbars, 14 px inline in text rows and status lines, 12 px only in `xs` buttons.
+- **Order in a pane: attention first.** Title → what needs attention (each problem as an `IssueNote` with its one fix, only while there is one; no heading, no "all clear" block) → properties (`Field` rows) → the subject's actions → sections for the current mode (Transform while Move/Rotate) → `Disclosure` for advanced. A clean subject shows no attention block at all, so the properties never move for it.
+- **Problems on a part:** the note is the link (`IssueNote onShow`: shows the problem on the part); the one button is its fix (`Repair…` opens the preview). The fix is not repeated among the card's actions.
+- A new panel needs no CSS: compose these. If one doesn't fit, change the primitive (UI rule 11), not the panel.
+
+## Status line
+
+The line at the bottom of the viewport (`src/app/StatusLine.tsx`) holds **state, not a manual**.
+
+- What it shows: what is hovered, else what is selected ("Bauble selected", "3 copies selected"), and the one running background check (`useActivity`). Nothing when nothing is hovered or selected.
+- At most one hint, only for the gesture that is not visible on screen (Move: "Drag to slide · Ctrl snaps 10 mm"; Rotate: "Drag a ring to turn"). No key lists.
+- Keys live where the command is: the button's tooltip, the menu item, the palette. The status line never lists them.
+- Guard: `scripts/smoke/status-line.ts` (CI).
 
 ## Lint
 
