@@ -168,6 +168,8 @@ export type Validator = (build: Build, machine: MachineProfile) => Issue[] | Pro
 /** What commands may ask of the geometry workers (implemented in geometry/client.ts). */
 export interface GeometryClient {
   info(meshId: Id): MeshInfo | undefined;
+  /** Same vertices and triangles, bit for bit (an added file identical to a part already in the build). */
+  sameMesh?(a: Id, b: Id): boolean;
 }
 
 export interface CommandContext {
