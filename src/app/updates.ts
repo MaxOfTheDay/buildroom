@@ -46,13 +46,45 @@ const parseStamp = (v: unknown): DeployStamp | undefined => {
   return typeof o.commit === 'string' && typeof o.built === 'string' ? { commit: o.commit, built: o.built } : undefined;
 };
 
-/** Ask the server which version is live. Offline, a missing file or a bad answer count as "nothing new". */
-export async function checkForUpdate(fetchFn: typeof fetch = fetch): Promise<boolean> {
+/** A deploy is shown once it is this old: merges often come in bursts, and each would otherwise be its own notice. */
+export const SETTLE_MS = 10 * 60_000;
+/** ...but a window that has known of a newer version this long shows it even while deploys keep coming. */
+export const MAX_DEFER_MS = 30 * 60_000;
+
+/**
+ * How long to keep quiet about a newer live version: until its build is SETTLE_MS old, or until this window has
+ * known of some newer version for MAX_DEFER_MS, whichever comes first. 0 = show it now. A clock behind the
+ * server's never makes one check wait longer than SETTLE_MS, and MAX_DEFER_MS caps it overall.
+ */
+export function quietFor(live: DeployStamp, firstSeen: number, now: number, settleMs = SETTLE_MS): number {
+  const built = Date.parse(live.built);
+  const untilSettled = Number.isFinite(built) ? Math.min(built + settleMs - now, settleMs) : 0;
+  const untilDeferLimit = firstSeen + MAX_DEFER_MS - now;
+  return Math.max(0, Math.min(untilSettled, untilDeferLimit));
+}
+
+let firstNewerSeen = 0;
+let settleTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Ask the server which version is live. Offline, a missing file or a bad answer count as "nothing new". A newer
+ * version that is still settling (a burst of deploys) is checked again when it has settled, and only then shown.
+ */
+export async function checkForUpdate(fetchFn: typeof fetch = fetch, { settleMs = SETTLE_MS } = {}): Promise<boolean> {
   try {
     const r = await fetchFn(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!r.ok) return false;
     const live = parseStamp(await r.json());
     if (!live || !isNewer(BUILD_INFO, live)) return false;
+    const now = Date.now();
+    firstNewerSeen ||= now;
+    const wait = quietFor(live, firstNewerSeen, now, settleMs);
+    if (wait > 0) {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => void checkForUpdate(fetchFn, { settleMs }), wait + 1000);
+      return false;
+    }
+    clearTimeout(settleTimer);
     updateStore.setState({ available: true });
     fetchNewWorker(); // let the offline copy download the new version in the background
     return true;
@@ -121,8 +153,9 @@ const FIRST_CHECK_MS = 10_000;
 /** Start watching for new versions; returns a stop function. Off under `npm run dev` (no version.json there). */
 export function startUpdateChecks(): () => void {
   if (import.meta.env.DEV || !BUILD_INFO.commit) return () => {};
-  // the offline copy found and installed a new version by itself (browsers check on start and every day)
-  startServiceWorker(() => updateStore.setState({ available: true }));
+  // the offline copy found and installed a new version by itself (browsers check on start and every day):
+  // shown by the same rule as a version.json answer, so a burst of deploys stays one notice
+  startServiceWorker(() => void checkForUpdate());
   let last = 0;
   const check = (force = false) => {
     if (updateStore.getState().available) return;

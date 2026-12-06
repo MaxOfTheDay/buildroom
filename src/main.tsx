@@ -27,6 +27,6 @@ createRoot(document.getElementById('root')!).render(
 
 // Debug handle for smoke tests and the console (?debug or dev server only).
 if (import.meta.env.DEV || /[?&]debug\b/.test(location.search)) {
-  (window as unknown as Record<string, unknown>).__buildroom = { ...store, issues: issuesStore, visibility, hover, meshCount: () => meshes.ids().length, workerMeshCount: () => geometryWorker().meshCount(), viewport: () => host.activeViewport, interaction: () => host.activeInteraction, checkUpdate: () => checkForUpdate(), buildInfo: BUILD_INFO,
+  (window as unknown as Record<string, unknown>).__buildroom = { ...store, issues: issuesStore, visibility, hover, meshCount: () => meshes.ids().length, workerMeshCount: () => geometryWorker().meshCount(), viewport: () => host.activeViewport, interaction: () => host.activeInteraction, checkUpdate: () => checkForUpdate(fetch, { settleMs: 0 }), buildInfo: BUILD_INFO,
     project: { blob: () => projectBlob(store.scene.getState().build), file: () => fileStore.getState() } };
 }
