@@ -273,6 +273,14 @@
 .inspector-head h2 { margin: 0; flex: 1; min-width: 0; }
 .inspector-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: 2px 2px var(--space-3); }
 .inspector-head .hint-slot { display: inline-flex; }
+.tool-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* ToolPanel (src/ui/components/tool-panel.tsx): settings scroll, Cancel / Apply pinned under them */
+.tool-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tool-panel-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: 2px 2px var(--space-3); }
+.tool-panel-body section { position: relative; }
+.tool-panel-foot { flex: none; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 2px var(--space-3); border-top: 1px solid var(--line-soft); }
+.tool-panel-status { margin: 0; min-height: 1lh; font-size: var(--type-sm); color: var(--muted); }
+.tool-panel-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 
 /* selected part card: first thing in the part inspector (name row, then property rows, then its actions) */
 .part-card { display: flex; flex-direction: column; gap: var(--space-1); }

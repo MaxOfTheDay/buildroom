@@ -55,5 +55,13 @@ describe('cut command', () => {
     select(Object.keys(st().build.instances));
     expect(await run('parts.cut', { partId: pid, axis: 'z', offset: h * 3 })).toBe(false);
     expect(st().error).toMatch(/does not cross/);
+    // keep only one side: the part keeps its name and its copies, only the bottom piece remains
+    select(Object.keys(st().build.instances));
+    expect(await run('parts.cut', { partId: pid, axis: 'z', offset: h / 2, keep: 'below' })).toBe(true);
+    const kept = Object.values(st().build.parts);
+    expect(kept.map((p) => p.name)).toEqual(['Test box']);
+    expect(meshes.info(kept[0].meshId)!.bounds.max[2]).toBeCloseTo(h / 2, 3);
+    expect(Object.keys(st().build.instances)).toHaveLength(2);
+    expect(st().historyLabels.at(-1)!.label).toMatch(/keep bottom$/);
   });
 });

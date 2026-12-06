@@ -1,11 +1,17 @@
 import { useScene } from '../core/model/store';
 import { applyPreview, cancelPreview } from '../core/commands/preview';
 import { Button } from '../ui/components/button';
+import { useDrawerRequest } from './drawer';
+import { TOOL_COMMAND } from './tool-preview';
 
-/** Shown while a command preview is on screen: Apply commits, Cancel restores. */
+/**
+ * Shown while a command preview is on screen: Apply commits, Cancel restores. A part tool's own preview is applied
+ * from its ToolPanel instead, so the bar stays away then (one Apply in view).
+ */
 export function PreviewBar() {
   const p = useScene((s) => s.preview);
-  if (!p) return null;
+  const { tool } = useDrawerRequest();
+  if (!p || (tool && p.commandId === TOOL_COMMAND[tool])) return null;
   return (
     <div className="preview-bar" role="status">
       <span>{p.message ?? (p.loading ? `Preparing ${p.label.toLowerCase()} preview…` : `Previewing ${p.label.toLowerCase()}. Green shows what is added.`)}</span>
