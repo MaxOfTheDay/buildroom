@@ -667,7 +667,8 @@ export class PartLayer {
     for (const d of this.draws.values()) {
       if (!d.instances.some((i) => i.id === id)) continue;
       const g = d.full as THREE.BufferGeometry & { boundsTree?: { raycastFirst(r: THREE.Ray, side: THREE.Side): THREE.Intersection | null } };
-      if (!g?.boundsTree) { if (g) requestBvh(g); return undefined; }
+      if (g && !g.boundsTree) requestBvh(g); // takes a BVH already built over the same arrays at once
+      if (!g?.boundsTree) return undefined;
       const bvh = g.boundsTree, ray = new THREE.Ray();
       return (o, dir) => {
         ray.origin.set(o[0], o[1], o[2]); ray.direction.set(dir[0], dir[1], dir[2]);

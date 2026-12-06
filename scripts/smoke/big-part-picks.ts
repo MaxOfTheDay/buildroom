@@ -53,6 +53,9 @@ export default async function (page: Page) {
   let region = 0;
   for (let k = 0; k < 20 && !region; k++) { await page.mouse.move(at.x + (k % 5) - 2, at.y + Math.floor(k / 5) - 2); await page.waitForTimeout(250); region = await shown(); }
   if (!region) throw new Error(`no ghost once the BVH was ready: ${await q<string>(`JSON.stringify({ tool: !!document.querySelector('.tool-panel'), aim: document.querySelector('.viewport')?.hasAttribute('data-label-aim'), face: window.__buildroom.interaction().pickFace(${at.x}, ${at.y}), sel: window.__buildroom.scene.getState().selection })`)}`);
+  // the full detail levels replace the quick one (the part is drawn again from new geometries): the BVH carries over
+  await page.waitForFunction(() => [...(window as unknown as { __buildroom: { viewport(): { parts: { draws: Map<string, { gpu: { lods: unknown[] } }> } } } }).__buildroom.viewport().parts.draws.values()].every((d) => d.gpu.lods.length >= 3), null, { timeout: 120000, polling: 250 });
+  if (!(await q<boolean>(`!!window.__buildroom.interaction().surfaceProbe('${id}')`))) throw new Error('the surface probe went away when the full detail levels arrived');
   const late = await q<number>(`(() => { const inter = window.__buildroom.interaction(), probe = inter.surfaceProbe('${id}'); const t = performance.now();
     for (let k = 0; k < 70; k++) probe([0, -90, 26], [0, 1, 0]); return performance.now() - t; })()`);
   if (late > 50) throw new Error(`70 surface rays took ${late.toFixed(0)} ms with the BVH`);
