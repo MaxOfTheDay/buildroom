@@ -17,6 +17,20 @@ import { addShortcut } from './shortcuts';
 const K = { x: 0, y: 1, z: 2 } as const;
 const fmt = (v: number) => v.toFixed(1);
 
+/**
+ * The fixed keyboard equivalent of a plane handle: ↑/↓ on the plane's chip in the strip (←/→ move between
+ * the strip's buttons) or any arrow on the focused knob moves the plane 1 mm, 10 mm with Shift.
+ */
+function nudgePlane(a: SectionAxis, e: React.KeyboardEvent, horizontalToo = false): boolean {
+  const up = e.key === 'ArrowUp' || (horizontalToo && e.key === 'ArrowRight');
+  const down = e.key === 'ArrowDown' || (horizontalToo && e.key === 'ArrowLeft');
+  if (!up && !down) return false;
+  const step = e.shiftKey ? 10 : 1;
+  const pos = sectionStore.getState().axes[a].pos;
+  setPlane(a, { pos: Math.round((pos + (up ? step : -step)) * 10) / 10 });
+  return true;
+}
+
 /** Keeps the viewport's clipping and plane quads in step with the section state. */
 export function useSectionBinding(vp?: Viewport, inter?: Interaction) {
   const build = useScene((s) => s.build);
@@ -67,13 +81,10 @@ export function SectionStrip() {
         const p = s.axes[a];
         return (
           <span key={a} className={`vp-axis-chip${p.on ? ' on' : ''}`} style={{ '--axis': AXIS_COLOR[a] } as React.CSSProperties}>
-            <Tip text={p.on ? `Turn off the ${a.toUpperCase()} plane` : s.mode === 'slice' ? `Slice across ${a.toUpperCase()}` : `Cut along ${a.toUpperCase()}`}>
-              <button aria-pressed={p.on} aria-label={`${a.toUpperCase()} plane`} onClick={() => setPlane(a, { on: !p.on })}>{a.toUpperCase()}</button>
+            <Tip text={p.on ? `Turn off the ${a.toUpperCase()} plane (↑ ↓ move it)` : s.mode === 'slice' ? `Slice across ${a.toUpperCase()}` : `Cut along ${a.toUpperCase()}`}>
+              <button aria-pressed={p.on} aria-label={`${a.toUpperCase()} plane`} onClick={() => setPlane(a, { on: !p.on })}
+                onKeyDown={(e) => { if (p.on && nudgePlane(a, e)) { e.preventDefault(); e.stopPropagation(); } }}>{a.toUpperCase()}</button>
             </Tip>
-            {p.on && (
-              <LengthField label={`${a.toUpperCase()} position`} size="sm" className="w-20" value={p.pos} digits={1} step={1}
-                onCommit={(v) => setPlane(a, { pos: v })} />
-            )}
             {p.on && s.mode !== 'slice' && (
               <Tip text="Hide the other side">
                 <button aria-label={`Flip the ${a.toUpperCase()} plane`} aria-pressed={p.flip} onClick={() => setPlane(a, { flip: !p.flip })}><ArrowLeftRight /></button>
@@ -150,13 +161,7 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
     <div key={sp.a} className={`vp-plane-handle${sp.pinned ? ' pinned' : ''}`} style={{ left: sp.x, top: sp.y, '--axis': AXIS_COLOR[sp.a] } as React.CSSProperties}>
       <span role="slider" tabIndex={0} aria-label={`${sp.a.toUpperCase()} plane position`} aria-valuenow={s.axes[sp.a].pos} className="knob"
         onPointerDown={(e) => onDown(e, sp)}
-        onKeyDown={(e) => {
-          const step = e.shiftKey ? 10 : 1;
-          if (e.key === 'ArrowUp' || e.key === 'ArrowRight') setPlane(sp.a, { pos: s.axes[sp.a].pos + step });
-          else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') setPlane(sp.a, { pos: s.axes[sp.a].pos - step });
-          else return;
-          e.preventDefault(); e.stopPropagation();
-        }} />
+        onKeyDown={(e) => { if (nudgePlane(sp.a, e, true)) { e.preventDefault(); e.stopPropagation(); } }} />
       {editing === sp.a
         ? <EditPos a={sp.a} value={s.axes[sp.a].pos} done={() => setEditing(undefined)} />
         : <button className="tag" title="Type a position" onClick={() => setEditing(sp.a)}><b>{sp.a.toUpperCase()}</b> {fmt(s.axes[sp.a].pos)}</button>}
