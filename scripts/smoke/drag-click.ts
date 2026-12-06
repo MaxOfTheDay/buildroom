@@ -1,7 +1,7 @@
 /**
  * Real-input check of presses (src/ui/pointer-drag.ts): a drag is never a click, Esc/blur cancel cleanly,
  * a press that closes a menu selects nothing, middle drag pans, nothing gets text-selected, nothing stays stuck.
- * SMOKE_HASH='?debug' SMOKE_STEPS=$PWD/scripts/smoke/drag-click.ts npx tsx scripts/smoke.ts /tmp/d.png --drop test/fixtures/Housing_top.stl
+ * SMOKE_HASH='?debug' SMOKE_STEPS=$PWD/scripts/smoke/drag-click.ts npx tsx scripts/smoke.ts /tmp/d.png --drop test/fixtures/Knob.stl (any single part)
  */
 import type { Page } from 'playwright-core';
 
@@ -10,17 +10,20 @@ export default async function (page: Page) {
   const sel = () => q<string>(`window.__buildroom.scene.getState().selection.join()`);
   const stuck = () => q<boolean>(`document.documentElement.classList.contains('dragging') || !window.__buildroom.viewport().controls.enabled`);
   const cam = () => q<string>(`window.__buildroom.viewport().camera.position.toArray().map((v) => v.toFixed(1)).join()`);
-  const setup = await q<{ id: string; part: [number, number]; origin: [number, number]; axisDir: [number, number]; x0: number; empty: [number, number] }>(`(() => {
+  type Setup = { id: string; part: [number, number]; origin: [number, number]; axisDir: [number, number]; x0: number; empty: [number, number] };
+  // where the first copy is on screen now: measured again after steps that move the camera (the middle pan)
+  const measure = (clear: boolean) => q<Setup>(`(() => {
     const B = window.__buildroom, vp = B.viewport(), st = B.scene.getState();
-    B.select([]);
+    if (${clear}) B.select([]);
     const id = Object.keys(st.build.instances)[0];
     const T = st.build.instances[id].transform, V = vp.camera.position.constructor, r = vp.renderer.domElement.getBoundingClientRect();
     const proj = (x, y, z) => { const v = new V(x, y, z).project(vp.camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
     const o = proj(T[12], T[13], T[14]), a = proj(T[12] + 10, T[13], T[14]);
     return { id, part: proj(T[12], T[13], T[14] + 10), origin: o, axisDir: [a[0] - o[0], a[1] - o[1]], x0: T[12], empty: [r.left + 30, r.top + r.height - 60] };
   })()`);
+  let setup = await measure(true);
   const out: Record<string, unknown> = {};
-  const [px, py] = setup.part;
+  let [px, py] = setup.part;
 
   // 1. an orbit that comes back to where it started is not a click
   await page.mouse.move(px, py);
@@ -58,6 +61,10 @@ export default async function (page: Page) {
   out.boxEscNoSelect = (await sel()) === '';
   out.boxHidden = await q(`[...document.querySelectorAll('.viewport div')].every((d) => !d.style.border || d.style.display === 'none')`);
   out.notStuckAfterBox = !(await stuck());
+
+  setup = await measure(false);
+  [px, py] = setup.part;
+  out.partUnderPointer = await q(`window.__buildroom.interaction().pick(${px}, ${py}) === '${setup.id}'`);
 
   // 5. right-click menu, then a left click on empty space only closes it
   await page.mouse.click(px, py, { button: 'right' });

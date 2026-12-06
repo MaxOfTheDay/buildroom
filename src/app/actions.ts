@@ -9,7 +9,7 @@
  * - `commandId`: the scene command it wraps, so the palette does not list it twice.
  */
 import * as React from 'react';
-import { ArrowDownToLine, Copy, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, type LucideIcon } from 'lucide-react';
+import { ArrowDownToLine, Copy, Info, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, type LucideIcon } from 'lucide-react';
 import { run, scene, select, setStage } from '../core/model/store';
 import { useScene } from '../core/model/store';
 import { issuesStore, useIssues } from '../core/issues/store';
@@ -24,6 +24,7 @@ import { activeInteraction, activeViewport } from './ViewportHost';
 import { pickProject, saveBuild } from './project';
 import { loadSamples } from './samples';
 import { openFiles } from './PartsColumn';
+import { setAboutOpen } from './about';
 
 /** What every action reads to decide whether it applies. Built from the stores in one place. */
 export interface ActionContext {
@@ -41,12 +42,14 @@ export interface ActionContext {
   hasParts: boolean;
 }
 
-export type ActionGroup = 'mode' | 'tool' | 'part' | 'view' | 'file' | 'add';
+export type ActionGroup = 'mode' | 'tool' | 'part' | 'view' | 'file' | 'add' | 'app';
 
 export interface Action {
   id: string;
   group: ActionGroup;
   label: string | ((c: ActionContext) => string);
+  /** what it acts on, after the label in tooltips and the palette ("Frame selection") */
+  detail?(c: ActionContext): string;
   icon: LucideIcon | IconName | ((c: ActionContext) => LucideIcon);
   /** 'V', 'Mod+D', 'Delete', 'F2' … one key or chord, shown in tooltips, menus and the palette and bound globally. */
   keys?: string;
@@ -145,7 +148,7 @@ const ACTIONS: Action[] = [
     visible: editsSelection, run: () => void run('instances.delete') },
 
   // looking
-  { id: 'view.frame', group: 'view', label: (c) => (c.ids.length ? 'Frame selection' : 'Frame all'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
+  { id: 'view.frame', group: 'view', label: 'Frame', detail: (c) => (c.ids.length ? 'selection' : 'all parts'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
     visible: (c) => c.hasParts, run: frameSelection },
   { id: 'view.iso', group: 'view', label: 'Iso view', icon: 'viewIso', keys: '0', keywords: ['camera', 'home', 'reset'], visible: (c) => c.hasParts, run: goView('iso') },
   { id: 'view.top', group: 'view', label: 'Top view', icon: 'viewTop', keys: '7', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('top') },
@@ -165,6 +168,8 @@ const ACTIONS: Action[] = [
   { id: 'build.open', group: 'file', label: 'Open build…', icon: FolderOpen, keywords: ['load', 'project'], run: () => void pickProject() },
   { id: 'build.save', group: 'file', label: 'Save', icon: Save, keys: 'Mod+S', keywords: ['project', 'download', 'keep'], run: () => void saveBuild() },
   { id: 'build.saveAs', group: 'file', label: 'Save as…', icon: SaveAll, keywords: ['copy', 'project'], run: () => void saveBuild({ as: true }) },
+  // the app itself (Settings menu footer, palette)
+  { id: 'app.about', group: 'app', label: 'About Buildroom', icon: Info, keywords: ['version', 'licence', 'license', 'credits', 'open source'], run: () => setAboutOpen(true) },
   { id: 'build.export', group: 'file', label: 'Export build', icon: 'export', keywords: ['download', '3mf', 'job summary'], visible: (c) => c.hasParts, run: () => setStage('export') },
 ];
 
@@ -184,6 +189,7 @@ export const wrappedCommandIds = (): Set<string> => new Set(ACTIONS.flatMap((a) 
 export interface ActionState {
   id: string;
   label: string;
+  detail?: string;
   keys?: string;
   visible: boolean;
   /** visible and not disabled */
@@ -196,7 +202,7 @@ export function actionState(id: string, c: ActionContext = actionContext()): Act
   const a = getAction(id);
   const visible = a.visible ? a.visible(c) : true;
   const reason = visible ? a.disabled?.(c) : 'not available here';
-  return { id, label: labelOf(a, c), keys: a.keys, visible, ok: visible && !reason, reason, pressed: a.pressed?.(c) };
+  return { id, label: labelOf(a, c), detail: a.detail?.(c), keys: a.keys, visible, ok: visible && !reason, reason, pressed: a.pressed?.(c) };
 }
 
 /** Runs an action if it applies now; returns whether it ran. */
@@ -220,7 +226,7 @@ export function actionIcon(a: Action, c: ActionContext): React.ReactNode {
 // ---------------------------------------------------------------- keys
 
 /** 'Mod+Shift+D' against a key event. */
-export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>): boolean {
+export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'> & { code?: string }): boolean {
   const parts = keys.split('+');
   const key = parts.pop()!.toLowerCase();
   const mod = parts.includes('Mod'), shift = parts.includes('Shift'), alt = parts.includes('Alt');
@@ -228,6 +234,8 @@ export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKe
   // Shift only matters when named or for letters (Shift+1 types '!', so digits are matched by key alone)
   if (shift !== e.shiftKey && /^[a-z]$/.test(key)) return false;
   const k = e.key.toLowerCase();
+  // digits by physical key too: on AZERTY the digit row types & é " ' … without Shift (the rail's Alt+n does the same)
+  if (/^[0-9]$/.test(key) && (e.code === `Digit${key}` || e.code === `Numpad${key}`)) return true;
   return k === key || (key === 'delete' && k === 'backspace');
 }
 

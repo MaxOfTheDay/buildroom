@@ -17,6 +17,8 @@ export interface PaneSpec {
   initial: number;
   /** Names the pane in the handle's accessible label ("Resize the parts list"). */
   label: string;
+  /** Starts hidden on the first visit (the issues list: opened on demand). */
+  initialHidden?: boolean;
 }
 export interface PaneState { size: number; hidden: boolean }
 
@@ -28,7 +30,7 @@ export function loadPane(spec: PaneSpec): PaneState {
     const v = JSON.parse(localStorage.getItem(key(spec.id)) ?? '') as Partial<PaneState>;
     if (typeof v.size === 'number') return { size: clamp(spec, v.size), hidden: !!v.hidden };
   } catch { /* first visit or private mode */ }
-  return { size: spec.initial, hidden: false };
+  return { size: spec.initial, hidden: !!spec.initialHidden };
 }
 
 /** The pane's size and hidden state, remembered. */

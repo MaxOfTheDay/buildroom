@@ -17,7 +17,6 @@ import { getCommand } from '../core/commands/registry';
 export function InspectSection() {
   const hasParts = useScene((s) => Object.keys(s.build.parts).length > 0);
   const minWall = useIssues((s) => s.minWall);
-  const measuring = useIssues((s) => s.measuring);
   if (!hasParts) return null;
 
   return (
@@ -25,7 +24,6 @@ export function InspectSection() {
       <Field label="Minimum wall" htmlFor="minwall" hint="Walls thinner than this are flagged. Check the value for your material and machine; 0.8 mm is only a starting point.">
         <LengthField id="minwall" label="Minimum wall" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} size="sm" />
       </Field>
-      {measuring > 0 && <Note role="status">Measuring walls…</Note>}
       <Actions><Button variant="outline" size="sm" onClick={() => setColour('thickness')}><Layers />Show heatmap</Button></Actions>
     </Section>
   );
@@ -51,7 +49,7 @@ export function PartIssues() {
   const report = lastRepairReports.get(selPart.id);
   return (
     <section aria-label="Checks" className="part-attention">
-      {selIssues.length === 0 ? <Note>{report ? `Repaired: ${describe(report)}.` : 'No mesh problems found.'}</Note> : selIssues.map((i) => (
+      {selIssues.length === 0 ? <Note>{report ? `Repaired: ${describe(report)}.` : 'No mesh issues found.'}</Note> : selIssues.map((i) => (
         <IssueNote key={i.id} severity={i.severity} title={i.message} onShow={() => { showIssue(i); focusIssue(i.id); }}
           action={i.fixCommandId && (i.fixCommandId === 'parts.repair'
             ? <Button size="xs" onClick={() => startPreview('parts.repair', { partIds: [selPart.id] })}>{getCommand(i.fixCommandId)?.label}…</Button>

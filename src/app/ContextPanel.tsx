@@ -145,7 +145,7 @@ function ArrangeSection() {
       {/* The stage header holds the one primary (the build's next step) and the overlap status; a selection only adds a narrower option. */}
       <Actions>
         <Action variant="outline" size="sm" disabled={!canNest || busy} tip={`Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply.${why ? ` ${why}` : ''}`}
-          onClick={() => void startPreview('build.autoNest', {})}><Boxes />Auto-nest build</Action>
+          onClick={() => void startPreview('build.autoNest', {})}><Boxes />Auto-nest</Action>
         {n > 0 && <Action variant="outline" size="sm" disabled={!canNest || busy} tip="Pack only the selected copies around the rest"
           onClick={() => void startPreview('build.autoNest', { selectionOnly: true })}>Only {n} selected</Action>}
         <Action variant="outline" size="sm" tip={n ? 'Lay the selected copies out side by side on the plate, one layer' : 'Lay every unlocked copy out side by side on the plate, one layer'}
@@ -158,12 +158,12 @@ function ArrangeSection() {
           ? <>{fmtLength(spacing.value)} <Note>machine profile</Note></>
           : <LengthField id="min-spacing" label="Minimum spacing" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => void setPlaceSettings({ spacing: v })} />}
       </Field>
-      <Field label="Turn parts" labelId="nest-turns" wide>
+      <Field label="Rotation" labelId="nest-turns" wide>
         <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="nest-turns" value={rotations}
           onValueChange={(v) => { if (v) void setPlaceSettings({ rotations: v as Rotations }); }}>
-          <ToggleGroupItem value="all" title="Auto-nest may try all 12 axis-aligned orientations">Any</ToggleGroupItem>
-          <ToggleGroupItem value="z-only" title="Turn around Z only (0° and 90°)">On Z</ToggleGroupItem>
-          <ToggleGroupItem value="none" title="Keep each part as it is">Keep</ToggleGroupItem>
+          <ToggleGroupItem value="all" title="Auto-nest may try all 12 axis-aligned orientations">Free</ToggleGroupItem>
+          <ToggleGroupItem value="z-only" title="Turn around Z only (0° and 90°)">Z only</ToggleGroupItem>
+          <ToggleGroupItem value="none" title="Keep each part as it is">Fixed</ToggleGroupItem>
         </ToggleGroup>
       </Field>
     </Section>
