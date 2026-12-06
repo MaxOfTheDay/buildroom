@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useSettings } from '../core/settings';
 import { fmtLength } from '../core/units';
 import { LengthField } from './LengthField';
@@ -7,6 +7,7 @@ import { PaneHandle, PaneRail, PaneToggle, usePane, type PaneSpec } from './Pane
 
 const PANE: PaneSpec = { id: 'panel', min: 300, max: 560, initial: 360, label: 'panel' };
 import { Action } from './Action';
+import { lights } from './FixButton';
 import type { Issue, StageId } from '../core/model/types';
 import { useScene, context, setStage } from '../core/model/store';
 import { MachinePanel } from './MachinePicker';
@@ -137,18 +138,23 @@ function ArrangeSection() {
   const blocker = useScene(() => autoNestBlocker(context()));
   const canNest = blocker === null;
   const busy = useScene((s) => !!s.preview);
+  const instances = useScene((s) => s.build.instances);
+  const selection = useScene((s) => s.selection);
+  const free = useMemo(() => Object.values(instances).filter((i) => !i.locked).map((i) => i.id), [instances]);
+  const picked = useMemo(() => selection.filter((id) => instances[id] && !instances[id].locked), [selection, instances]);
   if (!any) return null;
   const why = blocker ? NEST_BLOCKED[blocker] : '';
   return (
     <Section title="Placement">
       {/* The stage header holds the one primary (the build's next step) and the overlap status; a selection only adds a narrower option. */}
+      {/* each button says its reach and lights the copies it moves (docs/design-system.md, "Fix buttons") */}
       <Actions>
         <Action variant="outline" size="sm" disabled={!canNest || busy} tip={`Pack every unlocked copy into the whole build volume. The preview keeps improving until you apply.${why ? ` ${why}` : ''}`}
-          onClick={() => void startPreview('build.autoNest', {})}><Boxes />Auto-nest</Action>
+          {...lights(free)} onClick={() => void startPreview('build.autoNest', {})}><Boxes />Nest all {free.length}</Action>
         {n > 0 && <Action variant="outline" size="sm" disabled={!canNest || busy} tip="Pack only the selected copies around the rest"
-          onClick={() => void startPreview('build.autoNest', { selectionOnly: true })}>Only {n} selected</Action>}
+          {...lights(picked)} onClick={() => void startPreview('build.autoNest', { selectionOnly: true })}>Nest {picked.length} selected</Action>}
         <Action variant="outline" size="sm" tip={n ? 'Lay the selected copies out side by side on the plate, one layer' : 'Lay every unlocked copy out side by side on the plate, one layer'}
-          onClick={() => void startPreview('instances.arrange', undefined)}><LayoutGrid />{n ? `Arrange ${n}` : 'Arrange on plate'}</Action>
+          {...lights(n ? picked : free)} onClick={() => void startPreview('instances.arrange', undefined)}><LayoutGrid />{n ? `Arrange ${picked.length} selected` : `Arrange all ${free.length}`}</Action>
       </Actions>
       {why && <Note>{why}</Note>}
       <Field label="Minimum spacing" htmlFor={spacing.source === 'machine' ? undefined : 'min-spacing'} wide={spacing.source === 'machine'}

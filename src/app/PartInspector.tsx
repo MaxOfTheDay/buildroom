@@ -87,9 +87,10 @@ function PartCard({ stage }: { stage: StageId }) {
         {single
           ? <h2 className="min-w-0 flex items-center gap-1"><EditableName value={partName} tooltip={sum.title} label="Part name" pencil fieldClassName="flex-1"
               editing={rename.partId === partIds && rename.where === 'card'} onEditingChange={(on) => (on ? startRename(partIds, 'card') : stopRename())}
-              onRename={(name) => void run('parts.rename', { partId: partIds, name })} display={sum.title} /></h2>
+              onRename={(name) => void run('parts.rename', { partId: partIds, name })} display={sum.title}
+              after={sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>} /></h2>
           : <TruncatedTooltip content={sum.title}><h2 className="truncate">{sum.title}</h2></TruncatedTooltip>}
-        {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
+        {!single && sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
       {/* which copies the card speaks for: a part is the shape, a copy is where one sits (src/core/model/scope.ts) */}
       {sum.scope && <p className="part-scope muted">{sum.scope}{partial && <> · <Button variant="quiet" size="inline" onClick={() => runAction('select.allCopies')}>Select all copies</Button></>}</p>}

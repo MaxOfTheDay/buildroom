@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import '../src/core/commands';
 import { resetScene, run, scene } from '../src/core/model/store';
-import { repairTarget, repairIssues, unitsTarget } from '../src/core/issues/fix-target';
+import { placementTarget, repairTarget, repairIssues, unitsTarget } from '../src/core/issues/fix-target';
 import { partNames } from '../src/core/model/diff';
 import type { Issue } from '../src/core/model/types';
 
@@ -56,5 +56,29 @@ describe('fix targets (docs/design-system.md, "Fix buttons")', () => {
     expect(partNames(b, [ps[0].id, ps[1].id])).toBe('Bauble (3 copies) and Star');
     expect(partNames(b, [ps[1].id, ps[2].id, ps[3].id])).toBe('Star, Bell and Tree');
     expect(partNames(b, ps.map((p) => p.id))).toBe('Bauble (3 copies), Star and 2 more parts');
+  });
+
+  it('moves only the copies placement issues name, never the rest of the build', async () => {
+    await box(4);
+    const ps = parts();
+    ['Tree', 'Hook', 'Star', 'Flake'].forEach((n, k) => rename(ps[k].id, n));
+    const ids = Object.keys(scene.getState().build.instances);
+    const [tree, hook, star, flake] = ids;
+    const b = () => scene.getState().build;
+    const overlap: Issue = { id: 'o', severity: 'error', kind: 'collision', title: 'Overlap', instanceId: tree, partId: ps[0].id, others: [hook], fixCommandId: 'build.autoNest' };
+    const below: Issue = { id: 'b', severity: 'error', kind: 'out-of-volume', title: 'Outside build volume', instanceId: star, partId: ps[2].id, fixCommandId: 'instances.dropToFloor' };
+    const beside: Issue = { id: 's', severity: 'error', kind: 'out-of-volume', title: 'Outside build volume', instanceId: flake, partId: ps[3].id, fixCommandId: 'build.autoNest' };
+    const apart = placementTarget(b(), [overlap])!;
+    expect(apart).toMatchObject({ commandId: 'build.autoNest', label: 'Nest 2 copies apart', verb: 'Nest apart', instanceIds: [tree, hook] });
+    expect(apart.lines.map((l) => `${l.name}: ${l.what}`)).toEqual(['Tree: move clear of Hook', 'Hook: move clear of Tree']);
+    expect(placementTarget(b(), [below])).toMatchObject({ commandId: 'instances.dropCopies', label: 'Drop Star to plate', instanceIds: [star] });
+    expect(placementTarget(b(), [beside])).toMatchObject({ commandId: 'build.autoNest', label: 'Nest Flake inside', instanceIds: [flake] });
+    // a mix of causes: one nest of just those copies, each line saying what its copy gets
+    const mixed = placementTarget(b(), [below, beside])!;
+    expect(mixed).toMatchObject({ label: 'Nest 2 copies inside', instanceIds: [star, flake] });
+    expect(placementTarget(b(), [overlap, beside])!.label).toBe('Fix 3 copies');
+    // locked copies stay where they are; nothing free, no fix
+    scene.setState((s) => ({ build: { ...s.build, instances: { ...s.build.instances, [hook]: { ...s.build.instances[hook], locked: true }, [tree]: { ...s.build.instances[tree], locked: true } } } }));
+    expect(placementTarget(b(), [overlap])).toBeUndefined();
   });
 });

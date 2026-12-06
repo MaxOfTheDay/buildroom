@@ -15,6 +15,8 @@ export interface RepairReport {
   addedTriangles: number;
   /** triangle ids in the repaired mesh that were added (hole fills), for the preview */
   added: Uint32Array;
+  /** triangle ids in the repaired mesh that were turned outward, for the preview */
+  turned: Uint32Array;
 }
 
 /** Half-edge adjacency for manifold edges: for each triangle edge, the neighbouring triangle (or -1). */
@@ -119,7 +121,8 @@ export function repairMesh(mesh: Mesh): { mesh: Mesh; report: RepairReport } {
 
   // 2. orientation
   const { flip, count: flipped } = orientation({ positions: p, indices: ix });
-  for (let t = 0; t < flip.length; t++) if (flip[t]) { const x = ix[t * 3 + 1]; ix[t * 3 + 1] = ix[t * 3 + 2]; ix[t * 3 + 2] = x; }
+  const turned = new Uint32Array(flipped);
+  for (let t = 0, n = 0; t < flip.length; t++) if (flip[t]) { const x = ix[t * 3 + 1]; ix[t * 3 + 1] = ix[t * 3 + 2]; ix[t * 3 + 2] = x; turned[n++] = t; }
 
   // 3. holes: directed boundary edges (an edge used once); the hole runs the opposite way
   const T = ix.length / 3;
@@ -161,6 +164,6 @@ export function repairMesh(mesh: Mesh): { mesh: Mesh; report: RepairReport } {
   if (extra.length) { const n = new Uint32Array(ix.length + extra.length); n.set(ix); n.set(extra, ix.length); ix = n; }
   return {
     mesh: { positions: pos.length === p.length ? p.slice() : Float32Array.from(pos), indices: ix },
-    report: { removedDegenerate, removedDuplicate, flipped, holesFilled, addedTriangles: extra.length / 3, added: Uint32Array.from(added) },
+    report: { removedDegenerate, removedDuplicate, flipped, holesFilled, addedTriangles: extra.length / 3, added: Uint32Array.from(added), turned },
   };
 }
