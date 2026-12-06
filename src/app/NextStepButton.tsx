@@ -39,7 +39,7 @@ export function doNextStep(step: NextStep) {
     case 'stage': return setStage(step.stage);
     case 'issue': { const i = issuesStore.getState().issues.find((x) => x.id === step.issueId); if (i) showIssue(i); return; }
     case 'command': {
-      if (step.commandId === 'parts.repair') return void run('parts.repair', { partIds: step.partIds });
+      if (step.commandId === 'parts.repair') return void startPreview('parts.repair', { partIds: step.partIds });
       if (step.commandId === 'parts.setUnits') {
         const b = scene.getState().build;
         select(Object.values(b.instances).filter((x) => step.partIds.includes(x.partId)).map((x) => x.id));
@@ -57,9 +57,11 @@ const ICON = { 'parts.repair': Wrench, 'parts.setUnits': Ruler } as Record<strin
 
 export function NextStepButton({ stage }: { stage: StageId }) {
   const step = useNextStep(stage);
+  const previewing = useScene((s) => !!s.preview);
   if (step.kind === 'none' || step.kind === 'wait') return null;
   const Icon = step.kind === 'command' ? ICON[step.commandId] ?? LayoutGrid : step.kind === 'issue' ? Crosshair : undefined;
-  const primary = step.kind !== 'stage' || step.stage === 'export';
+  // while a preview is open its Apply is the one primary in view
+  const primary = !previewing && (step.kind !== 'stage' || step.stage === 'export');
   return (
     <Button size="sm" variant={primary ? 'primary' : 'outline'} data-next-step={step.kind} onClick={() => doNextStep(step)}>
       {Icon && <Icon />}{step.label}{step.kind === 'stage' && <ArrowRight />}

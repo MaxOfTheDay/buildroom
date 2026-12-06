@@ -13,6 +13,7 @@ import { useRelease } from './ValidateSection';
 import { useBuildMetrics } from './BuildMetrics';
 import { useIssues } from '../core/issues/store';
 import { abortable } from '../core/commands/abortable';
+import { showAll, useVisibility } from '../core/model/visibility';
 
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -35,6 +36,8 @@ export function ExportSection() {
   const [error, setError] = useState<string | undefined>();
   const adapters = adaptersFor(build, machine.outputs);
   const hasParts = Object.keys(build.instances).length > 0;
+  // hiding is a view state: hidden copies are still in the build and in every file, so say so before a download
+  const hidden = useVisibility((s) => [...s.hidden].filter((id) => build.instances[id]).length);
   const allowed = hasParts && (release.ready || override);
 
   const run = async (list: OutputAdapter[]) => {
@@ -72,6 +75,12 @@ export function ExportSection() {
       )}
       {hasParts && !release.ready && (
         <div className="mt-3 flex items-center gap-2"><Checkbox id="export-anyway" checked={override} onCheckedChange={(c) => setOverride(c === true)} /><Label htmlFor="export-anyway" className="text-xs font-normal text-muted-foreground">Export anyway</Label></div>
+      )}
+      {hasParts && hidden > 0 && (
+        <IssueNote severity="info" className="mt-3" title={`Includes ${hidden} hidden ${hidden === 1 ? 'copy' : 'copies'}`}
+          action={<Button size="xs" variant="outline" onClick={showAll}>Show all</Button>}>
+          Hidden copies are still in the build. Remove them to leave them out.
+        </IssueNote>
       )}
       {adapters.length === 0 ? <p className="empty">This machine profile lists no output formats.</p> : (
         <ul className="export-list">

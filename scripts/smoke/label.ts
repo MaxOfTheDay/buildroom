@@ -8,7 +8,7 @@ export default async function (page: Page) {
     const pid = Object.keys(b.scene.getState().build.parts)[0]; await b.run('parts.setQuantity', { partId: pid, quantity: 3 }); b.select([]); await b.run('instances.arrange');
     b.setStage('place'); b.select(Object.keys(b.scene.getState().build.instances)); })()`);
   await page.locator('.vp-tools').getByRole('radio', { name: 'Label', exact: true }).click();
-  await page.waitForFunction(() => /Labelling/.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 30000 });
+  await page.waitForFunction(() => /Engraves /.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 30000 });
   await page.waitForTimeout(1500);
   const bar = await page.locator('.tool-panel-status').textContent();
   await br(`(() => { const v = window.__buildroom.viewport(); v.frameBox(window.__buildroom.interaction().selectionBox()); })()`);

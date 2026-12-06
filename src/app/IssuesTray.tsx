@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Eye, Wrench } from 'lucide-react';
+import { Wrench } from 'lucide-react';
 import { partLabel } from '../core/model/diff';
 import { Collapsible, CollapsibleContent } from '../ui/components/collapsible';
 import { Button } from '../ui/components/button';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { SeverityIcon } from '../ui/components/severity';
 import { IssueGroup, IssueList, IssueRow } from '../ui/components/issue-row';
+import { ListRow } from '../ui/components/list-row';
+import { setHover } from '../core/model/hover';
+import { ActionMenu } from './PartMenu';
 import { groupIssues } from '../core/issues/group';
 import { cn } from '../ui/cn';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
@@ -21,18 +24,20 @@ import { askFileUnits } from './drawer';
 
 type Filter = 'all' | 'error' | 'warning' | 'info';
 
-export function showIssue(issue: Issue) {
+/** Show an issue: select its copy (or every copy in `also`, for a row that stands for several), frame, highlight. */
+export function showIssue(issue: Issue, also: Issue[] = []) {
   focusIssue(issue.id);
   // showing an issue on a hidden part shows the part again: you asked to look at it
   const b = scene.getState().build;
-  show(issue.instanceId ? [issue.instanceId] : Object.values(b.instances).filter((i) => i.partId === issue.partId).map((i) => i.id));
-  if (issue.instanceId) select([issue.instanceId]);
+  const ids = [issue, ...also].map((i) => i.instanceId).filter((id): id is string => !!id);
+  show(ids.length ? ids : Object.values(b.instances).filter((i) => i.partId === issue.partId).map((i) => i.id));
+  if (ids.length) select([...new Set(ids)]);
   requestAnimationFrame(() => { if (activeViewport && activeInteraction) activeViewport.frameBox(activeInteraction.selectionBox()); });
 }
 
 /** Run an issue's fix: repair takes the part, placement fixes act on the selected instance. */
 export function fix(i: Issue) {
-  if (i.fixCommandId === 'parts.repair') return run('parts.repair', { partIds: [i.partId!] });
+  if (i.fixCommandId === 'parts.repair') return startPreview('parts.repair', { partIds: [i.partId!] });
   // the units are the user's call: select the part and put its File units choice in front of them
   if (i.fixCommandId === 'parts.setUnits') { if (i.instanceId) select([i.instanceId]); askFileUnits(); return; }
   // commands with a preview open it (preview before commit); the rest run directly
@@ -45,8 +50,11 @@ export function fix(i: Issue) {
 export function fixAll(issues: Issue[]) {
   const id = issues[0]?.fixCommandId;
   if (!id) return;
-  if (id === 'parts.repair') return run('parts.repair', { partIds: [...new Set(issues.map((i) => i.partId!))] });
+  if (id === 'parts.repair') return startPreview('parts.repair', { partIds: [...new Set(issues.map((i) => i.partId!))] });
   if (getCommand(id)?.preview) return startPreview(id, {});
+  // copy fixes (Drop to plate) act on the selection: select the copies the issues name
+  const copies = issues.map((i) => i.instanceId).filter((x): x is string => !!x);
+  if (copies.length) select(copies);
   return run(id);
 }
 
@@ -63,31 +71,49 @@ export function IssueGroups({ issues, label, className }: { issues: Issue[]; lab
   const build = useScene((s) => s.build);
   const groups = useMemo(() => groupIssues(issues), [issues]);
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
+  const [menu, setMenu] = useState<{ at: { x: number; y: number }; lead: { label: string; icon: React.ReactNode; run(): void }[] }>();
   const name = (i: Issue) => partLabel(build.parts[i.partId!]?.name ?? '');
-  const rowFix = (i: Issue) => i.fixCommandId && getCommand(i.fixCommandId) && <Button variant="outline" size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)!.label}</Button>;
+  const fixLabel = (id?: string) => (id && getCommand(id)?.label) || undefined;
+  const rowFix = (i: Issue) => fixLabel(i.fixCommandId) && <Button variant="outline" size="xs" onClick={() => fix(i)}>{fixLabel(i.fixCommandId)}</Button>;
+  // right-click on an issue: it is shown (its copies selected), then the menu offers its fix above the part's actions
+  const menuFor = (shown: Issue, all: Issue[], fixIt?: { label: string; run(): void }) => (at: { x: number; y: number }) => {
+    showIssue(shown, all);
+    setMenu({ at, lead: fixIt ? [{ ...fixIt, icon: <Wrench /> }] : [] });
+  };
+  // the pointer on an issue lights its copy (or part) in the 3D view, as the parts list does
+  const hoverOn = (i: Issue) => (on: boolean) => setHover(on ? (i.instanceId ? { instance: i.instanceId } : { part: i.partId }) : {});
   return (
+    <>
     <IssueList aria-label={label} className={className}>
       {groups.map((g) => {
         if (g.issues.length === 1) {
           const i = g.issues[0];
+          const l = fixLabel(i.fixCommandId);
           return <IssueRow key={g.key} severity={i.severity} title={i.title} part={name(i)} detail={i.detail} hint={i.hint}
-            focused={i.id === focused} onShow={() => showIssue(i)} action={rowFix(i)} />;
+            focused={i.id === focused} onShow={() => showIssue(i)} action={rowFix(i)} onHover={hoverOn(i)}
+            onMenu={menuFor(i, [], l ? { label: l, run: () => fix(i) } : undefined)} />;
         }
-        const fixLabel = g.groupFix && getCommand(g.groupFix)?.label;
+        const gl = g.groupFix && fixLabel(g.groupFix);
         return (
           <IssueGroup key={g.key} severity={g.severity} title={g.title} summary={g.summary} hint={g.hint}
             focused={g.issues.some((i) => i.id === focused)} open={openGroups.has(g.key)}
             onOpenChange={(o) => setOpenGroups((s) => { const n = new Set(s); if (o) n.add(g.key); else n.delete(g.key); return n; })}
-            action={fixLabel && <Button variant="outline" size="xs" onClick={() => fixAll(g.issues)}>{fixLabel}</Button>}>
-            {g.rows.slice(0, MAX_ROWS).map((r) => (
-              <IssueRow key={r.issue.id} part={name(r.issue)} count={r.issues.length} detail={r.issue.detail}
-                focused={r.issues.some((i) => i.id === focused)} onShow={() => showIssue(r.issue)} action={!g.groupFix && rowFix(r.issue)} />
-            ))}
-            {g.rows.length > MAX_ROWS && <li className="issue-row nested"><span className="issue-row-indent" /><span className="issue-row-muted">{g.rows.length - MAX_ROWS} more</span></li>}
+            onMenu={menuFor(g.issues[0], g.issues, gl ? { label: gl, run: () => fixAll(g.issues) } : undefined)}
+            action={gl && <Button variant="outline" size="xs" onClick={() => fixAll(g.issues)}>{gl}</Button>}>
+            {g.rows.slice(0, MAX_ROWS).map((r) => {
+              const l = !g.groupFix && fixLabel(r.issue.fixCommandId);
+              return <IssueRow key={r.issue.id} part={name(r.issue)} count={r.issues.length} detail={r.issue.detail}
+                focused={r.issues.some((i) => i.id === focused)} onShow={() => showIssue(r.issue, r.issues)} onHover={hoverOn(r.issue)}
+                onMenu={menuFor(r.issue, r.issues, l ? { label: l, run: () => fix(r.issue) } : gl ? { label: gl, run: () => fixAll(r.issues) } : undefined)}
+                action={!g.groupFix && rowFix(r.issue)} />;
+            })}
+            {g.rows.length > MAX_ROWS && <ListRow className="issue-row nested" level={2}><span className="issue-row-indent" /><span className="issue-row-muted">{g.rows.length - MAX_ROWS} more</span></ListRow>}
           </IssueGroup>
         );
       })}
     </IssueList>
+    <ActionMenu at={menu?.at} fixed lead={menu?.lead} onClose={() => setMenu(undefined)} />
+    </>
   );
 }
 
@@ -146,8 +172,7 @@ export function IssuesTray() {
             ))}
           </ToggleGroup>
           <div className="spacer" />
-          {open && canRepair && <Button size="sm" variant="outline" onClick={() => run('parts.repair', { partIds: fixable })}><Wrench />Repair {plural(fixable.length, 'part')}</Button>}
-          {open && canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Eye />Preview</Button>}
+          {open && canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Wrench />Repair {plural(fixable.length, 'part')}…</Button>}
         </div>
         <CollapsibleContent>
           {shown.length === 0 ? (
