@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ChevronDown, FileCheck, FileClock, FilePlus, FolderOpen, History, MonitorCheck, Redo2, Save, SaveAll, Search, TriangleAlert, Undo2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
 import { Icon } from '../ui/icons';
+import { startBuildRename, stopRename, useRename } from './drawer';
+import { EditableName } from '../ui/components/editable-name';
 import { useScene, undo, redo, setStage, goToHistory, run } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
 import { SettingsMenu } from './SettingsMenu';
@@ -99,20 +101,14 @@ function HistoryMenu() {
   );
 }
 
-/** The build's name, edited in place: Enter or leaving the field renames (one undo step), Escape reverts. */
+/** The build's name (EditableName): a click, double-click or F2 edits it; Enter or leaving renames (one undo step), Esc reverts. */
 function BuildName() {
   const name = useScene((s) => s.build.name);
-  const [value, setValue] = useState(name);
-  useEffect(() => setValue(name), [name]);
-  const commit = () => { if (value.trim() && value.trim() !== name) void run('build.rename', { name: value }); else setValue(name); };
+  const editing = useRename().where === 'build';
   return (
     <div className="buildname">
-      <input id="build-name" aria-label="Build name" value={value} maxLength={80} spellCheck={false} size={Math.max(8, value.length)}
-        onChange={(e) => setValue(e.target.value)} onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
-          if (e.key === 'Escape') { setValue(name); requestAnimationFrame(() => (e.target as HTMLInputElement).blur()); }
-        }} />
+      <EditableName value={name} label="Build name" editOnClick maxLength={80} editing={editing} onEditingChange={(on) => (on ? startBuildRename() : stopRename())}
+        onRename={(next) => void run('build.rename', { name: next })} />
       <BuildMenu />
     </div>
   );
