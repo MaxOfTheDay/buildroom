@@ -49,6 +49,44 @@ export function fixAll(issues: Issue[]) {
 /** Rows drawn per group at once; a 200-copy build can raise hundreds of spacing warnings. */
 const MAX_ROWS = 100;
 
+/**
+ * A list of issues grouped by kind (docs/design-system.md, "Issue rows and copy"): a group of one is a plain
+ * IssueRow, more is an IssueGroup with the one fix for all of them, opened by the user only. Used by the Issues
+ * panel and Validate's checks; `className` lets a caller indent it under something.
+ */
+export function IssueGroups({ issues, label, className }: { issues: Issue[]; label?: string; className?: string }) {
+  const focused = useIssues((s) => s.focused);
+  const build = useScene((s) => s.build);
+  const groups = useMemo(() => groupIssues(issues), [issues]);
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
+  const name = (i: Issue) => partLabel(build.parts[i.partId!]?.name ?? '');
+  const rowFix = (i: Issue) => i.fixCommandId && getCommand(i.fixCommandId) && <Button variant="outline" size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)!.label}</Button>;
+  return (
+    <IssueList aria-label={label} className={className}>
+      {groups.map((g) => {
+        if (g.issues.length === 1) {
+          const i = g.issues[0];
+          return <IssueRow key={g.key} severity={i.severity} title={i.title} part={name(i)} detail={i.detail} hint={i.hint}
+            focused={i.id === focused} onShow={() => showIssue(i)} action={rowFix(i)} />;
+        }
+        const fixLabel = g.groupFix && getCommand(g.groupFix)?.label;
+        return (
+          <IssueGroup key={g.key} severity={g.severity} title={g.title} summary={g.summary} hint={g.hint}
+            focused={g.issues.some((i) => i.id === focused)} open={openGroups.has(g.key)}
+            onOpenChange={(o) => setOpenGroups((s) => { const n = new Set(s); if (o) n.add(g.key); else n.delete(g.key); return n; })}
+            action={fixLabel && <Button variant="outline" size="xs" onClick={() => fixAll(g.issues)}>{fixLabel}</Button>}>
+            {g.rows.slice(0, MAX_ROWS).map((r) => (
+              <IssueRow key={r.issue.id} part={name(r.issue)} count={r.issues.length} detail={r.issue.detail}
+                focused={r.issues.some((i) => i.id === focused)} onShow={() => showIssue(r.issue)} action={!g.groupFix && rowFix(r.issue)} />
+            ))}
+            {g.rows.length > MAX_ROWS && <li className="issue-row nested"><span className="issue-row-indent" /><span className="issue-row-muted">{g.rows.length - MAX_ROWS} more</span></li>}
+          </IssueGroup>
+        );
+      })}
+    </IssueList>
+  );
+}
+
 /** Open height is the user's (handle on the top edge), never the content's: the list scrolls. Closed on a first visit. */
 const PANE: PaneSpec = { id: 'issues', min: 120, max: 520, initial: 220, label: 'issues list', initialHidden: true };
 
@@ -68,13 +106,9 @@ export function IssuesTray() {
   const issues = useIssues((s) => s.issues);
   const counts = useIssues((s) => s.counts);
   const pending = useIssues((s) => s.pending);
-  const focused = useIssues((s) => s.focused);
-  const build = useScene((s) => s.build);
   const open = !pane.hidden && issues.length > 0;
   const setOpen = (o: boolean) => setPane({ ...pane, hidden: !o });
-  const shown = issues.filter((i) => filter === 'all' || i.severity === filter);
-  const groups = useMemo(() => groupIssues(issues.filter((i) => filter === 'all' || i.severity === filter)), [issues, filter]);
-  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
+  const shown = useMemo(() => issues.filter((i) => filter === 'all' || i.severity === filter), [issues, filter]);
   const fixable = [...new Set(issues.filter((i) => i.fixCommandId === 'parts.repair').map((i) => i.partId!))];
   const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
   if (stage === 'machine') return null;
@@ -113,30 +147,7 @@ export function IssuesTray() {
             <p>{`No ${filter === 'error' ? 'errors' : filter === 'warning' ? 'warnings' : 'notes'}.`}</p>
           ) : (
             <div className="tray-list">
-              <IssueList aria-label="Issues">
-                {groups.map((g) => {
-                  const name = (i: Issue) => partLabel(build.parts[i.partId!]?.name ?? '');
-                  const rowFix = (i: Issue) => i.fixCommandId && getCommand(i.fixCommandId) && <Button variant="outline" size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)!.label}</Button>;
-                  if (g.issues.length === 1) {
-                    const i = g.issues[0];
-                    return <IssueRow key={g.key} severity={i.severity} title={i.title} part={name(i)} detail={i.detail} hint={i.hint}
-                      focused={i.id === focused} onShow={() => showIssue(i)} action={rowFix(i)} />;
-                  }
-                  const fixLabel = g.groupFix && getCommand(g.groupFix)?.label;
-                  return (
-                    <IssueGroup key={g.key} severity={g.severity} title={g.title} summary={g.summary} hint={g.hint}
-                      focused={g.issues.some((i) => i.id === focused)} open={openGroups.has(g.key)}
-                      onOpenChange={(o) => setOpenGroups((s) => { const n = new Set(s); if (o) n.add(g.key); else n.delete(g.key); return n; })}
-                      action={fixLabel && <Button variant="outline" size="xs" onClick={() => fixAll(g.issues)}>{fixLabel}</Button>}>
-                      {g.rows.slice(0, MAX_ROWS).map((r) => (
-                        <IssueRow key={r.issue.id} part={name(r.issue)} count={r.issues.length} detail={r.issue.detail}
-                          focused={r.issues.some((i) => i.id === focused)} onShow={() => showIssue(r.issue)} action={!g.groupFix && rowFix(r.issue)} />
-                      ))}
-                      {g.rows.length > MAX_ROWS && <li className="issue-row nested"><span className="issue-row-indent" /><span className="issue-row-muted">{g.rows.length - MAX_ROWS} more</span></li>}
-                    </IssueGroup>
-                  );
-                })}
-              </IssueList>
+              <IssueGroups issues={shown} label="Issues" />
             </div>
           )}
         </CollapsibleContent>
