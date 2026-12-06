@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Id } from '../core/model/types';
 import { scene, type SceneState } from '../core/model/store';
-import { effectiveVolume, outsideVolume } from '../machines';
+import { effectiveVolume } from '../machines';
 import { meshes } from '../geometry/client';
 import { instanceBounds } from '../core/model/bounds';
 import type { Viewport } from './viewport';
@@ -91,7 +91,7 @@ export function bindViewport(vp: Viewport) {
       // box and footprint only while a drag moves the selection: then size and plate position are what you judge
       if (sel.has(inst.id) && info && previews.size) marked.push({ local: info.bounds, matrix, primary: inst.id === primary });
       const list = byPart.get(part.id) ?? [];
-      list.push({ id: inst.id, matrix, selected: sel.has(inst.id), active: inst.id === primary && sel.size > 1, outside: !!(vol.known && b && outsideVolume(b, vol)),
+      list.push({ id: inst.id, matrix, selected: sel.has(inst.id), active: inst.id === primary && sel.size > 1,
         tint: flash.has(inst.id) ? VP.added : issuesMode ? STATUS[worst.get(part.id) ?? 'ok'] : undefined });
       byPart.set(part.id, list);
     }
