@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { EditableName } from '../ui/components/editable-name';
 import { ActionMenu, isMenuKey } from './PartMenu';
 import { startRename, stopRename, useRename } from './drawer';
 import { useFileDragging } from './drop';
-import { Eye, EyeOff, Lock } from 'lucide-react';
+import { ChevronDown, ChevronRight, Eye, EyeOff, Lock } from 'lucide-react';
 import { useScene, run, select } from '../core/model/store';
 import { PartInspector } from './PartInspector';
 import { drawerStore } from './drawer';
@@ -73,6 +73,10 @@ export function PartsColumn() {
   const hoveredPart = useScene((s) => (hoverInstance ? s.build.instances[hoverInstance]?.partId : undefined));
   const issues = useIssues((s) => s.issues);
   const hiddenSet = useVisibility((s) => s.hidden);
+  // which parts show their copies (UI state: not saved, never opened by a selection)
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  // the hovered copy has its own row when its part is open: light that row, not the part's
+  const hoverInstanceRow = useScene((s) => !!hoverInstance && !!s.build.instances[hoverInstance]) && !!hoverInstance && expanded.has(hoveredPart ?? '');
   const list = Object.values(parts);
 
   if (pane.hidden && !addOpen) {
@@ -89,6 +93,13 @@ export function PartsColumn() {
     const top = own.find((i) => i.severity === 'error') ?? own[0];
     return top ? { ...top, more: own.length - 1 } : undefined;
   };
+  /** A copy's own most severe issue (placement, volume: issues that name the copy). */
+  const worstCopy = (iid: string) => {
+    const own = issues.filter((i) => i.instanceId === iid && i.severity !== 'info');
+    const top = own.find((i) => i.severity === 'error') ?? own[0];
+    return top ? { ...top, more: own.length - 1 } : undefined;
+  };
+  const toggle = (pid: string) => setExpanded((cur) => { const next = new Set(cur); if (!next.delete(pid)) next.add(pid); return next; });
   const markLabel = (i: Issue & { more: number }) => i.more > 0 ? `${issueText(i)} (+${i.more} more)` : issueText(i);
   return (
     <aside className={`parts-col${dragging ? ' dropping' : ''}`} aria-label="Parts" style={{ flexBasis: pane.size }}>
@@ -102,32 +113,37 @@ export function PartsColumn() {
       {list.length === 0 ? null : (
         <ul className="parts-col-list">{list.map((p) => {
           const own = Object.values(instances).filter((i) => i.partId === p.id);
+          const ids = own.map((i) => i.id);
           const locked = own.filter((i) => i.locked).length;
           const hiddenN = own.filter((i) => hiddenSet.has(i.id)).length;
-          const picked = own.length > 0 && own.every((i) => selection.includes(i.id));
+          // a part row has three states: none, some (a copy picked in the viewport or below) and all of its copies
+          const selectedN = own.filter((i) => selection.includes(i.id)).length;
+          const picked = own.length > 0 && selectedN === own.length;
+          const some = selectedN > 0 && !picked;
+          const open = own.length > 1 && expanded.has(p.id);
           const sev = worst(p.id);
           const label = partLabel(p.name);
           const pick = (e: React.MouseEvent) => {
-            const ids = own.map((i) => i.id);
             // Shift or Ctrl/Cmd adds this part's copies to the selection (or takes them out)
             if (e.shiftKey || e.ctrlKey || e.metaKey) select(picked ? selection.filter((id) => !ids.includes(id)) : [...new Set([...selection, ...ids])]);
             else select(ids);
           };
+          const menuFor = (e: React.MouseEvent | React.KeyboardEvent, want: string[]) => {
+            if (!want.every((id) => selection.includes(id))) select(want);
+            // from the keyboard there is no pointer: open below the row
+            const r = e.currentTarget.getBoundingClientRect(), key = !('clientX' in e) || (e.button === 0 && !e.clientX && !e.clientY);
+            setMenuAt(key ? { x: r.left + 24, y: r.bottom } : { x: e.clientX, y: e.clientY });
+          };
           return (
-            <li key={p.id} className={`${picked ? 'picked' : ''}${own.length > 1 ? ' multi' : ''}${hoveredPart === p.id ? ' hovered' : ''}${hiddenN ? ' off' : ''}${hiddenN && hiddenN === own.length ? ' all-off' : ''}`}
+            <Fragment key={p.id}>
+            <li className={`${picked ? 'picked' : ''}${some ? ' some' : ''}${own.length > 1 ? ' multi' : ''}${hoveredPart === p.id && !hoverInstanceRow ? ' hovered' : ''}${hiddenN ? ' off' : ''}${hiddenN && hiddenN === own.length ? ' all-off' : ''}`}
               onPointerEnter={() => setHover({ part: p.id })} onPointerLeave={() => setHover({})}
-              onContextMenu={(e) => { e.preventDefault(); if (!picked) select(own.map((i) => i.id));
-                // from the keyboard there is no pointer: open below the row
-                const r = e.currentTarget.getBoundingClientRect(), key = e.button === 0 && !e.clientX && !e.clientY;
-                setMenuAt(key ? { x: r.left + 24, y: r.bottom } : { x: e.clientX, y: e.clientY }); }}
-              onKeyDown={(e) => {
-                if (!isMenuKey(e)) return;
-                e.preventDefault();
-                if (!picked) select(own.map((i) => i.id));
-                const r = e.currentTarget.getBoundingClientRect();
-                setMenuAt({ x: r.left + 24, y: r.bottom });
-              }}>
-              <span className="sev">{sev && <SeverityMark severity={sev.severity} label={markLabel(sev)} onShow={() => { select(own.map((i) => i.id)); showIssue(sev); }} />}</span>
+              onContextMenu={(e) => { e.preventDefault(); menuFor(e, ids); }}
+              onKeyDown={(e) => { if (!isMenuKey(e)) return; e.preventDefault(); menuFor(e, ids); }}>
+              {/* copies open from here only, never by themselves (calm rule): a reserved column, empty for one copy */}
+              <span className="tw">{own.length > 1 && <IconButton surface="ghost" className="twisty" tooltipSide="right" label={open ? 'Hide copies' : 'Show copies'} aria-expanded={open}
+                icon={open ? <ChevronDown /> : <ChevronRight />} onClick={(e) => { e.stopPropagation(); toggle(p.id); }} />}</span>
+              <span className="sev">{sev && <SeverityMark severity={sev.severity} label={markLabel(sev)} onShow={() => { select(ids); showIssue(sev); }} />}</span>
               <EditableName className="name" value={p.name} display={<MiddleName name={label} />} tooltip={label} label="Part name" aria-label={label} aria-pressed={picked}
                 editing={rename.partId === p.id && rename.where === 'list'} onEditingChange={(on) => (on ? startRename(p.id, 'list') : stopRename())}
                 onRename={(name) => void run('parts.rename', { partId: p.id, name })} onClick={pick} fieldClassName="flex-1" />
@@ -137,14 +153,38 @@ export function PartsColumn() {
                   <TooltipContent side="right">{locked === own.length ? 'Locked' : `${locked} of ${own.length} copies locked`}</TooltipContent>
                 </Tooltip>
               )}
-              {own.length > 1 && <span className="q" aria-label={`${own.length} copies`}>×{own.length}</span>}
+              {/* some copies selected: say how many of them, where the count of copies is */}
+              {own.length > 1 && (some
+                ? <span className="q" aria-label={`${selectedN} of ${own.length} copies selected`}>{selectedN} of {own.length}</span>
+                : <span className="q" aria-label={`${own.length} copies`}>×{own.length}</span>)}
               {/* visibility: a reserved column, so showing the eye on hover or selection never moves the name (rule 10);
                   it stays shown while any copy is hidden */}
               <IconButton surface="ghost" className="eye" tooltipSide="right"
-                label={hiddenN === 0 ? 'Hide' : hiddenN === own.length ? 'Show' : `Show (${hiddenN} of ${own.length} hidden)`}
+                label={hiddenN === 0 ? (own.length > 1 ? 'Hide all copies' : 'Hide') : hiddenN === own.length ? 'Show' : `Show (${hiddenN} of ${own.length} hidden)`}
                 icon={hiddenN ? <EyeOff /> : <Eye />}
-                onClick={(e) => { e.stopPropagation(); const ids = own.map((i) => i.id); if (hiddenN) show(ids); else hide(ids); }} />
+                onClick={(e) => { e.stopPropagation(); if (hiddenN) show(ids); else hide(ids); }} />
             </li>
+            {open && own.map((c, k) => {
+              const on = selection.includes(c.id), off = hiddenSet.has(c.id), csev = worstCopy(c.id);
+              const pickCopy = (e: React.MouseEvent) => {
+                if (e.shiftKey || e.ctrlKey || e.metaKey) select(on ? selection.filter((id) => id !== c.id) : [...selection, c.id]);
+                else select([c.id]);
+              };
+              return (
+                <li key={c.id} className={`copy${on ? ' picked' : ''}${hoverInstance === c.id ? ' hovered' : ''}${off ? ' off all-off' : ''}`}>
+                  <span className="tw" />
+                  <span className="sev">{csev && <SeverityMark severity={csev.severity} label={markLabel(csev)} onShow={() => { select([c.id]); showIssue(csev); }} />}</span>
+                  <Button variant="row" size="inline" className="name" aria-pressed={on} onClick={pickCopy}
+                    onPointerEnter={() => setHover({ instance: c.id })} onPointerLeave={() => setHover({})}
+                    onContextMenu={(e) => { e.preventDefault(); menuFor(e, [c.id]); }}
+                    onKeyDown={(e) => { if (!isMenuKey(e)) return; e.preventDefault(); menuFor(e, [c.id]); }}>Copy {k + 1}</Button>
+                  {c.locked && <span className="lk" aria-label="Locked"><Lock className="size-3" aria-hidden /></span>}
+                  <IconButton surface="ghost" className="eye" tooltipSide="right" label={off ? 'Show' : 'Hide'} icon={off ? <EyeOff /> : <Eye />}
+                    onClick={(e) => { e.stopPropagation(); if (off) show([c.id]); else hide([c.id]); }} />
+                </li>
+              );
+            })}
+            </Fragment>
           );
         })}</ul>
       )}

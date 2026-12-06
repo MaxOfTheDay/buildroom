@@ -173,6 +173,14 @@ The line at the bottom of the viewport (`src/app/StatusLine.tsx`) holds **state,
 5. **Scrollbars** are styled once, globally (`tokens.css`, base layer): thin, rounded, muted thumb (`--scrollbar-thumb`) on a transparent track, no arrow buttons, brighter and slightly wider while the pointer is over the scroller or focus is inside it (`--scrollbar-thumb-hover`). Chrome and Safari use `::-webkit-scrollbar`, Firefox `scrollbar-width`/`scrollbar-color`; forced-colours mode keeps the system scrollbars. Scrolling itself stays native (wheel, keys, touch). No scrollbar library and no per-component scrollbar CSS.
 6. **Validation and issue text is short.** A message names the measured fact in a few words; the why goes in a `Hint` and the fix in its button. Long sentences are what turn a row into a wrapped block.
 
+## Parts and copies
+
+A part is the shape; a copy is where one sits. Every surface uses `selectionScope()` (`src/core/model/scope.ts`), so they say the same thing.
+- Parts list: a part row is none / some / all selected. "Some" has an accent edge mark and "1 of 12" where the ×12 count sits. "All" is the filled selected row. Its copies ("Copy 1…n", in the order they were added) open from the chevron only, never on their own. A copy row selects that copy; its eye and lock are that copy's own. The part row's eye and lock act on every copy.
+- Part card: the title is the part's name only, and a scope line follows ("Copy 3 of 12 · Select all copies", "All 12 copies"). Size is one copy as it sits.
+- Words: the status line, history and toasts say "copy 3 of Hook", "Hook (12 copies)" or "5 copies". Remove and Lock say whether they mean a copy or the part. Scale part and Cut say "· all 12 copies" in their header.
+- Esc steps up: from some copies to all copies of the part, then to nothing.
+
 ## Space and scrolling
 Space follows content; a pane's frame doesn't. Guard: `scripts/smoke/overflow.ts` (in CI).
 
