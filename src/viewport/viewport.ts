@@ -85,6 +85,14 @@ export class Viewport {
   constructor(readonly container: HTMLElement) {
     const forceWebGL = location.hash.includes('webgl');
     this.renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL });
+    // the GPU device or WebGL context went away (driver reset, out of memory): stop drawing and tell the host,
+    // which offers Restart view; three's default handler only logs an error
+    this.renderer.onDeviceLost = (info: { api: string; message: string }) => {
+      if (this.lost) return;
+      this.lost = true;
+      cancelAnimationFrame(this.scheduled);
+      for (const fn of this.lostListeners) fn(info.message);
+    };
     this.renderer.setPixelRatio(this.basePixelRatio);
     container.prepend(this.renderer.domElement);
     this.applyScheme();
@@ -176,6 +184,22 @@ export class Viewport {
     this.renderer.domElement.remove();
   }
 
+  /** True once the GPU device or context was lost: nothing draws until the host makes a new viewport. */
+  lost = false;
+  private lostListeners = new Set<(message: string) => void>();
+  onLost(fn: (message: string) => void) { this.lostListeners.add(fn); return () => this.lostListeners.delete(fn); }
+
+  /** Where the camera looks from and at: carried over to a restarted viewport. */
+  get cameraState(): { position: [number, number, number]; target: [number, number, number] } {
+    return { position: this.camera.position.toArray() as [number, number, number], target: this.controls.target.toArray() as [number, number, number] };
+  }
+  set cameraState(v) {
+    this.camera.position.fromArray(v.position);
+    this.controls.target.fromArray(v.target);
+    this.controls.update();
+    this.invalidate();
+  }
+
   onStats(fn: (s: ViewportStats) => void) { this.statsListeners.add(fn); return () => this.statsListeners.delete(fn); }
   /** Called after every drawn frame (the axis triad follows the camera). */
   onCamera(fn: () => void) { this.cameraListeners.add(fn); return () => this.cameraListeners.delete(fn); }
@@ -231,7 +255,7 @@ export class Viewport {
 
   /** Request one frame. Cheap to call many times per event. */
   invalidate() {
-    if (!this.ready) return;
+    if (!this.ready || this.lost) return;
     if (!this.scheduled) this.scheduled = requestAnimationFrame(this.frame);
   }
 

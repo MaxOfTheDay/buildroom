@@ -22,12 +22,14 @@ import { JobStrip } from './JobStrip';
 import { ResultToast } from './ResultToast';
 import { Interaction } from '../viewport/interaction';
 import { installViewportShortcuts } from './shortcuts';
-import { useScene } from '../core/model/store';
+import { scene, useScene } from '../core/model/store';
 import { useVolume } from './MachinePicker';
 import { volumeLabel } from '../machines';
 import { ViewMenus, ColourLegend } from './ViewMenus';
 import { isEditStage } from '../core/stages/stages';
 import { Toolbar } from '../ui/components/icon-button';
+import { Button } from '../ui/components/button';
+import { gpuSupport } from '../viewport/support';
 import { Welcome } from './Welcome';
 
 export let activeViewport: Viewport | undefined;
@@ -36,10 +38,20 @@ export let activeInteraction: Interaction | undefined;
 
 const showStats = () => /[?&]stats\b/.test(location.search) || import.meta.env.DEV;
 
+const NO_GPU = 'Buildroom draws with WebGPU or WebGL 2, and neither is available. Turn on hardware acceleration in the browser\'s settings, or use an up-to-date Chrome, Edge, Firefox or Safari. Parts, checks and export still work.';
+const LOST = 'The graphics driver was reset or ran out of memory. Your build is kept.';
+
 export function ViewportHost() {
   const ref = useRef<HTMLDivElement>(null);
   const [stats, setStats] = useState<ViewportStats>();
-  const [error, setError] = useState<string>();
+  const [noGpu] = useState(() => !gpuSupport()); // asked once, before any renderer is made
+  const [startError, setError] = useState<string>();
+  const error = noGpu ? NO_GPU : startError;
+  // the GPU device or context was lost; Restart view makes a new viewport (generation) where the camera was
+  const [lost, setLost] = useState(false);
+  const [generation, setGeneration] = useState(0);
+  const keptCamera = useRef<Viewport['cameraState']>(undefined);
+  const restarted = useRef(false); // a restarted view keeps its camera instead of framing the plate
   const empty = useScene((s) => Object.keys(s.build.instances).length === 0);
   const { vol } = useVolume();
   useWindowFileDrop();
@@ -56,10 +68,12 @@ export function ViewportHost() {
   // the first parts in an empty build: frame the plate and the parts, not the whole volume
   useEffect(() => {
     if (empty || !vpReady) return;
+    if (restarted.current) { restarted.current = false; return; }
     const t = setTimeout(() => { if (activeInteraction) vpReady.framePlate(activeInteraction.allBox()); }, 50);
     return () => clearTimeout(t);
   }, [empty, vpReady]);
   useEffect(() => {
+    if (noGpu) return;
     const vp = new Viewport(ref.current!);
     let binding: ReturnType<typeof bindViewport> | undefined;
     let alive = true;
@@ -83,12 +97,20 @@ export function ViewportHost() {
       const applySettings = (a: AppSettings) => { vp.navigation = a.navigation; if (a.viewportQuality !== quality) vp.setQuality(quality = a.viewportQuality); };
       applySettings(settings.getState());
       cleanup.push(settings.subscribe(applySettings));
+      cleanup.push(vp.onLost(() => { keptCamera.current = vp.cameraState; setLost(true); }));
+      if (keptCamera.current) { vp.cameraState = keptCamera.current; keptCamera.current = undefined; restarted.current = Object.keys(scene.getState().build.instances).length > 0; }
       let last = 0;
       vp.onStats((s) => { const now = performance.now(); if (now - last > 250 || !s.interacting) { last = now; setStats({ ...s }); } });
       vp.invalidate();
-    }).catch((e) => setError(e instanceof Error ? e.message : String(e)));
-    return () => { alive = false; for (const c of cleanup) c(); binding?.unbind(); vp.dispose(); if (activeViewport === vp) { activeViewport = undefined; activeInteraction = undefined; } };
-  }, []);
+    }).catch((e) => setError(`${NO_GPU} (${e instanceof Error ? e.message : String(e)})`));
+    return () => {
+      alive = false; for (const c of cleanup) c(); binding?.unbind();
+      try { vp.dispose(); } catch { /* a lost device may refuse to release what it no longer has */ }
+      if (activeViewport === vp) { activeViewport = undefined; activeInteraction = undefined; }
+      setVpReady(undefined); setInterReady(undefined);
+    };
+  }, [generation, noGpu]);
+  const restart = () => { setLost(false); setGeneration((g) => g + 1); };
 
   return (
     <div className="viewport" data-theme={scheme} ref={ref} aria-label="3D viewport">
@@ -118,8 +140,9 @@ export function ViewportHost() {
       {vpReady && !empty && <ViewCube vp={vpReady} />}
       {!empty && (stage === 'place' || !editing ? <BuildMetrics suffix={vol.known ? volumeLabel(vol.size, vol.shape) : undefined} />
         : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}
-      {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
-      {!error && empty && <div className="vp-empty"><Welcome /></div>}
+      {error && <div className="vp-empty"><div><b>This browser can't draw the 3D view</b>{error}</div></div>}
+      {!error && lost && <div className="vp-empty"><div className="vp-stopped"><b>The 3D view stopped</b>{LOST}<Button variant="primary" onClick={restart}>Restart view</Button></div></div>}
+      {!error && !lost && empty && <div className="vp-empty"><Welcome /></div>}
       {!vol.known && <div className="vp-warning">Build volume unknown: set it under Machine.</div>}
       {stats && showStats() && (
         <div className="vp-stats" aria-live="off">
