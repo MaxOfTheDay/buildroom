@@ -16,6 +16,8 @@ export interface ReleaseCheck { id: string; label: string; state: CheckState; de
 export interface ReleaseStatus { ready: boolean; running: boolean; checks: ReleaseCheck[]; errors: number; warnings: number }
 
 const MESH_KINDS = new Set(['open-edges', 'non-manifold', 'flipped-normals', 'degenerate', 'thin-wall', 'units', 'check-failed']);
+/** A problem with the part's shape (every copy has it), as opposed to where one copy sits (placement). */
+export const isShapeIssue = (i: Pick<Issue, 'kind'>) => MESH_KINDS.has(i.kind);
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

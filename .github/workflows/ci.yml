@@ -65,6 +65,9 @@ jobs:
           echo "::group::quick-wins (Colour by kept, machine list, one control per choice, one ring, hints on words; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/quick-wins.ts npx tsx scripts/smoke.ts /tmp/smoke-quick-wins.png
           echo "::endgroup::"
+          echo "::group::workflow (part rows mark shape issues, copy rows placement; issue framing room; duplicates next to their original; on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/workflow.ts npx tsx scripts/smoke.ts /tmp/smoke-workflow.png
+          echo "::endgroup::"
           echo "::group::rows (a lit row is one target; one Tab stop per list)"
           SMOKE_STEPS=$PWD/scripts/smoke/rows.ts npx tsx scripts/smoke.ts /tmp/smoke-rows.png
           echo "::endgroup::"

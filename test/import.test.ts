@@ -59,6 +59,15 @@ describe('first placement', () => {
     }
     for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) expect(overlap(rects[i], rects[j])).toBe(false);
   });
+  it('with a point to stay near, takes the free spot closest to it (a duplicate lands next to its original)', () => {
+    // the original sits top right; the first free spot in scan order is bottom left
+    const original = { min: [50, 50, 0] as [number, number, number], max: [70, 70, 10] as [number, number, number] };
+    const [first] = placeOnPlate([{ x: 20, y: 20 }], area, [original]);
+    const [next] = placeOnPlate([{ x: 20, y: 20 }], area, [original], undefined, undefined, undefined, [[60, 60]]);
+    expect(first[0]).toBeLessThan(0);
+    expect(Math.hypot(next[0] - 60, next[1] - 60)).toBeLessThanOrEqual(30 + 1e-9);
+    expect(overlap([next[0] - 10, next[1] - 10, next[0] + 10, next[1] + 10], [50, 50, 70, 70])).toBe(false);
+  });
   it('puts what does not fit in front of the plate', () => {
     const c = placeOnPlate([{ x: 500, y: 10 }], area, []);
     expect(c[0][1]).toBeLessThan(-100);
