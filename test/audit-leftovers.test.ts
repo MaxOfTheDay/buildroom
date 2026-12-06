@@ -47,12 +47,12 @@ describe('placement issues take the fix and reason from the technology', () => {
     const [a, b] = Object.keys(st().build.instances);
     const issues = placementIssues(st().build, [{ a, b, kind: 'collision', distance: 0, point: [0, 0, 0] }, { a, b, kind: 'spacing', distance: 1, point: [0, 0, 0] }], 3);
     expect(issues.map((i) => i.fixCommandId)).toEqual(['build.autoNest', 'build.autoNest']);
-    expect(issues[0].message).toMatch(/run auto-nest\.$/);
-    expect(issues[1].message).toMatch(/Parts this close can fuse\.$/);
+    expect(issues[0].hint).toMatch(/use Auto-nest\.$/);
+    expect(issues[1].hint).toMatch(/^Parts this close can fuse\./);
     const metal = { ...st().build, technology: 'metal-pbf' as const };
     const m = placementIssues(metal, [{ a, b, kind: 'spacing', distance: 1, point: [0, 0, 0] }], 3);
     expect(m[0].fixCommandId).toBeUndefined();
-    expect(m[0].message).not.toMatch(/fuse/);
+    expect(m[0].hint).not.toMatch(/fuse/);
   });
 
   it('offers 3D auto-nest only to technologies that place in the volume', async () => {

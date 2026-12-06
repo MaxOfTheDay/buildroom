@@ -5,7 +5,7 @@ export default async function (page: Page) {
   await br(`(async () => { const b = window.__buildroom; await b.run('machine.select', { machineId: 'eos-p396' }); await b.run('machine.setBuildVolume', { x: 340, y: 340, z: 600 }); b.setStage('place'); b.select([]);
     const s = b.scene.getState(); for (const p of Object.values(s.build.parts)) await b.run('parts.setQuantity', { partId: p.id, quantity: 25 }); })()`);
   const settle = () => page.waitForFunction(() => !(window as any).__buildroom.issues.getState().checkingPlacement, null, { timeout: 60000 });
-  const kinds = () => br(`window.__buildroom.issues.getState().issues.filter((i) => ['collision', 'spacing', 'out-of-volume'].includes(i.kind)).map((i) => i.kind + ' ' + i.message)`);
+  const kinds = () => br(`window.__buildroom.issues.getState().issues.filter((i) => ['collision', 'spacing', 'out-of-volume'].includes(i.kind)).map((i) => i.kind + ' ' + i.title + (i.detail ? ': ' + i.detail : ''))`);
   await page.waitForTimeout(500); await settle();
   const beforeIssues = (await kinds() as string[]).length;
   const total = await br(`Object.keys(window.__buildroom.scene.getState().build.instances).length`);

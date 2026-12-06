@@ -18,3 +18,19 @@ palette `keywords` are exempt, so search still finds the old words).
 | Import files… | Add parts… | Open files from disk; the parts list button is "Add" |
 | part | object, model, body | One source geometry (it can have several copies) |
 | copy | instance | One placed copy of a part |
+
+Issue titles (one per kind, used in rows, tooltips and the job sheet):
+
+| Title | Kind | Not |
+|---|---|---|
+| Open edges | open-edges | holes, not watertight |
+| Non-manifold edges | non-manifold | — |
+| Inside-out faces | flipped-normals | flipped normals |
+| Empty triangles | degenerate | degenerate faces |
+| Thin walls | thin-wall | wall too thin |
+| Possibly wrong units | units | — |
+| Outside build volume | out-of-volume | out of volume |
+| In keep-out zone | keep-out | — |
+| Overlap | collision | collision, intersect |
+| Too close | spacing | spacing problem |
+| Check failed | check-failed, placement-check-failed | crash, failure |

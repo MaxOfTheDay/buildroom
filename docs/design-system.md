@@ -99,9 +99,23 @@ The build's issue list, docked under the viewport (`src/app/IssuesTray.tsx`). Us
 - **Where:** every stage but Machine, always the same place. Its header line has one height whether the build is empty, clean or broken.
 - **Header, always visible:** chevron, "Issues" (a status-bar label, not a pane title: 12 px, regular weight, muted; ink while hovered or open, never larger or bolder than the status line), then one count per severity: status icon + number ("✕ 0  ⚠ 1"), the way an editor's status bar does it. A zero stays, greyed, so the line never changes shape and a clean build reads as zeros, not as a sentence. Notes appear only when there are any. The words ("1 warning", "0 errors", "2 warnings so far" while checks run) are in each count's tooltip and accessible name. No "No issues" / "No parts yet" text; with nothing to list the header is not a button. Nothing else at rest: no buttons, no filter chips.
 - **Opening:** closed on a first visit. Opens only when asked: a click on the header, or on a count (which also filters to that severity; a second click shows all). It then stays as the user left it, across stages and reloads. New issues change the counts, never the panel: no auto-open, no flash, no colour pulse.
-- **Open:** a resizable list (`Pane` handle on its top edge); list-wide actions (Repair N parts, Preview) appear in the header only while open. A row shows the part and the issue; a click shows it on the part. Pre-flight and the part inspector link to the same issues; they never open the panel for you.
+- **Open:** a resizable list (`Pane` handle on its top edge); list-wide actions (Repair N parts, Preview) appear in the header only while open. Rows follow "Issue rows and copy" below; a click shows the issue on the part. Pre-flight and the part inspector link to the same issues; they never open the panel for you.
 - **Words:** an *issue* is anything a check found; an *error* blocks export, a *warning* doesn't, a *note* is information. Counts are "N errors", never "Errors N". "Checking…" is never shown here: running checks are in the status line.
 - Guard: `scripts/smoke/issues-panel.ts` (CI) checks the header is in every stage at the same place and height, closed by default, still closed after a new error, and that a count opens the list filtered.
+
+## Issue rows and copy
+
+Every list of issues (the Issues panel, the part inspector, anything new) uses `IssueRow` / `IssueGroup` / `IssueList` from `src/ui/components/issue-row.tsx` and groups with `groupIssues` (`src/core/issues/group.ts`). Never lay out an issue by hand.
+
+- **Three levels:** the row says *what* (title) and *how much* (detail); the ⓘ says *why it matters and what to do*; the part in the viewport says *where*. Nothing longer sits in a row.
+- **Title:** a noun phrase from the glossary, sentence case, at most three words, no full stop ("Open edges", "Outside build volume", "Too close"). The same kind always has the same title.
+- **Detail:** the measured fact only, about 40 characters, no advice and no sentence ("8 edges · 1 hole", "2.1 mm from Star (min 3 mm)", "31 mm over"). Lengths go through `fmtLength`, so they follow the display units.
+- **Hint:** one or two sentences per kind (`ISSUE_HINTS` in `src/core/issues/copy.ts`): why it matters for the print, then what fixes it.
+- **One fix:** at most one button per row or group, named by its verb (Repair, Auto-nest, Set file units). A group's fix acts on every issue in it (`fixAll`).
+- **Grouped:** issues of one kind and severity are one row ("Outside build volume · 4 copies") that the user can open to a row per part; copies of one part with the same detail are one row (×n). A group of one is a plain row. Groups never open by themselves.
+- **Rows are links:** a click shows the issue (select, frame, highlight). No "Show" buttons. The focused issue gets the soft selected fill.
+- **Count once:** the panel header and the rail carry the counts; rows carry no severity words.
+- Guard: `test/issue-copy.test.ts` runs every check on fixtures and fails on a title, detail or hint that breaks these rules (`issueCopyProblems`).
 
 ## Panel layout
 
