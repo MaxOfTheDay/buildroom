@@ -1,4 +1,5 @@
 import { bindFacePick } from './lay-flat';
+import { bindLabelSpot } from './label-spot';
 import { useEffect, useRef, useState } from 'react';
 import { settings, type AppSettings } from '../core/settings';
 import { useViewportScheme } from './viewport-scheme';
@@ -10,6 +11,7 @@ import { getAction, useActionContext } from './actions';
 import { useFileDragging, useWindowFileDrop } from './drop';
 import { drawerStore } from './drawer';
 import { BuildMetrics } from './BuildMetrics';
+import { HiddenChip } from './HiddenChip';
 import { SectionHandles, SectionStrip, SectionToggle, useSectionBinding } from './SectionView';
 import { StatusLine } from './StatusLine';
 import { LockBadges } from './LockBadges';
@@ -24,12 +26,9 @@ import { useScene } from '../core/model/store';
 import { useVolume } from './MachinePicker';
 import { volumeLabel } from '../machines';
 import { ViewMenus, ColourLegend } from './ViewMenus';
-import { Button } from '../ui/components/button';
 import { isEditStage } from '../core/stages/stages';
-import { loadSamples } from './samples';
-import { Hint } from '../ui/components/hint';
 import { Toolbar } from '../ui/components/icon-button';
-import { FORMAT_LIST } from '../io/formats';
+import { Welcome } from './Welcome';
 
 export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
@@ -78,7 +77,7 @@ export function ViewportHost() {
       const gizmoMode = (d: ReturnType<typeof drawerStore.getState>) => (d.tool ? 'select' : d.mode);
       inter.setMode(gizmoMode(drawerStore.getState()));
       cleanup.push(drawerStore.subscribe((d) => { if (gizmoMode(d) !== inter.mode) inter.setMode(gizmoMode(d)); }));
-      cleanup.push(bindFacePick(inter, vp.container), () => inter.dispose(), installViewportShortcuts());
+      cleanup.push(bindFacePick(inter, vp.container), bindLabelSpot(inter, vp.container), () => inter.dispose(), installViewportShortcuts());
       // app settings the viewport follows (Settings menu)
       let quality: AppSettings['viewportQuality'] | undefined;
       const applySettings = (a: AppSettings) => { vp.navigation = a.navigation; if (a.viewportQuality !== quality) vp.setQuality(quality = a.viewportQuality); };
@@ -102,6 +101,7 @@ export function ViewportHost() {
           <SectionToggle inter={interReady} />
         </Toolbar>
         <SectionStrip />
+        <HiddenChip />
         {vpReady && interReady && <SectionHandles vp={vpReady} inter={interReady} />}
         <Toolbar surface="viewport" label="Camera" className="vp-camera">
           <ActionButton action={getAction('view.frame')} c={actions} surface="viewport" tooltipSide="top" />
@@ -116,17 +116,7 @@ export function ViewportHost() {
         : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}
       <ColourLegend />
       {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
-      {!error && empty && (
-        <div className="vp-empty">
-          <div>
-            <b>Drop 3D or CAD files here<Hint label="Supported files">{FORMAT_LIST}</Hint></b>or start with a sample
-            <div className="vp-empty-actions">
-              <Button size="sm" variant="primary" onClick={() => void loadSamples('starter')}>Load sample build</Button>
-              <Button size="sm" variant="outline" onClick={() => void loadSamples('issues', 'inspect')}>Samples with issues</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {!error && empty && <div className="vp-empty"><Welcome /></div>}
       {!vol.known && <div className="vp-warning">Build volume unknown: set it under Machine.</div>}
       {stats && showStats() && (
         <div className="vp-stats" aria-live="off">

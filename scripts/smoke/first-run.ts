@@ -32,7 +32,7 @@ export default async function (page: Page) {
   const t0 = Date.now();
   if (r.path === 'sample') {
     let clicked = '';
-    for (const name of START) { const b = page.getByRole('button', { name, exact: true }); if (await b.count()) { await b.first().click(); clicked = name; break; } }
+    for (const name of START) { const b = page.getByRole('button', { name: new RegExp(`^${name}`) }); if (await b.count()) { await b.first().click(); clicked = name; break; } }
     r.start = clicked || false;
     await page.waitForFunction(() => Object.keys((window as any).__buildroom.scene.getState().build.instances).length > 0, null, { timeout: 30000 });
   }

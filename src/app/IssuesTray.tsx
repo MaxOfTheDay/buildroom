@@ -8,7 +8,8 @@ import { SeverityIcon } from '../ui/components/severity';
 import { cn } from '../ui/cn';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { useIssues, focusIssue } from '../core/issues/store';
-import { useScene, run, select } from '../core/model/store';
+import { useScene, run, select, scene } from '../core/model/store';
+import { show } from '../core/model/visibility';
 import { getCommand } from '../core/commands/registry';
 import { startPreview } from '../core/commands/preview';
 import type { Issue } from '../core/model/types';
@@ -21,6 +22,9 @@ const SEV_LABEL = { error: 'Error', warning: 'Warning', info: 'Info' } as const;
 
 export function showIssue(issue: Issue) {
   focusIssue(issue.id);
+  // showing an issue on a hidden part shows the part again: you asked to look at it
+  const b = scene.getState().build;
+  show(issue.instanceId ? [issue.instanceId] : Object.values(b.instances).filter((i) => i.partId === issue.partId).map((i) => i.id));
   if (issue.instanceId) select([issue.instanceId]);
   requestAnimationFrame(() => { if (activeViewport && activeInteraction) activeViewport.frameBox(activeInteraction.selectionBox()); });
 }
@@ -72,7 +76,8 @@ export function IssuesTray() {
   }, [build.instances]);
   const copies = (pid?: string) => (pid ? copyCount.get(pid) ?? 0 : 0);
   const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
-  if (stage === 'machine') return null;
+  // nothing to report on an empty build: the welcome card is the only thing to read
+  if (stage === 'machine' || (Object.keys(build.instances).length === 0 && pending === 0)) return null;
   // VS Code's convention: the counts are always there, the same width and place; zero is a quiet grey
   const sevs = (['error', 'warning', 'info'] as const).filter((v) => v !== 'info' || counts.info > 0);
   const word = { error: 'error', warning: 'warning', info: 'note' } as const;

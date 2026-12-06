@@ -3,22 +3,21 @@ import { EditableName } from '../ui/components/editable-name';
 import { ActionMenu, isMenuKey } from './PartMenu';
 import { startRename, stopRename, useRename } from './drawer';
 import { useFileDragging } from './drop';
-import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, Plus, Snowflake, Star, TreePine, type LucideIcon } from 'lucide-react';
+import { Eye, EyeOff, Lock } from 'lucide-react';
 import { useScene, run, select } from '../core/model/store';
 import { PartInspector } from './PartInspector';
 import { drawerStore } from './drawer';
 import { useIssues } from '../core/issues/store';
+import { hide, show, useVisibility } from '../core/model/visibility';
+import { IconButton } from '../ui/components/icon-button';
 import { partLabel } from '../core/model/diff';
-import { loadSampleManifest, type SampleEntry, type SampleIcon } from '../io/samples';
-import { loadSamples } from './samples';
+import { AddMenu, useAddMenuOpen } from './AddMenu';
 import { addFiles } from './project';
 import { Button } from '../ui/components/button';
 import { SeverityMark } from '../ui/components/severity';
 import { showIssue } from './IssuesTray';
 import type { Issue } from '../core/model/types';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
-import { formatShortcut } from './palette-format';
 import { ACCEPT } from '../io/formats';
 import { PaneHandle, PaneRail, PaneToggle, usePane, type PaneSpec } from './Pane';
 import { setHover, useHover } from '../core/model/hover';
@@ -37,7 +36,6 @@ function MiddleName({ name }: { name: string }) {
   const cut = Math.max(name.length - 7, 7);
   return <><span className="nm-start">{name.slice(0, cut)}</span><span className="nm-end">{name.slice(cut)}</span></>;
 }
-const ICONS: Record<SampleIcon, LucideIcon> = { bauble: CircleDot, star: Star, tree: TreePine, snowflake: Snowflake, gingerbread: Cookie, bell: Bell, 'candy-cane': CandyCane, gift: Gift };
 
 /** Open the file dialog and add the chosen files as parts (Add, Ctrl+O, the palette); a saved build opens as the build. */
 export function openFiles() {
@@ -56,6 +54,7 @@ export function openFiles() {
  */
 export function PartsColumn() {
   const [pane, setPane] = usePane(PANE);
+  const addOpen = useAddMenuOpen(); // the Add menu opened from elsewhere (empty viewport, palette) needs its button
   const [insp, setInsp] = usePane(INSPECTOR);
   const inspector = useRef<HTMLDivElement>(null);
   // the selected part's tools and numbers live here: picking a tool or Move/Rotate brings a hidden column back
@@ -72,9 +71,10 @@ export function PartsColumn() {
   const hoverInstance = useHover((h) => h.instance);
   const hoveredPart = useScene((s) => (hoverInstance ? s.build.instances[hoverInstance]?.partId : undefined));
   const issues = useIssues((s) => s.issues);
+  const hiddenSet = useVisibility((s) => s.hidden);
   const list = Object.values(parts);
 
-  if (pane.hidden) {
+  if (pane.hidden && !addOpen) {
     return (
       <PaneRail spec={PANE} side="left" state={pane} set={setPane}>
         {list.length > 0 && <span className="parts-col-count" aria-hidden="true">{list.length}</span>}
@@ -98,10 +98,11 @@ export function PartsColumn() {
         <AddMenu />
       </header>
       <div className="parts-col-split" style={{ '--list-rows': Math.min(list.length, 4) || 1, ...(insp.size ? { '--inspector-h': `${insp.size}px` } : {}) } as React.CSSProperties}>
-      {list.length === 0 ? <p className="empty">Drop STL or 3MF files on the plate.</p> : (
+      {list.length === 0 ? null : (
         <ul className="parts-col-list">{list.map((p) => {
           const own = Object.values(instances).filter((i) => i.partId === p.id);
           const locked = own.filter((i) => i.locked).length;
+          const hiddenN = own.filter((i) => hiddenSet.has(i.id)).length;
           const picked = own.length > 0 && own.every((i) => selection.includes(i.id));
           const sev = worst(p.id);
           const label = partLabel(p.name);
@@ -112,7 +113,7 @@ export function PartsColumn() {
             else select(ids);
           };
           return (
-            <li key={p.id} className={`${picked ? 'picked' : ''}${own.length > 1 ? ' multi' : ''}${hoveredPart === p.id ? ' hovered' : ''}`}
+            <li key={p.id} className={`${picked ? 'picked' : ''}${own.length > 1 ? ' multi' : ''}${hoveredPart === p.id ? ' hovered' : ''}${hiddenN ? ' off' : ''}${hiddenN && hiddenN === own.length ? ' all-off' : ''}`}
               onPointerEnter={() => setHover({ part: p.id })} onPointerLeave={() => setHover({})}
               onContextMenu={(e) => { e.preventDefault(); if (!picked) select(own.map((i) => i.id));
                 // from the keyboard there is no pointer: open below the row
@@ -136,6 +137,12 @@ export function PartsColumn() {
                 </Tooltip>
               )}
               {own.length > 1 && <span className="q" aria-label={`${own.length} copies`}>×{own.length}</span>}
+              {/* visibility: a reserved column, so showing the eye on hover or selection never moves the name (rule 10);
+                  it stays shown while any copy is hidden */}
+              <IconButton surface="ghost" className="eye" tooltipSide="right"
+                label={hiddenN === 0 ? 'Hide' : hiddenN === own.length ? 'Show' : `Show (${hiddenN} of ${own.length} hidden)`}
+                icon={hiddenN ? <EyeOff /> : <Eye />}
+                onClick={(e) => { e.stopPropagation(); const ids = own.map((i) => i.id); if (hiddenN) show(ids); else hide(ids); }} />
             </li>
           );
         })}</ul>
@@ -152,32 +159,5 @@ export function PartsColumn() {
       <ActionMenu at={menuAt} fixed onClose={() => setMenuAt(undefined)} />
       {import.meta.env.DEV && <div className="toolrow"><Button variant="outline" size="xs" onClick={() => run('debug.addTestBox')}>Add test box</Button></div>}
     </aside>
-  );
-}
-
-/** "Add": files first, then the built-in samples, one click each. */
-function AddMenu() {
-  const [open, setOpen] = useState(false);
-  const [samples, setSamples] = useState<SampleEntry[]>();
-  useEffect(() => { if (open && !samples) loadSampleManifest().then((m) => setSamples(m.samples), () => setSamples([])); }, [open, samples]);
-  const group = (g: SampleEntry['group']) => samples?.filter((s) => s.group === g) ?? [];
-  return (
-    <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button size="xs" className="ml-auto"><Plus />Add</Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="bottom" className="w-60" aria-label="Add parts">
-        <DropdownMenuItem onSelect={openFiles}><FileUp />Files…<DropdownMenuShortcut>{formatShortcut('Mod+O')}</DropdownMenuShortcut></DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => void loadSamples('starter')}><Gift />Sample build</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => void loadSamples('issues', 'inspect')}><Gift />Samples with issues</DropdownMenuItem>
-        {([['clean', 'Samples'], ['issues', 'Samples with an issue']] as const).map(([g, title]) => group(g).length > 0 && (
-          <DropdownMenuGroup key={g} aria-label={title}>
-            <DropdownMenuLabel>{title}</DropdownMenuLabel>
-            {group(g).map((s) => { const I = ICONS[s.icon]; return <DropdownMenuItem key={s.id} aria-description={s.description} onSelect={() => void loadSamples([s.id])}><I />{s.name}</DropdownMenuItem>; })}
-          </DropdownMenuGroup>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

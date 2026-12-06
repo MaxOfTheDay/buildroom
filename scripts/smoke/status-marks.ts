@@ -1,14 +1,14 @@
 /**
  * Status marks answer both questions (design-system rule 14): hover says what the issue is, click shows it.
- * Loads the samples with issues, then checks every parts-list mark is a button with a tooltip and that a click
+ * Adds the sample build, then checks every parts-list mark is a button with a tooltip and that a click
  * selects the part and focuses its issue.
  */
 import type { Page } from 'playwright-core';
 
 export default async function (page: Page) {
   const out: Record<string, unknown> = {};
-  await page.getByRole('button', { name: 'Add' }).click();
-  await page.getByRole('menuitem', { name: 'Samples with issues' }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Add sample build' }).click();
   await page.waitForFunction(() => document.querySelectorAll('.parts-col-list [data-slot=severity-mark]').length > 0, null, { timeout: 30000 });
   await page.waitForTimeout(1000);
   // no bare status icon in the list: each one sits in a mark
