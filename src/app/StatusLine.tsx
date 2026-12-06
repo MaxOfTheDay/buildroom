@@ -1,7 +1,5 @@
 import { useLayFlat } from './lay-flat';
 import { useEffect, useState } from 'react';
-import { useSettings } from '../core/settings';
-import { NAV_STATUS } from '../viewport/navigation';
 import { useScene } from '../core/model/store';
 import { isEditStage } from '../core/stages/stages';
 import { partLabel } from '../core/model/diff';
@@ -34,9 +32,10 @@ export function useActivity(): string | undefined {
 }
 
 /**
- * The line under the viewport says what applies now: what is running in the background, what the pointer is
- * over, what is selected and the keys for it. The full how-to only shows while nothing is selected. Also makes
- * the canvas keyboard-operable: arrows turn the view, + and − zoom.
+ * The line under the viewport is state, not a manual (docs/design-system.md, "Status line"): what is running in
+ * the background, what the pointer is over, what is selected, and at most one hint for what a drag does in the
+ * current mode. Keys live in tooltips, menus and the palette. Also makes the canvas keyboard-operable: arrows
+ * turn the view, + and − zoom.
  */
 export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }) {
   const build = useScene((s) => s.build);
@@ -89,11 +88,9 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
   const ids = selection.filter((id) => build.instances[id]);
   const nameOf = (id: string) => partLabel(build.parts[build.instances[id]?.partId]?.name ?? '');
   const what = ids.length === 1 ? `${nameOf(ids[0])} selected` : ids.length ? `${ids.length} copies selected` : 'Nothing selected';
-  const navigation = useSettings((a) => a.navigation);
   const { mode, tool } = useDrawerRequest();
-  // what a drag does right now comes first: the edit mode changes it, so say so
-  const drag = editing && !tool && ids.length ? (mode === 'translate' ? 'drag the part to slide it, Ctrl snaps 10 mm · ' : mode === 'rotate' ? 'drag a ring to turn · ' : '') : '';
-  const keys = drag + (ids.length ? (editing ? 'W move · E rotate · R scale part · F frame · Del remove · right-click for more' : 'F frame · right-click for more') : `${NAV_STATUS[navigation]} · right-click a part for actions`);
+  // the one hint: what a drag on the selection does in this mode (it changes with the mode, so it is worth saying)
+  const hint = editing && !tool && ids.length ? (mode === 'translate' ? 'Drag to slide · Ctrl snaps 10 mm' : mode === 'rotate' ? 'Drag a ring to turn' : '') : '';
   const picking = useLayFlat((s) => s.picking);
   const hovering = hover && build.instances[hover] && !ids.includes(hover) ? nameOf(hover) : undefined;
 
@@ -101,6 +98,6 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
   useEffect(() => { vp?.renderer.domElement.setAttribute('aria-label', `3D view. ${what}. Arrow keys turn the view, plus and minus zoom.`); }, [vp, what]);
 
   const activity = useActivity();
-  if (picking) return <div className="vp-hint"><b>Lay flat</b> · click the face that goes down · Esc cancels</div>;
-  return <div className="vp-hint">{activity && <output className="vp-activity"><LoaderCircle className="size-3 animate-spin" aria-hidden="true" />{activity}</output>}{hovering ? <><b>{hovering}</b> · click to select</> : <>{ids.length > 0 && <b>{what}</b>}{ids.length > 0 && ' · '}{keys}</>}</div>;
+  if (picking) return <div className="vp-hint"><b>Lay flat</b><span className="vp-hint-tip">click the face that goes down · Esc cancels</span></div>;
+  return <div className="vp-hint">{activity && <output className="vp-activity"><LoaderCircle className="size-3 animate-spin" aria-hidden="true" />{activity}</output>}{hovering ? <b>{hovering}</b> : ids.length > 0 && <><b>{what}</b>{hint && <span className="vp-hint-tip">{hint}</span>}</>}</div>;
 }

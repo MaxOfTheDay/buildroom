@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
 import { scene, select } from '../core/model/store';
 import { formatShortcut } from './palette-format';
+import { IS_MAC } from '../ui/shortcut';
 import { MENU_ACTIONS, actionContext, actionIcon, actionState, getAction, labelOf, runAction } from './actions';
 import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
@@ -20,21 +21,48 @@ export function PartMenu({ vp, inter }: { vp: Viewport; inter: Interaction }) {
     // The browser menu never shows over the viewport. Ours opens on a right-click without drag (Interaction
     // follows the press), so a right-drag stays a pan. Listen on the whole viewport, not the canvas: on Windows
     // the contextmenu event comes after pointerup, when our menu's anchor already sits under the pointer.
-    const onContext = (e: MouseEvent) => e.preventDefault();
-    const off = inter.onContextClick((x, y) => {
+    const openAt = (x: number, y: number) => {
       const hit = inter.pick(x, y);
       if (!hit) { setAt(undefined); setMenuFace(undefined); return; }
       if (!scene.getState().selection.includes(hit)) select([hit]);
       setMenuFace(inter.pickFace(x, y));
       const r = vp.container.getBoundingClientRect();
       setAt({ x: x - r.left, y: y - r.top });
-    });
+    };
+    // The other ways to ask for a context menu arrive only as a contextmenu event (button 0): Ctrl+click on a Mac
+    // (at the pointer), and the Menu key or Shift+F10 while the canvas has focus (at the selection, if any).
+    const atSelection = () => {
+      if (!scene.getState().selection.length) return;
+      const c = inter.selectionBox().getCenter(vp.camera.position.clone()).project(vp.camera);
+      if (c.z > 1) return; // behind the camera
+      const r = vp.container.getBoundingClientRect();
+      setAt({ x: (c.x + 1) / 2 * r.width, y: (1 - c.y) / 2 * r.height });
+    };
+    const onContext = (e: MouseEvent) => {
+      e.preventDefault();
+      if (e.button !== 0) return; // a right-click: onContextClick has it
+      if (IS_MAC && e.ctrlKey) openAt(e.clientX, e.clientY);
+      else if (!e.clientX && !e.clientY) atSelection(); // a keyboard menu request the keydown below did not catch
+    };
+    // the Menu key and Shift+F10 on the focused canvas: at the selection (handled on keydown, so it works everywhere)
+    const onKey = (e: KeyboardEvent) => {
+      if (!isMenuKey(e)) return;
+      e.preventDefault();
+      atSelection();
+    };
+    const canvas = vp.renderer.domElement;
+    canvas.addEventListener('keydown', onKey);
+    const off = inter.onContextClick(openAt);
     box.addEventListener('contextmenu', onContext, true);
-    return () => { off(); box.removeEventListener('contextmenu', onContext, true); };
+    return () => { off(); box.removeEventListener('contextmenu', onContext, true); canvas.removeEventListener('keydown', onKey); };
   }, [vp, inter]);
 
   return <ActionMenu at={at} onClose={() => { setAt(undefined); setMenuFace(undefined); }} />;
 }
+
+/** The keyboard's way to ask for a context menu: the Menu key or Shift+F10. */
+export const isMenuKey = (e: { key: string; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean }) =>
+  !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'));
 
 /**
  * The actions for the selection as a menu at a point: on a part in the viewport (absolute, in the viewport box)
