@@ -140,6 +140,7 @@ export class Viewport {
 
     this.resizeObs = new ResizeObserver(() => this.resize());
     this.resizeObs.observe(container);
+    this.watchAround();
     this.watchPixelRatio();
   }
 
@@ -466,10 +467,23 @@ export class Viewport {
    * the canvas is a window onto the framed view (lens.ts), so the moving edge covers or reveals some of it.
    * Only explicit framing (view buttons, F, a new volume) re-frames to the canvas (`reanchor`).
    */
+  /**
+   * A pane can move the canvas without resizing it (the 3D view at its minimum width while one side pane grows and
+   * the other gives way): watch the boxes around it too, so the lens follows the moved edge. Re-run on each resize,
+   * which picks up a pane that mounted since (unfolding one resizes the canvas). Observing twice is a no-op.
+   */
+  private watchAround() {
+    for (let el: Element | null = this.container; el && el !== document.body; el = el.parentElement)
+      for (const sib of el.parentElement?.children ?? []) if (sib !== el) this.resizeObs.observe(sib);
+  }
+
   private resize() {
+    this.watchAround();
     const b = this.container.getBoundingClientRect();
     const r: Rect = { left: b.left, top: b.top, width: this.container.clientWidth, height: this.container.clientHeight };
     if (!r.width || !r.height) return;
+    const p = this.rect;
+    if (p && p.left === r.left && p.top === r.top && p.width === r.width && p.height === r.height) return; // a box around it changed, not the canvas
     this.renderer.setSize(r.width, r.height, false);
     this.lens = this.lens && this.rect ? followResize(this.lens, this.rect, r, innerWidth, innerHeight) : anchorLens(r, innerWidth, innerHeight);
     this.rect = r;

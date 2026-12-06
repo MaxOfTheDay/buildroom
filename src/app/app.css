@@ -57,9 +57,10 @@
 /* the severity shape in the corner (no count: the Issues bar holds it), ringed so it reads over the icon */
 .rail .rail-mark { display: grid; place-items: center; border-radius: 999px; background: var(--panel); box-shadow: 0 0 0 2px var(--panel); }
 
-.center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* the panes give way before the 3D view drops under 40 % of the window (or what rail + pane minimums leave) */
+.center { flex: 1; min-width: clamp(0px, 100vw - 636px, 40vw); display: flex; flex-direction: column; }
 /* parts column: the build's parts in every stage, between the rail and the viewport */
-.parts-col { flex: 0 0 240px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; padding: 10px 8px 10px 10px; gap: 6px; }
+.parts-col { flex: 0 1 240px; min-width: 240px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; padding: 10px 8px 10px 10px; gap: 6px; }
 .parts-col > header { display: flex; align-items: center; gap: 4px; padding: 0 0 4px 30px; min-height: 32px; }
 .parts-col h2 { margin: 0; font-size: var(--type-md); font-weight: 600; }
 .parts-col .empty { font-size: var(--type-sm); color: var(--muted); margin: 4px 2px; }
@@ -364,6 +365,10 @@
 .vp-plane-handle.pinned .knob { background: var(--vp-panel); border: 2px dashed var(--axis); }
 
 /* parts column, lower part: the selected part (card, checks, transform) or its open tool; its top edge (Pane handle) shares the height */
+/* issue rows in the narrow part inspector: the fix or Accept stays beside the title instead of wrapping under it;
+   the detail takes the second line, cut with its full text on hover */
+.parts-col-inspector .issue-row { flex-wrap: nowrap; }
+.parts-col-inspector .issue-row-text { flex: 1 1 0; }
 .parts-col-inspector { position: relative; min-height: 0; display: flex; flex-direction: column; margin: 0 -8px 0 -10px; padding: 12px 8px 0 10px; border-top: 1px solid var(--line); }
 .inspector { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .inspector-head { flex: none; display: flex; align-items: center; gap: var(--space-1); min-height: var(--size-row); padding: 0 0 var(--space-2); }
@@ -421,22 +426,15 @@ section.ui-section { display: flex; flex-direction: column; gap: var(--space-2);
 .ui-unit::before { content: '('; }
 .ui-unit::after { content: ')'; }
 .ui-unit { margin-left: var(--space-1); }
-/* AxisFields: the three fields in one row wherever they fit a value like -158.25 (container 232 px and up, which
-   every default parts pane width gives): label above them while the container is under 300 px, beside them from
-   300. Only under 232 (a pane dragged close to its minimum) one axis per row, so values never clip (UI review P5). */
-.ui-axis { display: grid; grid-template-columns: minmax(0, 1fr) var(--width-value); align-items: start; column-gap: var(--space-2); row-gap: var(--space-1); margin: 0; padding: 0; border: 0; min-width: 0; }
-.ui-axis > .ui-field-label { min-height: var(--size-row); }
-.ui-axis-values { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+/* AxisFields: the three fields always share one row (a value too wide for its field drops decimals at rest:
+   NumberField fitting); the label sits above them while the container is under 300 px, beside them from 300. */
+.ui-axis { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--space-1); margin: 0; padding: 0; border: 0; min-width: 0; }
+.ui-axis-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
 /* tight insets inside axis fields: the letter and the figures carry the field, not its padding */
 .ui-axis-values .ui-control-affix { padding-left: 6px; }
 .ui-axis-values input { padding-inline: 2px 4px; }
-@container (min-width: 232px) {
-  .ui-axis { grid-template-columns: minmax(0, 1fr); }
-  .ui-axis > .ui-field-label { min-height: 0; }
-  .ui-axis-values { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 @container (min-width: 300px) {
-  .ui-axis { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; }
+  .ui-axis { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; column-gap: var(--space-2); }
 }
 .ui-disclosure-trigger { display: inline-flex; align-items: center; gap: var(--space-1); height: 24px; padding: 0; border: 0; background: none; font-size: var(--type-sm); color: var(--muted); }
 .ui-disclosure-trigger:hover { color: var(--ink); }

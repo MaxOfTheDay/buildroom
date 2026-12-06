@@ -48,7 +48,7 @@ export function IssueRow({ severity, icon, title, part, count, detail, hint, act
           ? <HintOn hint={hint}><button type="button" data-row-main data-slot="issue-row-show" className="issue-row-title">{label}</button></HintOn>
           : hint ? <HintText hint={hint} data-row-main className="issue-row-title">{label}</HintText> : <span className="issue-row-title">{label}</span>}
         {part && title && <span className="issue-row-sub">{part}</span>}
-        {detail && <span className="issue-row-muted selectable">{detail}</span>}
+        {detail && <span className="issue-row-muted selectable" title={typeof detail === 'string' ? detail : undefined}>{detail}</span>}
       </span>
       {action && <span className="issue-row-action">{action}</span>}
     </ListRow>
