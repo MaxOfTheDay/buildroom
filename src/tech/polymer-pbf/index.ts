@@ -6,6 +6,7 @@ import type { BuildMetric, Issue, TechnologyModule } from '../../core/model/type
 import { instanceBounds, unionBox } from '../../core/model/bounds';
 import { effectiveVolume, outsideVolume } from '../../machines';
 import { linearDet } from '../../core/model/mat4';
+import { fmtLength } from '../../core/units';
 
 export const polymerPbf: TechnologyModule = {
   id: 'polymer-pbf',
@@ -24,7 +25,7 @@ export const polymerPbf: TechnologyModule = {
         if (!b || !outsideVolume(b, v)) continue;
         out.push({ id: `${i.id}:volume`, severity: 'error', kind: 'out-of-volume', instanceId: i.id, partId: i.partId,
           location: { point: [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2] },
-          message: 'Sticks out of the build volume. Move it inside or run auto-nest.', fixCommandId: 'build.autoNest' });
+          title: 'Outside build volume', detail: overBy(b, v), hint: 'Every copy must sit fully inside the machine\'s build volume. Move it in, or use Auto-nest.', fixCommandId: 'build.autoNest' });
       }
       return out;
     },
@@ -54,3 +55,15 @@ export const polymerPbf: TechnologyModule = {
     return metrics;
   },
 };
+
+/** How far a copy reaches past the volume's walls, for the issue detail ("12 mm over"); a cylinder counts its radius. */
+function overBy(b: { min: number[]; max: number[] }, v: { min: number[]; max: number[]; shape?: string; size: { x: number } }): string | undefined {
+  let d = 0;
+  for (let k = 0; k < 3; k++) d = Math.max(d, v.min[k] - b.min[k], b.max[k] - v.max[k]);
+  if (v.shape === 'cylinder') {
+    const cx = (v.min[0] + v.max[0]) / 2, cy = (v.min[1] + v.max[1]) / 2;
+    const dx = Math.max(Math.abs(b.min[0] - cx), Math.abs(b.max[0] - cx)), dy = Math.max(Math.abs(b.min[1] - cy), Math.abs(b.max[1] - cy));
+    d = Math.max(d, Math.hypot(dx, dy) - v.size.x / 2);
+  }
+  return d > 0.05 ? `${fmtLength(d)} over` : undefined;
+}

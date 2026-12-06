@@ -25,8 +25,8 @@ describe('pre-flight', () => {
     await run('machine.select', { machineId: 'eos-p396' });
     await run('machine.setBuildVolume', { x: 300, y: 300, z: 300 });
     await run('debug.addTestBox', { at: [0, 0, 0] });
-    const warn: Issue = { id: 'w', severity: 'warning', kind: 'spacing', message: 'close' };
-    const err: Issue = { id: 'e', severity: 'error', kind: 'open-edges', message: 'open' };
+    const warn: Issue = { id: 'w', severity: 'warning', kind: 'spacing', title: 'close' };
+    const err: Issue = { id: 'e', severity: 'error', kind: 'open-edges', title: 'open' };
     expect(releaseStatus(st().build, st().machine, [warn], idle).ready).toBe(true);
     const blocked = releaseStatus(st().build, st().machine, [warn, err], idle);
     expect(blocked.ready).toBe(false);

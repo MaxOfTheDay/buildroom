@@ -4,10 +4,11 @@ import { LengthField } from './LengthField';
 import { useScene } from '../core/model/store';
 import { useIssues, focusIssue, setMinWall, setColour } from '../core/issues/store';
 import { Button } from '../ui/components/button';
-import { IssueNote } from '../ui/components/severity';
+import { IssueList, IssueRow } from '../ui/components/issue-row';
 import { startPreview } from '../core/commands/preview';
 import { lastRepairReports } from '../core/commands/ops/repair';
-import { showIssue, fix } from './IssuesTray';
+import { showIssue, fix, fixAll } from './IssuesTray';
+import { groupIssues } from '../core/issues/group';
 import { getCommand } from '../core/commands/registry';
 
 /**
@@ -35,13 +36,14 @@ function describe(r: { holesFilled: number; flipped: number; removedDegenerate: 
 }
 
 /**
- * The selected part's problems, first thing under its name on the part card (attention first; nothing when clean). The message is the link (shows the problem on the part); the one
- * button is the fix, and Repair opens its preview like Repair… everywhere else.
+ * The selected part's issues, first thing under its name on the part card (attention first; nothing when clean): one IssueRow
+ * each (title · detail, the why behind ⓘ). The row is the link (shows the issue on the part); the one button is the fix, and Repair opens its preview like Repair… everywhere else.
  */
 export function PartIssues() {
   const build = useScene((s) => s.build);
   const selection = useScene((s) => s.selection);
   const issues = useIssues((s) => s.issues);
+  const focused = useIssues((s) => s.focused);
   const partIds = [...new Set(selection.map((id) => build.instances[id]?.partId).filter(Boolean))] as string[];
   if (partIds.length !== 1) return <Note>Select copies of one part to see its checks.</Note>;
   const selPart = build.parts[partIds[0]];
@@ -49,12 +51,20 @@ export function PartIssues() {
   const report = lastRepairReports.get(selPart.id);
   return (
     <section aria-label="Checks" className="part-attention">
-      {selIssues.length === 0 ? <Note>{report ? `Repaired: ${describe(report)}.` : 'No mesh issues found.'}</Note> : selIssues.map((i) => (
-        <IssueNote key={i.id} severity={i.severity} title={i.message} onShow={() => { showIssue(i); focusIssue(i.id); }}
-          action={i.fixCommandId && (i.fixCommandId === 'parts.repair'
-            ? <Button size="xs" onClick={() => startPreview('parts.repair', { partIds: [selPart.id] })}>{getCommand(i.fixCommandId)?.label}…</Button>
-            : <Button size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)?.label}</Button>)} />
-      ))}
+      {selIssues.length === 0 ? <Note>{report ? `Repaired: ${describe(report)}.` : 'No mesh issues found.'}</Note> : (
+        <IssueList>
+          {groupIssues(selIssues).map((g) => {
+            const i = g.issues[0];
+            const action = i.fixCommandId && (i.fixCommandId === 'parts.repair'
+              ? <Button size="xs" onClick={() => startPreview('parts.repair', { partIds: [selPart.id] })}>{getCommand(i.fixCommandId)?.label}…</Button>
+              : g.issues.length > 1 && g.groupFix ? <Button size="xs" onClick={() => fixAll(g.issues)}>{getCommand(g.groupFix)?.label}</Button>
+              : <Button size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)?.label}</Button>);
+            // several copies of this part with the same kind: one line ("Overlap · 3 copies"), the first one shown on click
+            return <IssueRow key={g.key} severity={g.severity} title={g.title} detail={g.issues.length > 1 ? g.summary : i.detail} hint={g.hint}
+              focused={g.issues.some((x) => x.id === focused)} onShow={() => { showIssue(i); focusIssue(i.id); }} action={action} />;
+          })}
+        </IssueList>
+      )}
     </section>
   );
 }

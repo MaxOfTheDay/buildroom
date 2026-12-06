@@ -188,7 +188,9 @@ interface Issue {
   instanceId?: Id;
   partId?: Id;
   location?: { triangles?: Uint32Array; point?: [number, number, number] };
-  message: string;                   // plain language, one sentence
+  title: string;                     // glossary noun phrase, ≤ 3 words: 'Open edges', 'Too close'
+  detail?: string;                   // the measured fact, ~40 chars, no advice: '2.1 mm from Star (min 3 mm)'
+  hint?: string;                     // why it matters + what fixes it (shown behind ⓘ)
   fixCommandId?: string;             // one-click fix when available
 }
 
@@ -198,6 +200,7 @@ type Validator = (build: Build, machine: MachineProfile) => Issue[] | Promise<Is
 - Analysis validators (mesh quality) are generic and live in `core/` + `geometry/`.
 - Placement and release validators (spacing, volume, technology rules) come from the technology module.
 - The **Validate** stage is green only when no `error` issues remain.
+- Issue copy follows docs/design-system.md "Issue rows and copy" (hints per kind in `src/core/issues/copy.ts`, checked by `test/issue-copy.test.ts`); lists render `groupIssues` through `IssueRow`/`IssueGroup`.
 
 ## 7. Plug-in interfaces
 
@@ -392,6 +395,7 @@ interface OutputAdapter {
 | 2026-12-05 | Unit fixes are a fact on the part, not a scale: "File units" (mm / cm / inch) on the part card of a part whose file has no units, command `parts.setUnits` (scales from the units it was read in to the chosen ones, so picking again never compounds; undoable; saved with the build); Scale part is plain percentages, its From inches / From centimetres buttons are gone | Max: the buttons were unclear and each press multiplied again (1000% after a few clicks). The units issue stays until units are chosen, even when mm is confirmed |
 | 2026-12-05 | Quiet gizmo (layout v2 step G): only one arrow per axis + the plate square (Move) and the axis rings (Rotate), muted axis colours, thin pickers away from the pivot; no free-move centre, side planes, view ring or trackball. In Move mode the part itself is the main handle: drag it to slide on the plate | Max: the axes were too much and didn't fit the theme, and a highlighted arrow stole the drag he meant as an orbit. The default pickers reached the pivot (0.2 radius cones, a 0.2 octahedron, a 0.25 trackball sphere), so most presses on a small part grabbed a handle. Dragging the part is what slicers do; the arrows stay for a constrained axis |
 | 2026-12-06 | Picking tests each drawn level through a BVH built off the main thread on first pick (`src/viewport/pick.ts`, three-mesh-bvh's worker, `indirect` so triangle ids never change); hover tests the coarsest level until it is ready, clicks stay exact | Health review N4: three's InstancedMesh raycast cost 40 ms per 1M-triangle copy under the ray (405 ms for a row of 10) and hover picked every 120 ms. Now ~1 ms with the BVH, ~24 ms on the coarse level before it. Replaces the M1 decision "three-mesh-bvh not used for picking" |
+| 2026-12-06 | Issues carry a short `title` (≤ 3 words, from the glossary), a measured `detail` and a per-kind `hint` instead of one sentence; every list groups issues by kind with one fix and renders them through `IssueRow`/`IssueGroup` (`src/ui/components/issue-row.tsx`, `groupIssues`) | Max: warnings were too long. The sentence mixed what, how much, where and what to do, was cut off in the 240 px inspector, and 4 copies out of the volume took 4 rows with 4 identical buttons. Progressive disclosure: what + how much in the row, why + fix behind ⓘ, where in the viewport |
 
 ## 12. Working agreements for Claude Code
 
