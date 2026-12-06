@@ -55,6 +55,21 @@ describe('cached cross-sections', () => {
     expect(maxDiff(fast.areas, exact.areas)).toBeLessThan(0.01); // within 1% of the peak
   });
 
+  it('splits the areas by group, and the groups add up to the whole', () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ id: `c${i}`, meshId: i % 3 ? 'lumpy' : 'box', matrix: M(i, 0, [1, 1, 1], [i * 20, 0, i * 4]), group: i % 3 ? 'L' : 'B' }));
+    const r = crossSections([...items, { id: 'free', meshId: 'box', matrix: M(0, 0, [1, 1, 1], [0, 90, 0]) }], 1, get);
+    const only = (g: string) => crossSections(items.filter((it) => it.group === g), 1, get).areas;
+    expect(Object.keys(r.groups ?? {}).sort()).toEqual(['B', 'L']);
+    for (const g of ['B', 'L']) {
+      const a = r.groups![g], o = only(g);
+      expect(a.length).toBe(r.areas.length);
+      o.forEach((v, k) => expect(a[k]).toBeCloseTo(v, 3));
+    }
+    const box = crossSections([{ id: 'free', meshId: 'box', matrix: M(0, 0, [1, 1, 1], [0, 90, 0]) }], 1, get).areas;
+    r.areas.forEach((v, k) => expect(v).toBeCloseTo(r.groups!.B[k] + r.groups!.L[k] + (box[k] ?? 0), 2));
+    expect(crossSections(items.map(({ id, meshId, matrix }) => ({ id, meshId, matrix })), 1, get).groups).toBeUndefined();
+  });
+
   it('shares one profile between copies that only turn about Z or move', () => {
     const items = Array.from({ length: 50 }, (_, i) => ({ id: `c${i}`, meshId: 'lumpy', matrix: M(i * 0.37, 0, [1, 1, 1], [i * 3, -i, (i % 4) * 7.3]) }));
     const r = crossSections(items, 1, get);
