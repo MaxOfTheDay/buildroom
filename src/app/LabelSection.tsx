@@ -5,14 +5,18 @@ import { scene, useScene } from '../core/model/store';
 import { startPreview, cancelPreview } from '../core/commands/preview';
 import type { LabelFace, LabelParams } from '../core/commands/ops/label';
 import { labelText } from '../core/commands/ops/label';
-import { engravedText } from '../geometry/label-font';
+import { engravedText, readability, strokeWidth, textWidth } from '../geometry/label-font';
+import { fmtLength } from '../core/units';
+import { run } from '../core/model/store';
+import { closeTool } from './drawer';
+import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { meshes } from '../geometry/client';
 import { labelOrder } from '../core/model/label-order';
 import { setLabelTags } from './LabelTags';
 import { Button } from '../ui/components/button';
 import { Input } from '../ui/components/input';
 import { NumberField } from '../ui/components/number-field';
-import { Actions, CheckField, Field, Section } from '../ui/components/panel';
+import { CheckField, Field, Section } from '../ui/components/panel';
 import { ToolPanel } from '../ui/components/tool-panel';
 import { applyTool, cancelTool, useToolPreview } from './tool-preview';
 import { clearLabelSpot, labelSpotStore, setLabelGhost, setLabelSpots, suggestSpots, useLabelSpotHow, useLabelSpots, useLabelSuggesting } from './label-spot';
@@ -23,7 +27,7 @@ const labelPreviewOn = () => scene.getState().preview?.commandId === 'instances.
 
 /**
  * Engraved labels on the selected copies, as a ToolPanel: the preview is live from the moment the tool opens and
- * follows every change; Apply or Enter commits, Cancel or Esc goes back. Engraved into the mesh when exported.
+ * follows every change; Apply or Enter commits, Cancel or Esc goes back. Engraved into (or raised on) the mesh in the exported file.
  */
 export function LabelSection() {
   const selection = useScene((s) => s.selection);
@@ -34,7 +38,7 @@ export function LabelSection() {
   const labelledId = ids.find((i) => instances[i].label);
   const [p, setP] = useState<Omit<LabelParams, 'ids' | 'at' | 'spots'>>(() => {
     const l = labelledId ? instances[labelledId].label : undefined;
-    return { text: l ? l.template ?? l.text : '{nn}', face: l?.side ?? '+z', faceSpace: 'build', height: l?.placement.height ?? 5, depth: l?.placement.depth ?? 0.5, start: l?.start ?? 1, rotation: l?.placement.rotation ?? 0, flat: l?.placement.flat ?? false, order: l?.order ?? 'position' };
+    return { text: l ? l.template ?? l.text : '{nn}', face: l?.side ?? '+z', faceSpace: 'build', height: l?.placement.height ?? 5, depth: l?.placement.depth ?? 0.5, start: l?.start ?? 1, rotation: l?.placement.rotation ?? 0, flat: l?.placement.flat ?? false, raised: l?.placement.raised ?? false, order: l?.order ?? 'position' };
   });
   const preview = useToolPreview('label');
   const spots = useLabelSpots(); // a click on a selected copy places the label there; a new label starts at a suggested spot
@@ -73,6 +77,13 @@ export function LabelSection() {
   };
   const insert = (token: string) => update({ text: p.text + (p.text && !/[-_/+=]$/.test(p.text) ? '-' : '') + token });
   const turn = (deg: number) => update({ rotation: ((((p.rotation ?? 0) + deg) % 360) + 540) % 360 - 180 });
+  const remove = async () => {
+    if (labelPreviewOn()) cancelPreview();
+    await run('instances.label', { ids, text: '', face: p.face, height: p.height, depth: p.depth });
+    closeTool();
+  };
+  const size = `${fmtLength(textWidth(firstText, p.height), 0)} × ${fmtLength(p.height, 1)}, ${fmtLength(strokeWidth(p.height), 2)} lines`;
+  const readable = readability(p.height, p.depth, p.raised);
   const where = spots.length ? (how === 'clicked' ? 'clicked' : 'auto') : p.face;
   const pickWhere = (v: string) => {
     if (v === 'clicked') return;
@@ -81,15 +92,15 @@ export function LabelSection() {
     if (spots.length) clearLabelSpot(); else update({ face: v as LabelFace });
   };
   return (
-    <ToolPanel notice={<OffscreenShow />} status={placing ? 'Finding a good spot…' : preview?.message} busy={placing || !!preview?.loading} applyDisabled={!preview || placing} onApply={() => void applyTool()} onCancel={cancelTool}>
-      <Section title="Label" titleHidden hint={<>Engraves text into each selected copy, for serial numbers or job ids. The text follows the surface under it. {'{n}'} counts up ({'{nn}'} → 01, 02 …), left to right across the plate, front row first, {'{part}'} is the part's name, {'{date}'} today as YYMMDD. Letters, digits and - _ / + = only.</>}>
+    <ToolPanel notice={<OffscreenShow />} extra={labelled > 0 ? <Button size="sm" variant="ghost" onClick={() => void remove()}>Remove label</Button> : undefined} status={placing ? 'Finding a good spot…' : preview?.message} busy={placing || !!preview?.loading} applyDisabled={!preview || placing} onApply={() => void applyTool()} onCancel={cancelTool}>
+      <Section title="Label" titleHidden hint={<>Engraves or raises text on each selected copy, for serial numbers or job ids. The text follows the surface under it. {'{n}'} counts up ({'{nn}'} → 01, 02 …), left to right across the plate, front row first, {'{part}'} is the part's name, {'{date}'} today as YYMMDD. Letters, digits and - _ / + = only.</>}>
         <Field label="Text" htmlFor="label-text" stacked note={texts.length > 1 ? (texts.length > 3 ? `${texts[0]}, ${texts[1]} … ${texts.at(-1)}` : texts.join(', ')) : firstText}>
           <div className="flex w-full flex-col items-start gap-1">
             <Input id="label-text" value={p.text} onChange={(e) => update({ text: e.target.value })} />
             <div className="flex gap-1">
-            <Button size="xs" variant="ghost" aria-label="Add a number" onClick={() => insert('{nn}')}>+ Number</Button>
-            <Button size="xs" variant="ghost" aria-label="Add the part's name to the text" onClick={() => insert('{part}')}>+ Name</Button>
-            <Button size="xs" variant="ghost" aria-label="Add today's date" onClick={() => insert('{date}')}>+ Date</Button>
+              <Button size="xs" variant="ghost" aria-label="Add a number" onClick={() => insert('{nn}')}>+ Number</Button>
+              <Button size="xs" variant="ghost" aria-label="Add the part's name to the text" onClick={() => insert('{part}')}>+ Name</Button>
+              <Button size="xs" variant="ghost" aria-label="Add today's date" onClick={() => insert('{date}')}>+ Date</Button>
             </div>
           </div>
         </Field>
@@ -125,10 +136,19 @@ export function LabelSection() {
             <Button size="sm" variant="ghost" aria-label="Turn the label 90°" onClick={() => turn(90)}>90°</Button>
           </div>
         </Field>
+        <CheckField id="label-follow" label="Follow the surface" checked={!p.flat} onCheckedChange={(c) => update({ flat: !c })} hint="On: the text wraps onto curved surfaces, so every letter is cut to the same depth. Off: the text lies flat, touching the surface at its centre." />
+      </Section>
+      <Section title="Look">
+        <Field label="Style" labelId="label-style" wide>
+          <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="label-style" value={p.raised ? 'raised' : 'engraved'} onValueChange={(v) => v && update({ raised: v === 'raised' })}>
+            <ToggleGroupItem value="engraved">Engrave</ToggleGroupItem>
+            <ToggleGroupItem value="raised">Emboss</ToggleGroupItem>
+          </ToggleGroup>
+        </Field>
         <Field label="Text height"><LengthField label="Label text height" value={p.height} digits={1} step={0.5} min={1} max={100} onCommit={(v) => update({ height: v })} /></Field>
-        <Field label="Depth"><LengthField label="Engraving depth" value={p.depth} digits={2} step={0.1} min={0.1} max={5} onCommit={(v) => update({ depth: v })} /></Field>
-        <CheckField id="label-follow" label="Follow the surface" checked={!p.flat} onCheckedChange={(c) => update({ flat: !c })} hint="On: the text wraps onto curved surfaces, so every letter is engraved to the same depth. Off: the text lies flat, touching the surface at its centre." />
-        {labelled > 0 && <Actions><Button size="sm" variant="ghost" onClick={() => update({ text: '' })}>Remove labels</Button></Actions>}
+        <Field label={p.raised ? 'Raised by' : 'Depth'} note={readable ?? size}>
+          <LengthField label={p.raised ? 'Label raised by' : 'Engraving depth'} value={p.depth} digits={2} step={0.1} min={0.1} max={5} onCommit={(v) => update({ depth: v })} />
+        </Field>
       </Section>
     </ToolPanel>
   );

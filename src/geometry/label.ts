@@ -20,7 +20,7 @@ export type LabelFace = '+z' | '-z' | '+x' | '-x' | '+y' | '-y';
  * axis; the label averages it over its footprint), text height, engraving depth, turn about the normal in degrees,
  * and `flat` to lay it on the tangent plane instead of wrapping it onto the surface.
  */
-export interface LabelSpec { text: string; point: Vec3; normal: Vec3; height: number; depth: number; rotation?: number; flat?: boolean }
+export interface LabelSpec { text: string; point: Vec3; normal: Vec3; height: number; depth: number; rotation?: number; flat?: boolean; raised?: boolean }
 
 /** The surface along a ray, from the part's BVH (worker). */
 export function meshProbe(mesh: Mesh): SurfaceProbe {
@@ -67,8 +67,11 @@ export function findLabelPoint(mesh: Mesh, face: LabelFace): { point: Vec3; norm
   return any && { point: any, normal: n };
 }
 
+/** How far a raised label reaches into the part, so it is one solid with it on curved surfaces too (mm). */
+const RAISED_SINK = 0.2;
+
 /**
- * The engraving tool body in part coordinates: the strokes as bars from `depth` below the surface to `above` mm over
+ * The engraving tool body in part coordinates (or, `raised`, the text added on top): the strokes as bars from `depth` below the surface to `above` mm over
  * it, built flat in the label frame, refined and wrapped onto the surface (`labelSurfaceOn`), so the depth is the same
  * under every point of the text on curved parts too.
  */
@@ -80,8 +83,10 @@ export async function labelSolid(mesh: Mesh, spec: LabelSpec, above = 1, surface
     const len = Math.hypot(x1 - x0, y1 - y0) * h;
     const ang = Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI;
     // bar in the label frame: along u, centred on the segment, square-ended past the ends by half a stroke
-    return Manifold.cube([len + stroke, stroke, spec.depth + above], true)
-      .translate([0, 0, (above - spec.depth) / 2]).rotate([0, 0, ang])
+    // raised: from just under the surface (so it bonds across the samples) to `depth` above it
+    const lo = spec.raised ? RAISED_SINK : spec.depth, hi = spec.raised ? spec.depth : above;
+    return Manifold.cube([len + stroke, stroke, lo + hi], true)
+      .translate([0, 0, (hi - lo) / 2]).rotate([0, 0, ang])
       .translate([((x0 + x1) / 2) * h, ((y0 + y1) / 2) * h, 0]);
   });
   if (!bars.length) return undefined;
@@ -151,7 +156,7 @@ export async function labelMesh(mesh: Mesh, spec: LabelSpec): Promise<Mesh | und
   return m;
 }
 
-/** The part with the label engraved. */
+/** The part with the label engraved (or added, when raised). */
 export async function engrave(mesh: Mesh, spec: LabelSpec): Promise<Mesh> {
   const { Manifold, Mesh: MMesh } = await manifold();
   const input = new MMesh({ numProp: 3, vertProperties: mesh.positions, triVerts: mesh.indices });
@@ -160,7 +165,7 @@ export async function engrave(mesh: Mesh, spec: LabelSpec): Promise<Mesh> {
   if (part.status() !== 'NoError') { part.delete(); throw new Error('The part is not a closed solid. Repair it before labelling.'); }
   const tool = await labelSolid(mesh, spec);
   if (!tool) { const m = toMesh(part.getMesh()); part.delete(); return m; }
-  const cut = part.subtract(tool);
+  const cut = spec.raised ? part.add(tool) : part.subtract(tool);
   const out = toMesh(cut.getMesh());
   part.delete(); tool.delete(); cut.delete();
   return out;

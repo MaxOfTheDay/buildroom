@@ -1,6 +1,6 @@
 /**
  * Label numbering: with several copies selected, Label numbers them as the plate reads (front row first, left to
- * right) and tags each copy with its text while the tool is open. Run without --drop (it adds the sample build).
+ * right) and tags each copy with its text while the tool is open; Emboss raises it. Run without --drop (it adds the sample build).
  */
 import type { Page } from 'playwright-core';
 export default async function (page: Page) {
@@ -25,5 +25,10 @@ export default async function (page: Page) {
   const bottom = Math.max(...tags.map((t) => t.y));
   const row = tags.filter((t) => bottom - t.y < 12).sort((a, b) => a.x - b.x).map((t) => t.t);
   if (row[0] !== '01' || row.some((t, k) => k && t! <= row[k - 1]!)) throw new Error(`front row reads ${row.join(' ')}`);
-  return { copies: n, frontRow: row };
+  // Emboss: the preview says it raises the text, and the depth field becomes Raised by
+  await page.locator('.tool-panel').getByRole('radio', { name: 'Emboss' }).click();
+  await page.waitForFunction(() => /^Raises /.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 30000 });
+  if (!(await page.locator('.tool-panel').getByText('Raised by').count())) throw new Error('no Raised by field');
+  await page.screenshot({ path: process.env.LABEL_SHOT2 ?? '/tmp/label-emboss.png' });
+  return { copies: n, frontRow: row, emboss: true };
 }

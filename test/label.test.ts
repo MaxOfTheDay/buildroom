@@ -30,6 +30,28 @@ describe('labels', () => {
     expect(sb.max[2]).toBeLessThan(10.2);
   });
 
+  it('raises an embossed label on top of the face, staying one closed solid', async () => {
+    const box = boxMesh(60, 30, 10);
+    const at = findLabelPoint(box, '+z')!;
+    const spec = { text: 'A12', ...at, height: 6, depth: 0.6, raised: true };
+    const out = await engrave(box, spec);
+    const a = analyzeMesh(out);
+    expect(a.watertight).toBe(true);
+    expect(a.volume - vol(box)).toBeGreaterThan(5);           // material added
+    expect(bounds(out).max[2]).toBeCloseTo(10.6, 3);         // as high as asked
+    expect((await labelMesh(box, spec)) && bounds((await labelMesh(box, spec))!).max[2]).toBeCloseTo(10.6, 3);
+  });
+
+  it('says when a label may not read in powder', async () => {
+    const { readability } = await import('../src/geometry/label-font');
+    expect(readability(5, 0.5)).toBeUndefined();
+    expect(readability(1.5, 0.5)).toMatch(/2 mm/);
+    expect(readability(5, 0.2)).toMatch(/fill with powder/);
+    expect(readability(5, 0.2, true)).toMatch(/Raised/);
+    expect(readability(4, 2)).toMatch(/grooves/);
+    expect(readability(4, 2, true)).toBeUndefined();
+  });
+
   it('labels side faces upright', async () => {
     const box = boxMesh(60, 30, 20);
     const at = findLabelPoint(box, '-y')!;
