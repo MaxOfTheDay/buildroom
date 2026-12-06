@@ -15,12 +15,12 @@ type Scaled = { meshId: Id; analysis?: AnalysisSummary };
 type Scaler = (meshId: Id, f: [number, number, number]) => Promise<Scaled | undefined>;
 
 let scaler: Scaler = async (meshId, f) => {
-  const { geometryWorker, meshes, ensureInWorker } = await import('../../../geometry/client');
+  const { geometryWorker, addWorkerMesh, ensureInWorker } = await import('../../../geometry/client');
   const { setInspection } = await import('../../issues/store');
   await ensureInWorker([meshId]);
   const r = await geometryWorker().scale(meshId, f);
   if (!r) return undefined;
-  meshes.add(r.part.meshId, r.part.positions, r.part.lods, r.part.bounds);
+  addWorkerMesh(r.part);
   setInspection(r.inspection);
   return { meshId: r.part.meshId, analysis: r.part.analysis };
 };

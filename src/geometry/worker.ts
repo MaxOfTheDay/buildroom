@@ -21,7 +21,8 @@ import { importAny, summarize } from '../io/import';
 import type { ImportOptions } from '../io/formats';
 import { inspectMesh } from './inspect';
 import { repairMesh, type RepairReport } from './repair';
-import { buildLods } from './lod';
+import { buildLods, quickLods } from './lod';
+import { needsRefine, refine } from './lod-refine';
 import { subdivide } from './subdivide';
 import { checkPlacementAsync, crossSections, type CrossSections, type PlacementItem, type PlacementReport } from './placement';
 import { bakeLinear, type AutoNestOptions, type AutoNestResult, type NestGroup } from '../nesting/auto-nest';
@@ -44,6 +45,16 @@ let nesting: Worker | undefined;
 import type { AnalysisSummary, MeshInspection, SourceFormat, Units, Vec3 } from '../core/model/types';
 
 const store = new Map<string, Mesh>();
+
+/**
+ * Detail levels to send with a new mesh: level 0 copied (the canonical index buffer stays here). Large meshes get
+ * one quick coarse level and are queued for their full levels (`refineLods`), so they appear without waiting.
+ */
+async function viewLods(meshId: string, mesh: Mesh): Promise<{ lods: Uint32Array[]; refine?: true }> {
+  const q = await quickLods(mesh);
+  if (q.refine) needsRefine(meshId);
+  return { lods: q.lods.map((l, i) => (i === 0 ? l.slice() : l)), ...(q.refine ? { refine: true as const } : {}) };
+}
 /** The overlap check in progress; a new one aborts it. */
 let placementRun = { aborted: false };
 /** Bytes of mesh + BVH copies the wall-thickness pool may hold at once (each worker gets one). */
@@ -54,6 +65,8 @@ export interface WorkerPart {
   meshId: string;
   positions: Float32Array;
   lods: Uint32Array[];               // [0] = full detail
+  /** Only a quick coarse level so far: the full levels come from `refineLods`. */
+  refine?: true;
   bounds: { min: Vec3; max: Vec3 };
   analysis: AnalysisSummary;
   placements: number[][];
@@ -74,9 +87,9 @@ const api = {
       const meshId = newWorkerMeshId();
       store.set(meshId, p.mesh);
       const positions = p.mesh.positions.slice();
-      const lods = (await buildLods(p.mesh)).map((l, i) => (i === 0 ? l.slice() : l)); // level 0 is the canonical index buffer: copy it
+      const { lods, refine } = await viewLods(meshId, p.mesh);
       buffers.push(positions.buffer, ...lods.map((l) => l.buffer as ArrayBuffer));
-      parts.push({ name: p.name, meshId, positions, lods, bounds: p.bounds, analysis: p.analysis, placements: p.placements, source: { fileName: res.fileName, format: res.format, units: res.units } });
+      parts.push({ name: p.name, meshId, positions, lods, refine, bounds: p.bounds, analysis: p.analysis, placements: p.placements, source: { fileName: res.fileName, format: res.format, units: res.units } });
     }
     return transfer({ fileName: results.length > 1 ? fileName : r.fileName, format: r.format, units: r.units, parts, warnings: results.flatMap((x) => x.warnings), ms: performance.now() - t0 }, buffers);
   },
@@ -125,10 +138,10 @@ const api = {
     const newId = newWorkerMeshId();
     store.set(newId, fixed);
     const b = bounds(fixed);
-    const lods = (await buildLods(fixed)).map((l, i) => (i === 0 ? l.slice() : l));
+    const { lods, refine } = await viewLods(newId, fixed);
     const positions = fixed.positions.slice();
     const inspection = inspectMesh(newId, fixed);
-    const part: WorkerPart = { name: '', meshId: newId, positions, lods, bounds: { min: b.min, max: b.max }, analysis: summarize(fixed), placements: [] };
+    const part: WorkerPart = { name: '', meshId: newId, positions, lods, refine, bounds: { min: b.min, max: b.max }, analysis: summarize(fixed), placements: [] };
     return transfer({ part, report, inspection }, [positions.buffer as ArrayBuffer, ...lods.map((l) => l.buffer as ArrayBuffer), report.added.buffer as ArrayBuffer, inspection.edgeProblemTriangles.buffer as ArrayBuffer, inspection.flipped.buffer as ArrayBuffer]);
   },
   /**
@@ -289,10 +302,10 @@ const api = {
       const meshId = newWorkerMeshId();
       store.set(meshId, mesh);
       const positions = mesh.positions.slice();
-      const lods = (await buildLods(mesh)).map((l, i) => (i === 0 ? l.slice() : l));
+      const { lods, refine } = await viewLods(meshId, mesh);
       buffers.push(positions.buffer, ...lods.map((l) => l.buffer as ArrayBuffer));
       const b = bounds(mesh);
-      out.push({ meshId, positions, lods, bounds: { min: b.min, max: b.max }, analysis: summarizeIf(r.manifest, out.length, mesh) });
+      out.push({ meshId, positions, lods, refine, bounds: { min: b.min, max: b.max }, analysis: summarizeIf(r.manifest, out.length, mesh) });
     }
     return transfer({ manifest: r.manifest, meshes: out }, buffers);
   },
@@ -311,10 +324,10 @@ const api = {
     for (const [meshId, mesh] of r.meshes) {
       store.set(meshId, mesh);
       const positions = mesh.positions.slice();
-      const lods = (await buildLods(mesh)).map((l, i) => (i === 0 ? l.slice() : l));
+      const { lods, refine } = await viewLods(meshId, mesh);
       buffers.push(positions.buffer, ...lods.map((l) => l.buffer as ArrayBuffer));
       const b = bounds(mesh);
-      out.push({ meshId, positions, lods, bounds: { min: b.min, max: b.max } });
+      out.push({ meshId, positions, lods, refine, bounds: { min: b.min, max: b.max } });
     }
     const missing = r.saved.meshIds.filter((id) => !r.meshes.has(id));
     return transfer({ saved: r.saved, meshes: out, missing }, buffers);
@@ -323,13 +336,19 @@ const api = {
   async clearAutosave() { await (autosaveDb ??= new AutosaveDb()).clear(); },
   /** True when the bytes are a Buildroom project file (reads only its manifest). */
   isProject(buf: ArrayBuffer) { return isProject(buf); },
+  /** The full detail levels (1…) of a mesh first sent with a quick level; undefined if it needs none or was released. Transferred. */
+  async refineLods(meshId: string): Promise<Uint32Array[] | undefined> {
+    const mesh = store.get(meshId);
+    const levels = mesh && await refine(meshId, mesh);
+    return levels && transfer(levels, levels.map((l) => l.buffer as ArrayBuffer));
+  },
   /** Forget a mesh (history entry dropped). */
   release(meshId: string) { store.delete(meshId); forgetMesh(meshId); },
   meshCount: () => store.size,
 };
 
 export type GeometryApi = typeof api;
-export interface ProjectMesh { meshId: string; positions: Float32Array; lods: Uint32Array[]; bounds: { min: Vec3; max: Vec3 }; analysis?: AnalysisSummary }
+export interface ProjectMesh { meshId: string; positions: Float32Array; lods: Uint32Array[]; refine?: true; bounds: { min: Vec3; max: Vec3 }; analysis?: AnalysisSummary }
 /** A part saved without an analysis summary gets one now (files from older versions, parts saved mid-import). */
 function summarizeIf(m: ProjectManifest, k: number, mesh: Mesh): AnalysisSummary | undefined {
   return m.build.parts.some((p) => p.mesh === k && !p.analysis) ? summarize(mesh) : undefined;
@@ -339,10 +358,10 @@ async function storeDerived(mesh: Mesh): Promise<{ part: WorkerPart; inspection:
   const newId = newWorkerMeshId();
   store.set(newId, mesh);
   const b = bounds(mesh);
-  const lods = (await buildLods(mesh)).map((l, i) => (i === 0 ? l.slice() : l));
+  const { lods, refine } = await viewLods(newId, mesh);
   const positions = mesh.positions.slice();
   const inspection = inspectMesh(newId, mesh);
-  const part: WorkerPart = { name: '', meshId: newId, positions, lods, bounds: { min: b.min, max: b.max }, analysis: summarize(mesh), placements: [] };
+  const part: WorkerPart = { name: '', meshId: newId, positions, lods, refine, bounds: { min: b.min, max: b.max }, analysis: summarize(mesh), placements: [] };
   const r = { part, inspection };
   return transfer(r, derivedBuffers(r));
 }

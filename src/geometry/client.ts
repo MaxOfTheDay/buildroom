@@ -44,6 +44,14 @@ export class MeshRegistry implements GeometryClient {
     for (const fn of this.listeners) fn(meshId);
   }
   addMesh(meshId: Id, mesh: Mesh) { this.add(meshId, mesh.positions, [mesh.indices]); }
+  /** Replace a known mesh's detail levels (level 0 stays): the full levels after a quick coarse one. */
+  setLods(meshId: Id, lods: Uint32Array[]) {
+    const info = this.infos.get(meshId), gpu = this.gpu.get(meshId);
+    if (!info || !gpu) return;
+    this.infos.set(meshId, { ...info, lodTriangles: lods.map((l) => l.length / 3) });
+    this.gpu.set(meshId, { positions: gpu.positions, lods });
+    for (const fn of this.listeners) fn(meshId);
+  }
 }
 
 export const meshes = new MeshRegistry();
@@ -64,11 +72,23 @@ export function geometryWorker(): Remote<GeometryApi> {
   return worker;
 }
 
+/** A mesh from the worker (import, open, restore, repair, scale, cut): register it, and fetch its full levels if it came with a quick one. */
+export function addWorkerMesh(m: { meshId: Id; positions: Float32Array; lods: Uint32Array[]; bounds?: { min: Vec3; max: Vec3 }; refine?: boolean }) {
+  meshes.add(m.meshId, m.positions, m.lods, m.bounds);
+  if (m.refine) void refineLater(m.meshId);
+}
+async function refineLater(meshId: Id) {
+  const levels = await geometryWorker().refineLods(meshId).catch((e: unknown) => { console.warn('detail levels failed; the part keeps its quick level', e); return undefined; });
+  const gpu = meshes.buffers(meshId);
+  if (!levels || !gpu) return; // released meanwhile
+  meshes.setLods(meshId, [gpu.lods[0], ...levels]);
+}
+
 /** Read a file and hand its bytes to the worker (transferred, not copied). Registers the returned meshes. */
 export async function importFile(file: File, options?: ImportOptions): Promise<WorkerImport> {
   const buf = await file.arrayBuffer();
   const r = await geometryWorker().importFile(transfer(buf, [buf]), file.name, options);
-  for (const p of r.parts) meshes.add(p.meshId, p.positions, p.lods, p.bounds);
+  for (const p of r.parts) addWorkerMesh(p);
   return r;
 }
 
@@ -111,7 +131,7 @@ export async function openProjectFile(file: File): Promise<{ manifest: import('.
   const buf = await file.arrayBuffer();
   const r = await geometryWorker().openProject(transfer(buf, [buf]));
   if (!r) return undefined;
-  for (const m of r.meshes) meshes.add(m.meshId, m.positions, m.lods, m.bounds);
+  for (const m of r.meshes) addWorkerMesh(m);
   return { manifest: r.manifest, meshIds: r.meshes.map((m) => m.meshId), analyses: r.meshes.map((m) => m.analysis) };
 }
 /** True when the file is a Buildroom project file (the worker reads only its manifest). */
