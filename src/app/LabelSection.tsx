@@ -21,7 +21,7 @@ import { Input } from '../ui/components/input';
 import { NumberField } from '../ui/components/number-field';
 import { CheckField, Field, Note, Section } from '../ui/components/panel';
 import { ToolPanel } from '../ui/components/tool-panel';
-import { applyTool, cancelTool, useToolPreview } from './tool-preview';
+import { applyTool, cancelTool, useToolPreview, usePreviewDropped } from './tool-preview';
 import { clearLabelSpot, labelSpotStore, setLabelGhost, setLabelSpots, suggestSpots, useLabelSpotHow, useLabelSpots, useLabelSuggesting } from './label-spot';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/components/select';
 
@@ -84,11 +84,12 @@ function LabelEditor({ ids, slot, count }: { ids: Id[]; slot: number; count: num
     clearLabelSpot(); // another label's spot is not this one's
     void suggestSpots(ids, firstText, p.height, slot);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  // live: the preview follows the settings and the spots; leaving drops it
+  // live: the preview follows the settings and the spots (and comes back after a build change dropped it); leaving drops it
+  const dropped = usePreviewDropped('label');
   useEffect(() => {
     // closing the tool clears the spots a moment before this unmounts: no new preview then (it stayed open after Apply)
     if (ids.length && !labelSpotStore.getState().suggesting && drawerStore.getState().tool === 'label') void startPreview('instances.label', { ids, ...p, spots });
-  }, [key, spots, placing]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, spots, placing, dropped]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (labelPreviewOn()) cancelPreview(); }, []);
   // the label that follows the pointer over a selected copy shows the first copy's text at these settings
   useEffect(() => { setLabelGhost({ text: firstText, height: p.height, depth: p.depth, rotation: p.rotation, flat: p.flat }); }, [firstText, p.height, p.depth, p.rotation, p.flat]);

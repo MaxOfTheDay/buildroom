@@ -18,7 +18,7 @@ import { read3ds } from './importers/3ds';
 import { readCad, cadReaderLoaded } from './importers/cad';
 import { baseName, type RawPart } from './importers/common';
 import { DEFAULT_IMPORT_OPTIONS, FORMAT_LIST, extensionOf, formatFromExtension, formatInfo, isSupportedName, type ImportOptions } from './formats';
-import { bounds, dropCollapsed, type Mesh } from '../geometry/mesh';
+import { bounds, dropCollapsed, dropInvalid, dropUnusedVertices, type Mesh } from '../geometry/mesh';
 import { analyzeMesh } from '../geometry/analysis';
 import type { AnalysisSummary, SourceFormat, Units, Vec3 } from '../core/model/types';
 
@@ -89,13 +89,17 @@ export function withOffset(item: ArrayLike<number>, off: Vec3): number[] {
 }
 
 /**
- * Clean-up every reader applies before analysis: drop triangles whose corners welded together.
- * Pushes one plain-language note per part that lost any.
+ * Clean-up every reader applies before analysis: drop triangles with a corner that is not a number, then triangles whose
+ * corners welded together, then vertices no triangle uses (they would shift the bounds and the re-centring).
+ * Pushes one plain-language note per part that lost any triangles.
  */
 export function prepareMesh(raw: Mesh, partName: string, warnings: string[]): Mesh {
-  const { mesh, dropped } = dropCollapsed(raw);
+  const tris = (n: number) => `${n.toLocaleString('en')} triangle${n === 1 ? '' : 's'}`;
+  const valid = dropInvalid(raw);
+  if (valid.dropped > 0) warnings.push(`${partName}: removed ${tris(valid.dropped)} with invalid coordinates.`);
+  const { mesh, dropped } = dropCollapsed(valid.mesh);
   if (dropped > 0) warnings.push(`${partName}: removed ${dropped.toLocaleString('en')} zero-size triangle${dropped === 1 ? '' : 's'}.`);
-  return mesh;
+  return dropUnusedVertices(mesh);
 }
 
 /**

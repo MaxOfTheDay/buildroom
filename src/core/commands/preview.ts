@@ -140,6 +140,16 @@ export function cancelPreview() {
 }
 // a new session (restore) drops a preview of the old build
 onNewSession(cancelPreview);
+/**
+ * Counts previews dropped because the build changed under them (not Apply or Cancel). A part tool that is still open
+ * draws its preview again for the new build when this moves; without it the tool stayed open with nothing to apply.
+ */
+export const previewDrops = createStore<{ n: number; commandId?: string }>()(() => ({ n: 0 }));
 // Any other change to the build (undo, delete, a drag, a setting) ends the preview too: it was computed for the build
 // it started on, and Apply would commit that result onto a different one. Apply itself clears `active` first.
-scene.subscribe((s) => { if (active && s.build !== active.build) cancelPreview(); });
+scene.subscribe((s) => {
+  if (!active || s.build === active.build) return;
+  const { commandId } = active;
+  cancelPreview();
+  previewDrops.setState((d) => ({ n: d.n + 1, commandId }));
+});

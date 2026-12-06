@@ -80,7 +80,9 @@ function NameField({ value, label, maxLength, className, onDone }: {
       value={draft} maxLength={maxLength} spellCheck={false} size={Math.max(8, draft.length + 1)}
       onChange={(e) => setDraft(e.target.value)}
       onKeyDown={(e) => {
-        e.stopPropagation(); // typing a name never triggers app shortcuts
+        // typing a name never triggers app shortcuts (rows around it take arrows, F2, Delete), except the app's file
+        // keys: Ctrl+S / Ctrl+O reach the global handler, which commits the name and then saves or opens
+        if (!((e.ctrlKey || e.metaKey) && !e.altKey && /^[so]$/i.test(e.key))) e.stopPropagation();
         if (e.key === 'Enter') { e.preventDefault(); finish(true); }
         else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
       }}

@@ -1,6 +1,6 @@
 /**
  * Keyboard conventions (health review S5, S6): a held Ctrl+D adds one copy, not one per key repeat; Ctrl+S in the
- * build name saves (download in headless Chrome) instead of reaching the browser; view keys work by physical key.
+ * build name commits the name and saves it (download in headless Chrome) instead of reaching the browser; view keys work by physical key.
  * Run with SMOKE_HASH='?debug' and fixture parts.
  */
 import type { Page } from 'playwright-core';
@@ -29,10 +29,17 @@ export default async function (page: Page) {
   if (JSON.stringify(camBefore) === JSON.stringify(camAfter)) throw new Error('AZERTY "1" did not change the view');
 
   await page.evaluate(() => { delete (window as any).showSaveFilePicker; delete (window as any).showOpenFilePicker; }); // headless: downloads
-  const name = page.locator('#build-name');
-  await name.click();
+  await page.locator('.buildname [data-slot="editable-name"]').click(); // a click edits the build name
+  await page.locator('.buildname input[data-slot="editable-name"]').waitFor();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('Key tray');
+  // Ctrl+S while typing the name: the name is committed first and is what gets saved; the build is then saved
   const download = page.waitForEvent('download', { timeout: 15000 });
   await page.keyboard.press('Control+s');
   const d = await download;
-  return { heldCtrlDAdded: added, savedAs: d.suggestedFilename() };
+  await page.waitForTimeout(300);
+  const savedIsCurrent = await page.evaluate(() => { const b = (window as any).__buildroom; return b.project.file().build === b.scene.getState().build; });
+  if (d.suggestedFilename() !== 'Key_tray.buildroom.3mf') throw new Error(`Ctrl+S in the name field saved ${d.suggestedFilename()}`);
+  if (!savedIsCurrent) throw new Error('the build is still marked unsaved after Ctrl+S in the name field');
+  return { heldCtrlDAdded: added, savedAs: d.suggestedFilename(), savedIsCurrent };
 }

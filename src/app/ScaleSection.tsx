@@ -10,7 +10,7 @@ import { useVolume } from './MachinePicker';
 import { meshes } from '../geometry/client';
 import { fmtLengths } from '../core/units';
 import { ToolPanel } from '../ui/components/tool-panel';
-import { applyTool, cancelTool, useToolPreview } from './tool-preview';
+import { applyTool, cancelTool, useToolPreview, usePreviewDropped, shouldRedraw } from './tool-preview';
 import { axisPermutation } from '../core/model/axes';
 import { SCALE_PCT } from '../core/commands/ops/scale';
 import { setScaleMark } from './tool-marks';
@@ -63,14 +63,17 @@ export function ScaleSection() {
     setScaleMark({ partIds, instanceIds: copyOnly ? [one!.id] : undefined, now: now && pm.map((j) => now[j] * own[j]), after: now && pm.map((j) => (now[j] * own[j] * pct[j]) / 100) });
   }, [markKey, copyOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => setScaleMark(undefined), []);
-  if (!partIds.length) return null;
-
-  const show = (next: F) => {
-    setPct(next);
+  const previewScale = (next: F) => {
     if (next.every((v) => v === 100)) { if (scenePreviewIsScale()) cancelPreview(); return; }
     if (copyOnly) void startPreview('instances.scale', { transforms: { [one!.id]: Array.from(scaledCopy(one!, next.map((v) => v / 100) as F)) } });
     else void startPreview('parts.scale', { partIds, factors: next.map((v) => v / 100) as F });
   };
+  const show = (next: F) => { setPct(next); previewScale(next); };
+  // a change to the build drops the preview (preview.ts): draw it again from the fields, or Apply has nothing to apply
+  const dropped = usePreviewDropped('scale');
+  useEffect(() => { if (dropped && partIds.length && shouldRedraw('scale')) previewScale(pct); }, [dropped]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!partIds.length) return null;
+
   const pickScope = (v: string) => {
     if (v !== 'part' && v !== 'copy') return;
     if (scenePreviewIsScale()) cancelPreview();
