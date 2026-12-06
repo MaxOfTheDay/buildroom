@@ -26,6 +26,9 @@ import { useNextStep } from './NextStepButton';
 
 type Filter = 'all' | 'error' | 'warning' | 'info';
 
+/** How much larger than the copies a shown issue is framed (journey review W10). */
+export const ISSUE_ROOM = 1.4;
+
 /** Show an issue: select its copy (or every copy in `also`, for a row that stands for several), frame, highlight. */
 export function showIssue(issue: Issue, also: Issue[] = []) {
   focusIssue(issue.id);
@@ -34,7 +37,8 @@ export function showIssue(issue: Issue, also: Issue[] = []) {
   const ids = [issue, ...also].map((i) => i.instanceId).filter((id): id is string => !!id);
   show(ids.length ? ids : Object.values(b.instances).filter((i) => i.partId === issue.partId).map((i) => i.id));
   if (ids.length) select([...new Set(ids)]);
-  requestAnimationFrame(() => { if (activeViewport && activeInteraction) activeViewport.frameBox(activeInteraction.selectionBox()); });
+  // with room around it (ISSUE_ROOM): the overlays stay clear of the part and the plate around it shows where it sits
+  requestAnimationFrame(() => { if (activeViewport && activeInteraction) activeViewport.frameBox(activeInteraction.selectionBox(), ISSUE_ROOM); });
 }
 
 /**

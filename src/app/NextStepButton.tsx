@@ -18,7 +18,7 @@ import { getTechnology } from '../tech';
 import { autoPlaceDone, nextStep, type NextStep } from '../core/guide/next-step';
 import type { StageId } from '../core/model/types';
 import { useRelease } from './ValidateSection';
-import { showIssue } from './IssuesTray';
+import { showIssue, ISSUE_ROOM } from './IssuesTray';
 import { partLabel } from '../core/model/diff';
 import { repairIssues, repairTarget, unitsTarget, type FixTarget } from '../core/issues/fix-target';
 import { FixButton, runFix } from './FixButton';
@@ -115,7 +115,7 @@ function UnitsStep({ partId, label, primary }: { partId: string; label: string; 
     setHover(open ? { part: partId } : {});
     if (!open || !activeViewport || !activeInteraction) return;
     const ids = Object.values(scene.getState().build.instances).filter((i) => i.partId === partId).map((i) => i.id);
-    activeViewport.frameBox(activeInteraction.boxOf(ids));
+    activeViewport.frameBox(activeInteraction.boxOf(ids), ISSUE_ROOM);
   };
   return (
     <DropdownMenu onOpenChange={look}>
