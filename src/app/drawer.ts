@@ -1,6 +1,8 @@
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { scene } from '../core/model/store';
+import { cancelPreview } from '../core/commands/preview';
+import { isEditStage } from '../core/stages/stages';
 import type { GizmoMode } from '../viewport/interaction';
 
 export type Tool = 'scale' | 'cut' | 'label';
@@ -17,11 +19,22 @@ export const closeTool = () => drawerStore.setState({ tool: undefined });
 export const setEditMode = (mode: GizmoMode) => drawerStore.setState({ mode });
 export const useDrawerRequest = () => useStore(drawerStore);
 
-// a tool belongs to a selection and a stage: it closes when either goes away
+/** The command each part tool previews and applies. */
+export const TOOL_COMMAND: Record<Tool, string> = { scale: 'parts.scale', cut: 'parts.cut', label: 'instances.label' };
+
+/**
+ * A tool belongs to the selection, which lives under the parts list in every edit stage: moving between edit
+ * stages keeps it open with its preview. It ends only when the selection goes away or a review stage (Export)
+ * takes the part tools away, and then its preview goes with it: nothing of a closed tool stays on screen.
+ */
 let prev = scene.getState();
 scene.subscribe((s) => {
-  if (drawerStore.getState().tool && (s.stage !== prev.stage || (prev.selection.length && !s.selection.length))) closeTool();
+  const tool = drawerStore.getState().tool;
+  const ends = tool && ((s.stage !== prev.stage && !isEditStage(s.stage)) || (prev.selection.length && !s.selection.length));
   prev = s;
+  if (!ends) return;
+  if (s.preview?.commandId === TOOL_COMMAND[tool]) cancelPreview();
+  closeTool();
 });
 
 /**

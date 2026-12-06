@@ -190,7 +190,11 @@ const goNow = (done: number) => {
 export function goToHistory(done: number) { if (running) queue = queue.then(() => goNow(done)); else goNow(done); }
 
 export const select = (ids: Id[]) => scene.setState({ selection: ids });
-export const setStage = (stage: StageId) => scene.setState({ stage });
+/**
+ * Validate is part of Export (readiness checks above the downloads), and the machine is a setting (top-bar picker,
+ * Machine details), not a stage: old names land where that work now lives.
+ */
+export const setStage = (stage: StageId) => { if (stage === 'machine') return; scene.setState({ stage: stage === 'validate' ? 'export' : stage }); };
 
 const sessionListeners = new Set<() => void>();
 /**

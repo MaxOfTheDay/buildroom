@@ -7,7 +7,7 @@ import type { Issue, StageId } from '../src/core/model/types';
 
 beforeEach(resetScene);
 const idle = { inspecting: false, measuring: false, checkingPlacement: false };
-const stages: StageId[] = ['machine', 'inspect', 'place', 'validate', 'export'];
+const stages: StageId[] = ['inspect', 'place', 'export'];
 const label = (s: StageId) => s[0].toUpperCase() + s.slice(1);
 
 function input(stage: StageId, issues: Issue[], o: Partial<NextStepInput> = {}, progress = idle): NextStepInput {
@@ -26,14 +26,14 @@ describe('next step', () => {
   it('asks for the build volume first when it is unknown', async () => {
     await run('machine.select', { machineId: 'generic-sls' });
     await box();
-    expect(nextStep(input('inspect', [err('a', 'open-edges', 'p1', 'parts.repair')]))).toMatchObject({ kind: 'stage', stage: 'machine' });
+    expect(nextStep(input('inspect', [err('a', 'open-edges', 'p1', 'parts.repair')]))).toMatchObject({ kind: 'machine' });
   });
 
   it('repairs every repairable part in one step, before anything else', async () => {
     await box();
     const issues = [err('a', 'open-edges', 'p1', 'parts.repair'), err('b', 'flipped-normals', 'p2', 'parts.repair'), err('c', 'flipped-normals', 'p2', 'parts.repair'),
       err('d', 'non-manifold', 'p3'), { id: 'u', severity: 'warning', kind: 'units', partId: 'p4', title: 'tiny', fixCommandId: 'parts.setUnits' } as Issue];
-    expect(nextStep(input('validate', issues))).toEqual({ kind: 'command', commandId: 'parts.repair', label: 'Repair 2 parts', partIds: ['p1', 'p2'] });
+    expect(nextStep(input('export', issues))).toEqual({ kind: 'command', commandId: 'parts.repair', label: 'Repair 2 parts', partIds: ['p1', 'p2'] });
   });
 
   it('then scales a part in the wrong units, then shows what only CAD can fix', async () => {
@@ -46,7 +46,7 @@ describe('next step', () => {
   it('fixes placement errors with the technology\'s auto-place command', async () => {
     await box(2);
     const overlap: Issue = { id: 'o', severity: 'error', kind: 'collision', title: 'overlap', fixCommandId: 'build.autoNest' };
-    expect(nextStep(input('validate', [overlap]))).toMatchObject({ kind: 'command', commandId: 'build.autoNest', label: 'Auto-nest build' });
+    expect(nextStep(input('export', [overlap]))).toMatchObject({ kind: 'command', commandId: 'build.autoNest', label: 'Auto-nest build' });
   });
 
   it('waits while checks run and nothing blocks yet', async () => {
@@ -58,22 +58,21 @@ describe('next step', () => {
     await box(3);
     expect(nextStep(input('inspect', []))).toEqual({ kind: 'stage', stage: 'place', label: 'Place' });
     expect(nextStep(input('place', []))).toMatchObject({ kind: 'command', commandId: 'build.autoNest' });
-    expect(nextStep(input('place', [], { autoPlace: { commandId: 'build.autoNest', label: 'Auto-nest build', done: true } }))).toEqual({ kind: 'stage', stage: 'validate', label: 'Validate' });
-    expect(nextStep(input('validate', []))).toEqual({ kind: 'stage', stage: 'export', label: 'Export' });
+    expect(nextStep(input('place', [], { autoPlace: { commandId: 'build.autoNest', label: 'Auto-nest build', done: true } }))).toEqual({ kind: 'stage', stage: 'export', label: 'Export' });
     expect(nextStep(input('export', []))).toEqual({ kind: 'none' });
   });
 
   it('does not suggest auto-nest for a single copy, or for a technology without one', async () => {
     await box(1);
-    expect(nextStep(input('place', []))).toMatchObject({ kind: 'stage', stage: 'validate' });
+    expect(nextStep(input('place', []))).toMatchObject({ kind: 'stage', stage: 'export' });
     await box(1);
-    expect(nextStep(input('place', [], { autoPlace: undefined }))).toMatchObject({ kind: 'stage', stage: 'validate' });
+    expect(nextStep(input('place', [], { autoPlace: undefined }))).toMatchObject({ kind: 'stage', stage: 'export' });
   });
 
   it('warnings never block the walk', async () => {
     await box(1);
     const thin: Issue = { id: 't', severity: 'warning', kind: 'thin-wall', partId: 'p', title: 'thin' };
-    expect(nextStep(input('validate', [thin]))).toMatchObject({ kind: 'stage', stage: 'export' });
+    expect(nextStep(input('place', [thin], { autoPlace: undefined }))).toMatchObject({ kind: 'stage', stage: 'export' });
   });
 });
 

@@ -125,8 +125,8 @@ export const dropToFloor: Command<void> = registerCommand<void>({
 });
 
 /** New transforms for arranging the selected (or all) unlocked instances on the plate, keeping their orientation. */
-function arrangement(ctx: Parameters<Command['isAvailable']>[0]): Map<Id, Float32Array> {
-  const sel = unlocked(ctx);
+function arrangement(ctx: Parameters<Command['isAvailable']>[0], p?: ArrangeParams | void): Map<Id, Float32Array> {
+  const sel = p?.all ? [] : unlocked(ctx);
   const ids = sel.length ? sel : Object.keys(ctx.build.instances).filter((id) => !ctx.build.instances[id].locked);
   const boxes = boxesOf(ctx, ids);
   const stay = boxesOf(ctx, Object.keys(ctx.build.instances).filter((id) => !ids.includes(id))).filter((b): b is Box => !!b);
@@ -139,21 +139,24 @@ function arrangement(ctx: Parameters<Command['isAvailable']>[0]): Map<Id, Float3
   return out;
 }
 
+/** `all`: every unlocked copy whatever is selected (the Place panel says which it means). */
+export interface ArrangeParams { all?: boolean }
+
 /** Lays the selected (or all) unlocked instances out on the plate again. Previewed: it can move every copy. */
-export const arrangeOnPlate: Command<void> = registerCommand<void>({
+export const arrangeOnPlate: Command<ArrangeParams | void> = registerCommand<ArrangeParams | void>({
   id: 'instances.arrange',
   label: 'Arrange on plate',
   announce: true,
   describe: (_p, before, after) => `Arrange ${whatCopies(before, diffBuilds(before, after).changed)} on plate`,
   stages: ['place'],
   isAvailable: (ctx) => Object.values(ctx.build.instances).some((i) => !i.locked),
-  async preview(ctx) {
-    const moves = arrangement(ctx);
+  async preview(ctx, p) {
+    const moves = arrangement(ctx, p);
     setPreviewMessage(`${moves.size} ${moves.size === 1 ? 'copy moves' : 'copies move'} to free spots on the plate.`);
     return { dispose: previewHost().moveInstances(moves) };
   },
-  async apply(ctx) {
-    const moves = arrangement(ctx);
+  async apply(ctx, p) {
+    const moves = arrangement(ctx, p);
     return edit(ctx.build, (d) => { for (const [id, m] of moves) d.instances[id].transform = m; });
   },
 });

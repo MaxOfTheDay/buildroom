@@ -39,6 +39,8 @@ export default async function (page: Page) {
   await page.locator('.sample-card', { hasText: 'Fragile snowflake' }).click();
   await page.locator('.sample-card', { hasText: 'Bell in inches' }).click();
   await page.getByRole('button', { name: /^Add 2 parts$/ }).click();
+  // a stricter minimum wall so several parts share one Thin walls group (the bell's walls wait for its units)
+  await q(`window.__buildroom.run('build.setSettings', { minWall: 3 })`);
   await page.waitForFunction(() => (window as any).__buildroom.issues.getState().issues.filter((i: any) => i.title === 'Thin walls').length >= 2, null, { timeout: 40000 });
   await page.waitForTimeout(1500);
   await q(`document.querySelectorAll('.vp-toast-region > *').forEach((e) => e.remove())`);

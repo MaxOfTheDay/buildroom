@@ -13,6 +13,7 @@ import { ViewportHost } from './ViewportHost';
 import { TooltipProvider } from '../ui/components/tooltip';
 import { CommandPalette } from './CommandPalette';
 import { AboutDialog } from './AboutDialog';
+import { MachineDetailsDialog } from './MachinePicker';
 import { InstallDialog } from './InstallDialog';
 import { startInstall } from './install';
 import { startFileLaunch } from './launch';
@@ -63,6 +64,7 @@ export function App() {
       </div>
       <CommandPalette />
       <AboutDialog />
+      <MachineDetailsDialog />
       <InstallDialog />
     </div>
     </TooltipProvider>
