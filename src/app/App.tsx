@@ -13,6 +13,7 @@ import { ViewportHost } from './ViewportHost';
 import { TooltipProvider } from '../ui/components/tooltip';
 import { CommandPalette } from './CommandPalette';
 import { AboutDialog } from './AboutDialog';
+import { startUpdateChecks } from './updates';
 import { startAutosave, autosaveCurrent, autosaveStore } from './autosave';
 
 /** ?bench (benchmark scenes) and ?noautosave run without restoring or saving the build. */
@@ -34,6 +35,7 @@ export function App() {
   const stage = useScene((s) => s.stage);
   useEffect(installShortcuts, []);
   useEffect(startIssues, []);
+  useEffect(startUpdateChecks, []);
   useEffect(() => startMeshGc(), []);
   useEffect(warnBeforeLeaving, []);
   useEffect(() => (AUTOSAVE ? startAutosave() : undefined), []);
