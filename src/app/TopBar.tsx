@@ -4,7 +4,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioG
 import { Icon } from '../ui/icons';
 import { startBuildRename, stopRename, useRename } from './drawer';
 import { EditableName } from '../ui/components/editable-name';
-import { useScene, undo, redo, setStage, goToHistory, run } from '../core/model/store';
+import { historyStep } from './tool-preview';
+import { useScene, setStage, goToHistory, run } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
 import { SettingsMenu } from './SettingsMenu';
 import { UpdateNotice } from './UpdateNotice';
@@ -36,6 +37,7 @@ function IconAction({ label, tip, keys, disabled, onClick, children }: { label: 
 
 export function TopBar() {
   const canUndo = useScene((s) => s.canUndo);
+  const preview = useScene((s) => !!s.preview);
   const canRedo = useScene((s) => s.canRedo);
   const labels = useScene((s) => s.historyLabels);
   const lastDone = [...labels].reverse().find((l) => !l.undone)?.label;
@@ -52,8 +54,8 @@ export function TopBar() {
       <MachineButton />
       <div className="spacer" />
       {/* what you can do: history, then search, settings and the build's end goal */}
-      <IconAction label="Undo" tip={lastDone ? `Undo ${lastDone}` : 'Nothing to undo'} keys={canUndo ? `${MOD}Z` : undefined} disabled={!canUndo} onClick={undo}><Undo2 /></IconAction>
-      <IconAction label="Redo" tip={nextRedo ? `Redo ${nextRedo}` : 'Nothing to redo'} keys={canRedo ? `${MOD}Shift+Z` : undefined} disabled={!canRedo} onClick={redo}><Redo2 /></IconAction>
+      <IconAction label="Undo" tip={preview ? 'Cancel the preview' : lastDone ? `Undo ${lastDone}` : 'Nothing to undo'} keys={canUndo ? `${MOD}Z` : undefined} disabled={!canUndo && !preview} onClick={() => historyStep('undo')}><Undo2 /></IconAction>
+      <IconAction label="Redo" tip={preview ? 'Cancel the preview' : nextRedo ? `Redo ${nextRedo}` : 'Nothing to redo'} keys={canRedo ? `${MOD}Shift+Z` : undefined} disabled={!canRedo && !preview} onClick={() => historyStep('redo')}><Redo2 /></IconAction>
       <HistoryMenu />
       <span className="divider" aria-hidden="true" />
       <UpdateNotice />
