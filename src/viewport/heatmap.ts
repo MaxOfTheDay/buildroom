@@ -15,7 +15,12 @@ import { VP } from './colors';
 import { HEAT_TEX_WIDTH as W, encodeHeat, valueTexels } from '../geometry/heat-textures';
 
 /** Thin = the problem-area red (one red per meaning, docs/design-system.md viewport rules). */
-export const HEAT_LEGEND = { thin: VP.affected as string, lo: '#f7e463', hi: '#4fc1c6', unknown: '#5e6676' };
+/**
+ * Wall-thickness colours: red under the minimum wall, amber at it fading to the neutral part shade at 3× it, so
+ * only walls worth a look carry colour (a build of sound parts reads as plain parts, not as a sea of teal).
+ * Not yet measured = a darker grey. The legend (app/ViewMenus.tsx) and the menu swatch use the same values.
+ */
+export const HEAT_LEGEND = { thin: VP.affected as string, lo: '#f0b94a', hi: VP.parts[0] as string, unknown: '#5e6676' };
 const rgb = (hex: string) => { const c = new THREE.Color(hex); return vec3(c.r, c.g, c.b); };
 
 /** The minimum wall the colours are measured against (the issues store's value, set by bind.ts). */

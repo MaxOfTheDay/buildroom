@@ -25,6 +25,12 @@ export default async function (page: Page) {
   await q(`(() => { const B = window.__buildroom; B.issues.setState({ colour: 'height' }); B.select(Object.keys(B.scene.getState().build.instances).slice(0, 2)); })()`);
   await page.waitForTimeout(1200); // normals arrive from the worker
   out.outlinesInHeightMode = (await outlined()) === 2;
+  // the key sits under the Colour by menu (top right), with the scale's numbers
+  const key = await q<{ text: string; top: number; right: number; vpTop: number; vpRight: number }>(`(() => {
+    const l = document.querySelector('.vp-legend'), v = document.querySelector('.viewport'); const a = l.getBoundingClientRect(), b = v.getBoundingClientRect();
+    return { text: l.textContent, top: a.top, right: a.right, vpTop: b.top, vpRight: b.right }; })()`);
+  out.heightKeyHasNumbers = /^0.*\d+ mm$/.test(key.text.trim());
+  out.keyDockedTopRight = key.top - key.vpTop < 120 && key.vpRight - key.right < 40;
   out.noBoxAtRest = await q(`!window.__buildroom.viewport().marks.root.visible`);
   await q(`window.__buildroom.issues.setState({ colour: 'thickness' })`);
   await page.waitForTimeout(1500);
@@ -46,6 +52,7 @@ export default async function (page: Page) {
   await q(`window.__buildroom.issues.setState({ colour: 'issues' })`);
   await page.waitForTimeout(1500);
   out.marks = await page.locator('.vp-issue-mark button').count();
+  out.issuesKeyNoSelected = !/Selected/.test((await page.locator('.vp-legend').textContent()) ?? '');
   out.markNamesIssue = /wall/i.test((await page.locator('.vp-issue-mark button').first().getAttribute('aria-label')) ?? '');
   await page.locator('.vp-issue-mark button').first().click();
   await page.waitForTimeout(500);
