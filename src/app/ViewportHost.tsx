@@ -96,12 +96,16 @@ export function ViewportHost() {
       {dragging && <div className="vp-drop">Drop files to add parts</div>}
       {!empty && <>
         {editing && <PartStrip />}
-        <Toolbar surface="viewport" label="Views" className="vp-views">
-          <ViewMenus />
-          <span className="vp-sep" aria-hidden="true" />
-          <SectionToggle inter={interReady} />
-        </Toolbar>
-        <SectionStrip />
+        {/* top right, one column: what you see (view menus), the section tool, then the key for the colour choice */}
+        <div className="vp-top-right">
+          <Toolbar surface="viewport" label="Views" className="vp-views">
+            <ViewMenus />
+            <span className="vp-sep" aria-hidden="true" />
+            <SectionToggle inter={interReady} />
+          </Toolbar>
+          <SectionStrip />
+          <ColourLegend />
+        </div>
         {vpReady && interReady && <SectionHandles vp={vpReady} inter={interReady} />}
         <Toolbar surface="viewport" label="Camera" className="vp-camera">
           <ActionButton action={getAction('view.frame')} c={actions} surface="viewport" tooltipSide="top" />
@@ -114,7 +118,6 @@ export function ViewportHost() {
       {vpReady && !empty && <ViewCube vp={vpReady} />}
       {!empty && (stage === 'place' || !editing ? <BuildMetrics suffix={vol.known ? volumeLabel(vol.size, vol.shape) : undefined} />
         : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}
-      <ColourLegend />
       {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
       {!error && empty && (
         <div className="vp-empty">
@@ -123,7 +126,7 @@ export function ViewportHost() {
             <div className="vp-empty-actions">
               <Button size="sm" variant="primary" onClick={() => runAction('samples.addBuild')}>{actionState('samples.addBuild').label}</Button>
               <Button size="sm" variant="outline" onClick={() => runAction('samples.browse')}>{actionState('samples.browse').label}</Button>
-            </div>
+        </div>
           </div>
         </div>
       )}
