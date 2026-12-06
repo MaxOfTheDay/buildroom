@@ -1,3 +1,4 @@
+import { layFlatStore, stopFacePick } from './lay-flat';
 import { redo, undo, select, scene } from '../core/model/store';
 import { cancelPreview } from '../core/commands/preview';
 import { closeTool, drawerStore } from './drawer';
@@ -45,7 +46,7 @@ export function installViewportShortcuts() {
   return addShortcut((e) => {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'a') { select(Object.keys(scene.getState().build.instances)); return true; }
-    if (e.key === 'Escape' && !mod && !e.altKey) { if (scene.getState().preview) cancelPreview(); else if (drawerStore.getState().tool) closeTool(); else select([]); return true; }
+    if (e.key === 'Escape' && !mod && !e.altKey) { if (layFlatStore.getState().picking) stopFacePick(); else if (scene.getState().preview) cancelPreview(); else if (drawerStore.getState().tool) closeTool(); else select([]); return true; }
     return false;
   });
 }
