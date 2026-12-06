@@ -1,4 +1,5 @@
 import { useLayFlat } from './lay-flat';
+import { scopeObject, selectionScope } from '../core/model/scope';
 import { useEffect, useState } from 'react';
 import { useScene } from '../core/model/store';
 import { isEditStage } from '../core/stages/stages';
@@ -88,7 +89,9 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
 
   const ids = selection.filter((id) => build.instances[id]);
   const nameOf = (id: string) => partLabel(build.parts[build.instances[id]?.partId]?.name ?? '');
-  const what = ids.length === 1 ? `${nameOf(ids[0])} selected` : ids.length ? `${ids.length} copies selected` : 'Nothing selected';
+  // the same words as the part card and the history: "Copy 2 of Bauble", "Bauble (12 copies)", "5 copies"
+  const obj = scopeObject(selectionScope(build, ids));
+  const what = ids.length ? `${obj[0].toUpperCase()}${obj.slice(1)} selected` : 'Nothing selected';
   const { mode, tool } = useDrawerRequest();
   // the one hint: what a drag on the selection does in this mode (it changes with the mode, so it is worth saying)
   const hint = editing && !tool && ids.length ? (mode === 'translate' ? 'Drag to slide · Ctrl snaps 10 mm' : mode === 'rotate' ? 'Drag a ring to turn' : '') : '';
