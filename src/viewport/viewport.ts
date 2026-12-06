@@ -68,6 +68,9 @@ export class Viewport {
   private recent: number[] = [];
   private lastFrameAt = 0;
   private resizeObs: ResizeObserver;
+  /** The boxes around the canvas (watchAround); handled a frame later, so it never feeds a ResizeObserver loop. */
+  private aroundObs: ResizeObserver;
+  private aroundFrame = 0;
   /** Framed view in window pixels; panes crop the canvas without changing it (lens.ts). */
   private lens?: Lens;
   private rect?: Rect;
@@ -138,8 +141,10 @@ export class Viewport {
     container.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') this.controls.mouseButtons = orbitButtons(this.navigation, e); }, { capture: true });
     container.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // no middle-click autoscroll
 
-    this.resizeObs = new ResizeObserver(() => this.resize());
+    // a new target observed inside an observer callback loops it: pick up newly mounted panes a frame later
+    this.resizeObs = new ResizeObserver(() => { this.resize(); requestAnimationFrame(() => this.watchAround()); });
     this.resizeObs.observe(container);
+    this.aroundObs = new ResizeObserver(() => { cancelAnimationFrame(this.aroundFrame); this.aroundFrame = requestAnimationFrame(() => this.resize()); });
     this.watchAround();
     this.watchPixelRatio();
   }
@@ -190,6 +195,8 @@ export class Viewport {
     cancelAnimationFrame(this.scheduled);
     clearTimeout(this.restTimer);
     this.resizeObs.disconnect();
+    this.aroundObs.disconnect();
+    cancelAnimationFrame(this.aroundFrame);
     this.unwatchPixelRatio();
     this.controls.dispose();
     this.parts.dispose();
@@ -469,16 +476,17 @@ export class Viewport {
    */
   /**
    * A pane can move the canvas without resizing it (the 3D view at its minimum width while one side pane grows and
-   * the other gives way): watch the boxes around it too, so the lens follows the moved edge. Re-run on each resize,
-   * which picks up a pane that mounted since (unfolding one resizes the canvas). Observing twice is a no-op.
+   * the other gives way): watch the boxes around it too, so the lens follows the moved edge. Re-run a frame after
+   * each canvas resize, which picks up a pane that mounted since (unfolding one resizes the canvas); observing twice
+   * is a no-op. These
+   * only move the canvas, which never clears it, so they wait a frame (a sync redraw here can loop the observer).
    */
   private watchAround() {
     for (let el: Element | null = this.container; el && el !== document.body; el = el.parentElement)
-      for (const sib of el.parentElement?.children ?? []) if (sib !== el) this.resizeObs.observe(sib);
+      for (const sib of el.parentElement?.children ?? []) if (sib !== el) this.aroundObs.observe(sib);
   }
 
   private resize() {
-    this.watchAround();
     const b = this.container.getBoundingClientRect();
     const r: Rect = { left: b.left, top: b.top, width: this.container.clientWidth, height: this.container.clientHeight };
     if (!r.width || !r.height) return;
