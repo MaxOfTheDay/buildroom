@@ -1,7 +1,8 @@
 /**
  * What's new (src/app/whats-new.ts): after an update the top bar's reserved slot offers the merged pull requests
  * since the version seen last; it never opens by itself, is gone once closed and after the next start, and a
- * first visit shows nothing. About shows the date version and the recent changes. Needs git history at build.
+ * first visit shows nothing. About shows the date version and the recent changes. Changes are plain lines (no links
+ * to GitHub) and every link on screen opens beside the app (ExternalLink). Needs git history at build.
  */
 import type { Page } from 'playwright-core';
 export default async function (page: Page) {
@@ -20,7 +21,8 @@ export default async function (page: Page) {
   r.heading = await list.getByText(/^Updated to \d{4}\.\d{2}\.\d{2} \([0-9a-f]{7}\)$/).isVisible();
   r.lines = await list.locator('li').count();
   r.listsChanges = (r.lines as number) > 0 && (r.lines as number) <= 5;
-  r.linksPullRequests = (await list.locator('a[href*="/pull/"]').count()) === r.lines;
+  // the lines are the notes: no pull request links that would take people to GitHub, out of the app
+  r.noLinksOut = (await list.locator('a').count()) === 0;
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   r.goneOnceClosed = (await button.count()) === 0;
@@ -34,5 +36,10 @@ export default async function (page: Page) {
   await about.waitFor({ timeout: 2000 });
   r.dateVersion = await about.getByText(/^\d{4}\.\d{2}\.\d{2}$/).isVisible();
   r.aboutRecentChanges = (await about.locator('li').count()) > 0;
+  r.aboutNoPullLinks = (await about.locator('a[href*="github.com"]').count()) === 0;
+  // every link in the app opens beside it (ExternalLink): none may navigate the app window away
+  r.linksOpenBeside = await page.evaluate(() => [...document.querySelectorAll('a[href]')]
+    .every((a) => a.getAttribute('target') === '_blank' && /noopener/.test(a.getAttribute('rel') ?? '')));
+  r.linksMarked = await page.evaluate(() => [...document.querySelectorAll('a[href]')].every((a) => a.classList.contains('external-link')));
   return r;
 }

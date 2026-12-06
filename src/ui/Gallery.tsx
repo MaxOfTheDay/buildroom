@@ -1,3 +1,5 @@
+import { PointerChip } from './components/pointer-chip';
+import { ExternalLink } from './components/external-link';
 import * as React from 'react';
 import { ChevronDown, Moon, Redo2, Sun, Undo2 } from 'lucide-react';
 import { Badge } from '@/ui/components/badge';
@@ -204,6 +206,10 @@ export function Gallery() {
           <span className="text-sm text-muted-foreground">Shortcut <Kbd>⌘K</Kbd></span>
         </Section>
 
+        <Section title="External link" note="The only link in the app (ExternalLink): opens beside Buildroom, never in its window; the arrow says so before the click. Lint: br/no-raw-link.">
+          <span className="text-sm text-muted-foreground">Build volume from <ExternalLink href="https://www.eos.info/">EOS datasheet</ExternalLink>.</span>
+        </Section>
+
         <Section title="Collapsible" note="Issues tray, advanced parameters.">
           <Collapsible open={open} onOpenChange={setOpen} className="w-full max-w-xl rounded-lg border bg-card">
             <CollapsibleTrigger className="flex w-full items-center gap-2 px-4 py-2.5 text-left">
@@ -218,6 +224,12 @@ export function Gallery() {
         <Section title="View cube" note="Viewport corner. Turns with the camera; a face picks that view, a drag turns the camera. Shown here from three standard views.">
           {CUBE_VIEWS.map(([name, m]) => (
             <div key={name} className="rounded-md bg-vp p-6"><ViewCube rotation={m} onFace={() => {}} /></div>
+          ))}
+        </Section>
+
+        <Section title="Pointer chip" note="Pick tools (Lay flat, Label): what a click does where the pointer is. Warning tone when the click works but the result is poor.">
+          {([['Goes down', '5.1 cm²'], ['Click to place', '7.3 × 5 mm'], ['May tip over', 'its weight is not over this face', 'warn'], ['Crosses an edge', 'the text would break up', 'warn']] as const).map(([t, d, tone]) => (
+            <div key={t} className="relative h-16 w-72 rounded-md bg-vp"><PointerChip x={0} y={0} text={t} detail={d} tone={tone} /></div>
           ))}
         </Section>
       </div>
