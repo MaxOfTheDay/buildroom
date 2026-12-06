@@ -8,7 +8,7 @@ import { proxy } from 'comlink';
 import type { Id } from '../model/types';
 import { geometryWorker, meshes } from '../../geometry/client';
 import { isWorkerMesh } from '../../geometry/mesh-resources';
-import { getInspection, setThickness, issuesStore, setCheckFailed, clearCheckFailed } from './store';
+import { getInspection, setThickness, issuesStore, setCheckFailed, clearCheckFailed, startMeasuring, endMeasuring } from './store';
 
 type ChunkListener = (meshId: Id, from: number, values: Float32Array, minWall: number) => void;
 const listeners = new Set<ChunkListener>();
@@ -90,7 +90,7 @@ async function pump() {
         lastPush = now;
         setThickness(meshId, { minWall: issuesStore.getState().minWall, perTriangle, done: Math.min(1, measured / T), thin: Uint32Array.from(run.thin), min });
       };
-      issuesStore.setState({ measuring: issuesStore.getState().measuring + 1 });
+      startMeasuring();
       try {
         await geometryWorker().thicknessPooled(meshId, issuesStore.getState().minWall, proxy((from: number, values: Float32Array) => {
           const minWall = issuesStore.getState().minWall;
@@ -110,7 +110,7 @@ async function pump() {
       } finally {
         current = undefined;
         active = undefined;
-        issuesStore.setState({ measuring: issuesStore.getState().measuring - 1 });
+        endMeasuring();
       }
     }
   } finally {
