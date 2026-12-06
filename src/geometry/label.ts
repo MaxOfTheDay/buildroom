@@ -170,3 +170,14 @@ export async function engrave(mesh: Mesh, spec: LabelSpec): Promise<Mesh> {
   part.delete(); tool.delete(); cut.delete();
   return out;
 }
+
+/**
+ * Wall behind a label spot: how far it is from the surface point straight in (against the normal) to the next
+ * surface, i.e. the part's thickness under the label's middle (mm). Infinity when nothing is behind it.
+ */
+export function wallUnder(mesh: Mesh, point: Vec3, normal: Vec3): number {
+  const n = new Vector3(...normal).normalize();
+  const o = new Vector3(...point).addScaledVector(n, -0.01);
+  const hit = bvhOf(mesh).raycastFirst(new Ray(o, n.clone().negate()), DoubleSide);
+  return hit ? hit.distance + 0.01 : Infinity;
+}
