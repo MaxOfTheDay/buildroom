@@ -23,7 +23,7 @@ export interface BenchRow { step: string; mode: 'plain' | 'M1'; triangles: numbe
 let data: { parts: PartJson[]; nest: NestJson } | undefined;
 const meshIds: Record<number, Record<string, Id>> = {}; // density -> partId -> meshId
 /** The distinct-parts scene: clones of each spike part (×1 density), each its own mesh. */
-const DISTINCT = 300;
+export const DISTINCT = 300;
 let distinct: { base: string; meshId: Id }[] | undefined;
 
 export async function prepare(onProgress: (msg: string) => void) {
@@ -53,16 +53,25 @@ export async function prepare(onProgress: (msg: string) => void) {
   }
 }
 
-const loadScene: Command<{ density: number; distinct?: boolean }> = registerCommand({
+/** One copy of a mesh in the middle of the plate (the big-part steps of the interaction benchmark). */
+export const benchSingle = (meshId: Id) => run(loadScene, { density: 0, single: meshId });
+export const benchScene = (density: number, distinctParts = false) => run(loadScene, { density, distinct: distinctParts });
+
+const loadScene: Command<{ density: number; distinct?: boolean; single?: Id }> = registerCommand({
   id: 'bench.loadScene',
   label: 'Load benchmark scene',
   stages: [],
   isAvailable: () => !!data,
-  async apply(ctx, { density, distinct: many }) {
+  async apply(ctx, { density, distinct: many, single }) {
     const { parts, nest } = data!;
     return edit(ctx.build, (d) => {
       d.parts = {}; d.instances = {};
       d.machineOverrides.buildVolume = nest.volume;
+      if (single) {
+        d.parts.bench_big = { id: 'bench_big', name: 'Big part', source: { fileName: 'bench', format: 'stl' }, unitsDetected: 'mm', meshId: single, quantity: 1 };
+        d.instances.bench_big_i = { id: 'bench_big_i', partId: 'bench_big', transform: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), locked: false };
+        return;
+      }
       if (many && distinct) {
         // same placements as ×1; copies of a spike part take its clones in turn
         const clones = new Map<string, Id[]>();
