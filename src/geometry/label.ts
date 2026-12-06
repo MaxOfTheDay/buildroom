@@ -110,7 +110,8 @@ export async function labelSolid(mesh: Mesh, spec: LabelSpec, above = 1, surface
  * close it is to the middle, whether the label fits there (no edge, no tight bend) and whether there is room
  * around it (a broad face rather than a stub or a rim). Undefined if nothing is hit.
  */
-export function suggestLabelSpot(mesh: Mesh, view: Vec3, text: string, height: number): { point: Vec3; normal: Vec3 } | undefined {
+export function suggestLabelSpot(mesh: Mesh, view: Vec3, text: string, height: number, avoid: { point: Vec3; r: number }[] = []): { point: Vec3; normal: Vec3 } | undefined {
+  const reach = Math.hypot(textWidth(text, height), height) / 2;
   const bvh = bvhOf(mesh);
   const probe = meshProbe(mesh);
   const bb = bvh.getBoundingBox(new Box3());
@@ -129,6 +130,10 @@ export function suggestLabelSpot(mesh: Mesh, view: Vec3, text: string, height: n
     const facing = -d.dot(hit.face.normal);
     if (facing <= 0.2) continue;
     const point = hit.point.toArray() as Vec3;
+    // the copy's other labels: a spot whose label would overlap one is the last resort
+    // (on a part too small for both, the farthest from them)
+    const gap = Math.min(Infinity, ...avoid.map((o) => Math.hypot(point[0] - o.point[0], point[1] - o.point[1], point[2] - o.point[2]) - o.r - reach));
+    if (gap < 0) { const score = -6 + 0.5 * facing + gap / reach; if (!best || score > best.score) best = { point, normal, score }; continue; }
     const s = labelSurface(probe, text, height, point, normal, { spacing: height / 2, maxColumns: 24 });
     // a label that crosses an edge only wins where nothing fits (a thin hook, a wire): somewhere beats nothing
     if (s.fit === 'edge') { const score = -3 + 0.5 * facing - 0.3 * Math.hypot(a, b); if (!best || score > best.score) best = { point, normal, score }; continue; }
@@ -157,17 +162,24 @@ export async function labelMesh(mesh: Mesh, spec: LabelSpec): Promise<Mesh | und
 }
 
 /** The part with the label engraved (or added, when raised). */
-export async function engrave(mesh: Mesh, spec: LabelSpec): Promise<Mesh> {
+export const engrave = (mesh: Mesh, spec: LabelSpec): Promise<Mesh> => engraveAll(mesh, [spec]);
+
+/** The part with every label engraved or added; each label lies on the part's own surface, as placed. */
+export async function engraveAll(mesh: Mesh, specs: LabelSpec[]): Promise<Mesh> {
   const { Manifold, Mesh: MMesh } = await manifold();
   const input = new MMesh({ numProp: 3, vertProperties: mesh.positions, triVerts: mesh.indices });
   input.merge();
-  const part = new Manifold(input);
+  let part = new Manifold(input);
   if (part.status() !== 'NoError') { part.delete(); throw new Error('The part is not a closed solid. Repair it before labelling.'); }
-  const tool = await labelSolid(mesh, spec);
-  if (!tool) { const m = toMesh(part.getMesh()); part.delete(); return m; }
-  const cut = spec.raised ? part.add(tool) : part.subtract(tool);
-  const out = toMesh(cut.getMesh());
-  part.delete(); tool.delete(); cut.delete();
+  for (const spec of specs) {
+    const tool = await labelSolid(mesh, spec);
+    if (!tool) continue;
+    const next = spec.raised ? part.add(tool) : part.subtract(tool);
+    part.delete(); tool.delete();
+    part = next;
+  }
+  const out = toMesh(part.getMesh());
+  part.delete();
   return out;
 }
 

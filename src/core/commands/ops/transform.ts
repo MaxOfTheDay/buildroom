@@ -97,7 +97,9 @@ export const duplicateInstances: Command<void> = registerCommand<void>({
     const ids = ctx.selection.filter((id) => ctx.build.instances[id]);
     const boxes = boxesOf(ctx, ids);
     const existing = boxesOf(ctx, Object.keys(ctx.build.instances)).filter((b): b is Box => !!b);
-    const spots = placeOnPlate(boxes.map((b) => ({ x: b ? b.max[0] - b.min[0] : 10, y: b ? b.max[1] - b.min[1] : 10 })), plateArea(ctx), existing);
+    // each duplicate takes the free spot nearest its original (journey review W12)
+    const near = ids.map((id, k): [number, number] => { const b = boxes[k], t = ctx.build.instances[id].transform; return b ? [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2] : [t[12], t[13]]; });
+    const spots = placeOnPlate(boxes.map((b) => ({ x: b ? b.max[0] - b.min[0] : 10, y: b ? b.max[1] - b.min[1] : 10 })), plateArea(ctx), existing, undefined, undefined, undefined, near);
     return edit(ctx.build, (d) => {
       ids.forEach((id, k) => {
         const src = d.instances[id], b = boxes[k];

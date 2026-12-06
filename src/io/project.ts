@@ -15,18 +15,19 @@ import { strToU8, strFromU8, unzipSync } from 'fflate';
 import { modelXmlChunks, MODEL_PATH, ROOT_RELS } from './writers/3mf';
 import { zipChunks } from './writers/zip';
 import type { Mesh } from '../geometry/mesh';
-import type { Build, BuildSettings, Id, Instance, Part } from '../core/model/types';
+import type { Build, BuildSettings, Id, Instance, InstanceLabel, Part } from '../core/model/types';
 import { settingsFrom } from '../core/model/build';
 
 export const PROJECT_JSON = 'Metadata/buildroom.json';
 const MESH_DIR = 'Metadata/buildroom/';
 export const PROJECT_FORMAT = 'buildroom-project';
-export const PROJECT_VERSION = 1;
+/** 2: copies carry `labels` (a list) instead of one `label`; version 1 files are read as a list of one. */
+export const PROJECT_VERSION = 2;
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="json" ContentType="application/json"/><Default Extension="bin" ContentType="application/octet-stream"/></Types>\n`;
 
 export interface ProjectPart extends Omit<Part, 'meshId'> { mesh: number }
-export interface ProjectInstance extends Omit<Instance, 'transform'> { transform: number[] }
+export interface ProjectInstance extends Omit<Instance, 'transform'> { transform: number[]; /** version 1: one label */ label?: InstanceLabel }
 export interface ProjectManifest {
   format: typeof PROJECT_FORMAT;
   version: number;
@@ -65,7 +66,9 @@ export function fromManifest(m: ProjectManifest, meshIds: Id[]): Build {
   for (const i of m.build.instances) {
     if (!parts[i.partId]) throw new Error('A copy refers to a missing part');
     if (i.transform.length !== 16 || i.transform.some((v) => !Number.isFinite(v))) throw new Error('A copy has an invalid transform');
-    instances[i.id] = { ...i, transform: new Float32Array(i.transform) };
+    const { label, labels: list, ...rest } = i;
+    const labels = list?.length ? list : label ? [label] : undefined;
+    instances[i.id] = { ...rest, ...(labels ? { labels } : {}), transform: new Float32Array(i.transform) };
   }
   const { parts: _p, instances: _i, ...head } = m.build;
   // settings: in the build since they became build data; older files kept them beside it

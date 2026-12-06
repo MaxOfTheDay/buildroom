@@ -417,10 +417,14 @@ export class Viewport {
     this.view('iso', b);
   }
 
-  /** Frame a world-space box (used for F = frame selection). */
-  frameBox(box: THREE.Box3) {
+  /**
+   * Frame a world-space box (used for F = frame selection). `room` > 1 frames the box that much larger about its
+   * centre: showing an issue keeps the part clear of the overlays and leaves some plate around it to see where it is.
+   */
+  frameBox(box: THREE.Box3, room = 1) {
     if (box.isEmpty()) return;
-    this.lookAtBox(box, this.camera.position.clone().sub(this.controls.target).normalize());
+    const b = room === 1 ? box : box.clone().expandByVector(box.getSize(new THREE.Vector3()).multiplyScalar((room - 1) / 2));
+    this.lookAtBox(b, this.camera.position.clone().sub(this.controls.target).normalize());
   }
 
   /** Viewport quality setting: resolution at rest, adaptive drops while moving, LOD bias. */

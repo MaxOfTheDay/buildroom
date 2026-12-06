@@ -65,13 +65,19 @@ jobs:
           echo "::group::quick-wins (Colour by kept, machine list, one control per choice, one ring, hints on words; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/quick-wins.ts npx tsx scripts/smoke.ts /tmp/smoke-quick-wins.png
           echo "::endgroup::"
+          echo "::group::workflow (part rows mark shape issues, copy rows placement; issue framing room; duplicates next to their original; on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/workflow.ts npx tsx scripts/smoke.ts /tmp/smoke-workflow.png
+          echo "::endgroup::"
+          echo "::group::workflow-2 (machine change toast and next step, undo keeps list order, ? lists shortcuts; on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/workflow-2.ts npx tsx scripts/smoke.ts /tmp/smoke-workflow-2.png
+          echo "::endgroup::"
           echo "::group::rows (a lit row is one target; one Tab stop per list)"
           SMOKE_STEPS=$PWD/scripts/smoke/rows.ts npx tsx scripts/smoke.ts /tmp/smoke-rows.png
           echo "::endgroup::"
           echo "::group::fix-buttons (a fix names, lights and reports its target; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/fix-buttons.ts npx tsx scripts/smoke.ts /tmp/smoke-fix-buttons.png
           echo "::endgroup::"
-          echo "::group::label-tags (labels number copies left to right, tags show it; on the sample build)"
+          echo "::group::label-tags (labels number copies left to right, tags show it, a second label; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/label-tags.ts npx tsx scripts/smoke.ts /tmp/smoke-label-tags.png
           echo "::endgroup::"
           echo "::group::fix-scope (placement fixes move only the copies they name; on the sample build)"

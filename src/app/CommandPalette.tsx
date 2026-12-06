@@ -2,14 +2,18 @@
  * Command palette (Ctrl/Cmd+K, CLAUDE.md §8): every registered command, plus stages, view modes,
  * viewport tools, machines, samples and settings. Commands with parameters open their panel,
  * commands with a preview open the preview (preview before commit), the rest run. Only commands
- * available now are listed (selection commands appear once something is selected), current stage first.
+ * available now are listed (selection commands appear once something is selected), current stage first. A command
+ * that opens something first (a preview, a panel) ends in "…", like a menu item. "?" opens it on the keyboard
+ * shortcuts: every key the app binds, one row per action.
  */
+import { changeMachine } from './machine-change';
 import { startBuildRename } from './drawer';
 import { useEffect, useMemo, useState } from 'react';
-import { createStore, useStore } from 'zustand';
+import { useStore } from 'zustand';
+import { paletteStore, setPaletteOpen } from './palette-store';
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '../ui/components/command';
 import { invokeFromPalette, paletteCommands, type PaletteMode } from '../core/commands/palette';
-import { redo, scene, select, setStage, undo, useScene, run } from '../core/model/store';
+import { redo, scene, select, setStage, undo, useScene } from '../core/model/store';
 import { STAGES } from '../core/stages/stages';
 import { getTechnology } from '../tech';
 import { issuesStore, setDraw, setColour, useIssues } from '../core/issues/store';
@@ -19,16 +23,18 @@ import { MACHINES, machineName, volumeLabel } from '../machines';
 import { useTheme } from '../ui/theme';
 import { FORMATS } from '../io/formats';
 import { formatShortcut, paletteFilter } from './palette-format';
+import { IS_MAC } from '../ui/shortcut';
 import { actionContext, actionsIn, actionState, allActions, runAction, useActionContext, type Action, type ActionContext } from './actions';
 
-const paletteStore = createStore<{ open: boolean }>()(() => ({ open: false }));
-export const openPalette = () => paletteStore.setState({ open: true });
-const setOpen = (open: boolean) => paletteStore.setState({ open });
+export { openPalette } from './palette-store';
+const setOpen = setPaletteOpen;
 
-const MODE_HINT: Record<PaletteMode, string> = { run: '', preview: 'Preview', panel: 'Open panel' };
+/** A command that opens a preview or a panel before it acts reads like a menu item that opens something. */
+const paletteLabel = (label: string, mode: PaletteMode) => (mode === 'run' || label.endsWith('…') ? label : `${label}…`);
 
 export function CommandPalette() {
   const open = useStore(paletteStore, (s) => s.open);
+  const keysOnly = useStore(paletteStore, (s) => s.keys);
   const [search, setSearch] = useState('');
   const technology = useScene((s) => s.build.technology);
   const machineId = useScene((s) => s.build.machineId);
@@ -44,7 +50,8 @@ export function CommandPalette() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setOpen(!paletteStore.getState().open);
+        const st = paletteStore.getState();
+        if (st.open && st.keys) paletteStore.setState({ keys: false }); else setOpen(!st.open);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -70,6 +77,7 @@ export function CommandPalette() {
   const choose = (action: () => unknown) => () => { setOpen(false); void action(); };
   const other = theme === 'dark' ? 'light' : 'dark';
 
+  if (keysOnly) return <ShortcutList open={open} stages={stages} choose={choose} c={ctx} />;
   return (
     <CommandDialog open={open} onOpenChange={setOpen} title="Command palette" description="Search commands, stages, views and machines" filter={paletteFilter}>
       <CommandInput placeholder="Type a command or search…" value={search} onValueChange={setSearch} />
@@ -78,13 +86,13 @@ export function CommandPalette() {
         <CommandGroup heading="Commands">
           {commands.map((c) => (
             <CommandItem key={c.id} value={c.label} keywords={[c.id]} onSelect={choose(() => invokeFromPalette(c.id))}>
-              {c.label}
-              <CommandShortcut>{c.shortcut ? formatShortcut(c.shortcut) : MODE_HINT[c.mode]}</CommandShortcut>
+              {paletteLabel(c.label, c.mode)}
+              {c.shortcut && <CommandShortcut>{formatShortcut(c.shortcut)}</CommandShortcut>}
             </CommandItem>
           ))}
           {hasParts && (
             <CommandItem value="Export build" keywords={['download', '3mf', 'job summary', 'files']} onSelect={choose(() => setStage('export'))}>
-              Export build<CommandShortcut>{release.ready ? 'Ready' : release.errors ? `${release.errors} ${release.errors === 1 ? 'error blocks' : 'errors block'}` : 'Open panel'}</CommandShortcut>
+              Export build…{(release.ready || release.errors > 0) && <CommandShortcut>{release.ready ? 'Ready' : `${release.errors} ${release.errors === 1 ? 'error blocks' : 'errors block'}`}</CommandShortcut>}
             </CommandItem>
           )}
           <CommandItem value="Rename build" keywords={['name', 'title']} onSelect={choose(() => setTimeout(startBuildRename, 50))}>Rename build</CommandItem>
@@ -118,7 +126,7 @@ export function CommandPalette() {
           <CommandGroup heading="Machine">
             {MACHINES.filter((m) => m.id !== machineId && !!getTechnology(m.technology)).map((m) => (
               <CommandItem key={m.id} value={`Use ${machineName(m)}`} keywords={['machine', m.vendor, m.model]}
-                onSelect={choose(() => run('machine.select', { machineId: m.id }))}>
+                onSelect={choose(() => changeMachine(m.id))}>
                 Use {machineName(m)}
                 <CommandShortcut>{m.buildVolume.x > 0 ? volumeLabel(m.buildVolume, m.buildVolumeShape) : 'Volume unknown'}</CommandShortcut>
               </CommandItem>
@@ -149,5 +157,49 @@ function ActionItem({ action, c, choose, keywords = [] }: { action: Action; c: A
     <CommandItem value={st.detail ? `${st.label} ${st.detail}` : st.label} keywords={[...(action.keywords ?? []), ...keywords, action.id]} onSelect={choose(() => runAction(action.id, c))}>
       {st.detail ? `${st.label} ${st.detail}` : st.label}{action.keys && <CommandShortcut>{formatShortcut(action.keys)}</CommandShortcut>}
     </CommandItem>
+  );
+}
+
+/** One row per key the app binds: actions, commands without an action, and the keys that have no button. */
+function ShortcutList({ open, stages, choose, c }: { open: boolean; stages: string[]; choose(f: () => unknown): () => void; c: ActionContext }) {
+  const rows = useMemo(() => {
+    if (!open) return [];
+    const out: { label: string; keys: string; run?: () => unknown; keywords?: string[] }[] = [];
+    const seen = new Set<string>();
+    const add = (r: (typeof out)[number]) => { const k = `${r.label}|${r.keys}`; if (!seen.has(k)) { seen.add(k); out.push(r); } };
+    const wrapped = new Set(allActions().map((a) => a.commandId).filter(Boolean));
+    for (const a of allActions()) {
+      if (!a.keys || a.id === 'app.shortcuts') continue;
+      const st = actionState(a.id, c);
+      add({ label: st.label, keys: a.keys, run: st.ok ? () => runAction(a.id, c) : undefined, keywords: a.keywords });
+    }
+    for (const x of paletteCommands(undefined, scene.getState().stage)) if (x.shortcut && !wrapped.has(x.id)) add({ label: x.label, keys: x.shortcut, run: x.available ? () => invokeFromPalette(x.id) : undefined });
+    add({ label: 'Undo', keys: 'Mod+Z', run: undo });
+    add({ label: 'Redo', keys: 'Mod+Shift+Z', run: redo });
+    add({ label: 'Select all', keys: 'Mod+A', run: () => select(Object.keys(scene.getState().build.instances)) });
+    add({ label: 'Cancel, or step the selection up', keys: 'Esc' });
+    add({ label: 'Apply the preview', keys: 'Enter' });
+    add({ label: 'Search commands', keys: 'Mod+K', run: () => setTimeout(() => paletteStore.setState({ open: true, keys: false }), 0) });
+    STAGES.filter((st) => stages.includes(st.id)).forEach((st, i) => add({ label: `Go to ${st.label}`, keys: `Alt+${i + 1}`, run: () => setStage(st.id) }));
+    return out.sort((a, b) => a.label.localeCompare(b.label));
+  }, [open, stages, c]);
+  return (
+    <CommandDialog open={open} onOpenChange={setOpen} title="Keyboard shortcuts" description="Every key Buildroom binds" filter={paletteFilter}>
+      <CommandInput placeholder="Search shortcuts…" />
+      <CommandList>
+        <CommandEmpty>No shortcut matches.</CommandEmpty>
+        <CommandGroup heading="Keyboard shortcuts">
+          {rows.map((r) => (
+            <CommandItem key={`${r.label}|${r.keys}`} value={`${r.label} ${r.keys}`} keywords={r.keywords} onSelect={choose(() => r.run?.())}>
+              {r.label}<CommandShortcut>{formatShortcut(r.keys)}</CommandShortcut>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+        <CommandGroup heading="While dragging">
+          <CommandItem value="Snap coarse Ctrl drag" onSelect={choose(() => undefined)}>Snap to 10 mm or 15°<CommandShortcut>{IS_MAC ? '⌘' : 'Ctrl'}</CommandShortcut></CommandItem>
+          <CommandItem value="Snap fine Shift drag" onSelect={choose(() => undefined)}>Snap to 1 mm or 1°<CommandShortcut>Shift</CommandShortcut></CommandItem>
+        </CommandGroup>
+      </CommandList>
+    </CommandDialog>
   );
 }

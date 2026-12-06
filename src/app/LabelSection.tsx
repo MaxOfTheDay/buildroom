@@ -4,7 +4,10 @@ import { LengthField } from './LengthField';
 import { scene, useScene } from '../core/model/store';
 import { startPreview, cancelPreview } from '../core/commands/preview';
 import type { LabelFace, LabelParams } from '../core/commands/ops/label';
-import { labelText } from '../core/commands/ops/label';
+import { labelCount, labelText } from '../core/commands/ops/label';
+import { createStore, useStore } from 'zustand';
+import { drawerStore, openTool } from './drawer';
+import type { Id } from '../core/model/types';
 import { engravedText, readability, strokeWidth, textWidth } from '../geometry/label-font';
 import { fmtLength } from '../core/units';
 import { run } from '../core/model/store';
@@ -25,20 +28,39 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 const FACES: [LabelFace, string][] = [['+z', 'Top'], ['-z', 'Bottom'], ['-y', 'Front'], ['+y', 'Back'], ['-x', 'Left'], ['+x', 'Right']];
 const labelPreviewOn = () => scene.getState().preview?.commandId === 'instances.label';
 
+/** Which of the copies' labels the tool edits (0 = the first; the count of labels = a new one). */
+const slotStore = createStore<{ slot: number }>()(() => ({ slot: 0 }));
+/** Open the Label tool on one of the selected copies' labels (the part card's label rows). */
+export function openLabel(slot: number) { slotStore.setState({ slot }); openTool('label'); }
+/** Most labels a copy takes: more crowd any part that powder-bed serials go on. */
+export const MAX_LABELS = 6;
+
 /**
  * Engraved labels on the selected copies, as a ToolPanel: the preview is live from the moment the tool opens and
  * follows every change; Apply or Enter commits, Cancel or Esc goes back. Engraved into (or raised on) the mesh in the exported file.
+ * A copy can carry several labels (a serial and a name, say): the Labels row picks the one to edit or adds one;
+ * each label has its own text, spot and look.
  */
 export function LabelSection() {
   const selection = useScene((s) => s.selection);
   const instances = useScene((s) => s.build.instances);
   const ids = selection.filter((i) => instances[i]);
+  const count = labelCount({ instances }, ids);
+  const slot = Math.min(useStore(slotStore, (s) => s.slot), count);
+  useEffect(() => () => slotStore.setState({ slot: 0 }), []);
+  if (!ids.length) return null;
+  return <LabelEditor key={`${slot}/${ids.join(',')}`} ids={ids} slot={slot} count={count} />;
+}
+
+function LabelEditor({ ids, slot, count }: { ids: Id[]; slot: number; count: number }) {
+  const instances = useScene((s) => s.build.instances);
   const parts = useScene((s) => s.build.parts);
   // reopening on a labelled copy starts from its label, so the live preview shows it unchanged instead of overwriting it
-  const labelledId = ids.find((i) => instances[i].label);
+  const labelledId = ids.find((i) => instances[i].labels?.[slot]);
+  const labelOf = (id?: Id) => (id ? instances[id].labels?.[slot] : undefined);
   const [p, setP] = useState<Omit<LabelParams, 'ids' | 'at' | 'spots'>>(() => {
-    const l = labelledId ? instances[labelledId].label : undefined;
-    return { text: l ? l.template ?? l.text : '{nn}', face: l?.side ?? '+z', faceSpace: 'build', height: l?.placement.height ?? 5, depth: l?.placement.depth ?? 0.5, start: l?.start ?? 1, rotation: l?.placement.rotation ?? 0, flat: l?.placement.flat ?? false, raised: l?.placement.raised ?? false, order: l?.order ?? 'position' };
+    const l = labelOf(labelledId);
+    return { text: l ? l.template ?? l.text : slot ? '{part}' : '{nn}', face: l?.side ?? '+z', faceSpace: 'build', height: l?.placement.height ?? 5, depth: l?.placement.depth ?? 0.5, start: l?.start ?? 1, rotation: l?.placement.rotation ?? 0, flat: l?.placement.flat ?? false, raised: l?.placement.raised ?? false, order: l?.order ?? 'position', slot };
   });
   const preview = useToolPreview('label');
   const spots = useLabelSpots(); // a click on a selected copy places the label there; a new label starts at a suggested spot
@@ -46,6 +68,7 @@ export function LabelSection() {
   const placing = useLabelSuggesting(); // waiting for a suggestion: no preview on a side meanwhile
   const key = ids.join(',');
   const build = useScene((s) => s.build);
+  const pickSlot = (k: number) => { if (k !== slot) slotStore.setState({ slot: k }); };
   // the text each copy gets, in numbering order (left to right by default), as the command will number them
   const ordered = labelOrder(build, ids, p.order, (m) => meshes.info(m));
   const texts = ordered.map((id, k) => engravedText(labelText(p.text, (p.start ?? 1) + k, parts[instances[id].partId]?.name)));
@@ -56,20 +79,22 @@ export function LabelSection() {
   // where a new selection starts: its label as it was (side or spot), else a suggested spot facing the camera
   useEffect(() => {
     if (!ids.length) return;
-    const l = labelledId ? instances[labelledId].label : undefined;
-    if (l) { if (!l.side) setLabelSpots([{ partId: instances[labelledId!].partId, point: l.placement.point, normal: l.placement.normal }], 'clicked'); return; }
-    void suggestSpots(ids, firstText, p.height);
+    const l = labelOf(labelledId);
+    if (l) { if (!l.side) setLabelSpots([{ partId: instances[labelledId!].partId, point: l.placement.point, normal: l.placement.normal }], 'clicked'); else clearLabelSpot(); return; }
+    clearLabelSpot(); // another label's spot is not this one's
+    void suggestSpots(ids, firstText, p.height, slot);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   // live: the preview follows the settings and the spots; leaving drops it
   useEffect(() => {
-    if (ids.length && !labelSpotStore.getState().suggesting) void startPreview('instances.label', { ids, ...p, spots });
+    // closing the tool clears the spots a moment before this unmounts: no new preview then (it stayed open after Apply)
+    if (ids.length && !labelSpotStore.getState().suggesting && drawerStore.getState().tool === 'label') void startPreview('instances.label', { ids, ...p, spots });
   }, [key, spots, placing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (labelPreviewOn()) cancelPreview(); }, []);
   // the label that follows the pointer over a selected copy shows the first copy's text at these settings
   useEffect(() => { setLabelGhost({ text: firstText, height: p.height, depth: p.depth, rotation: p.rotation, flat: p.flat }); }, [firstText, p.height, p.depth, p.rotation, p.flat]);
   useEffect(() => () => setLabelGhost(undefined), []);
   if (!ids.length) return null;
-  const labelled = ids.filter((i) => instances[i].label).length;
+  const labelled = ids.filter((i) => instances[i].labels?.[slot]).length;
   const update = (next: Partial<Omit<LabelParams, 'ids'>>) => {
     const all = { ...p, ...next };
     setP(all);
@@ -79,7 +104,7 @@ export function LabelSection() {
   const turn = (deg: number) => update({ rotation: ((((p.rotation ?? 0) + deg) % 360) + 540) % 360 - 180 });
   const remove = async () => {
     if (labelPreviewOn()) cancelPreview();
-    await run('instances.label', { ids, text: '', face: p.face, height: p.height, depth: p.depth });
+    await run('instances.label', { ids, text: '', slot, face: p.face, height: p.height, depth: p.depth });
     closeTool();
   };
   const size = `${fmtLength(textWidth(firstText, p.height), 0)} × ${fmtLength(p.height, 1)}, ${fmtLength(strokeWidth(p.height), 2)} lines`;
@@ -87,14 +112,30 @@ export function LabelSection() {
   const where = spots.length ? (how === 'clicked' ? 'clicked' : 'auto') : p.face;
   const pickWhere = (v: string) => {
     if (v === 'clicked') return;
-    if (v === 'auto') { void suggestSpots(ids, firstText, p.height); return; }
+    if (v === 'auto') { void suggestSpots(ids, firstText, p.height, slot); return; }
     setP({ ...p, face: v as LabelFace });
     if (spots.length) clearLabelSpot(); else update({ face: v as LabelFace });
   };
   return (
-    <ToolPanel notice={<OffscreenShow />} extra={labelled > 0 ? <Button size="sm" variant="ghost" onClick={() => void remove()}>Remove label</Button> : undefined} status={placing ? 'Finding a good spot…' : preview?.message} busy={placing || !!preview?.loading} applyDisabled={!preview || placing} onApply={() => void applyTool()} onCancel={cancelTool}>
+    <ToolPanel notice={<OffscreenShow />} extra={labelled > 0 ? <Button size="sm" variant="ghost" onClick={() => void remove()}>{count > 1 ? `Remove label ${slot + 1}` : 'Remove label'}</Button> : undefined} status={placing ? 'Finding a good spot…' : preview?.message} busy={placing || !!preview?.loading} applyDisabled={!preview || placing} onApply={() => void applyTool()} onCancel={cancelTool}>
+      {count > 0 && (
+        <Section title="Labels" titleHidden>
+          <Field label="Labels" labelId="label-slots" wide>
+            <span className="flex items-center gap-1">
+              <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="label-slots" value={String(slot)} onValueChange={(v) => v && pickSlot(Number(v))}>
+                {Array.from({ length: count }, (_, k) => {
+                  const l = ids.map((i) => instances[i].labels?.[k]).find(Boolean);
+                  return <ToggleGroupItem key={k} value={String(k)} aria-label={`Label ${k + 1}${l ? `: ${engravedText(l.text)}` : ''}`}>{k + 1}</ToggleGroupItem>;
+                })}
+                {slot === count && <ToggleGroupItem value={String(count)} aria-label="New label">New</ToggleGroupItem>}
+              </ToggleGroup>
+              {slot < count && count < MAX_LABELS && <Button size="xs" variant="ghost" onClick={() => pickSlot(count)}>+ Add label</Button>}
+            </span>
+          </Field>
+        </Section>
+      )}
       <Section title="Label" titleHidden hint={<>Engraves or raises text on each selected copy, for serial numbers or job ids. The text follows the surface under it. {'{n}'} counts up ({'{nn}'} → 01, 02 …), left to right across the plate, front row first, {'{part}'} is the part's name, {'{date}'} today as YYMMDD. Any letter, digit or sign on the keyboard; accented letters are left out.</>}>
-        <Field label="Text" htmlFor="label-text" stacked note={texts.length > 1 ? (texts.length > 3 ? `${texts[0]}, ${texts[1]} … ${texts.at(-1)}` : texts.join(', ')) : firstText}>
+        <Field label="Text" htmlFor="label-text" stacked note={new Set(texts).size > 1 ? (texts.length > 3 ? `${texts[0]}, ${texts[1]} … ${texts.at(-1)}` : texts.join(', ')) : firstText}>
           <div className="flex w-full flex-col items-start gap-1">
             <Input id="label-text" value={p.text} onChange={(e) => update({ text: e.target.value })} />
             <div className="flex gap-1">

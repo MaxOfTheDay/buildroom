@@ -2,7 +2,7 @@ import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { Build, Command, CommandContext, GeometryClient, Id, MachineProfile, Patch, PreviewItem, StageId } from './types';
 import { emptyBuild } from './build';
-import { History, applyWithInverse, baseLabel, type HistoryBase } from '../commands/history';
+import { History, applyWithInverse, baseLabel, orderToKeep, type HistoryBase } from '../commands/history';
 import { getCommand } from '../commands/registry';
 import { diffBuilds } from './diff';
 import { getMachine, startMachineId } from '../../machines';
@@ -22,6 +22,8 @@ export interface SceneState {
   /** What the state before the oldest row is (history list's bottom row). */
   historyBase: HistoryBase & { trimmed: boolean };
   canUndo: boolean;
+  /** The build came from a file or autosave: its history starts there (undo can't go back further). */
+  opened?: boolean;
   canRedo: boolean;
   jobs: Job[];
   error?: string;
@@ -140,13 +142,14 @@ function record<P>(cmd: Command<P>, p: P, before: Build, after: Build, forward: 
   if (top?.merge) {
     top.forward = [...top.forward, ...forward];
     top.inverse = [...inverse, ...top.inverse];
+    top.order ??= orderToKeep(top.merge.before, top.inverse);
     top.merge.at = now;
     top.at = now;
     top.ids = [...new Set([...top.ids, ...ids])].filter((id) => after.instances[id]);
     top.label = cmd.describe?.(p, top.merge.before, after) ?? cmd.label;
     return;
   }
-  history.push({ commandId: cmd.id, label: cmd.describe?.(p, before, after) ?? cmd.label, forward, inverse, at: now, ids, merge: key ? { key, at: now, before } : undefined });
+  history.push({ commandId: cmd.id, label: cmd.describe?.(p, before, after) ?? cmd.label, forward, inverse, at: now, ids, merge: key ? { key, at: now, before } : undefined, order: orderToKeep(before, inverse) });
 }
 
 /** Undo the announced result from its toast, only while it is still the newest step. */
@@ -250,7 +253,7 @@ function newSession(base: HistoryBase = { kind: 'empty', at: Date.now() }) {
  * Waits behind running commands like undo, so a command never finishes onto the wrong build.
  */
 export function loadBuild(build: Build, extra: Partial<SceneState> = {}): Promise<void> {
-  const swap = () => { newSession({ kind: Object.keys(build.instances).length ? 'restored' : 'empty', at: Date.now() }); setBuild(build, { selection: [], result: undefined, error: undefined, ...extra }); };
+  const swap = () => { newSession({ kind: Object.keys(build.instances).length ? 'restored' : 'empty', at: Date.now() }); setBuild(build, { selection: [], result: undefined, error: undefined, opened: Object.keys(build.parts).length > 0, ...extra }); };
   if (!running) { swap(); return Promise.resolve(); }
   const done = queue.then(swap);
   queue = done;

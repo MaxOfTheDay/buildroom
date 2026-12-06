@@ -1,6 +1,7 @@
 import { engravedText } from '../geometry/label-font';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditableName } from '../ui/components/editable-name';
+import { isShapeIssue } from '../core/stages/release';
 import { ActionMenu, isMenuKey } from './PartMenu';
 import { startRename, stopRename, useRename } from './drawer';
 import { useFileDragging } from './drop';
@@ -65,8 +66,13 @@ const NONE: readonly Instance[] = [];
 const LONG_LIST = 200;
 const markLabel = (i: Mark) => i.more > 0 ? `${issueText(i)} (+${i.more} more)` : issueText(i);
 
-/** Each part's and each copy's most severe issue (errors first) and how many more, in one pass over the issues. */
-function worstMarks(issues: Issue[]) {
+/**
+ * Each part's and each copy's most severe issue (errors first) and how many more. A part row speaks for the shape, a
+ * copy row for where that copy sits (journey review W9): a placement problem marks the copy, not the part, unless the
+ * part has one copy (its row is the copy). Placement shows in the viewport and Issues either way.
+ */
+function worstMarks(issues: Issue[], copies: ReadonlyMap<string, readonly Instance[]>) {
+  const oneCopy = (i: Issue) => (copies.get(i.partId ?? '')?.length ?? 0) <= 1;
   const group = (key: (i: Issue) => string | undefined) => {
     const all = new Map<string, Issue[]>();
     for (const i of issues) { const k = key(i); if (k && i.severity !== 'info') { const a = all.get(k); if (a) a.push(i); else all.set(k, [i]); } }
@@ -74,7 +80,7 @@ function worstMarks(issues: Issue[]) {
     for (const [k, own] of all) { const top = own.find((i) => i.severity === 'error') ?? own[0]; out.set(k, { ...top, more: own.length - 1 }); }
     return out;
   };
-  return { byPart: group((i) => i.partId), byCopy: group((i) => i.instanceId) };
+  return { byPart: group((i) => (isShapeIssue(i) || oneCopy(i) ? i.partId : undefined)), byCopy: group((i) => (isShapeIssue(i) ? undefined : i.instanceId)) };
 }
 
 /**
@@ -178,7 +184,7 @@ const PartRow = memo(function PartRow({ part: p, own, selectedN, hiddenN, open, 
           onKeyDown={(e) => { if (!isMenuKey(e)) return; e.preventDefault(); menuFor(e, [c.id]); }}>
           <span className="tw" />
           <span className="sev">{csev && <SeverityMark severity={csev.severity} label={markLabel(csev)} onShow={() => { select([c.id]); showIssue(csev); }} />}</span>
-          <Button variant="row" size="inline" className="name" data-row-main aria-pressed={on}>Copy {k + 1}{c.label && <span className="muted"> · {engravedText(c.label.text)}</span>}</Button>
+          <Button variant="row" size="inline" className="name" data-row-main aria-pressed={on}>Copy {k + 1}{c.labels && <span className="muted"> · {c.labels.map((l) => engravedText(l.text)).join(' · ')}</span>}</Button>
           {c.locked && <span className="lk" aria-label="Locked"><Lock className="size-3" aria-hidden /></span>}
           <IconButton surface="ghost" className="eye" tooltipSide="right" label={off ? 'Show' : 'Hide'} icon={off ? <EyeOff /> : <Eye />}
             onClick={(e) => { e.stopPropagation(); if (off) show([c.id]); else hide([c.id]); }} />
@@ -229,7 +235,7 @@ export function PartsColumn() {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const list = Object.values(parts);
   const byPart = useMemo(() => copiesByPart(instances), [instances]);
-  const marks = useMemo(() => worstMarks(issues), [issues]);
+  const marks = useMemo(() => worstMarks(issues, byPart), [issues, byPart]);
   const toggle = useCallback((pid: string) => setExpanded((cur) => { const next = new Set(cur); if (!next.delete(pid)) next.add(pid); return next; }), []);
 
   if (pane.hidden && !addOpen) {

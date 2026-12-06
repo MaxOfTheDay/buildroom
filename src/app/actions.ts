@@ -10,7 +10,8 @@
  */
 import { previewNeedsShow, showPreview } from './preview-view';
 import * as React from 'react';
-import { ArrowDownToDot, ArrowDownToLine, Copy, CopyCheck, Info, RefreshCw, MonitorDown, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, House, Move, MousePointer2, Pencil, RotateCw, Save, SaveAll, Scan, Scissors, Tag, Trash2, Wrench, LayoutGrid, Eye, EyeOff, Focus, HardDrive, History, type LucideIcon } from 'lucide-react';
+import { ArrowDownToDot, ArrowDownToLine, Copy, CopyCheck, Eye, EyeOff, FilePlus, FileUp, Focus, FolderOpen, Gift, HardDrive, History, House, Info, Keyboard, LayoutGrid, Lock, LockOpen, MonitorDown, MousePointer2, Move, Pencil, RefreshCw, RotateCw, Save, SaveAll, Scan, Scissors, Tag, Trash2, Wrench, type LucideIcon } from 'lucide-react';
+import { openPalette } from './palette-store';
 import { announce, run, scene, select, setStage } from '../core/model/store';
 import { useScene } from '../core/model/store';
 import { issuesStore, useIssues } from '../core/issues/store';
@@ -231,6 +232,7 @@ const ACTIONS: Action[] = [
     visible: () => offerPersist(), run: () => void keepInBrowser() },
   { id: 'app.history', group: 'app', label: 'History', icon: History, keys: HISTORY_KEYS, keywords: ['undo', 'redo', 'steps', 'go back', 'revert'],
     disabled: () => (scene.getState().historyLabels.length ? undefined : 'nothing has been done yet'), run: () => setHistoryOpen(true) },
+  { id: 'app.shortcuts', group: 'app', label: 'Keyboard shortcuts', icon: Keyboard, keys: '?', keywords: ['keys', 'hotkeys', 'help', 'cheat sheet'], run: () => openPalette('keys') },
   { id: 'app.about', group: 'app', label: 'About Buildroom', icon: Info, keywords: ['version', 'licence', 'license', 'credits', 'open source'], run: () => setAboutOpen(true) },
   { id: 'build.export', group: 'file', label: 'Export build', icon: 'export', keywords: ['download', '3mf', 'job summary'], visible: (c) => c.hasParts, run: () => setStage('export') },
 ];
