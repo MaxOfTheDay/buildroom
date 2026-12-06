@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { RenameField } from './RenameField';
-import { ActionMenu } from './PartMenu';
+import { ActionMenu, isMenuKey } from './PartMenu';
 import { startRename, useRename } from './drawer';
 import { useFileDragging } from './drop';
 import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
@@ -116,7 +116,17 @@ export function PartsColumn() {
           };
           return (
             <li key={p.id} className={`${picked ? 'picked' : ''}${own.length > 1 ? ' multi' : ''}`}
-              onContextMenu={(e) => { e.preventDefault(); if (!picked) select(own.map((i) => i.id)); setMenuAt({ x: e.clientX, y: e.clientY }); }}>
+              onContextMenu={(e) => { e.preventDefault(); if (!picked) select(own.map((i) => i.id));
+                // from the keyboard there is no pointer: open below the row
+                const r = e.currentTarget.getBoundingClientRect(), key = e.button === 0 && !e.clientX && !e.clientY;
+                setMenuAt(key ? { x: r.left + 24, y: r.bottom } : { x: e.clientX, y: e.clientY }); }}
+              onKeyDown={(e) => {
+                if (!isMenuKey(e)) return;
+                e.preventDefault();
+                if (!picked) select(own.map((i) => i.id));
+                const r = e.currentTarget.getBoundingClientRect();
+                setMenuAt({ x: r.left + 24, y: r.bottom });
+              }}>
               <span className="sev">{sev && <SeverityMark severity={sev.severity} label={markLabel(sev)} onShow={() => { select(own.map((i) => i.id)); showIssue(sev); }} />}</span>
               {rename.partId === p.id && rename.where === 'list' ? <RenameField partId={p.id} className="flex-1" /> : (
                 <TruncatedTooltip content={label}>
