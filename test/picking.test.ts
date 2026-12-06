@@ -1,6 +1,7 @@
 /** Which copy a click picks (viewport/parts.ts PartLayer.pick), without a GPU. */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
+import { MeshBVH } from 'three-mesh-bvh';
 import { PartLayer, type PartGpu } from '../src/viewport/parts';
 
 /** A closed 10 mm cube centred on the origin, outward faces, one detail level. */
@@ -63,5 +64,39 @@ describe('picking', () => {
     // three raycasts invisible objects too; a hidden mesh (e.g. the heatmap after leaving that mode) must not count
     for (const o of layer.root.children) o.visible = false;
     expect(layer.pick(centreRay())).toEqual([]);
+  });
+
+  it('picks the same copies with a BVH as without, also rotated and scaled (review N4)', () => {
+    const rnd = (() => { let x = 7; return () => ((x = (x * 16807) % 2147483647) / 2147483647); })();
+    const copies = Array.from({ length: 12 }, (_, k) => ({ id: `c${k}`, m: new THREE.Matrix4().compose(
+      new THREE.Vector3(rnd() * 60 - 30, rnd() * 60 - 30, rnd() * 60 - 30),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6)),
+      new THREE.Vector3(0.5 + rnd(), 0.5 + rnd(), 0.5 + rnd())) }));
+    const plain = layerWith(copies), fast = layerWith(copies);
+    for (const o of fast.root.children) {
+      const g = (o as THREE.InstancedMesh).geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH };
+      if (g?.index) g.boundsTree ??= new MeshBVH(g, { indirect: true });
+    }
+    let hit = 0;
+    for (let i = 0; i < 300; i++) {
+      const r = new THREE.Raycaster();
+      r.setFromCamera(new THREE.Vector2(rnd() * 0.6 - 0.3, rnd() * 0.6 - 0.3), cam);
+      const a = plain.pick(r), b = fast.pick(r);
+      expect(b).toEqual(a);
+      if (a.length) hit++;
+    }
+    expect(hit).toBeGreaterThan(30); // the rays did hit things
+  });
+
+  it('hover may test the coarsest detail level while the BVH is not ready', () => {
+    // level 0: the whole cube; level 1 (coarsest): only its first two triangles (the +X face)
+    const g = cube();
+    const gpu: PartGpu = { ...g, lods: [g.lods[0], g.lods[0].slice(0, 6)] };
+    const layer = new PartLayer(() => {});
+    layer.sync([{ key: 'p', meshId: 'm', instances: [draw('a', at(0, 0))] }], () => gpu);
+    layer.forceLevel = 0; // drawn at full detail
+    layer.update(cam, 900, false);
+    expect(layer.pick(centreRay())).toEqual(['a']);      // exact: the -Y face facing the camera
+    expect(layer.pick(centreRay(), true)).toEqual([]);   // coarse: that face is not in the coarsest level
   });
 });

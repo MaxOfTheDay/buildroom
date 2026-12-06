@@ -28,7 +28,7 @@ export default async function (page: Page) {
   await measure('clear selection (Esc)', () => page.keyboard.press('Escape'));
   await measure('orbit drag', async () => { await page.mouse.move(500, 400); await page.mouse.down(); for (let i = 0; i < 20; i++) await page.mouse.move(500 + i * 10, 400 + i * 3); await page.mouse.up(); });
   await measure('auto-nest preview + apply', async () => {
-    await page.getByRole('region', { name: 'Placement' }).getByRole('button', { name: /^Auto-nest build/ }).click();
+    await page.getByRole('region', { name: 'Placement' }).getByRole('button', { name: /^Auto-nest$/ }).click();
     await page.waitForFunction(() => /fits|not fit/.test(document.querySelector('.preview-bar')?.textContent ?? ''), null, { timeout: 60000 });
     await page.locator('.preview-bar').getByRole('button', { name: 'Apply' }).click();
   });
