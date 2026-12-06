@@ -21,18 +21,9 @@
   "src/app/CutSection.tsx": {
     "react(set-state-in-effect)": 1
   },
-  "src/app/InspectSection.tsx": {
-    "br(style-positions-only)": 1
-  },
-  "src/app/IssuesTray.tsx": {
-    "jsx-a11y(prefer-tag-over-role)": 1
-  },
   "src/app/JobStrip.tsx": {
     "jsx-a11y(prefer-tag-over-role)": 2,
     "react(purity)": 1
-  },
-  "src/app/LabelSection.tsx": {
-    "jsx-a11y(label-has-associated-control)": 3
   },
   "src/app/MachinePicker.tsx": {
     "br(no-arbitrary-tailwind)": 2,

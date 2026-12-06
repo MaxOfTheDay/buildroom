@@ -254,6 +254,10 @@
 
 /* Settings menu: label left, control right */
 .settings-menu { display: flex; flex-direction: column; gap: 10px; font-size: var(--type-md); }
+.settings-foot { display: flex; justify-content: flex-start; margin: -4px 0 -6px -8px; }
+.about-dialog { gap: 12px; padding: 20px; font-size: var(--type-md); }
+.about-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+.about-facts dd { margin: 0; }
 .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
 
 /* Panel layout: Section, Field, AxisFields, Disclosure, Actions, Note (src/ui/components/panel.tsx; docs/design-system.md
