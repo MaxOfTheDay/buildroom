@@ -9,7 +9,7 @@
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { Build, Id } from '../core/model/types';
-import { scene, loadBuild, announce, run, commandsRunning } from '../core/model/store';
+import { scene, loadBuild, announce, run, commandsRunning, startJob } from '../core/model/store';
 import { geometryWorker, ensureInWorker, addWorkerMesh } from '../geometry/client';
 import { toManifest, fromManifest, type ProjectManifest } from '../io/project';
 import { NEWER_DATA, type SavedBuild } from '../io/autosave-db';
@@ -46,9 +46,12 @@ const timeOf = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digi
 /** Bring back the autosaved build, if there is one with parts. */
 export async function restore(backend: AutosaveBackend): Promise<boolean> {
   const before = scene.getState().build;
-  const r = await backend.load();
-  // the user started working while it loaded (a change, or a command such as an import still running): keep their build (unused restored meshes are freed by mesh-gc)
-  if (scene.getState().build !== before || commandsRunning()) return false;
+  // a job, so a slow restore shows in the job strip (after 200 ms, like any job) and Cancel starts empty instead
+  const job = startJob('Restoring the last build');
+  let r: Awaited<ReturnType<AutosaveBackend['load']>>;
+  try { r = await backend.load(); } finally { job.end(); }
+  // cancelled, or the user started working while it loaded (a change, or a command such as an import still running): keep their build (unused restored meshes are freed by mesh-gc)
+  if (job.signal.aborted || scene.getState().build !== before || commandsRunning()) return false;
   if (!r || r.saved.manifest.build.parts.length === 0) {
     // an empty saved build still keeps its name and machine
     if (r && r.saved.manifest.build.machineId) await loadBuild(restoredBuild(r.saved, new Set()).build);
