@@ -31,9 +31,9 @@ export function placementIssues(build: Readonly<Build>, pairs: PlacementPair[], 
   const move = fixLabel ? `Move one of them, or use ${fixLabel}.` : 'Move one of them.';
   const spacingHint = `${placement?.spacingReason ?? ISSUE_HINTS.spacing} ${move}`;
   return pairs.filter((p) => build.instances[p.a] && build.instances[p.b]).map((p) => p.kind === 'collision'
-    ? { id: `${p.a}:${p.b}:collision`, severity: 'error' as const, kind: 'collision', instanceId: p.a, partId: build.instances[p.a].partId,
+    ? { id: `${p.a}:${p.b}:collision`, severity: 'error' as const, kind: 'collision', instanceId: p.a, others: [p.b], partId: build.instances[p.a].partId,
         location: { point: p.point }, title: 'Overlap', detail: `with ${name(p.b)}`, hint: `${ISSUE_HINTS.collision} ${move}`, fixCommandId }
-    : { id: `${p.a}:${p.b}:spacing`, severity: 'warning' as const, kind: 'spacing', instanceId: p.a, partId: build.instances[p.a].partId,
+    : { id: `${p.a}:${p.b}:spacing`, severity: 'warning' as const, kind: 'spacing', instanceId: p.a, others: [p.b], partId: build.instances[p.a].partId,
         location: { point: p.point }, title: 'Too close', detail: `${fmtLength(p.distance)} from ${name(p.b)} (min ${fmtLength(spacing)})`, hint: spacingHint, fixCommandId });
 }
 

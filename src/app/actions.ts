@@ -10,7 +10,7 @@
  */
 import { previewNeedsShow, showPreview } from './preview-view';
 import * as React from 'react';
-import { ArrowDownToDot, ArrowDownToLine, Copy, CopyCheck, Info, RefreshCw, MonitorDown, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, RotateCw, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, LayoutGrid, Eye, EyeOff, Focus, HardDrive, type LucideIcon } from 'lucide-react';
+import { ArrowDownToDot, ArrowDownToLine, Copy, CopyCheck, Info, RefreshCw, MonitorDown, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, House, Move, MousePointer2, Pencil, RotateCw, Save, SaveAll, Scan, Scissors, Tag, Trash2, Wrench, LayoutGrid, Eye, EyeOff, Focus, HardDrive, type LucideIcon } from 'lucide-react';
 import { announce, run, scene, select, setStage } from '../core/model/store';
 import { useScene } from '../core/model/store';
 import { issuesStore, useIssues } from '../core/issues/store';
@@ -155,10 +155,10 @@ const ACTIONS: Action[] = [
   // modes: what a drag does
   { id: 'mode.select', group: 'mode', label: 'Select', icon: MousePointer2, keys: 'V', keywords: ['pointer'], pressed: (c) => activeTool(c) === 'select', run: pickMode('select') },
   { id: 'mode.move', group: 'mode', label: 'Move', icon: Move, keys: 'W', keywords: ['translate', 'gizmo'], pressed: (c) => activeTool(c) === 'translate', run: pickMode('translate') },
-  { id: 'mode.rotate', group: 'mode', label: 'Rotate', icon: Rotate3d, keys: 'E', keywords: ['turn', 'gizmo'], pressed: (c) => activeTool(c) === 'rotate', run: pickMode('rotate') },
+  { id: 'mode.rotate', group: 'mode', label: 'Rotate', icon: RotateCw, keys: 'E', keywords: ['turn', 'gizmo'], pressed: (c) => activeTool(c) === 'rotate', run: pickMode('rotate') },
 
   // part tools: open in the panel with a live preview
-  { id: 'tool.scale', group: 'tool', label: 'Scale part', icon: Scaling, keys: 'R', keywords: ['size', 'resize', 'shrinkage', 'percent'],
+  { id: 'tool.scale', group: 'tool', label: 'Scale part', icon: 'scale', keys: 'R', keywords: ['size', 'resize', 'shrinkage', 'percent'],
     visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'scale', run: toggleTool('scale') },
   { id: 'tool.cut', group: 'tool', label: 'Cut', icon: Scissors, keys: 'C', keywords: ['split', 'plane'],
     visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'cut',
@@ -203,7 +203,7 @@ const ACTIONS: Action[] = [
     visible: (c) => c.hidden > 0, run: () => showAll() },
   { id: 'view.frame', group: 'view', label: 'Frame', detail: (c) => (c.ids.length ? 'selection' : 'all parts'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
     visible: (c) => c.hasParts, run: frameSelection },
-  { id: 'view.iso', group: 'view', label: 'Iso view', icon: 'viewIso', keys: '0', keywords: ['camera', 'home', 'reset'], visible: (c) => c.hasParts, run: goView('iso') },
+  { id: 'view.iso', group: 'view', label: 'Home view', icon: House, keys: '0', keywords: ['camera', 'iso', 'isometric', 'reset'], visible: (c) => c.hasParts, run: goView('iso') },
   { id: 'view.top', group: 'view', label: 'Top view', icon: 'viewTop', keys: '7', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('top') },
   { id: 'view.front', group: 'view', label: 'Front view', icon: 'viewFront', keys: '1', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('front') },
   { id: 'view.right', group: 'view', label: 'Right view', icon: 'viewRight', keys: '3', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('right') },

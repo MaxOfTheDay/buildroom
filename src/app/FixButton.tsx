@@ -4,6 +4,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/toolti
 import { hover, setHover } from '../core/model/hover';
 import { count } from '../core/model/diff';
 import type { FixTarget } from '../core/issues/fix-target';
+import { startPreview } from '../core/commands/preview';
+import { run, select } from '../core/model/store';
+import { askFileUnits } from './drawer';
 
 type Props = Omit<React.ComponentProps<typeof Button>, 'onClick'> & {
   target: FixTarget;
@@ -49,3 +52,26 @@ export function FixButton({ target, run, note, plain, children, ...props }: Prop
 
 /** "all 3 copies" for a shape fix that reaches more copies than the one picked; nothing otherwise. */
 export const reachNote = (copies: number, picked: number) => (copies > picked && copies > 1 ? (copies === 2 ? 'both copies' : `all ${count(copies, 'copy', 'copies')}`) : '');
+
+/**
+ * Run a fix on exactly its target: Repair and nests open their preview, a drop runs at once (toast with Undo), file
+ * units are asked on the part's card. Never by changing the selection, except to show the card units are asked on.
+ */
+export function runFix(t: FixTarget) {
+  switch (t.commandId) {
+    case 'parts.repair': return void startPreview('parts.repair', { partIds: t.partIds });
+    case 'build.autoNest': return void startPreview('build.autoNest', { ids: t.instanceIds });
+    case 'instances.dropCopies': return void run('instances.dropCopies', { ids: t.instanceIds });
+    case 'parts.setUnits': select(t.instanceIds); askFileUnits(); return;
+  }
+}
+
+/**
+ * Handlers for a bulk button that isn't a FixButton (the Place panel's Nest all, Nest selected, Arrange): pointing at
+ * it or focusing it lights the copies it moves, like a fix.
+ */
+export function lights(ids: readonly string[]) {
+  const on = () => setHover({ targets: ids });
+  const off = () => { if (hover.getState().targets === ids) setHover({}); };
+  return { onPointerEnter: on, onPointerLeave: off, onFocus: on, onBlur: off, onClickCapture: off };
+}
