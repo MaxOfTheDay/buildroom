@@ -2,8 +2,8 @@
  * A fix's preview lists what it changes, part by part (docs/design-system.md "Fix buttons", rule 4). Adds Cracked
  * bauble and Inside-out star to the sample build, presses the next step "Repair 2 parts" and checks: the preview bar
  * lists both parts with their own change, pointing at a row lights exactly that part's copies, unticking one previews
- * and applies the other only (the unticked part keeps its mesh), unticking both disables Apply, and the bar stays
- * inside the window. Run without --drop. SMOKE_SHOT_DIR saves screenshots.
+ * and applies the other only (the unticked part keeps its mesh), unticking both disables Apply, the bar stays
+ * inside the window, and the copies the preview leaves alone are drawn faded until it ends. Run without --drop. SMOKE_SHOT_DIR saves screenshots.
  */
 import type { Page } from 'playwright-core';
 
@@ -43,6 +43,10 @@ export default async function (page: Page) {
   const vw = await q<number>('innerWidth');
   out.barInWindow = !!box && box.x >= 0 && box.x + box.width <= vw;
   await shot('preview-list');
+  // the copies the repair leaves alone step back: every copy but the 3 it reshapes (2 baubles, 1 star)
+  const total = await q<number>(`Object.keys(${B}.scene.getState().build.instances).length`);
+  out.dimmed = await q<number>(`${B}.viewport().parts.dimmedCount()`);
+  out.othersDimmed = out.dimmed === total - 3;
   // nothing half under the bar: an earlier toast steps aside while it is up
   out.noToastUnderBar = await q<boolean>(`[...document.querySelectorAll('.vp-toast')].every((t) => !t.offsetParent)`);
 
@@ -76,6 +80,7 @@ export default async function (page: Page) {
   await page.waitForTimeout(2000);
   out.starUntouched = (await q<string>(`${part('Inside-out star')}.meshId`)) === starMesh;
   out.baubleRepaired = (await q<string>(`${part('Cracked bauble')}.meshId`)) !== baubleMesh;
+  out.dimGoneAfterApply = (await q<number>(`${B}.viewport().parts.dimmedCount()`)) === 0;
   out.toast = await q<string>(`${B}.scene.getState().result?.text ?? ''`);
   return out;
 }
