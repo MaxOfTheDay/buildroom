@@ -315,6 +315,10 @@
 .external-link:hover { text-decoration: underline; }
 .external-link svg { display: inline; width: 12px; height: 12px; margin-left: 1px; vertical-align: -1px; }
 .hint-corner { position: absolute; top: 0; right: 0; }
+/* a hint on its own words (HintText): faint dotted underline, help cursor; the ⓘ is kept for jargon */
+.hint-text { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; text-decoration: underline dotted color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; cursor: help; border-radius: var(--corner-sm); }
+.hint-text:hover { text-decoration-color: currentColor; }
+.hint-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* section view: strip under the view cluster, plane handles in the scene */
 .vp-section { gap: 3px; box-shadow: var(--elevation-overlay); }
 .vp-section button { display: inline-grid; place-items: center; border: 0; background: none; color: var(--vp-ink); }

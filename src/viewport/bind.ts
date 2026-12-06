@@ -76,6 +76,10 @@ export function bindViewport(vp: Viewport) {
       }
       for (const [pid, list] of tris) highlights.set(pid, list.length === 1 ? list[0] : mergeCached(pid, list));
       for (const pid of mergeCache.keys()) if (!tris.has(pid)) mergeCache.delete(pid);
+    } else if (is.focused && render !== 'heatmap') {
+      // a focused issue marks its area in any colour mode; the person's Colour by stays as chosen
+      const f = is.issues.find((i) => i.id === is.focused);
+      if (f?.partId && f.location?.triangles?.length) highlights.set(f.partId, f.location.triangles);
     }
     const vol = effectiveVolume(s.machine, s.build.machineOverrides.buildVolume);
     const key = JSON.stringify([vol.min, vol.max, vol.known, vol.shape]);

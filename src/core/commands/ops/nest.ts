@@ -101,19 +101,19 @@ export function buildNow(ctx: Pick<CommandContext, 'build' | 'machine' | 'geomet
 
 /** The preview's sentence, compared with the build as it is now, so a worse result never reads as a plain success. */
 export function describeNest(r: Pick<AutoNestResult, 'unplaced' | 'buildHeight' | 'density' | 'pass' | 'passes'>, now?: NestNow) {
+  // figures, not a sentence: the bar shares the viewport with its overlays, and Cancel must stay in reach
   const n = r.unplaced.length;
   const copies = (k: number) => `${k} ${k === 1 ? 'copy' : 'copies'}`;
-  const stay = now?.staysOutside ? ` ${now.staysOutside} other ${now.staysOutside === 1 ? 'copy stays' : 'copies stay'} outside.` : '';
+  const stay = now?.staysOutside ? ` · ${now.staysOutside} other ${now.staysOutside === 1 ? 'copy stays' : 'copies stay'} outside` : '';
   const fit = now?.moving !== undefined
     // some copies: say how many move and what they leave as it is, never "Everything fits" for the whole build
-    ? (n ? `${copies(n)} of ${copies(now.moving)} ${n === 1 ? 'does' : 'do'} not fit.${stay} ` : `Moves ${copies(now.moving)}, all inside.${stay} `)
-    : n ? `${copies(n)} ${n === 1 ? 'does' : 'do'} not fit${now && now.outside !== n ? ` (${now.outside} now)` : ''}. ` : now?.outside ? `Everything fits (${copies(now.outside)} outside now). ` : 'Everything fits. ';
+    ? (n ? `${copies(n)} of ${copies(now.moving)} ${n === 1 ? 'does' : 'do'} not fit` : `Moves ${copies(now.moving)}, all inside`) + stay
+    : n ? `${copies(n)} ${n === 1 ? 'does' : 'do'} not fit${now && now.outside !== n ? ` (${now.outside} now)` : ''}` : now?.outside ? `Everything fits (${copies(now.outside)} outside now)` : 'Everything fits';
   const dh = now && now.height > 0 ? r.buildHeight - now.height : 0;
-  const vs = Math.abs(dh) < 0.5 ? '' : dh > 0 ? `, ${fmtLength(dh, 0)} taller than now` : `, ${fmtLength(-dh, 0)} lower than now`;
+  const vs = Math.abs(dh) < 0.5 ? '' : ` (${dh > 0 ? '+' : '−'}${fmtLength(Math.abs(dh), 0)})`;
   // the worker's density counts the moved copies only, so a partial nest leaves it out
-  const density = now?.moving !== undefined ? '' : `, packing density ${(r.density * 100).toFixed(1)}%`;
-  return `${fit}Build height ${fmtLength(r.buildHeight, 0)}${vs}${density}` +
-    `${r.pass < r.passes ? ` (pass ${r.pass} of ${r.passes}, still improving…)` : '.'}`;
+  const density = now?.moving !== undefined ? '' : ` · density ${(r.density * 100).toFixed(1)} %`;
+  return `${fit} · height ${fmtLength(r.buildHeight, 0)}${vs}${density}${r.pass < r.passes ? ` · pass ${r.pass} of ${r.passes}…` : ''}`;
 }
 const describe = (r: AutoNestResult) => describeNest(r);
 

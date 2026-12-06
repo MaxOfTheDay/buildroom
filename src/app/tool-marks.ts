@@ -31,7 +31,8 @@ export interface CutMark {
   gone?: { meshId: Id; offset: Vec3 };
   commit(at: number): void;
 }
-export interface ScaleMark { partIds: Id[]; now?: number[]; after?: number[] }
+/** `instanceIds`: only these copies change (Scale part › This copy only); otherwise every copy of `partIds`. */
+export interface ScaleMark { partIds: Id[]; instanceIds?: Id[]; now?: number[]; after?: number[] }
 
 interface ToolMarksState { cut?: CutMark; scale?: ScaleMark; /** the cut handle is hovered or dragged: the plane brightens */ hot?: boolean }
 export const toolMarks = createStore<ToolMarksState>()(() => ({}));
@@ -88,8 +89,8 @@ export function bindToolMarks(vp: Viewport): () => void {
       vp.toolMarks.showGhost(g && cut.gone ? { positions: g.positions, index: g.lods[0] } : undefined, cut.gone ? copies.map((i) => translated(i.transform, cut.gone!.offset)) : []);
     } else { vp.toolMarks.showPlane(undefined); vp.toolMarks.showGhost(undefined); }
     if (scale) {
-      const ids = new Set(scale.partIds);
-      const boxes = Object.values(s.build.instances).filter((i) => ids.has(i.partId)).slice(0, BOX_LIMIT)
+      const ids = new Set(scale.partIds), only = scale.instanceIds && new Set(scale.instanceIds);
+      const boxes = Object.values(s.build.instances).filter((i) => (only ? only.has(i.id) : ids.has(i.partId))).slice(0, BOX_LIMIT)
         .map((i) => instanceBounds(meshes.info(s.build.parts[i.partId]?.meshId), i.transform)).filter((b) => !!b);
       vp.toolMarks.showBoxes(boxes);
     } else vp.toolMarks.showBoxes(undefined);

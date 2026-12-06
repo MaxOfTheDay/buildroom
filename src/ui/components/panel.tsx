@@ -2,7 +2,7 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/ui/cn';
-import { Hint } from '@/ui/components/hint';
+import { Hint, HintText } from '@/ui/components/hint';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/ui/components/collapsible';
 import { Checkbox } from '@/ui/components/checkbox';
 
@@ -28,7 +28,7 @@ export const SectionHintSlot = React.createContext<HTMLElement | null>(null);
 
 export function Section({ title, hint, actions, titleHidden = false, children, className, ...rest }: {
   title: string;
-  /** The why behind the section, behind an ⓘ next to the title. */
+  /** The why behind the section: a tooltip on the title's words (an ⓘ in the tool header when the title is hidden). */
   hint?: React.ReactNode;
   /** Small trailing controls on the title row (an icon button, a count). */
   actions?: React.ReactNode;
@@ -41,7 +41,7 @@ export function Section({ title, hint, actions, titleHidden = false, children, c
     <section data-slot="section" aria-label={title} className={cn('ui-section', className)} {...rest}>
       {titleHidden
         ? slot && hintEl && createPortal(hintEl, slot)
-        : <header className="ui-section-head"><h3>{title}</h3>{hintEl}{actions && <span className="ui-section-actions">{actions}</span>}</header>}
+        : <header className="ui-section-head"><h3>{hint ? <HintText hint={hint}>{title}</HintText> : title}</h3>{actions && <span className="ui-section-actions">{actions}</span>}</header>}
       {children}
     </section>
   );
@@ -52,20 +52,23 @@ export function Section({ title, hint, actions, titleHidden = false, children, c
  * control take its own width (a segmented control), `stacked` puts it under the label at full width (text, long
  * choices). `note` is a short line under the control (a range, what the text will read).
  */
-export function Field({ label, htmlFor, labelId, hint, note, wide = false, stacked = false, children, className }: {
+export function Field({ label, htmlFor, labelId, hint, hintIcon = false, note, wide = false, stacked = false, children, className }: {
   label: React.ReactNode;
   /** The control's id, for a native <label>. */
   htmlFor?: string;
   /** Without htmlFor: id of the label text, for aria-labelledby on a group (toggle group, select). */
   labelId?: string;
+  /** The why, as a tooltip on the label's own words (HintText). */
   hint?: React.ReactNode;
+  /** Jargon the reader may not know is explained: the hint as an ⓘ after the label instead (design-system rule "Hints"). */
+  hintIcon?: boolean;
   note?: React.ReactNode;
   wide?: boolean;
   stacked?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
-  const text = <>{label}{hint && <Hint>{hint}</Hint>}</>;
+  const text = !hint ? label : hintIcon ? <>{label}<Hint>{hint}</Hint></> : <HintText hint={hint}>{label}</HintText>;
   return (
     <div data-slot="field" className={cn('ui-field', wide && 'wide', stacked && 'stacked', className)}>
       {htmlFor ? <label htmlFor={htmlFor} className="ui-field-label">{text}</label> : <span id={labelId} className="ui-field-label">{text}</span>}

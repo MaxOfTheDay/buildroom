@@ -12,6 +12,7 @@ export const NAVIGATION = ['buildroom', 'solidworks', 'blender', 'fusion'] as co
 export const LENGTH_UNITS = ['mm', 'in'] as const;
 export const VIEWPORT_QUALITY = ['auto', 'high', 'battery'] as const;
 export const VIEWPORT_BACKGROUND = ['theme', 'dark', 'light'] as const;
+export const RESTING_COLOURS = ['issues', 'plain'] as const;
 
 export type Navigation = (typeof NAVIGATION)[number];
 export type LengthUnit = (typeof LENGTH_UNITS)[number];
@@ -31,10 +32,12 @@ const schema = z.object({
   viewportQuality: z.enum(VIEWPORT_QUALITY),
   /** Viewport background: follow the app theme, or always dark or light. */
   viewportBackground: z.enum(VIEWPORT_BACKGROUND),
+  /** Resting Colour by: the last of Issues or Plain the person chose (data views such as Height are for a look and not kept). */
+  colourBy: z.enum(RESTING_COLOURS),
 });
 export type AppSettings = z.infer<typeof schema>;
 
-export const DEFAULT_SETTINGS: AppSettings = { navigation: 'buildroom', unitlessFiles: 'mm', displayUnits: 'mm', defaultMachineId: null, viewportQuality: 'auto', viewportBackground: 'theme' };
+export const DEFAULT_SETTINGS: AppSettings = { navigation: 'buildroom', unitlessFiles: 'mm', displayUnits: 'mm', defaultMachineId: null, viewportQuality: 'auto', viewportBackground: 'theme', colourBy: 'issues' };
 export const SETTINGS_KEY = 'buildroom.settings';
 
 /** Every known field that validates is kept; anything else takes its default. */

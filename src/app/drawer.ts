@@ -20,7 +20,10 @@ export const setEditMode = (mode: GizmoMode) => drawerStore.setState({ mode });
 export const useDrawerRequest = () => useStore(drawerStore);
 
 /** The command each part tool previews and applies. */
-export const TOOL_COMMAND: Record<Tool, string> = { scale: 'parts.scale', cut: 'parts.cut', label: 'instances.label' };
+/** The commands each tool previews (Scale part also scales one copy on its own: instances.scale). */
+export const TOOL_COMMAND: Record<Tool, readonly string[]> = { scale: ['parts.scale', 'instances.scale'], cut: ['parts.cut'], label: ['instances.label'] };
+/** True when `commandId` is a preview of `tool`. */
+export const isToolCommand = (tool: Tool | undefined, commandId: string | undefined) => !!tool && !!commandId && TOOL_COMMAND[tool].includes(commandId);
 
 /**
  * A tool belongs to the selection, which lives under the parts list in every edit stage: moving between edit
@@ -33,7 +36,7 @@ scene.subscribe((s) => {
   const ends = tool && ((s.stage !== prev.stage && !isEditStage(s.stage)) || (prev.selection.length && !s.selection.length));
   prev = s;
   if (!ends) return;
-  if (s.preview?.commandId === TOOL_COMMAND[tool]) cancelPreview();
+  if (isToolCommand(tool, s.preview?.commandId)) cancelPreview();
   closeTool();
 });
 

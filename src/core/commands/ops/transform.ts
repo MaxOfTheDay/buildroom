@@ -16,9 +16,9 @@ export interface TransformParams { transforms: Record<Id, number[] | Mat4>; keep
 
 const unlocked = (ctx: Parameters<Command['isAvailable']>[0]) => ctx.selection.filter((id) => ctx.build.instances[id] && !ctx.build.instances[id].locked);
 
-function setTransforms(id: string, label: string, shortcut?: string): Command<TransformParams> {
+function setTransforms(id: string, label: string, shortcut?: string, preview?: Command<TransformParams>['preview']): Command<TransformParams> {
   return registerCommand<TransformParams>({
-    id, label, shortcut, palette: 'hidden',
+    id, label, shortcut, palette: 'hidden', preview,
     describe: ({ transforms }, before) => `${label} ${whatCopies(before, Object.keys(transforms))}`,
     stages: ['place', 'inspect', 'import'],
     isAvailable: (ctx) => unlocked(ctx).length > 0,
@@ -46,7 +46,13 @@ function setTransforms(id: string, label: string, shortcut?: string): Command<Tr
 /** Gizmo drags and numeric edits commit through these (one history entry per gesture or edit). */
 export const moveInstances = setTransforms('instances.move', 'Move', 'W');
 export const rotateInstances = setTransforms('instances.rotate', 'Rotate', 'E');
-export const scaleInstances = setTransforms('instances.scale', 'Scale', 'R');
+/** One copy at its own scale (Scale part › This copy only): previewed, since it changes the size of what is printed. */
+export const scaleInstances = setTransforms('instances.scale', 'Scale', 'R', async (ctx, { transforms }) => {
+  const moves = new Map(Object.entries(transforms).filter(([iid]) => ctx.build.instances[iid] && !ctx.build.instances[iid].locked));
+  const n = Object.values(ctx.build.instances).filter((i) => [...moves.keys()].some((m) => ctx.build.instances[m].partId === i.partId)).length - moves.size;
+  setPreviewMessage(n > 0 ? `Only this copy changes size; the other ${n === 1 ? 'copy keeps' : `${n} copies keep`} the part's size.` : 'This copy changes size.');
+  return { dispose: previewHost().moveInstances(moves) };
+});
 
 export const deleteInstances: Command<void> = registerCommand<void>({
   id: 'instances.delete',

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { fmtLengths, fmtVolume } from '../core/units';
 import { useSettings } from '../core/settings';
 import type { Id, Vec3 } from '../core/model/types';
@@ -9,8 +8,8 @@ import { scopeLine, selectionScope } from '../core/model/scope';
 import { compose, decompose, translate } from '../core/model/mat4';
 import { NumberField } from '../ui/components/number-field';
 import { LengthField, useLengthUnit } from './LengthField';
-import { ArrowDownToDot, ArrowDownToLine, Lock, LockOpen, RotateCw } from 'lucide-react';
-import { AxisFields, Actions, CheckField, Disclosure, Field, Note, Section } from '../ui/components/panel';
+import { ArrowDownToDot, ArrowDownToLine, RotateCw } from 'lucide-react';
+import { AxisFields, Actions, Field, Note, Section } from '../ui/components/panel';
 import { actionState, runAction, useActionContext } from './actions';
 import { useDrawerRequest } from './drawer';
 import { Action } from './Action';
@@ -18,11 +17,9 @@ import { Action } from './Action';
 const AX = ['X', 'Y', 'Z'] as const;
 
 /** Numeric transform for the selection: every gizmo transform has numeric input next to it (CLAUDE.md §8). */
-export function TransformSection({ lockable = false }: { lockable?: boolean }) {
+export function TransformSection() {
   const selection = useScene((s) => s.selection);
   const build = useScene((s) => s.build);
-  const [uniform, setUniform] = useState(true);
-  const [advanced, setAdvanced] = useState(false);
   const { mode } = useDrawerRequest();
   const ids = selection.filter((id) => build.instances[id]);
   if (!ids.length) return null;
@@ -33,9 +30,7 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
   const single = ids.length === 1 ? build.instances[ids[0]] : undefined;
   const part = single ? build.parts[single.partId] : undefined;
   const trs = single ? decompose(single.transform) : undefined;
-  const copyScaled = !!trs && trs.scale.some((v) => Math.abs(v - 1) > 1e-4);
   const locked = ids.some((id) => build.instances[id].locked);
-  const allLocked = ids.every((id) => build.instances[id].locked);
 
   const setTrs = (cmd: string, patch: (t: NonNullable<typeof trs>) => void) => {
     if (!single || !trs) return;
@@ -63,16 +58,6 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
           <Row label="Position" unit="mm" values={trs.position} onSet={(k, v) => setTrs('instances.move', (t) => { t.position[k] = v; })} />
           <Row label="Rotation" unit="°" values={trs.rotationDeg} step={15} onSet={(k, v) => setTrs('instances.rotate', (t) => { t.rotationDeg[k] = v; })} />
           {mode === 'rotate' && <TurnRow />}
-          {/* Scale normally means the part (Scale part, every copy). A copy scaled on its own is rare and usually a
-              mistake in powder bed work, so it sits closed under a disclosure and says so when used. */}
-          <Disclosure label="Scale this copy only" open={advanced || copyScaled} onOpenChange={setAdvanced}>
-            <Row label="Scale" unit="%" values={trs.scale.map((s) => s * 100) as Vec3} step={1} min={0.1} onSet={(k, v) => setTrs('instances.scale', (t) => {
-              if (uniform) { const f = v / 100 / t.scale[k]; t.scale = t.scale.map((s) => s * f) as Vec3; } else t.scale[k] = v / 100;
-            })} />
-            <CheckField id="uniform-scale" label="Uniform scale" checked={uniform} onCheckedChange={setUniform}
-              hint={copyScaled ? undefined : 'To change the size of every copy (shrinkage, units), use Scale part (R).'} />
-            {copyScaled && <Note>This copy is scaled differently from the other copies.</Note>}
-          </Disclosure>
         </>
       ) : box && (
         <>
@@ -83,8 +68,6 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
       <Actions>
         <Action variant="outline" size="sm" tip="Lower onto the plate" onClick={() => run('instances.dropToFloor')}><ArrowDownToLine />Drop to plate</Action>
         <LayFlatButton />
-        {lockable && <Action variant="outline" size="sm" tip={allLocked ? 'Let auto-nest and arrange move these copies again' : 'Keep these copies where they are when nesting or arranging'} keys="L"
-          onClick={() => run('instances.setLocked', { ids, locked: !allLocked })}>{allLocked ? <><LockOpen />Unlock</> : <><Lock />Lock</>}</Action>}
       </Actions>
     </Section>
   );

@@ -51,8 +51,15 @@ export function MachineButton() {
   const { machine, vol } = useVolume();
   const [open, setOpen] = useState(false);
   const choose = (id: string) => { setOpen(false); if (id !== machine.id) void run('machine.select', { machineId: id }); };
+  // the list opens on the machine you have (highlighted, in view), with the generic profile last
+  const itemValue = (m: MachineProfile) => `${name(m)} ${profileDims(m)} ${m.process ?? ''} ${FAMILY[m.technology] ?? ''}`.trim();
+  const groups = [...machinesByVendor()].sort((a, b) => Number(a.vendor === 'Generic') - Number(b.vendor === 'Generic'));
+  const onOpenChange = (o: boolean) => {
+    setOpen(o);
+    if (o) requestAnimationFrame(() => document.querySelector('[data-machine-current=true]')?.scrollIntoView({ block: 'center' }));
+  };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button variant="ghost" aria-label={`Machine: ${name(machine)}, ${vol.known ? volumeLabel(vol.size, vol.shape) : 'volume unknown'}`}
           title={vol.known ? `Build volume ${volumeLabel(vol.size, vol.shape)}${vol.userEntered ? ' (entered)' : ''}` : 'Build volume unknown'} className="h-9 gap-2 font-normal">
@@ -63,15 +70,15 @@ export function MachineButton() {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[380px] p-0">
-        <Command filter={matchAll}>
+        <Command filter={matchAll} defaultValue={itemValue(machine)}>
           <CommandInput placeholder="Search machines, vendors or sizes" />
           <CommandList className="max-h-[360px]">
             <CommandEmpty>No machine matches.</CommandEmpty>
-            {machinesByVendor().map((g) => (
+            {groups.map((g) => (
               <CommandGroup key={`${g.technology}:${g.vendor}`} heading={groupHeading(g)}>
                 {g.machines.map((m) => (
-                  <CommandItem key={m.id} value={`${name(m)} ${profileDims(m)} ${m.process ?? ''} ${FAMILY[m.technology] ?? ''}`} onSelect={() => choose(m.id)} disabled={!usable(m)}
-                    data-checked={m.id === machine.id} className="flex-col items-start gap-0">
+                  <CommandItem key={m.id} value={itemValue(m)} onSelect={() => choose(m.id)} disabled={!usable(m)}
+                    data-checked={m.id === machine.id} data-machine-current={m.id === machine.id} className="flex-col items-start gap-0">
                     <span className="flex w-full items-center gap-2"><span className="font-medium">{m.model}</span>{m.id === machine.id && <Check className="ml-auto size-3.5" aria-label="Current machine" />}</span>
                     <span className="text-xs text-muted-foreground">{profileDims(m)}{m.sourceStatus === 'unconfirmed' ? ' · unconfirmed' : ''}{usable(m) ? '' : ` · ${NOT_YET}`}</span>
                   </CommandItem>

@@ -2,7 +2,7 @@ import { useScene } from '../core/model/store';
 import { applyPreview, cancelPreview } from '../core/commands/preview';
 import { Button } from '../ui/components/button';
 import { useDrawerRequest } from './drawer';
-import { TOOL_COMMAND } from './tool-preview';
+import { isToolCommand } from './tool-preview';
 import { OffscreenShow } from './OffscreenShow';
 
 /**
@@ -12,7 +12,7 @@ import { OffscreenShow } from './OffscreenShow';
 export function PreviewBar() {
   const p = useScene((s) => s.preview);
   const { tool } = useDrawerRequest();
-  if (!p || (tool && p.commandId === TOOL_COMMAND[tool])) return null;
+  if (!p || isToolCommand(tool, p.commandId)) return null;
   return (
     <div className="preview-bar" role="status">
       <span>{p.message ?? (p.loading ? `Preparing ${p.label.toLowerCase()} preview…` : `Previewing ${p.label.toLowerCase()}.`)}</span>
