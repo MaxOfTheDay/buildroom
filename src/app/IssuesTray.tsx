@@ -21,6 +21,9 @@ import type { Issue } from '../core/model/types';
 import { activeInteraction, activeViewport } from './ViewportHost';
 import { PaneHandle, PaneToggle, usePane, type PaneSpec } from './Pane';
 import { askFileUnits } from './drawer';
+import { repairTarget, type FixTarget } from '../core/issues/fix-target';
+import { FixButton } from './FixButton';
+import { useNextStep } from './NextStepButton';
 
 type Filter = 'all' | 'error' | 'warning' | 'info';
 
@@ -74,7 +77,16 @@ export function IssueGroups({ issues, label, className }: { issues: Issue[]; lab
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; lead: { label: string; icon: React.ReactNode; run(): void }[] }>();
   const name = (i: Issue) => partLabel(build.parts[i.partId!]?.name ?? '');
   const fixLabel = (id?: string) => (id && getCommand(id)?.label) || undefined;
-  const rowFix = (i: Issue) => fixLabel(i.fixCommandId) && <Button variant="outline" size="xs" onClick={() => fix(i)}>{fixLabel(i.fixCommandId)}</Button>;
+  // a fix says what it touches (docs/design-system.md, "Fix buttons"): pointing at it lights its copies
+  const targetOf = (xs: Issue[]): FixTarget | undefined => (xs[0]?.fixCommandId === 'parts.repair' ? repairTarget(build, xs) : undefined);
+  const rowFix = (i: Issue) => {
+    const l = fixLabel(i.fixCommandId);
+    if (!l) return undefined;
+    const t = targetOf([i]);
+    // the row names its one part, so the button keeps the bare verb
+    return t ? <FixButton plain variant="outline" size="xs" target={t} run={() => fix(i)}>{l}</FixButton>
+      : <Button variant="outline" size="xs" onClick={() => fix(i)}>{l}</Button>;
+  };
   // right-click on an issue: it is shown (its copies selected), then the menu offers its fix above the part's actions
   const menuFor = (shown: Issue, all: Issue[], fixIt?: { label: string; run(): void }) => (at: { x: number; y: number }) => {
     showIssue(shown, all);
@@ -93,13 +105,15 @@ export function IssueGroups({ issues, label, className }: { issues: Issue[]; lab
             focused={i.id === focused} onShow={() => showIssue(i)} action={rowFix(i)} onHover={hoverOn(i)}
             onMenu={menuFor(i, [], l ? { label: l, run: () => fix(i) } : undefined)} />;
         }
-        const gl = g.groupFix && fixLabel(g.groupFix);
+        const gt = g.groupFix ? targetOf(g.issues) : undefined;
+        const gl = g.groupFix && (gt?.label ?? fixLabel(g.groupFix));
         return (
           <IssueGroup key={g.key} severity={g.severity} title={g.title} summary={g.summary} hint={g.hint}
             focused={g.issues.some((i) => i.id === focused)} open={openGroups.has(g.key)}
             onOpenChange={(o) => setOpenGroups((s) => { const n = new Set(s); if (o) n.add(g.key); else n.delete(g.key); return n; })}
             onMenu={menuFor(g.issues[0], g.issues, gl ? { label: gl, run: () => fixAll(g.issues) } : undefined)}
-            action={gl && <Button variant="outline" size="xs" onClick={() => fixAll(g.issues)}>{gl}</Button>}>
+            action={gl && (gt ? <FixButton variant="outline" size="xs" target={gt} run={() => fixAll(g.issues)} />
+              : <Button variant="outline" size="xs" onClick={() => fixAll(g.issues)}>{gl}</Button>)}>
             {g.rows.slice(0, MAX_ROWS).map((r) => {
               const l = !g.groupFix && fixLabel(r.issue.fixCommandId);
               return <IssueRow key={r.issue.id} part={name(r.issue)} count={r.issues.length} detail={r.issue.detail}
@@ -140,8 +154,11 @@ export function IssuesTray() {
   const open = !pane.hidden && issues.length > 0;
   const setOpen = (o: boolean) => setPane({ ...pane, hidden: !o });
   const shown = useMemo(() => issues.filter((i) => filter === 'all' || i.severity === filter), [issues, filter]);
-  const fixable = [...new Set(issues.filter((i) => i.fixCommandId === 'parts.repair').map((i) => i.partId!))];
-  const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
+  const build = useScene((s) => s.build);
+  const step = useNextStep(stage);
+  // one Repair per screen: the panel offers it only while the stage header doesn't (it leaves harmless warnings alone)
+  const repair = useMemo(() => (step.kind === 'command' && step.commandId === 'parts.repair' ? undefined : repairTarget(build, issues)), [step, build, issues]);
+  const canRepair = !!repair && !!getCommand('parts.repair');
   // nothing to report on an empty build: the welcome card is the only thing to read
   if (stage === 'machine' || (empty && pending === 0)) return null;
   // VS Code's convention: the counts are always there, the same width and place; zero is a quiet grey
@@ -172,7 +189,7 @@ export function IssuesTray() {
             ))}
           </ToggleGroup>
           <div className="spacer" />
-          {open && canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Wrench />Repair {plural(fixable.length, 'part')}…</Button>}
+          {open && canRepair && <FixButton size="sm" variant="outline" target={repair!} run={() => startPreview('parts.repair', { partIds: repair!.partIds })} note="Opens a preview first."><Wrench />{repair!.label}</FixButton>}
         </div>
         <CollapsibleContent>
           {shown.length === 0 ? (

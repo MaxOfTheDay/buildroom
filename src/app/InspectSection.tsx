@@ -8,6 +8,8 @@ import { IssueList, IssueRow } from '../ui/components/issue-row';
 import { startPreview } from '../core/commands/preview';
 import { lastRepairReports } from '../core/commands/ops/repair';
 import { showIssue, fix, fixAll } from './IssuesTray';
+import { repairTarget } from '../core/issues/fix-target';
+import { FixButton, reachNote } from './FixButton';
 import { groupIssues } from '../core/issues/group';
 import { getCommand } from '../core/commands/registry';
 
@@ -37,7 +39,7 @@ function describe(r: { holesFilled: number; flipped: number; removedDegenerate: 
 
 /**
  * The selected part's issues, first thing under its name on the part card (attention first; nothing when clean): one IssueRow
- * each (title · detail, the why behind ⓘ). The row is the link (shows the issue on the part); the one button is the fix, and Repair opens its preview like Repair… everywhere else.
+ * each (title · detail, the why behind ⓘ). The row is the link (shows the issue on the part); the one button is the fix, and Repair opens its preview like every Repair, and says when it reaches more copies than the picked ones.
  */
 export function PartIssues() {
   const build = useScene((s) => s.build);
@@ -55,8 +57,12 @@ export function PartIssues() {
         <IssueList>
           {groupIssues(selIssues).map((g) => {
             const i = g.issues[0];
-            const action = i.fixCommandId && (i.fixCommandId === 'parts.repair'
-              ? <Button size="xs" onClick={() => startPreview('parts.repair', { partIds: [selPart.id] })}>{getCommand(i.fixCommandId)?.label}…</Button>
+            const target = i.fixCommandId === 'parts.repair' ? repairTarget(build, selIssues) : undefined;
+            // Repair changes the shape, so every copy: say so when only some are picked ("all 3 copies")
+            const reach = target ? reachNote(target.instanceIds.length, selection.filter((id) => build.instances[id]?.partId === selPart.id).length) : '';
+            const action = i.fixCommandId && (target
+              ? <span className="inline-flex items-center gap-2">{reach && <span className="text-xs text-muted-foreground">{reach}</span>}
+                  <FixButton size="xs" target={target} run={() => startPreview('parts.repair', { partIds: [selPart.id] })} note="Opens a preview first.">{getCommand(i.fixCommandId)?.label}</FixButton></span>
               : g.issues.length > 1 && g.groupFix ? <Button size="xs" onClick={() => fixAll(g.issues)}>{getCommand(g.groupFix)?.label}</Button>
               : <Button size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)?.label}</Button>);
             // several copies of this part with the same kind: one line ("Overlap · 3 copies"), the first one shown on click

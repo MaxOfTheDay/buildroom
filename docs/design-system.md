@@ -128,12 +128,24 @@ Every list of issues (the Issues panel, the part inspector, anything new) uses `
 - **Title:** a noun phrase from the glossary, sentence case, at most three words, no full stop ("Open edges", "Outside build volume", "Too close"). The same kind always has the same title.
 - **Detail:** the measured fact only, about 40 characters, no advice and no sentence ("8 edges · 1 hole", "2.1 mm from Star (min 3 mm)", "31 mm over"). Lengths go through `fmtLength`, so they follow the display units.
 - **Hint:** one or two sentences per kind (`ISSUE_HINTS` in `src/core/issues/copy.ts`): why it matters for the print, then what fixes it.
-- **One fix:** at most one button per row or group, named by its verb (Repair, Auto-nest, Set file units). A group's fix acts on every issue in it (`fixAll`).
+- **One fix:** at most one button per row or group. A row names its one part, so its fix is the bare verb (Repair, Set file units); a group's fix names its target ("Repair 3 parts") and acts on every issue in it (`fixAll`). See "Fix buttons".
 - **Grouped:** issues of one kind and severity are one row ("Outside build volume · 4 copies") that the user can open to a row per part; copies of one part with the same detail are one row (×n). A group of one is a plain row. Groups never open by themselves.
 - **Rows are links:** issue rows are `ListRow`s ("Rows"): a click anywhere but their ⓘ and fix shows the issue (select, frame, highlight; a ×3 row selects all three copies), a group head opens and closes from anywhere on it, right-click shows the issue and opens a menu that leads with its fix, hover lights the part in the 3D view. No "Show" buttons. The focused issue gets the soft selected fill.
 - **Count once:** the panel header and the rail carry the counts; rows carry no severity words.
 - **Validate's checks** use the same rows: a check is an `IssueRow` with its state icon (short label, the counted fact, the why in ⓘ), and its issues are listed under it with `IssueGroups`. The stage header says ready or blocked; the list adds no sentence.
 - Guard: `test/issue-copy.test.ts` runs every check on fixtures and fails on a title, detail or hint that breaks these rules (`issueCopyProblems`).
+
+## Fix buttons
+
+A fix button changes things for the user, often several at once: the stage header's next step, a group or row fix, the Issues panel's Repair, the part card's Repair. It says what it touches before it is pressed. Build it with `FixButton` (`src/app/FixButton.tsx`) and a `FixTarget` (`src/core/issues/fix-target.ts`).
+
+1. **The label names the target.** One part by name ("Repair Cracked bauble", like "Set units of "Bell""), several by count in scope words ("Repair 3 parts"). A row that already names its one part keeps the bare verb.
+2. **Pointing shows the target.** Hover or keyboard focus lights every copy it will change in the 3D view and their rows in the parts list (`Hover.targets`, the hovered-row look); its card lists each part, its copies and what it gets ("Cracked bauble ×3 close open edges (8 edges · 1 hole)").
+3. **A shape fix says its reach.** On one picked copy of several, "all 3 copies" sits beside it (Repair changes the part).
+4. **The result names what was done**, past tense: the toast says "Repaired Cracked bauble (3 copies) and Inside-out star" (`Command.result`); history uses the same names in the command's verb ("Repair Cracked bauble and Inside-out star").
+5. **One entry per screen.** The Issues panel offers Repair only while the stage header doesn't. No ellipsis on fixes: every fix opens a preview or asks on the card, and that is the confirmation.
+
+Review: https://claude.ai/artifact/WUBghMeuQ7ExFWS7EiLRec
 
 ## Panel layout
 

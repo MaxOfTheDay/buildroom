@@ -117,11 +117,12 @@ export function bindViewport(vp: Viewport) {
     vp.invalidate();
   };
 
-  /** Hovered copies: the one under the pointer, or every copy of the part hovered in the parts list. */
+  /** Hovered copies: the one under the pointer, every copy of the part hovered in the parts list, or a pointed-at fix's targets. */
   const syncHover = (s: SceneState) => {
     const h = hover.getState();
     const ids = new Set<Id>(h.instance && s.build.instances[h.instance] ? [h.instance] : []);
     if (h.part) for (const i of Object.values(s.build.instances)) if (i.partId === h.part) ids.add(i.id);
+    for (const id of h.targets ?? []) if (s.build.instances[id]) ids.add(id);
     for (const id of visibility.getState().hidden) ids.delete(id); // nothing marks what is hidden
     vp.parts.setHover(ids);
     // one copy of a part picked: its other copies get the faintest outline, since shape tools change them too

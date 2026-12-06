@@ -47,7 +47,8 @@ export function nextStep(i: NextStepInput): NextStep {
   const repairable = issues.filter((x) => x.severity === 'error' && x.fixCommandId === 'parts.repair');
   if (repairable.length) {
     const parts = uniq(repairable.map((x) => x.partId));
-    return { kind: 'command', commandId: 'parts.repair', label: `Repair ${plural(parts.length, 'part')}`, partIds: parts };
+    // the label names its target: one part by name, several by count (their names are on the button's hover card)
+    return { kind: 'command', commandId: 'parts.repair', label: parts.length === 1 ? `Repair ${i.partName(parts[0])}` : `Repair ${plural(parts.length, 'part')}`, partIds: parts };
   }
   // 3. a part that looks like it was modelled in other units: the most likely mistake, fixed per part
   const units = issues.find((x) => x.kind === 'units' && x.fixCommandId && x.partId);
