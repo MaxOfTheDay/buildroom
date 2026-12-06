@@ -1,13 +1,14 @@
 import * as THREE from 'three/webgpu';
 import type { Id } from '../core/model/types';
 import { scene, type SceneState } from '../core/model/store';
-import { effectiveVolume, outsideVolume } from '../machines';
+import { effectiveVolume } from '../machines';
 import { meshes } from '../geometry/client';
 import { instanceBounds } from '../core/model/bounds';
 import type { Viewport } from './viewport';
 import type { InstanceDraw, PartGpu } from './parts';
 import { colourSource } from './view-modes';
 import { issuesStore, type IssuesState } from '../core/issues/store';
+import { visibility } from '../core/model/visibility';
 import { setPreviewHost, type MeshSwap } from '../core/commands/preview';
 import { initHeatmaps, setHeatMinWall, gpuVerifier } from './heatmap';
 import { LabelLayer } from './labels';
@@ -78,6 +79,7 @@ export function bindViewport(vp: Viewport) {
     const key = JSON.stringify([vol.min, vol.max, vol.known, vol.shape]);
     if (key !== volumeKey) { volumeKey = key; vp.setVolume(vol); }
     const sel = new Set(s.selection);
+    const hidden = visibility.getState().hidden;
     const primary = s.selection[s.selection.length - 1];
     const marked: MarkedCopy[] = [];
     const byPart = new Map<Id, InstanceDraw[]>();
@@ -88,9 +90,10 @@ export function bindViewport(vp: Viewport) {
       const b = instanceBounds(meshes.info(part.meshId), new Float32Array(matrix.elements));
       if (b) topZ = Math.max(topZ, b.max[2]);
       const info = meshes.info(part.meshId);
-      if (sel.has(inst.id) && info) marked.push({ local: info.bounds, matrix, primary: inst.id === primary });
+      // box and footprint only while a drag moves the selection: then size and plate position are what you judge
+      if (sel.has(inst.id) && info && previews.size && !hidden.has(inst.id)) marked.push({ local: info.bounds, matrix, primary: inst.id === primary });
       const list = byPart.get(part.id) ?? [];
-      list.push({ id: inst.id, matrix, selected: sel.has(inst.id), outside: !!(vol.known && b && outsideVolume(b, vol)),
+      list.push({ id: inst.id, matrix, selected: sel.has(inst.id), active: inst.id === primary && sel.size > 1, hidden: hidden.has(inst.id),
         tint: flash.has(inst.id) ? VP.added : issuesMode ? STATUS[worst.get(part.id) ?? 'ok'] : undefined });
       byPart.set(part.id, list);
     }
@@ -105,7 +108,7 @@ export function bindViewport(vp: Viewport) {
     for (const inst of Object.values(s.build.instances)) {
       const label = previewLabels?.has(inst.id) ? previewLabels.get(inst.id) : inst.label;
       const part = s.build.parts[inst.partId];
-      if (!label || !part) continue;
+      if (!label || !part || hidden.has(inst.id)) continue;
       labelled.push({ id: inst.id, meshId: part.meshId, label, matrix: previews.get(inst.id) ?? moved.get(inst.id) ?? new THREE.Matrix4().fromArray(inst.transform) });
     }
     labels.sync(labelled);
@@ -117,6 +120,7 @@ export function bindViewport(vp: Viewport) {
     const h = hover.getState();
     const ids = new Set<Id>(h.instance && s.build.instances[h.instance] ? [h.instance] : []);
     if (h.part) for (const i of Object.values(s.build.instances)) if (i.partId === h.part) ids.add(i.id);
+    for (const id of visibility.getState().hidden) ids.delete(id); // nothing marks what is hidden
     vp.parts.setHover(ids);
   };
   const unHover = hover.subscribe(() => syncHover(scene.getState()));
@@ -144,6 +148,7 @@ export function bindViewport(vp: Viewport) {
     prevIs = is;
     sync(scene.getState());
   });
+  const unVis = visibility.subscribe(() => sync(scene.getState()));
   sync(scene.getState());
   const unHeat = initHeatmaps(() => vp.invalidate(), gpuVerifier(vp.renderer, vp.camera));
   setPreviewHost({
@@ -165,7 +170,7 @@ export function bindViewport(vp: Viewport) {
     },
   });
   return {
-    unbind() { clearTimeout(flashTimer); unsub(); unMesh(); unIssues(); unHover(); unHeat(); setPreviewHost(undefined); vp.scene.remove(labels.root); },
+    unbind() { clearTimeout(flashTimer); unsub(); unMesh(); unIssues(); unHover(); unVis(); unHeat(); setPreviewHost(undefined); vp.scene.remove(labels.root); },
     setPreview(m: Map<Id, THREE.Matrix4> | undefined) {
       previews.clear();
       if (m) for (const [k, v] of m) previews.set(k, v);

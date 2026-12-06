@@ -18,7 +18,7 @@ export default async function (page: Page) {
   out.licencesPage = res.status();
   out.mentionsOcct = (await res.text()).includes('occt-import-js');
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(200);
-  out.closed = !(await dialog.isVisible());
+  // the dialog animates out: wait for it to go (a fixed 200 ms raced the exit animation on a loaded CI runner)
+  out.closed = await dialog.waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false);
   return out;
 }

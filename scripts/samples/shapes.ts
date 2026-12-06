@@ -37,8 +37,8 @@ export async function shapes() {
   /** Torus standing upright in the XZ plane (a hanging loop), centred at the origin. */
   const loop = (R: number, r: number) => CrossSection.circle(r, 16).translate([R, 0]).revolve(32).rotate([90, 0, 0]);
   /** Capsule between two points: hull of two spheres. */
-  const capsule = (a: [number, number, number], b: [number, number, number], r: number) =>
-    Manifold.hull([Manifold.sphere(r, 20).translate(a), Manifold.sphere(r, 20).translate(b)]);
+  const capsule = (a: [number, number, number], b: [number, number, number], r: number, seg = 20) =>
+    Manifold.hull([Manifold.sphere(r, seg).translate(a), Manifold.sphere(r, seg).translate(b)]);
   const rect = (x0: number, y0: number, x1: number, y1: number): CS => CrossSection.ofPolygons([[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]]);
 
   const bauble = (): M => Manifold.sphere(30, 36).translate([0, 0, 30])
@@ -108,8 +108,35 @@ export async function shapes() {
     return m!;
   };
 
+  /** S-shaped ornament hook from 2.4 mm wire, lying flat (about 16 × 42 mm). */
+  const hook = (): M => {
+    const r = 1.2, pts: [number, number, number][] = [];
+    for (let i = 0; i <= 10; i++) { const a = Math.PI * (i / 10) * 1.25; pts.push([6 - 6 * Math.cos(a), 30 + 6 * Math.sin(a), r]); }   // top loop
+    pts.push([0, 30, r], [0, 8, r]);                                                                                                  // shank
+    for (let i = 1; i <= 10; i++) { const a = Math.PI * (i / 10) * 1.25; pts.push([-8 + 8 * Math.cos(a), 8 - 8 * Math.sin(a), r]); } // bottom hook
+    let m: M | undefined;
+    for (let i = 1; i < pts.length; i++) { const c = capsule(pts[i - 1], pts[i], r, 12); m = m ? m.add(c) : c; }
+    return m!;
+  };
+
+  /** Upright star with a hollow socket below that slides onto a tree top (socket 13 mm inside). */
+  const starTopper = (): M => CrossSection.ofPolygons([starOutline(30, 13)]).extrude(8).translate([0, 0, -4]).rotate([90, 0, 0])
+    .add(cyl(24, 9).translate([0, 0, -35]))
+    .subtract(cyl(20, 6.5).translate([0, 0, -35.5]));
+
+  /** Gift box (open top, ribbon on the sides) and a lid with a locating rim, both printed upright. */
+  const giftBox = (): M => {
+    let box = Manifold.cube([50, 50, 35], true).translate([0, 0, 17.5]).subtract(Manifold.cube([45, 45, 35], true).translate([0, 0, 20]));
+    box = box.add(Manifold.cube([52, 8, 35], true).translate([0, 0, 17.5])).add(Manifold.cube([8, 52, 35], true).translate([0, 0, 17.5]))
+      .subtract(Manifold.cube([45, 45, 35], true).translate([0, 0, 20]));
+    return box;
+  };
+  const giftLid = (): M => Manifold.cube([53, 53, 3], true).translate([0, 0, 1.5])
+    .add(Manifold.cube([44.4, 44.4, 5], true).translate([0, 0, 5.5]).subtract(Manifold.cube([40.4, 40.4, 5], true).translate([0, 0, 5.5])))
+    .add(Manifold.cube([53, 8, 1], true).translate([0, 0, -0.5])).add(Manifold.cube([8, 53, 1], true).translate([0, 0, -0.5]));
+
   return {
-    bauble, star, tree, gingerbread, bell, candyCane,
+    bauble, star, tree, gingerbread, bell, candyCane, hook, starTopper, giftBox, giftLid,
     snowflake: (arm = 3, thick = 3) => snowflake(arm).extrude(thick),
     /** Two gingerbread figures holding hands: separate shells whose hand corners share one vertical edge. */
     gingerbreadPair: (): Mesh[] => {
