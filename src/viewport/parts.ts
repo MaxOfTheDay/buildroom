@@ -488,12 +488,16 @@ export class PartLayer {
     return out;
   }
 
-  /** The nearest drawn face under a ray: its copy and its normal in part space (the mesh's own coordinates). */
-  pickFace(ray: THREE.Raycaster): { id: Id; normal: [number, number, number] } | undefined {
+  /** The nearest drawn face under a ray: its copy, its normal and the hit point in part space (the mesh's own coordinates). */
+  pickFace(ray: THREE.Raycaster): { id: Id; normal: [number, number, number]; point: [number, number, number] } | undefined {
     for (const h of ray.intersectObjects(this.root.children, false)) {
       if (h.instanceId === undefined || !h.object.visible || !h.face || this.isClipped(h.point)) continue;
       const id = this.idFor(h.object, h.instanceId);
-      if (id) return { id, normal: [h.face.normal.x, h.face.normal.y, h.face.normal.z] };
+      if (!id) continue;
+      const m = new THREE.Matrix4();
+      (h.object as THREE.InstancedMesh).getMatrixAt(h.instanceId, m);
+      const p = h.point.clone().applyMatrix4(m.premultiply(h.object.matrixWorld).invert());
+      return { id, normal: [h.face.normal.x, h.face.normal.y, h.face.normal.z], point: [p.x, p.y, p.z] };
     }
     return undefined;
   }

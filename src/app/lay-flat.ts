@@ -33,15 +33,17 @@ export function layFlatOn(hit: FaceHit): Promise<boolean> {
 
 /** While picking, a click on a part lays that face down (a click on empty space keeps picking). */
 export function bindFacePick(inter: Interaction, el: HTMLElement): () => void {
+  let remove: (() => void) | undefined;
   const apply = (picking: boolean) => {
     el.toggleAttribute('data-face-pick', picking);
-    inter.setClickOverride(picking ? (x, y) => {
-    const hit = inter.pickFace(x, y);
-    if (!hit) return true;
-    stopFacePick();
-    void layFlatOn(hit);
-    return true;
-  } : undefined);
+    remove?.(); remove = undefined;
+    if (picking) remove = inter.addClickOverride((x, y) => {
+      const hit = inter.pickFace(x, y);
+      if (!hit) return true;
+      stopFacePick();
+      void layFlatOn(hit);
+      return true;
+    });
   };
   apply(layFlatStore.getState().picking);
   const off = layFlatStore.subscribe((s, p) => { if (s.picking !== p.picking) apply(s.picking); });

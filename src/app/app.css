@@ -163,7 +163,7 @@
 .vp-issue-mark[data-count]::after { content: attr(data-count); position: absolute; top: -6px; right: -8px; min-width: 14px; padding: 0 3px; border-radius: 999px; background: var(--vp-panel); border: 1px solid var(--vp-line); color: var(--vp-ink); font-size: var(--type-xs); line-height: 12px; text-align: center; pointer-events: none; }
 .vp-cube { position: absolute; right: 26px; bottom: 54px; }
 /* Lay flat waits for a click on a face (src/app/lay-flat.ts) */
-[data-face-pick] canvas { cursor: crosshair; }
+[data-face-pick] canvas, [data-label-spot] canvas { cursor: crosshair; }
 .vp-dims { position: absolute; right: 16px; bottom: 14px; font-size: var(--type-sm); color: var(--vp-muted); pointer-events: none; }
 .vp-metrics { pointer-events: auto; display: flex; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; }
 .vp-metrics:hover { color: var(--vp-ink); }
