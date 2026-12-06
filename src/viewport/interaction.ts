@@ -8,6 +8,7 @@ import type { Id } from '../core/model/types';
 import { scene, select, run } from '../core/model/store';
 import { meshes } from '../geometry/client';
 import { instanceBounds, unionBox } from '../core/model/bounds';
+import { isHidden } from '../core/model/visibility';
 import type { Viewport } from './viewport';
 import type { bindViewport } from './bind';
 import { VP } from './colors';
@@ -88,7 +89,8 @@ export class Interaction {
 
   private boxOf(sel: Id[]): THREE.Box3 {
     const s = scene.getState();
-    const ids = sel.length ? sel : Object.keys(s.build.instances);
+    // nothing selected: every copy you can see (hidden copies don't count for framing)
+    const ids = sel.length ? sel : Object.keys(s.build.instances).filter((id) => !isHidden(id));
     const boxes = ids.map((id) => { const i = s.build.instances[id]; return i && instanceBounds(meshes.info(s.build.parts[i.partId]?.meshId), i.transform); }).filter((b) => !!b);
     const u = unionBox(boxes);
     return u ? new THREE.Box3(new THREE.Vector3(...u.min), new THREE.Vector3(...u.max)) : new THREE.Box3();
@@ -289,6 +291,7 @@ export class Interaction {
     const s = scene.getState();
     const v = new THREE.Vector3();
     const ids = Object.values(s.build.instances).filter((i) => {
+      if (isHidden(i.id)) return false; // a box takes only what you can see
       const b = instanceBounds(meshes.info(s.build.parts[i.partId]?.meshId), i.transform);
       if (!b) return false;
       v.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2).project(this.vp.camera);

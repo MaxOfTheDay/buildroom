@@ -46,7 +46,7 @@ describe('job summary', () => {
     const pid = Object.keys(st().build.parts)[0];
     await run('parts.setQuantity', { partId: pid, quantity: 4 });
     scene.setState({ build: { ...st().build, parts: { ...st().build.parts, [pid]: { ...st().build.parts[pid], name: 'Box <a>, "v2"' } } } });
-    const issues = [{ id: 'x', severity: 'warning' as const, kind: 'spacing', partId: pid, message: 'Too close & tight' }];
+    const issues = [{ id: 'x', severity: 'warning' as const, kind: 'spacing', partId: pid, title: 'Too close & tight' }];
     await run('build.rename', { name: '  Week 49 / tray A  ' });
     const files = await jobSummary.export(st().build, { ...ctx(), issues, metrics: [{ id: 'height', label: 'Build height', value: 20, unit: 'mm' }] });
     expect(files.map((f) => f.fileName)).toEqual(['Week_49_tray_A-job.html', 'Week_49_tray_A-parts.csv']);

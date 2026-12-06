@@ -35,7 +35,7 @@ export function AddMenu() {
       <DropdownMenu open={view === 'menu'} onOpenChange={(o) => { if (o) set('menu'); else if (addMenuStore.getState().view === 'menu') set(false); }} modal={false}>
         <PopoverAnchor asChild>
           <DropdownMenuTrigger asChild>
-            <Button size="xs" className="ml-auto"><Plus />Add</Button>
+            <Button size="xs" variant="outline" className="ml-auto"><Plus />Add</Button>
           </DropdownMenuTrigger>
         </PopoverAnchor>
         {/* the gallery takes focus when Browse opens it; don't pull focus back to the button */}

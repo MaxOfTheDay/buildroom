@@ -38,6 +38,13 @@ export const ACCEPT = [...FORMATS.flatMap((f) => f.extensions), ...ARCHIVES].map
 /** "STL, 3MF, OBJ, … or a zip of them" for messages and hints. */
 export const FORMAT_LIST = `${FORMATS.map((f) => f.label).join(', ')}, or a zip of them`;
 
+/** "STL, 3MF, STEP and 11 more": the named formats first, then a count of the rest, so new readers show up by themselves. */
+export function formatSummary(named: SourceFormat[] = ['stl', '3mf', 'step']): string {
+  const labels = named.map((id) => FORMATS.find((f) => f.id === id)?.label).filter(Boolean);
+  const rest = FORMATS.length - labels.length;
+  return rest > 0 ? `${labels.join(', ')} and ${rest} more` : labels.join(', ');
+}
+
 const BY_EXT = new Map(FORMATS.flatMap((f) => f.extensions.map((e) => [e, f.id] as const)));
 export const extensionOf = (fileName: string) => { const m = /\.([^./\\]+)$/.exec(fileName); return m ? m[1].toLowerCase() : ''; };
 export const formatFromExtension = (fileName: string): SourceFormat | undefined => BY_EXT.get(extensionOf(fileName));

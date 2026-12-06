@@ -29,7 +29,7 @@ export default async function (page: Page) {
   // a count opens the list, showing only that severity
   await page.getByRole('radio', { name: /error/ }).first().click();
   await page.waitForTimeout(300);
-  r.countOpensFiltered = await page.evaluate(() => { const rows = [...document.querySelectorAll('.tray-list tbody tr')]; return rows.length > 0 && rows.every((tr) => !/warning/i.test(tr.querySelector('.sev')?.textContent ?? '')); });
+  r.countOpensFiltered = await page.evaluate(() => { const rows = [...document.querySelectorAll('.tray-list [data-slot=issue-list] > li')]; return rows.length > 0 && rows.every((li) => li.getAttribute('data-severity') === 'error'); });
   r.headerTexts = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, v?.text]));
   return r;
 }

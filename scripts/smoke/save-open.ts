@@ -10,7 +10,7 @@ export default async function (page: Page) {
   const st = () => page.evaluate(`(() => { const s = ${B}; return { name: s.build.name, parts: Object.keys(s.build.parts).length, copies: Object.keys(s.build.instances).length, canUndo: s.canUndo, toast: s.result?.text, action: s.result?.action?.label }; })()`) as Promise<Record<string, unknown>>;
   const out: Record<string, unknown> = {};
   await page.evaluate(() => { delete (window as any).showSaveFilePicker; delete (window as any).showOpenFilePicker; }); // headless: downloads
-  await page.getByRole('button', { name: 'Add sample build', exact: true }).click();
+  await page.getByRole('button', { name: /^Add sample build/ }).click();
   await page.waitForFunction(`Object.keys(${B}.build.instances).length > 0`, null, { timeout: 20000 });
   await page.evaluate(`window.__buildroom.run('build.rename', { name: 'Smoke tray' })`);
   await page.waitForTimeout(2500); // autosave

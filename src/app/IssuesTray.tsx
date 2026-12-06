@@ -5,10 +5,13 @@ import { Collapsible, CollapsibleContent } from '../ui/components/collapsible';
 import { Button } from '../ui/components/button';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { SeverityIcon } from '../ui/components/severity';
+import { IssueGroup, IssueList, IssueRow } from '../ui/components/issue-row';
+import { groupIssues } from '../core/issues/group';
 import { cn } from '../ui/cn';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { useIssues, focusIssue } from '../core/issues/store';
-import { useScene, run, select } from '../core/model/store';
+import { useScene, run, select, scene } from '../core/model/store';
+import { show } from '../core/model/visibility';
 import { getCommand } from '../core/commands/registry';
 import { startPreview } from '../core/commands/preview';
 import type { Issue } from '../core/model/types';
@@ -17,10 +20,12 @@ import { PaneHandle, PaneToggle, usePane, type PaneSpec } from './Pane';
 import { askFileUnits } from './drawer';
 
 type Filter = 'all' | 'error' | 'warning' | 'info';
-const SEV_LABEL = { error: 'Error', warning: 'Warning', info: 'Info' } as const;
 
 export function showIssue(issue: Issue) {
   focusIssue(issue.id);
+  // showing an issue on a hidden part shows the part again: you asked to look at it
+  const b = scene.getState().build;
+  show(issue.instanceId ? [issue.instanceId] : Object.values(b.instances).filter((i) => i.partId === issue.partId).map((i) => i.id));
   if (issue.instanceId) select([issue.instanceId]);
   requestAnimationFrame(() => { if (activeViewport && activeInteraction) activeViewport.frameBox(activeInteraction.selectionBox()); });
 }
@@ -36,8 +41,55 @@ export function fix(i: Issue) {
   return run(i.fixCommandId!);
 }
 
-/** Rows drawn at once; a 200-copy build can raise hundreds of spacing warnings. */
+/** One fix for a group of issues of one kind (IssueGroup): repair takes all their parts, a previewed command opens once. */
+export function fixAll(issues: Issue[]) {
+  const id = issues[0]?.fixCommandId;
+  if (!id) return;
+  if (id === 'parts.repair') return run('parts.repair', { partIds: [...new Set(issues.map((i) => i.partId!))] });
+  if (getCommand(id)?.preview) return startPreview(id, {});
+  return run(id);
+}
+
+/** Rows drawn per group at once; a 200-copy build can raise hundreds of spacing warnings. */
 const MAX_ROWS = 100;
+
+/**
+ * A list of issues grouped by kind (docs/design-system.md, "Issue rows and copy"): a group of one is a plain
+ * IssueRow, more is an IssueGroup with the one fix for all of them, opened by the user only. Used by the Issues
+ * panel and Validate's checks; `className` lets a caller indent it under something.
+ */
+export function IssueGroups({ issues, label, className }: { issues: Issue[]; label?: string; className?: string }) {
+  const focused = useIssues((s) => s.focused);
+  const build = useScene((s) => s.build);
+  const groups = useMemo(() => groupIssues(issues), [issues]);
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
+  const name = (i: Issue) => partLabel(build.parts[i.partId!]?.name ?? '');
+  const rowFix = (i: Issue) => i.fixCommandId && getCommand(i.fixCommandId) && <Button variant="outline" size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)!.label}</Button>;
+  return (
+    <IssueList aria-label={label} className={className}>
+      {groups.map((g) => {
+        if (g.issues.length === 1) {
+          const i = g.issues[0];
+          return <IssueRow key={g.key} severity={i.severity} title={i.title} part={name(i)} detail={i.detail} hint={i.hint}
+            focused={i.id === focused} onShow={() => showIssue(i)} action={rowFix(i)} />;
+        }
+        const fixLabel = g.groupFix && getCommand(g.groupFix)?.label;
+        return (
+          <IssueGroup key={g.key} severity={g.severity} title={g.title} summary={g.summary} hint={g.hint}
+            focused={g.issues.some((i) => i.id === focused)} open={openGroups.has(g.key)}
+            onOpenChange={(o) => setOpenGroups((s) => { const n = new Set(s); if (o) n.add(g.key); else n.delete(g.key); return n; })}
+            action={fixLabel && <Button variant="outline" size="xs" onClick={() => fixAll(g.issues)}>{fixLabel}</Button>}>
+            {g.rows.slice(0, MAX_ROWS).map((r) => (
+              <IssueRow key={r.issue.id} part={name(r.issue)} count={r.issues.length} detail={r.issue.detail}
+                focused={r.issues.some((i) => i.id === focused)} onShow={() => showIssue(r.issue)} action={!g.groupFix && rowFix(r.issue)} />
+            ))}
+            {g.rows.length > MAX_ROWS && <li className="issue-row nested"><span className="issue-row-indent" /><span className="issue-row-muted">{g.rows.length - MAX_ROWS} more</span></li>}
+          </IssueGroup>
+        );
+      })}
+    </IssueList>
+  );
+}
 
 /** Open height is the user's (handle on the top edge), never the content's: the list scrolls. Closed on a first visit. */
 const PANE: PaneSpec = { id: 'issues', min: 120, max: 520, initial: 220, label: 'issues list', initialHidden: true };
@@ -58,21 +110,14 @@ export function IssuesTray() {
   const issues = useIssues((s) => s.issues);
   const counts = useIssues((s) => s.counts);
   const pending = useIssues((s) => s.pending);
-  const focused = useIssues((s) => s.focused);
-  const build = useScene((s) => s.build);
+  const empty = useScene((s) => Object.keys(s.build.instances).length === 0);
   const open = !pane.hidden && issues.length > 0;
   const setOpen = (o: boolean) => setPane({ ...pane, hidden: !o });
-  const shown = issues.filter((i) => filter === 'all' || i.severity === filter);
+  const shown = useMemo(() => issues.filter((i) => filter === 'all' || i.severity === filter), [issues, filter]);
   const fixable = [...new Set(issues.filter((i) => i.fixCommandId === 'parts.repair').map((i) => i.partId!))];
-  // one pass over the instances, not one per issue row (200 copies × hundreds of spacing issues)
-  const copyCount = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const i of Object.values(build.instances)) m.set(i.partId, (m.get(i.partId) ?? 0) + 1);
-    return m;
-  }, [build.instances]);
-  const copies = (pid?: string) => (pid ? copyCount.get(pid) ?? 0 : 0);
   const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
-  if (stage === 'machine') return null;
+  // nothing to report on an empty build: the welcome card is the only thing to read
+  if (stage === 'machine' || (empty && pending === 0)) return null;
   // VS Code's convention: the counts are always there, the same width and place; zero is a quiet grey
   const sevs = (['error', 'warning', 'info'] as const).filter((v) => v !== 'info' || counts.info > 0);
   const word = { error: 'error', warning: 'warning', info: 'note' } as const;
@@ -109,23 +154,7 @@ export function IssuesTray() {
             <p>{`No ${filter === 'error' ? 'errors' : filter === 'warning' ? 'warnings' : 'notes'}.`}</p>
           ) : (
             <div className="tray-list">
-              <table>
-                <thead className="sr-only">
-                  <tr><th scope="col">Severity</th><th scope="col">Part (shows it)</th><th scope="col">Issue</th><th scope="col">Fix</th></tr>
-                </thead>
-                <tbody>
-                  {shown.slice(0, MAX_ROWS).map((i) => (
-                    // the row is the link: a click anywhere shows the issue; the part name is the keyboard stop
-                    <tr key={i.id} className={i.id === focused ? 'focused' : ''} onClick={(e) => { if (!(e.target as Element).closest('td.act')) showIssue(i); }}>
-                      <td className="sev"><span className="inline-flex items-center gap-1.5"><SeverityIcon severity={i.severity} decorative />{SEV_LABEL[i.severity]}</span></td>
-                      <td className="name"><Button variant="ghost" size="xs" className="row-link" onClick={(e) => { e.stopPropagation(); showIssue(i); }}>{partLabel(build.parts[i.partId!]?.name ?? '')}{copies(i.partId) > 1 && <span className="q"> ×{copies(i.partId)}</span>}</Button></td>
-                      <td className="selectable">{i.message}</td>
-                      <td className="act">{i.fixCommandId && getCommand(i.fixCommandId) && <Button variant="outline" size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)!.label}</Button>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {shown.length > MAX_ROWS && <p className="muted">{shown.length - MAX_ROWS} more.</p>}
+              <IssueGroups issues={shown} label="Issues" />
             </div>
           )}
         </CollapsibleContent>
