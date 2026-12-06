@@ -116,6 +116,7 @@
 .vp-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .vp-empty > div { text-align: center; color: var(--vp-ink); max-width: 360px; }
 .vp-empty > div b { display: block; font-size: var(--type-lg); color: var(--vp-strong); margin-bottom: 4px; }
+.vp-empty > .vp-stopped { pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 /* the empty workspace's one card: two ways in, the workflow named once */
 .welcome { pointer-events: auto; width: min(480px, calc(100% - 32px)); padding: calc(var(--space) * 5); background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: var(--corner-lg); box-shadow: var(--elevation-overlay); color: var(--vp-ink); }
 .welcome h2 { margin: 0; font-size: var(--type-lg); font-weight: 600; color: var(--vp-strong); }
