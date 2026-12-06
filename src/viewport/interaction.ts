@@ -327,34 +327,20 @@ export class Interaction {
   private clickOverride = (x: number, y: number) => this.clickOverrides.some((fn) => fn(x, y));
 
   /** The nearest face under a point: its copy, its normal and the hit point in part space. */
-  pickFace(clientX: number, clientY: number) {
+  /** The face under a point (client coordinates). `fast` (hover): may test a coarser surface while a BVH builds. */
+  pickFace(clientX: number, clientY: number, fast = false) {
     const r = this.vp.renderer.domElement.getBoundingClientRect();
     this.raycaster.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.vp.camera);
-    return this.vp.parts.pickFace(this.raycaster);
+    return this.vp.parts.pickFace(this.raycaster, fast);
   }
 
   /**
-   * The surface of one copy along a ray given in its part space (origin, direction): the distance to the first
-   * drawn face of that copy and the face's normal, or undefined when the ray meets nothing of it (Label's fit check).
+   * A probe of one copy's surface in its part space (Label's fit check and hover ghost), through its own mesh's
+   * picking BVH. Undefined until that BVH is ready (asked for here): probing the drawn scene instead tested every
+   * triangle per ray, ~100 ms per ray on a 1M-triangle part and ~70 rays per pointer move, which froze the app.
    */
-  probeSurface(id: Id, transform: ArrayLike<number>, origin: readonly number[], dir: readonly number[]): { distance: number; normal: [number, number, number] } | undefined {
-    const m = new THREE.Matrix4().fromArray(Array.from(transform));
-    const o = new THREE.Vector3(origin[0], origin[1], origin[2]);
-    const tip = o.clone().add(new THREE.Vector3(dir[0], dir[1], dir[2])).applyMatrix4(m);
-    o.applyMatrix4(m);
-    this.raycaster.set(o, tip.sub(o).normalize());
-    const hit = this.vp.parts.pickFace(this.raycaster);
-    if (!hit || hit.id !== id) return undefined;
-    const d = [0, 1, 2].map((k) => hit.point[k] - origin[k]);
-    return { distance: d[0] * dir[0] + d[1] * dir[1] + d[2] * dir[2], normal: hit.normal };
-  }
-
-  /**
-   * A probe of one copy's surface in its part space: its own mesh's BVH when built (fast, unaffected by other
-   * copies), otherwise rays through the drawn scene (`probeSurface`).
-   */
-  surfaceProbe(id: Id, transform: ArrayLike<number>): (origin: readonly number[], dir: readonly number[]) => { distance: number; normal: readonly number[] } | undefined {
-    return this.vp.parts.ownSurface(id) ?? ((o, d) => this.probeSurface(id, transform, o, d));
+  surfaceProbe(id: Id): ((origin: readonly number[], dir: readonly number[]) => { distance: number; normal: readonly number[] } | undefined) | undefined {
+    return this.vp.parts.ownSurface(id);
   }
 
   /** Double-click focuses: on a copy, select it and frame it; on empty space, frame every copy. */
