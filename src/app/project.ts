@@ -3,7 +3,7 @@
  * which also carries the build. Writing and reading run in the geometry worker; this side picks the
  * file (File System Access where the browser has it, else a download) and moves the result into the scene.
  */
-import { lastImportJoined, type ImportParams } from '../core/commands/ops/import';
+import { lastImportJoined, lastImportReport, skippedText, type ImportParams } from '../core/commands/ops/import';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { Build } from '../core/model/types';
@@ -115,10 +115,15 @@ export async function addFiles(files: File[], handles?: FileHandle[]): Promise<b
  * result toast then offers to add them as new parts instead (undo, then import again with `asNew`).
  */
 export async function importWithOffer(params: ImportParams): Promise<boolean> {
+  const before = scene.getState().result?.id;
   const ok = await run('parts.import', params);
-  const r = scene.getState().result;
+  let r = scene.getState().result;
+  if (r?.id === before) r = undefined; // not this import's toast
+  // a file that failed beside others that were added is named on the same toast, never dropped silently
+  const skipped = ok ? skippedText(lastImportReport) : '';
+  if (r && skipped) { r = { ...r, text: `${r.text} · ${skipped}` }; scene.setState({ result: r }); }
   if (ok && r && lastImportJoined > 0 && !params.asNew) {
-    scene.setState({ result: { ...r, action: { label: 'Add as new parts', run: () => { undoResult(r.id); void run('parts.import', { ...params, asNew: true }); } } } });
+    scene.setState({ result: { ...r, action: { label: 'Add as new parts', run: () => { undoResult(r!.id); void run('parts.import', { ...params, asNew: true }); } } } });
   }
   return ok;
 }
