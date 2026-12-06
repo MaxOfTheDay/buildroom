@@ -99,12 +99,16 @@
   .issue-row-indent { flex: none; width: 16px; }
   /* a narrow pane (the part inspector) moves the detail, then the fix, to the next line rather than cutting them */
   .issue-row-text { flex: 1 1 9rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); overflow: hidden; white-space: nowrap; }
-  .issue-row-title { flex: none; display: inline-flex; align-items: center; gap: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; border: 0; padding: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; }
+  .issue-row-title { flex: none; display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; border: 0; padding: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; }
   .issue-row.nested .issue-row-title { font-weight: 400; }
   .issue-row-sub { flex: none; color: var(--ink); }
   .issue-row-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-weight: 400; }
   .issue-row-action { flex: none; display: flex; gap: var(--space-1); margin-left: auto; }
-  .issue-group-chevron { width: 14px; height: 14px; color: var(--muted); margin-left: -2px; }
+  /* Tree column (docs/design-system.md "Row anatomy"): a list that holds a group reserves the chevron's column on every
+     row, so status icons stand in one column and a group's rows start under its title */
+  .issue-list:has(> .issue-group) > .issue-row, .issue-row.nested { padding-left: calc(var(--space-2) + 20px); }
+  .issue-group > .issue-row { padding-left: calc(var(--space-2) + 2px); }
+  .issue-group-chevron { flex: none; width: 12px; height: 12px; color: var(--muted); margin-right: -2px; }
   .issue-group > .issue-list { padding-bottom: var(--space-1); }
 }
 

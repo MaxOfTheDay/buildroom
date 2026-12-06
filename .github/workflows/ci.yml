@@ -80,6 +80,9 @@ jobs:
           echo "::group::rows (a lit row is one target; one Tab stop per list)"
           SMOKE_STEPS=$PWD/scripts/smoke/rows.ts npx tsx scripts/smoke.ts /tmp/smoke-rows.png
           echo "::endgroup::"
+          echo "::group::row-align (one baseline and one middle per row; counts are copies)"
+          SMOKE_STEPS=$PWD/scripts/smoke/row-align.ts npx tsx scripts/smoke.ts /tmp/smoke-row-align.png
+          echo "::endgroup::"
           echo "::group::fix-buttons (a fix names, lights and reports its target; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/fix-buttons.ts npx tsx scripts/smoke.ts /tmp/smoke-fix-buttons.png
           echo "::endgroup::"

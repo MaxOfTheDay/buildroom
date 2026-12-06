@@ -92,11 +92,12 @@ export function IssueGroup({ severity, title, summary, hint, action, focused, op
   return (
     <li data-slot="issue-group" data-severity={severity} data-open={open || undefined} className="issue-group">
       <ListRow as="div" className="issue-row" current={focused && !open} onActivate={() => onOpenChange(!open)} {...rowMenu(onMenu)}>
+        {/* the chevron is the tree's first column, as in the parts list, and never inside the title: an icon in the
+            text run sets the run's baseline (the title rode 7 px above its count) */}
+        <ChevronRight aria-hidden className={cn('issue-group-chevron', open && 'rotate-90')} />
         <SeverityIcon severity={severity} />
         <span className="issue-row-text">
-          <HintOn hint={hint}><button type="button" data-row-main data-row-toggle data-slot="issue-group-toggle" className="issue-row-title" aria-expanded={open} aria-controls={id}>
-            <ChevronRight aria-hidden className={cn('issue-group-chevron', open && 'rotate-90')} />{title}
-          </button></HintOn>
+          <HintOn hint={hint}><button type="button" data-row-main data-row-toggle data-slot="issue-group-toggle" className="issue-row-title" aria-expanded={open} aria-controls={id}>{title}</button></HintOn>
           <span className="issue-row-muted">{summary}</span>
         </span>
         {action && <span className="issue-row-action">{action}</span>}

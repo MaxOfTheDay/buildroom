@@ -15,7 +15,7 @@ export interface IssueGroupModel {
   hint?: string;
   issues: Issue[];
   rows: IssueRowModel[];
-  /** "3 parts", "4 copies". */
+  /** "3 parts", "4 copies": distinct parts or copies, never issues (17 "Too close" pairs among 16 copies read "16 copies"). */
   summary: string;
   /** The one command that fixes every issue in the group, if there is one (a per-part choice such as file units never is). */
   groupFix?: string;
@@ -36,7 +36,9 @@ export function groupIssues(issues: readonly Issue[]): IssueGroupModel[] {
   }
   for (const g of groups.values()) {
     const parts = new Set(g.issues.map((i) => i.partId ?? i.id)).size;
-    g.summary = PART_KINDS.has(g.kind) ? count(parts, 'part', 'parts') : count(g.issues.length, 'copy', 'copies');
+    // a pair issue (overlap, too close) names two copies, and one copy can be in several pairs: count the copies
+    const copies = new Set(g.issues.flatMap((i) => i.instanceId ? [i.instanceId, ...(i.others ?? [])] : [i.id])).size;
+    g.summary = PART_KINDS.has(g.kind) ? count(parts, 'part', 'parts') : count(copies, 'copy', 'copies');
     const fixes = new Set(g.issues.map((i) => i.fixCommandId));
     const only = fixes.size === 1 ? [...fixes][0] : undefined;
     if (only && !PER_PART_FIXES.has(only)) g.groupFix = only;
