@@ -168,7 +168,7 @@ const ACTIONS: Action[] = [
     visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'label', run: toggleTool('label') },
 
   // instant actions on the selection (undo, no preview), except Repair, which previews
-  { id: 'part.repair', group: 'part', label: 'Repair…', icon: Wrench, commandId: 'parts.repair', keywords: ['fix', 'holes', 'flipped'],
+  { id: 'part.repair', group: 'part', label: 'Repair', icon: Wrench, commandId: 'parts.repair', keywords: ['fix', 'holes', 'flipped'],
     visible: (c) => editsSelection(c) && c.repairable, run: (c) => void startPreview('parts.repair', { partIds: c.partIds }) },
   { id: 'part.rename', group: 'part', label: 'Rename', icon: Pencil, keys: 'F2', commandId: 'parts.rename',
     visible: (c) => c.partIds.length === 1, run: (c) => startRename(c.partIds[0]) },

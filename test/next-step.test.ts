@@ -34,6 +34,7 @@ describe('next step', () => {
     const issues = [err('a', 'open-edges', 'p1', 'parts.repair'), err('b', 'flipped-normals', 'p2', 'parts.repair'), err('c', 'flipped-normals', 'p2', 'parts.repair'),
       err('d', 'non-manifold', 'p3'), { id: 'u', severity: 'warning', kind: 'units', partId: 'p4', title: 'tiny', fixCommandId: 'parts.setUnits' } as Issue];
     expect(nextStep(input('validate', issues))).toEqual({ kind: 'command', commandId: 'parts.repair', label: 'Repair 2 parts', partIds: ['p1', 'p2'] });
+    expect(nextStep(input('validate', issues.slice(0, 1)))).toMatchObject({ label: 'Repair Bell', partIds: ['p1'] });
   });
 
   it('then scales a part in the wrong units, then shows what only CAD can fix', async () => {

@@ -47,7 +47,7 @@ export default async function (page: Page) {
 
   // 2. repair everything repair can fix (panel button, preview, apply)
   if ((await issues()).some((i) => i.fix === 'parts.repair')) {
-    await page.locator('aside.panel').getByRole('button', { name: /^Repair \d+ parts?$/ }).first().click().catch(() => page.getByRole('button', { name: /^Repair \d+ parts?$/ }).first().click());
+    await page.locator('[data-next-step][data-fix="parts.repair"]').first().click(); // names its part or counts several ("Fix buttons")
     if (await page.locator('.preview-bar').count() || await page.waitForSelector('.preview-bar', { timeout: 3000 }).then(() => true, () => false)) await apply();
     await settle();
     r.repaired = !(await issues()).some((i) => i.fix === 'parts.repair');

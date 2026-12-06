@@ -206,6 +206,11 @@ export interface Command<P = void> {
   mergeKey?(params: P): string | undefined;
   /** Confirm the result: a toast with Undo and a brief highlight of the copies it changed (background work). */
   announce?: boolean;
+  /**
+   * The toast's words for what was done, past tense with names ("Repaired Bauble (3 copies) and Star").
+   * Defaults to the history label.
+   */
+  result?(params: P, before: Readonly<Build>, after: Readonly<Build>): string;
 }
 
 // ---------------------------------------------------------------- technology modules (CLAUDE.md §7)
