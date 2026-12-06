@@ -69,6 +69,33 @@
 }
 
 /*
+ * Issue rows (issue-row.tsx; docs/design-system.md, "Issues"): one compact line per issue or group. Icon column,
+ * text (title or part, then the muted detail), ⓘ, one fix. The row is the link: hover fill, focused = selected fill.
+ */
+@layer components {
+  .issue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .issue-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--size-row); padding: 2px var(--space-2); border-radius: var(--corner-sm); cursor: pointer; font-size: var(--type-md); }
+  .issue-row:hover { background: var(--hover); }
+  .issue-row.static { cursor: default; }
+  .issue-row.static:hover { background: none; }
+  .issue-row.static .issue-row-title { cursor: default; }
+  /* a check's issues sit under it, one indent in (Validate) */
+  .issue-list-sub { padding-left: 20px; }
+  .issue-row[data-focused] { background: var(--accent-soft); }
+  .issue-row-indent { flex: none; width: 16px; }
+  /* a narrow pane (the part inspector) moves the detail, then the fix, to the next line rather than cutting them */
+  .issue-row-text { flex: 1 1 9rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); overflow: hidden; white-space: nowrap; }
+  .issue-row-title { flex: none; display: inline-flex; align-items: center; gap: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; border: 0; padding: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+  .issue-row-title:focus-visible { text-decoration: underline; outline: none; }
+  .issue-row.nested .issue-row-title { font-weight: 400; }
+  .issue-row-sub { flex: none; color: var(--ink); }
+  .issue-row-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-weight: 400; }
+  .issue-row-action { flex: none; display: flex; gap: var(--space-1); margin-left: auto; }
+  .issue-group-chevron { width: 14px; height: 14px; color: var(--muted); margin-left: -2px; }
+  .issue-group > .issue-list { padding-bottom: var(--space-1); }
+}
+
+/*
  * One input look (docs/design-system.md, "Inputs"), shared by Input, NumberField, LengthField and SelectTrigger.
  * Rest: a quiet raised fill, no border. Hover: the 3:1 border. Editing (focus): sunken fill, accent border + ring.
  * Invalid: red border at all times. Read-only: just the value (no fill, no border). Disabled: no fill, muted text.

@@ -5,6 +5,7 @@ import { useIssues } from '../core/issues/store';
 import { instanceBounds } from '../core/model/bounds';
 import { meshes } from '../geometry/client';
 import { partLabel } from '../core/model/diff';
+import { issueText } from '../core/issues/copy';
 import type { Id, Issue } from '../core/model/types';
 import type { Viewport } from '../viewport/viewport';
 import { IconButton } from '../ui/components/icon-button';
@@ -74,7 +75,7 @@ export function IssueMarkers({ vp }: { vp: Viewport }) {
   return <>{spots.map((s) => {
     const first = s.anchors[0];
     const more = s.anchors.length - 1;
-    const label = more ? `${name(first)} and ${more} more: ${first.issue.message}` : `${name(first)}: ${first.issue.message}${first.count > 1 ? ` (+${first.count - 1} more)` : ''}`;
+    const label = more ? `${name(first)} and ${more} more: ${issueText(first.issue)}` : `${name(first)}: ${issueText(first.issue)}${first.count > 1 ? ` (+${first.count - 1} more)` : ''}`;
     const show = () => {
       const ids = new Set(s.anchors.flatMap((a) => Object.values(build.instances).filter((i) => i.partId === a.partId).map((i) => i.id)));
       select([...ids]);
