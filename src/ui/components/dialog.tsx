@@ -3,7 +3,7 @@ import { cn } from "@/ui/cn"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 // shadcn/ui new-york-v4 dialog, trimmed to what Buildroom uses (no close button: Esc closes).
-// Operations never use dialogs (CLAUDE.md §8); this is for the command palette only.
+// Operations never use dialogs (CLAUDE.md §8): this is for the command palette and About Buildroom only.
 
 function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
