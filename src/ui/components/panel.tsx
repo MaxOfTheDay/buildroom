@@ -80,8 +80,8 @@ export function Field({ label, htmlFor, labelId, hint, hintIcon = false, note, w
 
 /**
  * A value per axis (position, rotation, scale): the label and unit once, three fields carrying the axis letter
- * (NumberField `prefix`), so numbers never share their width with a repeated unit. One per row in narrow panes,
- * side by side from 300 px (CSS container query). Children are the three fields.
+ * (NumberField `prefix`), so numbers never share their width with a repeated unit. One row of three from a 232 px
+ * container (label above it), label beside it from 300 px; one per row only below 232 (app.css, container queries). Children are the three fields.
  */
 export function AxisFields({ label, unit, children }: { label: string; unit?: string; children: React.ReactNode }) {
   return (

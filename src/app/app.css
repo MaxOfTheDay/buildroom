@@ -427,15 +427,22 @@ section.ui-section { display: flex; flex-direction: column; gap: var(--space-2);
 .ui-unit::before { content: '('; }
 .ui-unit::after { content: ')'; }
 .ui-unit { margin-left: var(--space-1); }
-/* narrow panes (the part inspector): one axis per row, label beside the first, so values never clip (UI review P5);
-   wide panes: the three fields side by side */
-.ui-axis { display: grid; grid-template-columns: minmax(0, 1fr) var(--width-value); align-items: start; column-gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+/* AxisFields: the three fields in one row wherever they fit a value like -158.25 (container 232 px and up, which
+   every default parts pane width gives): label above them while the container is under 300 px, beside them from
+   300. Only under 232 (a pane dragged close to its minimum) one axis per row, so values never clip (UI review P5). */
+.ui-axis { display: grid; grid-template-columns: minmax(0, 1fr) var(--width-value); align-items: start; column-gap: var(--space-2); row-gap: var(--space-1); margin: 0; padding: 0; border: 0; min-width: 0; }
 .ui-axis > .ui-field-label { min-height: var(--size-row); }
 .ui-axis-values { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
-@container (min-width: 300px) {
-  .ui-axis { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; }
+/* tight insets inside axis fields: the letter and the figures carry the field, not its padding */
+.ui-axis-values .ui-control-affix { padding-left: 6px; }
+.ui-axis-values input { padding-inline: 2px 4px; }
+@container (min-width: 232px) {
+  .ui-axis { grid-template-columns: minmax(0, 1fr); }
   .ui-axis > .ui-field-label { min-height: 0; }
   .ui-axis-values { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (min-width: 300px) {
+  .ui-axis { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; }
 }
 .ui-disclosure-trigger { display: inline-flex; align-items: center; gap: var(--space-1); height: 24px; padding: 0; border: 0; background: none; font-size: var(--type-sm); color: var(--muted); }
 .ui-disclosure-trigger:hover { color: var(--ink); }

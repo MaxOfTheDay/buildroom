@@ -22,11 +22,12 @@ import { showIssue } from './IssuesTray';
 import type { Instance, Issue, Part } from '../core/model/types';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { ACCEPT } from '../io/formats';
-import { PaneHandle, PaneRail, PaneToggle, usePane, type PaneSpec } from './Pane';
+import { PaneHandle, PaneRail, PaneToggle, sizeForWindow, usePane, type PaneSpec } from './Pane';
 import { setHover, useHover } from '../core/model/hover';
 import { issueText } from '../core/issues/copy';
 
-const PANE: PaneSpec = { id: 'parts', min: 200, max: 420, initial: 240, label: 'parts list' };
+// wide enough by default for X/Y/Z in one row in the inspector (app.css AxisFields); under 240 names and rows break
+const PANE: PaneSpec = { id: 'parts', min: 240, max: 420, initial: sizeForWindow(0.2, 264, 320), oldDefaults: [240], label: 'parts list' };
 /**
  * The selected part under the list. By default the split follows content (app.css "parts column split"): the list
  * and the inspector each take what they need, and only when both need more than there is do they share the height
