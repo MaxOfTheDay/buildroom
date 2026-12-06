@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, X } from 'lucide-react';
 import { IconButton } from '../ui/components/icon-button';
 import { engravedText } from '../geometry/label-font';
+import { labelCount } from '../core/commands/ops/label';
 import { labelOrder } from '../core/model/label-order';
 import { meshes } from '../geometry/client';
 import { useScene } from '../core/model/store';
@@ -26,7 +27,7 @@ import { isPartial, selectionScope, shapeReach } from '../core/model/scope';
 import { runAction } from './actions';
 import { ScaleSection } from './ScaleSection';
 import { CutSection } from './CutSection';
-import { LabelSection } from './LabelSection';
+import { LabelSection, openLabel } from './LabelSection';
 
 /** The part tool open for the selection in this stage, if any (Scale, Cut, Label). */
 export function useOpenTool(stage: StageId): Tool | undefined {
@@ -112,27 +113,31 @@ function PartCard({ stage }: { stage: StageId }) {
 }
 
 /**
- * The selected copies' label, so a label shows without the 3D view and without opening the tool: its text (first …
- * last in numbering order), a click opens Label on it, × removes it (undoable). Nothing when no copy is labelled.
+ * The selected copies' labels, so a label shows without the 3D view and without opening the tool: one row per label
+ * (text first … last in numbering order), a click opens Label on it, × removes it (undoable). Nothing when no copy is labelled.
  */
 function LabelField({ stage }: { stage: StageId }) {
   const build = useScene((s) => s.build);
   const selection = useScene((s) => s.selection);
-  const ids = labelOrder(build, selection.filter((i) => build.instances[i]?.label), 'position', (m) => meshes.info(m));
-  if (!ids.length) return null;
-  const texts = ids.map((i) => engravedText(build.instances[i].label!.text));
-  const raised = ids.some((i) => build.instances[i].label!.placement.raised);
-  const shown = texts.length > 2 ? `${texts[0]} … ${texts.at(-1)}` : texts.join(', ');
-  const of = selection.length > 1 && ids.length < selection.length ? ` (${ids.length} of ${selection.length})` : '';
+  const count = labelCount(build, selection);
+  if (!count) return null;
   const editable = EDIT_STAGES.includes(stage);
-  return (
-    <Field label={raised ? 'Label (raised)' : 'Label'} wide>
-      <span className="flex min-w-0 items-center gap-1">
-        <Button variant="quiet" size="inline" className="truncate" disabled={!editable} aria-label={`Edit label ${shown}`} onClick={() => runAction('tool.label')}>{shown}{of}</Button>
-        {editable && <IconButton surface="ghost" label="Remove label" icon={<X />} onClick={() => void run('instances.label', { ids, text: '', face: '+z', height: 5, depth: 0.5 })} />}
-      </span>
-    </Field>
-  );
+  return <>{Array.from({ length: count }, (_, k) => {
+    const ids = labelOrder(build, selection.filter((i) => build.instances[i]?.labels?.[k]), 'position', (m) => meshes.info(m));
+    const texts = ids.map((i) => engravedText(build.instances[i].labels![k].text));
+    const raised = ids.some((i) => build.instances[i].labels![k].placement.raised);
+    const shown = new Set(texts).size === 1 ? texts[0] : texts.length > 2 ? `${texts[0]} … ${texts.at(-1)}` : texts.join(', ');
+    const of = selection.length > 1 && ids.length < selection.length ? ` (${ids.length} of ${selection.length})` : '';
+    const name = count > 1 ? `Label ${k + 1}` : 'Label';
+    return (
+      <Field key={k} label={raised ? `${name} (raised)` : name} wide>
+        <span className="flex min-w-0 items-center gap-1">
+          <Button variant="quiet" size="inline" className="truncate" disabled={!editable} aria-label={`Edit label ${shown}`} onClick={() => openLabel(k)}>{shown}{of}</Button>
+          {editable && <IconButton surface="ghost" label={`Remove label ${shown}`} icon={<X />} onClick={() => void run('instances.label', { ids, text: '', slot: k, face: '+z', height: 5, depth: 0.5 })} />}
+        </span>
+      </Field>
+    );
+  })}</>;
 }
 
 /**

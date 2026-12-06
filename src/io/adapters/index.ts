@@ -22,7 +22,7 @@ export function threeMfRequest(build: Readonly<Build>, ctx: Pick<ExportContext, 
   const index = new Map(used.map((p, k) => [p.id, k]));
   return {
     parts: used.map((p) => ({ name: p.name, meshId: p.meshId })),
-    items: Object.values(build.instances).flatMap((i) => index.has(i.partId) ? [{ part: index.get(i.partId)!, transform: Array.from(i.transform), ...(i.label ? { label: { text: i.label.text, ...i.label.placement } } : {}) }] : []),
+    items: Object.values(build.instances).flatMap((i) => index.has(i.partId) ? [{ part: index.get(i.partId)!, transform: Array.from(i.transform), ...(i.labels?.length ? { labels: i.labels.map((l) => ({ text: l.text, ...l.placement })) } : {}) }] : []),
     metadata: { Title: title, Application: 'Buildroom', CreationDate: new Date().toISOString().slice(0, 10), Description: `${ctx.machine.vendor} ${ctx.machine.model}` },
   };
 }

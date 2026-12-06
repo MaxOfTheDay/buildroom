@@ -1,5 +1,5 @@
 /**
- * Engraved labels in the viewport: one small mesh per labelled copy, built in the geometry worker
+ * Engraved labels in the viewport: one small mesh per label of a copy, built in the geometry worker
  * (cached by part mesh + label, wrapped onto the part's surface) and drawn at the copy's transform in the label colour.
  */
 import * as THREE from 'three/webgpu';
@@ -32,7 +32,7 @@ export class LabelLayer {
     return g;
   }
 
-  /** `items`: every labelled copy with its part mesh id, label and current matrix. */
+  /** `items`: every label (id = copy id + slot) with its part mesh id and the copy's current matrix. */
   sync(items: { id: Id; meshId: Id; label: { text: string; placement: LabelPlacement }; matrix: THREE.Matrix4 }[]) {
     const live = new Set(items.map((i) => i.id));
     for (const [id, d] of this.drawn) if (!live.has(id)) { if (d.mesh) this.root.remove(d.mesh); this.drawn.delete(id); }

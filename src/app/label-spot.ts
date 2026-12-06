@@ -72,17 +72,17 @@ let suggestSeq = 0;
 /**
  * Suggest a spot per part of these copies, facing the camera (each part seen as its first copy sits), for a label
  * of this text and height. Leaves any part without a good spot to the side; resolves to whether any was found.
- * A later call or a click supersedes it.
+ * A later call or a click supersedes it. `slot`: the label being placed; the copy's other labels are kept clear of.
  */
-export async function suggestSpots(ids: Id[], text: string, height: number): Promise<boolean> {
+export async function suggestSpots(ids: Id[], text: string, height: number, slot?: number): Promise<boolean> {
   const seq = ++suggestSeq;
   const dir = viewDir?.();
   if (!dir) return false;
   labelSpotStore.setState({ suggesting: true });
-  try { return await suggest(seq, dir, ids, text, height); } finally { if (seq === suggestSeq) labelSpotStore.setState({ suggesting: false }); }
+  try { return await suggest(seq, dir, ids, text, height, slot); } finally { if (seq === suggestSeq) labelSpotStore.setState({ suggesting: false }); }
 }
 
-async function suggest(seq: number, dir: Vec3, ids: Id[], text: string, height: number): Promise<boolean> {
+async function suggest(seq: number, dir: Vec3, ids: Id[], text: string, height: number, slot?: number): Promise<boolean> {
   const s = scene.getState();
   const first = new Map<Id, Id>();
   for (const id of ids) { const i = s.build.instances[id]; if (i && !first.has(i.partId)) first.set(i.partId, id); }
@@ -91,7 +91,9 @@ async function suggest(seq: number, dir: Vec3, ids: Id[], text: string, height: 
     const part = s.build.parts[partId];
     if (!part) continue;
     await ensureInWorker([part.meshId]);
-    const at = await geometryWorker().labelSuggest(part.meshId, toPartDir(s.build.instances[id].transform, dir), text || '0', height);
+    const others = (s.build.instances[id].labels ?? []).filter((_, k) => k !== slot)
+      .map((l) => ({ point: l.placement.point, r: Math.hypot(textWidth(l.text, l.placement.height), l.placement.height) / 2 }));
+    const at = await geometryWorker().labelSuggest(part.meshId, toPartDir(s.build.instances[id].transform, dir), text || '0', height, others);
     if (at) spots.push({ partId, point: at.point, normal: at.normal });
   }
   if (seq !== suggestSeq || labelSpotStore.getState().how === 'clicked') return false;

@@ -26,7 +26,7 @@ describe('label words', () => {
     await run('debug.addTestBox', { at: [0, 0, 0] });
     select(Object.keys(st().build.instances));
     expect(await run('instances.label', { ids: st().selection, text: 'J{nn}', face: '+z', faceSpace: 'build', height: 4, depth: 0.5, start: 5 })).toBe(true);
-    const l = Object.values(st().build.instances)[0].label!;
+    const l = Object.values(st().build.instances)[0].labels![0];
     expect(l).toMatchObject({ text: 'J05', template: 'J{nn}', start: 5, side: '+z' });
     expect(st().result?.text).toMatch(/^Label/); // announced
   });

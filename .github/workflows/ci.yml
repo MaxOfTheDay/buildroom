@@ -65,7 +65,7 @@ jobs:
           echo "::group::fix-buttons (a fix names, lights and reports its target; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/fix-buttons.ts npx tsx scripts/smoke.ts /tmp/smoke-fix-buttons.png
           echo "::endgroup::"
-          echo "::group::label-tags (labels number copies left to right, tags show it; on the sample build)"
+          echo "::group::label-tags (labels number copies left to right, tags show it, a second label; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/label-tags.ts npx tsx scripts/smoke.ts /tmp/smoke-label-tags.png
           echo "::endgroup::"
           echo "::group::fix-scope (placement fixes move only the copies they name; on the sample build)"

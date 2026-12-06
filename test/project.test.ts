@@ -23,11 +23,22 @@ async function sampleBuild() {
   // a lock and a label, set straight on the model (the label command needs the worker)
   const [first] = Object.keys(st().build.instances);
   const b = st().build;
-  scene.setState({ build: { ...b, instances: { ...b.instances, [first]: { ...b.instances[first], locked: true, label: { text: 'A-01', placement: { point: [1, 2, 3], normal: [0, 0, 1], height: 5, depth: 0.6 } } } } } });
+  scene.setState({ build: { ...b, instances: { ...b.instances, [first]: { ...b.instances[first], locked: true, labels: [{ text: 'A-01', placement: { point: [1, 2, 3], normal: [0, 0, 1], height: 5, depth: 0.6 } }, { text: 'Tray', placement: { point: [1, -2, 3], normal: [0, -1, 0], height: 4, depth: 0.5, raised: true } }] } } } });
   return st().build;
 }
 
 describe('project file', () => {
+  it('reads a version 1 copy\'s one label as a list of one', async () => {
+    const build = await sampleBuild();
+    const { manifest, meshIds } = toManifest(build);
+    const [first, ...rest] = manifest.build.instances;
+    const { labels, ...old } = first;
+    const v1 = { ...manifest, version: 1, meshes: [], build: { ...manifest.build, instances: [{ ...old, label: labels![0] }, ...rest] } };
+    const back = fromManifest(v1, meshIds);
+    expect(back.instances[first.id].labels).toEqual([labels![0]]);
+    expect('label' in back.instances[first.id]).toBe(false);
+  });
+
   it('round-trips the whole build and its meshes exactly', async () => {
     const build = await sampleBuild();
     const { manifest, meshIds } = toManifest(build);
@@ -48,7 +59,7 @@ describe('project file', () => {
       expect(Array.from(back.instances[id].transform)).toEqual(Array.from(i.transform));
       expect(back.instances[id].transform).toBeInstanceOf(Float32Array);
       expect(back.instances[id].locked).toBe(i.locked);
-      expect(back.instances[id].label).toEqual(i.label);
+      expect(back.instances[id].labels).toEqual(i.labels);
     }
     for (const [id, p] of Object.entries(build.parts)) expect(back.parts[id]).toEqual(p);
   });
@@ -98,7 +109,7 @@ describe('build.open', () => {
     const b = st().build;
     expect(b.name).toBe('Tray A & B');
     expect(Object.keys(b.instances).sort()).toEqual(Object.keys(saved.instances).sort());
-    expect(Object.values(b.instances).filter((i) => i.locked && i.label?.text === 'A-01')).toHaveLength(1);
+    expect(Object.values(b.instances).filter((i) => i.locked && i.labels?.[0].text === 'A-01' && i.labels[1].text === 'Tray')).toHaveLength(1);
     for (const p of Object.values(b.parts)) expect(meshes.info(p.meshId)).toBeDefined();
     expect(st().machine.id).toBe('generic-sls');
     // a file from before settings moved into the build kept them beside it: still read
