@@ -1,4 +1,4 @@
-import { useLayFlat } from './lay-flat';
+import { layFlatStore, useLayFlat } from './lay-flat';
 import { scopeObject, selectionScope } from '../core/model/scope';
 import { useEffect, useState } from 'react';
 import { useScene } from '../core/model/store';
@@ -51,6 +51,7 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
     let last = 0, timer = 0;
     const onMove = (e: PointerEvent) => {
       if (e.buttons) { setPointerHover({}); return; } // dragging: orbit, pan or gizmo
+      if (layFlatStore.getState().picking) { setHover(undefined); setPointerHover({}); return; } // the face is marked, not the copy
       const now = performance.now();
       clearTimeout(timer);
       const go = () => { last = performance.now(); const id = inter.pick(e.clientX, e.clientY, true); setHover(id); setPointerHover({ instance: id }); };
@@ -102,6 +103,6 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
   useEffect(() => { vp?.renderer.domElement.setAttribute('aria-label', `3D view. ${what}. Arrow keys turn the view, plus and minus zoom.`); }, [vp, what]);
 
   const activity = useActivity();
-  if (picking) return <div className="vp-hint"><b>Lay flat</b><span className="vp-hint-tip">click the face that goes down · Esc cancels</span></div>;
+  if (picking) return <div className="vp-hint"><b>Lay flat</b><span className="vp-hint-tip">Esc cancels</span></div>;
   return <div className="vp-hint">{activity && <output className="vp-activity"><LoaderCircle className="size-3 animate-spin" aria-hidden="true" />{activity}</output>}{hovering ? <b>{hovering}</b> : ids.length > 0 && <><b>{what}</b>{hint && <span className="vp-hint-tip">{hint}</span>}</>}</div>;
 }

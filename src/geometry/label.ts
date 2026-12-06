@@ -10,19 +10,11 @@ import { manifold } from './cut';
 import type { Mesh } from './mesh';
 import type { Vec3 } from '../core/model/types';
 
-import { textStrokes, textWidth, LABEL_CHARS } from './label-font';
+import { textStrokes, textWidth, LABEL_CHARS, labelFrame as frame } from './label-font';
 export { textStrokes, textWidth, LABEL_CHARS };
 
 export type LabelFace = '+z' | '-z' | '+x' | '-x' | '+y' | '-y';
 export interface LabelSpec { text: string; point: Vec3; normal: Vec3; height: number; depth: number }
-
-/** Text direction (u) and up (v) for a face normal: on top/bottom faces text runs along X, on side faces it stays horizontal. */
-function frame(n: Vec3): { u: Vec3; v: Vec3 } {
-  if (Math.abs(n[2]) > 0.9) return { u: [n[2] > 0 ? 1 : -1, 0, 0], v: [0, 1, 0] };
-  const u: Vec3 = [-n[1], n[0], 0];
-  const l = Math.hypot(u[0], u[1]);
-  return { u: [u[0] / l, u[1] / l, 0], v: [0, 0, 1] };
-}
 
 /**
  * Where a label goes on a face of the part (part coordinates): a ray from outside the bounding box

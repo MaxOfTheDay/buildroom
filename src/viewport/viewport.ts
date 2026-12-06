@@ -14,6 +14,7 @@ import type { ViewportQuality } from '../core/settings';
 import { orbitButtons, leftOrbits } from './navigation';
 import type { Navigation } from '../core/settings';
 import { VP_SCENE, type VpScheme } from './colors';
+import { PickMarks } from './pick-marks';
 import { SelectionMarks } from './selection-marks';
 import { anchorLens, followResize, viewOffset, type Lens, type Rect } from './lens';
 
@@ -50,6 +51,8 @@ export class Viewport {
   readonly overlay = new THREE.Group();   // gizmo, highlights: drawn on top of parts
   /** Brackets on the selected copies and their footprint (bind.ts keeps them in step). */
   readonly marks = new SelectionMarks();
+  /** What a pick tool (Lay flat, Label) would use under the pointer (pick-marks.ts). */
+  readonly pickMarks: PickMarks;
   private volumeGroup = new THREE.Group();
   private hemi = new THREE.HemisphereLight();
   private key = new THREE.DirectionalLight();
@@ -110,6 +113,9 @@ export class Viewport {
     this.scene.add(this.volumeGroup);
     this.parts = new PartLayer(() => this.invalidate());
     this.scene.add(this.parts.root);
+    this.pickMarks = new PickMarks(() => this.invalidate());
+    this.parts.root.add(this.pickMarks.root); // clipped by the section view like the parts
+    this.pickMarks.setScheme(this.scheme);
     this.scene.add(this.overlay);
     this.scene.add(this.marks.root);
 
@@ -301,6 +307,7 @@ export class Viewport {
     this.key.intensity = C.key;
     setPartScheme(this.scheme);
     this.marks.setScheme(this.scheme);
+    this.pickMarks?.setScheme(this.scheme);
   }
 
   /** The build volume as drawn (a stand-in while unknown). */
