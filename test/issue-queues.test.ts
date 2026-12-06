@@ -12,7 +12,9 @@ vi.mock('../src/geometry/client', async (orig) => {
     thicknessPooled: async (id: string, _min: number, onChunk: (from: number, v: Float32Array) => void) => {
       calls.thickness.push(id);
       onChunk(0, Float32Array.from([0.5, 1, 2]));
-      onChunk(3, Float32Array.from([3, 0.2, 9]));
+      // a pool worker's chunks travel on their own channel: the last one can land after the "done" reply
+      if (id.includes('late')) setTimeout(() => onChunk(3, Float32Array.from([3, 0.2, 9])), 30);
+      else onChunk(3, Float32Array.from([3, 0.2, 9]));
       return true;
     },
     checkPlacement: async () => { calls.placement++; return { pairs: [], checkedPairs: 0, ms: 0 }; },
@@ -48,6 +50,18 @@ describe('issue queues', () => {
     expect(calls.thickness).toEqual(['mesh_w_a']);
     await until(() => issuesStore.getState().measuring === 0 && issuesStore.getState().pending === 0);
     expect(issuesStore.getState().issues.some((i) => i.kind === 'thin-wall' && i.partId === 'p0')).toBe(true);
+  });
+
+  it('keeps the chunks that arrive after the worker said it was done', async () => {
+    put(['mesh_w_late']);
+    await until(() => issuesStore.getState().measuring === 0 && getInspection('mesh_w_late')?.thickness !== undefined && calls.thickness.includes('mesh_w_late'));
+    await until(() => issuesStore.getState().measuring === 0);
+    const t = getInspection('mesh_w_late')!.thickness!;
+    expect(t.done).toBe(1);
+    expect(Array.from(t.thin)).toEqual([0, 4]);
+    expect(t.min).toBeCloseTo(0.2);
+    const thin = issuesStore.getState().issues.find((i) => i.kind === 'thin-wall' && i.partId === 'p0');
+    expect(thin?.message).not.toContain('still measuring');
   });
 
   it('does not measure a preview mesh that is not in the build', async () => {

@@ -33,7 +33,7 @@ export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => 
       if (r.degenerateTriangles > 0) out.push({ ...base, id: `${part.id}:degenerate`, severity: 'warning', kind: 'degenerate', location: {},
         message: `${plural(r.degenerateTriangles, 'triangle')} with no area. Harmless for most slicers; repair removes them.`, fixCommandId: 'parts.repair' });
       if (r.thickness && r.thickness.thin.length > 0) out.push({ ...base, id: `${part.id}:thin`, severity: 'warning', kind: 'thin-wall', location: { triangles: r.thickness.thin },
-        message: `Walls down to ${fmtLength(minOf(r.thickness.perTriangle), 2)}, below the ${fmtLength(r.thickness.minWall, 2)} minimum${r.thickness.done < 1 ? ' (still measuring)' : ''}.` });
+        message: `Walls down to ${fmtLength(r.thickness.min ?? minOf(r.thickness.perTriangle), 2)}, below the ${fmtLength(r.thickness.minWall, 2)} minimum${r.thickness.done < 1 ? ' (still measuring)' : ''}.` });
     }
     const mi = info(part.meshId);
     // a tiny part in a file without units, read as mm and not decided yet: probably inches or centimetres

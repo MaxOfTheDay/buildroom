@@ -14,6 +14,9 @@ type ChunkListener = (meshId: Id, from: number, values: Float32Array, minWall: n
 const listeners = new Set<ChunkListener>();
 export const onThicknessChunk = (fn: ChunkListener) => { listeners.add(fn); return () => listeners.delete(fn); };
 
+/** How long the run waits for chunks still in flight after the worker reported it is done. */
+const LATE_CHUNKS_MS = 2000;
+
 const queue: Id[] = [];
 const queued = new Set<Id>();
 let running = false;
@@ -76,23 +79,29 @@ async function pump() {
       const perTriangle = new Float32Array(T).fill(NaN);
       const run = { meshId, perTriangle, thin: [] as number[] };
       active = run;
-      let measured = 0, lastPush = 0;
+      let measured = 0, lastPush = 0, min = Infinity;
+      // Chunks come over their own message channels, so some can arrive after the worker's "done" reply:
+      // the run ends when every triangle is in (or after a grace period), and the last chunk always pushes.
+      let allIn = () => {};
+      const complete = new Promise<void>((res) => { allIn = res; });
       const push = (force = false) => {
         const now = performance.now();
         if (!force && now - lastPush < 150) return;
         lastPush = now;
-        setThickness(meshId, { minWall: issuesStore.getState().minWall, perTriangle, done: measured / T, thin: Uint32Array.from(run.thin) });
+        setThickness(meshId, { minWall: issuesStore.getState().minWall, perTriangle, done: Math.min(1, measured / T), thin: Uint32Array.from(run.thin), min });
       };
       issuesStore.setState({ measuring: issuesStore.getState().measuring + 1 });
       try {
         await geometryWorker().thicknessPooled(meshId, issuesStore.getState().minWall, proxy((from: number, values: Float32Array) => {
           const minWall = issuesStore.getState().minWall;
           perTriangle.set(values, from);
-          for (let i = 0; i < values.length; i++) if (values[i] < minWall) run.thin.push(from + i);
+          for (let i = 0; i < values.length; i++) { const v = values[i]; if (v < minWall) run.thin.push(from + i); if (v < min) min = v; }
           measured += values.length;
           for (const fn of listeners) fn(meshId, from, values, minWall);
-          push();
+          push(measured >= T);
+          if (measured >= T) allIn();
         }));
+        if (measured < T) await Promise.race([complete, new Promise((res) => setTimeout(res, LATE_CHUNKS_MS))]);
         push(true);
         clearCheckFailed(meshId, 'thickness');
       } catch (e) {
