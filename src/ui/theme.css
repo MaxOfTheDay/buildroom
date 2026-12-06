@@ -175,3 +175,14 @@ input[data-slot="editable-name"] {
   min-width: 0; max-width: 100%; height: 24px; padding: 0 6px; font: inherit; color: var(--ink); background: var(--field);
   border: 1px solid var(--accent); border-radius: var(--corner-sm); outline: none; box-shadow: 0 0 0 2px var(--accent-soft);
 }
+/* Pointer chip (pointer-chip.tsx): what a click does under the pointer, offset below-right of it like a cursor label */
+.pointer-chip {
+  position: absolute; left: var(--x); top: var(--y); transform: translate(14px, 18px); z-index: var(--z-overlay); pointer-events: none;
+  display: flex; align-items: baseline; gap: 6px; max-width: 280px; white-space: nowrap;
+  padding: 2px 8px; border: 1px solid var(--vp-line); border-radius: var(--corner-sm); background: var(--vp-panel);
+  color: var(--vp-ink); font-size: var(--type-sm); font-variant-numeric: tabular-nums;
+}
+.pointer-chip b { font-weight: 600; color: var(--vp-strong); }
+.pointer-chip span { color: var(--vp-muted); overflow: hidden; text-overflow: ellipsis; }
+.pointer-chip[data-tone="warn"] { border-color: var(--warn-soft); }
+.pointer-chip[data-tone="warn"] b { color: var(--warn); }

@@ -520,16 +520,31 @@ export class PartLayer {
     return out;
   }
 
-  /** The nearest drawn face under a ray: its copy, its normal and the hit point in part space (the mesh's own coordinates). */
-  pickFace(ray: THREE.Raycaster): { id: Id; normal: [number, number, number]; point: [number, number, number] } | undefined {
-    for (const h of ray.intersectObjects(this.root.children, false)) {
+  /**
+   * The nearest drawn face under a ray: its copy, its normal and the hit point in part space (the mesh's own
+   * coordinates), and its triangle index when the hit is on the full-detail level (the mesh's own triangle order).
+   * Same path as `pick` (a BVH per drawn geometry), so it is cheap enough for hover.
+   */
+  pickFace(ray: THREE.Raycaster): { id: Id; normal: [number, number, number]; point: [number, number, number]; triangle?: number } | undefined {
+    const hits: THREE.Intersection[] = [];
+    for (const o of this.root.children) {
+      if (!o.visible || !ray.layers.test(o.layers)) continue;
+      const d = o instanceof THREE.InstancedMesh ? [...this.draws.values()].find((x) => x.levelOf(o) >= 0) : undefined;
+      if (!d) { o.raycast(ray, hits); continue; }
+      const mesh = o as THREE.InstancedMesh;
+      requestBvh(mesh.geometry);
+      raycastInstances(mesh, mesh.geometry, ray, hits);
+    }
+    hits.sort((a, b) => a.distance - b.distance);
+    for (const h of hits) {
       if (h.instanceId === undefined || !h.object.visible || !h.face || this.isClipped(h.point)) continue;
       const id = this.idFor(h.object, h.instanceId);
       if (!id) continue;
       const m = new THREE.Matrix4();
       (h.object as THREE.InstancedMesh).getMatrixAt(h.instanceId, m);
       const p = h.point.clone().applyMatrix4(m.premultiply(h.object.matrixWorld).invert());
-      return { id, normal: [h.face.normal.x, h.face.normal.y, h.face.normal.z], point: [p.x, p.y, p.z] };
+      const full = [...this.draws.values()].some((x) => x.levelOf(h.object) === 0) && typeof h.faceIndex === 'number';
+      return { id, normal: [h.face.normal.x, h.face.normal.y, h.face.normal.z], point: [p.x, p.y, p.z], ...(full ? { triangle: h.faceIndex! } : {}) };
     }
     return undefined;
   }
