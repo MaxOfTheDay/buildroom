@@ -3,6 +3,7 @@
  * "All 12 copies" and one hook's size (not the box around all twelve); one copy shows "Copy n of 12" with Select all
  * copies; Esc steps up copy → part → nothing; the card, status line and history say which copies a change touched.
  * The parts list marks a part with some copies selected ("1 of 12") and lists its copies under a chevron.
+ * Adding the sample build again adds copies to its parts; "Add as new parts" numbers the names instead.
  * Run without --drop (it adds the sample build). SMOKE_SHOT_DIR saves screenshots.
  */
 import type { Page } from 'playwright-core';
@@ -99,5 +100,27 @@ export default async function (page: Page) {
   out.toolSaysAllCopies = /all 12 copies/.test(head);
   await shot('scale-one-copy');
   await page.keyboard.press('Escape');
+
+  // the sample build again: identical parts join as copies (no twin rows), and the toast offers new parts instead
+  const counts = () => q<{ parts: number; copies: number; names: string[] }>(`(() => { const b = window.__buildroom.scene.getState().build; return { parts: Object.keys(b.parts).length, copies: Object.keys(b.instances).length, names: Object.values(b.parts).map((p) => p.name) }; })()`);
+  const before = await counts();
+  await q(`window.__buildroom.select([])`);
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Add sample build' }).click();
+  await page.waitForFunction((n) => Object.keys((window as any).__buildroom.scene.getState().build.instances).length > n, before.copies, { timeout: 30000 });
+  await page.waitForTimeout(800);
+  const again = await counts();
+  out.again = { before: [before.parts, before.copies], after: [again.parts, again.copies] };
+  out.joinedAsCopies = again.parts === before.parts && again.copies === before.copies * 2;
+  out.history = (await q<string[]>(`window.__buildroom.scene.getState().historyLabels.map((h) => h.label)`)).at(-1);
+  const offer = page.getByRole('button', { name: 'Add as new parts' });
+  out.offer = await offer.count() === 1;
+  await shot('added-again');
+  await offer.click();
+  await page.waitForFunction((n) => Object.keys((window as any).__buildroom.scene.getState().build.parts).length > n, before.parts, { timeout: 30000 });
+  await page.waitForTimeout(800);
+  const asNew = await counts();
+  out.asNewParts = asNew.parts === before.parts * 2 && asNew.copies === before.copies * 2;
+  out.namesUnique = new Set(asNew.names).size === asNew.names.length && asNew.names.includes('Ornament hook 2');
   return out;
 }
