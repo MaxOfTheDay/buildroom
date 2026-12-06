@@ -49,23 +49,24 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
     if (!vp || !inter) return;
     const el = vp.renderer.domElement;
     // Hover follows the pointer within a frame (docs/design-system.md, "Calm" latency: direct manipulation = 1 frame):
-    // at most one pick per animation frame, at the latest pointer position. A pick is a BVH ray (src/viewport/pick.ts),
-    // so this costs well under a millisecond; it used to wait up to 120 ms behind a timer.
-    let frame = 0, at: { x: number; y: number } | undefined;
-    const go = () => {
-      frame = 0;
+    // one pick per animation frame, at the latest pointer position, run at the start of the viewport's own frame so
+    // the hover it sets is drawn in that same frame (a separate rAF drew it one frame later: ?bench hover 54 ms).
+    // A pick is a BVH ray (src/viewport/pick.ts), well under a millisecond; a pick that changes nothing draws nothing.
+    let at: { x: number; y: number } | undefined;
+    const offFrame = vp.addBeforeRender(() => {
       if (!at) return;
       const id = inter.pick(at.x, at.y, true);
+      at = undefined;
       setHover(id);
       setPointerHover({ instance: id });
-    };
+    });
     const onMove = (e: PointerEvent) => {
       if (e.buttons) { at = undefined; clearPointerHover(); return; } // dragging: orbit, pan or gizmo
       if (layFlatStore.getState().picking) { at = undefined; setHover(undefined); clearPointerHover(); return; } // the face is marked, not the copy
       at = { x: e.clientX, y: e.clientY };
-      if (!frame) frame = requestAnimationFrame(go);
+      vp.nextFrame();
     };
-    const onLeave = () => { at = undefined; cancelAnimationFrame(frame); frame = 0; setHover(undefined); clearPointerHover(); };
+    const onLeave = () => { at = undefined; setHover(undefined); clearPointerHover(); };
     const onKey = (e: KeyboardEvent) => {
       const step = e.shiftKey ? 45 : 15;
       const k = e.key;
@@ -93,7 +94,7 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerleave', onLeave);
     el.addEventListener('keydown', onKey);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener('keydown', onWinKey, true); el.removeEventListener('focus', onFocus); el.removeEventListener('blur', onBlur); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointerleave', onLeave); el.removeEventListener('keydown', onKey); };
+    return () => { offFrame(); window.removeEventListener('keydown', onWinKey, true); el.removeEventListener('focus', onFocus); el.removeEventListener('blur', onBlur); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointerleave', onLeave); el.removeEventListener('keydown', onKey); };
   }, [vp, inter]);
 
   const ids = selection.filter((id) => build.instances[id]);

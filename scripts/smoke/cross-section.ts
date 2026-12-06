@@ -3,7 +3,8 @@
  * (the slice through the candy canes' equator at 4–5 mm is not empty); hovering a layer names it; a click opens
  * the section view cut at that layer's middle; Shift+↑ on the focused graph moves the cut 10 mm; Whole volume
  * shows the machine's height; selecting a part draws its layers as a band and names it; steps of more than 2 % of the
- * plate are marked and named on hover. Run without --drop (it adds the sample build). SMOKE_SHOT_DIR saves screenshots.
+ * plate are marked and named on hover; a press-and-drag moves the cut and draws no focus ring (only the keyboard
+ * does), Esc during the drag puts the cut back. Run without --drop (it adds the sample build). SMOKE_SHOT_DIR saves screenshots.
  */
 import type { Page } from 'playwright-core';
 export default async function (page: Page) {
@@ -43,6 +44,27 @@ export default async function (page: Page) {
   await page.waitForTimeout(500);
   out.keyMovesCut = (await cutTag()).replace(/\s/g, '') === 'Z30.5';
   out.cutLine = await page.evaluate(() => !!document.querySelector('.xsection .cut'));
+  const ring = () => page.evaluate(() => getComputedStyle(document.querySelector('.xsection svg')!).outlineStyle !== 'none');
+  out.keyboardRing = await ring(); // focused from the keyboard (Shift+↑): the ring shows
+  // a fresh press (focus elsewhere first, as after using the viewport) on 20.5, dragged up to 40.5: the cut
+  // follows, the graph gets no ring, nothing is selected
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(b.x + b.width * 0.6, yAt(20.5));
+  await page.mouse.down();
+  out.pressCuts = (await cutTag()).replace(/\s/g, '') === 'Z20.5';
+  await page.mouse.move(b.x + b.width * 0.6, yAt(40.5), { steps: 8 });
+  out.dragMovesCut = (await cutTag()).replace(/\s/g, '') === 'Z40.5';
+  out.noRingWhileDragging = !(await ring());
+  out.nothingSelected = await page.evaluate(() => String(getSelection()) === '');
+  await page.mouse.up();
+  out.noRingAfterDrag = !(await ring());
+  await page.mouse.move(b.x + b.width * 0.6, yAt(60.5));
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.6, yAt(70.5), { steps: 4 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  out.escPutsCutBack = (await cutTag()).replace(/\s/g, '') === 'Z40.5';
+  await page.mouse.click(b.x + b.width * 0.6, yAt(30.5)); // back to 30.5 for the shot below
   if (dir) await page.screenshot({ path: `${dir}/cross-section-cut.png` });
   await page.getByRole('radio', { name: 'Whole volume' }).click();
   await page.waitForTimeout(300);
