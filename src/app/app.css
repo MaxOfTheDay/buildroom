@@ -22,7 +22,7 @@
 .save-state svg { width: 14px; height: 14px; flex: none; }
 .sample-popover { width: 380px; }
 .sample-gallery { display: flex; flex-direction: column; max-height: min(560px, 75vh); }
-.sample-gallery header { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line-soft); }
+.sample-gallery header { display: flex; align-items: center; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--line-soft); }
 .sample-gallery h3, .sample-gallery h4 { margin: 0; }
 .sample-gallery h4 { margin-bottom: 6px; font-weight: 500; }
 .sample-scroll { flex: 1; min-height: 0; overflow-y: auto; }
@@ -60,7 +60,9 @@
 .center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* parts column: the build's parts in every stage, between the rail and the viewport */
 .parts-col { flex: 0 0 240px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; padding: 10px 8px 10px 10px; gap: 6px; }
-.parts-col header { display: flex; align-items: center; gap: 4px; padding: 0 0 4px 30px; min-height: 32px; }
+/* the column's own header only: a bare `.parts-col header` also indented the inspector's tool header and section heads by 30 px */
+/* the title starts on the list's status-icon column (row padding 6 + chevron 16 − 4 + gap 6), clear of the fold toggle */
+.parts-col > header { display: flex; align-items: center; gap: 4px; padding: 0 0 4px 24px; min-height: 32px; }
 .parts-col h2 { margin: 0; font-size: var(--type-md); font-weight: 600; }
 .parts-col .empty { font-size: var(--type-sm); color: var(--muted); margin: 4px 2px; }
 .parts-col-count { font-size: var(--type-xs); color: var(--muted); }
@@ -69,12 +71,12 @@
    Each row takes what it needs and the rest of the column stays empty below; only when both need more than there is
    is the free height shared evenly, and each scrolls on its own. The list keeps up to four rows (--list-rows); a
    dragged split (--inspector-h) gives the inspector at least that height, never more than leaves the list its rows. */
-.parts-col-split { --list-min: calc(var(--list-rows) * 31px - 1px); flex: 1; min-height: 0; display: grid; align-content: start;
+.parts-col-split { --list-min: calc(var(--list-rows) * (var(--size-row) + 1px) - 1px); flex: 1; min-height: 0; display: grid; align-content: start;
   grid-template-rows: minmax(var(--list-min), max-content) minmax(min(var(--inspector-h, 120px), calc(100% - var(--list-min))), max-content); }
 .parts-col-split:not(:has(> .parts-col-inspector)) { grid-template-rows: minmax(0, max-content); }
-.parts-col-list li { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 6px; border-radius: var(--corner-md); }
-/* a long list skips layout and paint of the rows out of view (the browser windows it; rows keep their 30px) */
-.parts-col-list.long > li { content-visibility: auto; contain-intrinsic-size: auto 30px; }
+.parts-col-list li { flex: none; display: flex; align-items: center; gap: 6px; height: var(--size-row); padding: 0 4px 0 6px; border-radius: var(--corner-md); }
+/* a long list skips layout and paint of the rows out of view (the browser windows it; rows keep their height) */
+.parts-col-list.long > li { content-visibility: auto; contain-intrinsic-size: auto var(--size-row); }
 .parts-col-list .sev { flex: none; width: 14px; display: inline-flex; }
 /* Part → copies (docs/design-system.md "Parts and copies"): a reserved disclosure column, copy rows sit one step in.
    Hover, selected and partly selected fills are the shared row states (docs/design-system.md "Rows", theme.css). */
@@ -86,7 +88,7 @@
 .parts-col-list li:hover .twisty, .parts-col-list li[data-hovered] .twisty, .parts-col-list li[data-partly] .twisty,
 .parts-col-list li:has([data-row-main]:focus-visible) .twisty,
 .parts-col-list .twisty[aria-expanded=true], .parts-col-list .twisty:focus-visible { opacity: 1; }
-.parts-col-list li.copy { padding-left: 22px; height: 26px; }
+.parts-col-list li.copy { padding-left: 22px; }
 .parts-col-list li.copy .name { color: var(--muted); }
 .parts-col-list li.copy[data-selected] .name, .parts-col-list li.copy:hover .name { color: inherit; }
 .parts-col-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; padding: 0; text-align: left; color: inherit; height: 100%; }
@@ -147,7 +149,7 @@
 .tray.open > [data-state] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tray-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 28px; }
 /* the folded header is a status bar, not a pane title: status-line size, muted; ink while hovered or open (docs/design-system.md, "Issues panel") */
-.tray-head h2 { font-size: var(--type-sm); font-weight: 500; color: var(--muted); }
+.tray-head h2 { font-size: var(--type-sm); font-weight: 500; color: var(--muted); margin-left: -8px; } /* on the rows' icon column */
 .tray-head:hover h2, .tray.open .tray-head h2 { color: var(--ink); }
 .tray-head button.toggle { border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 8px; }
 .tray p { margin: 8px 0 0; font-size: var(--type-md); color: var(--muted); }
@@ -298,7 +300,9 @@
 
 /* Validate: pre-flight checklist */
 .export-list { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: var(--type-md); }
-.export-list > li { display: flex; gap: 10px; align-items: center; }
+.export-list > li { display: flex; gap: 10px; align-items: flex-start; }
+/* the button sits on the title's line, not on the paragraph's middle (not by baseline: a button with an icon takes its baseline from the icon) */
+.export-list > li > button { margin-top: -4px; }
 
 /* panel resize handle and the collapsed panel's reopen strip */
 /* Pane handles (Pane.tsx): a 6 px grip on the edge that faces the viewport. */
@@ -391,7 +395,7 @@
 .vp-swatch { background: var(--swatch); display: inline-block; width: 12px; height: 12px; border-radius: var(--corner-sm); flex: none; }
 
 /* Settings menu: label left, control right */
-.settings-menu { display: flex; flex-direction: column; gap: 10px; font-size: var(--type-md); }
+.settings-menu { display: flex; flex-direction: column; gap: 10px; font-size: var(--type-md); min-width: 22rem; } /* as wide as its widest row, so every control ends on one edge */
 .update-slot { display: inline-flex; width: var(--size-control); } /* reserved even when empty: the bar never shifts */
 .update-notice { display: flex; flex-direction: column; gap: 10px; font-size: var(--type-md); }
 .settings-foot { display: flex; justify-content: flex-start; margin: -4px 0 -6px -8px; }
