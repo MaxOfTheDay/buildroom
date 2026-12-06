@@ -154,6 +154,10 @@ export function partMaterial(look: PartLook = 'solid') {
   return (PART_MATERIALS[look] = m);
 }
 
+/** What a pickable mesh under the layer's root draws: its part and detail level (caps share their level's tag). */
+interface PickTag { draw: PartDraw; level: number; heat?: boolean }
+const pickTag = (o: THREE.Object3D) => o.userData.pick as PickTag | undefined;
+
 class PartDraw {
   readonly levels: THREE.InstancedMesh[] = [];
   /** The look its meshes are drawn with (their material). */
@@ -213,6 +217,7 @@ class PartDraw {
       m.count = 0;
       m.frustumCulled = false; // bounds change with instances; the whole build is usually in view
       m.setColorAt(0, this.color);
+      m.userData.pick = { draw: this, level: this.levels.length } satisfies PickTag;
       this.root.add(m);
       this.levels.push(m);
       this.ids.push([]);
@@ -228,6 +233,7 @@ class PartDraw {
         c.instanceMatrix = m.instanceMatrix;
         c.instanceColor = m.instanceColor; // the part's shade (or selection), darkened by the cap material
         c.frustumCulled = false;
+        c.userData.pick = (m.userData.pick as PickTag);
         // pickable: where the section cuts a part, its cap is what you see and click (back faces only)
         this.root.add(c);
         return c;
@@ -389,13 +395,12 @@ class PartDraw {
     return tris;
   }
 
-  isHeat(o: THREE.Object3D) { return o === this.heat; }
   /** The full-detail geometry (part space). */
   get full() { return this.geoms[0]; }
   /** The coarsest detail level's geometry (hover picks against it until a level's BVH is ready). */
   get coarsest() { return this.geoms[this.geoms.length - 1]; }
-  /** Detail level a level mesh or its section cap draws, or -1. */
-  levelOf(o: THREE.Object3D) { const l = this.levels.indexOf(o as THREE.InstancedMesh); return l >= 0 ? l : this.caps.indexOf(o as THREE.InstancedMesh); }
+  /** The geometry a level mesh, cap or heatmap is picked against (the heatmap: the full-detail level). */
+  pickGeometry(o: THREE.InstancedMesh, tag: PickTag) { return tag.heat ? this.full : o.geometry; }
 
   /**
    * Thickness heatmap: full detail, drawn by vertex pulling (heatmap.ts), no LOD in this mode. Picking uses the
@@ -409,16 +414,9 @@ class PartDraw {
       if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); }
       const heat = new THREE.InstancedMesh(hd.geometry, hd.material, Math.max(4, this.instances.length));
       heat.frustumCulled = false;
-      const picker = new THREE.InstancedMesh(this.geoms[0], partMaterial(), 1);
-      picker.instanceMatrix = heat.instanceMatrix;
-      heat.raycast = (rc, hits) => {
-        picker.count = heat.count;
-        picker.matrixWorld.copy(heat.matrixWorld);
-        picker.boundingSphere = null;
-        const own: THREE.Intersection[] = [];
-        picker.raycast(rc, own);
-        for (const h of own) hits.push({ ...h, object: heat });
-      };
+      // picked through the full-detail geometry and its BVH (PartLayer.rayHits), never three's own raycast: the
+      // heatmap mesh has no vertex buffer, and testing every triangle cost ~70 ms per hover on a 1M part
+      heat.userData.pick = { draw: this, level: 0, heat: true } satisfies PickTag;
       this.heat = heat;
       this.root.add(heat);
     }
@@ -572,12 +570,31 @@ export class PartLayer {
 
   /** Instance id for a hit on a level mesh, its section cap or the heatmap. */
   idFor(mesh: THREE.Object3D, instanceId: number): Id | undefined {
-    for (const d of this.draws.values()) {
-      if (d.isHeat(mesh)) return d.instances.filter((i) => !i.hidden)[instanceId]?.id;
-      const l = d.levelOf(mesh);
-      if (l >= 0) return d.ids[l][instanceId];
+    const t = pickTag(mesh);
+    if (!t) return undefined;
+    return t.heat ? t.draw.instances.filter((i) => !i.hidden)[instanceId]?.id : t.draw.ids[t.level]?.[instanceId];
+  }
+
+  /**
+   * Every hit of a ray on what is drawn, through one BVH per geometry (src/viewport/pick.ts), built off the main
+   * thread on first use. `fast` (hover): until a geometry's BVH is ready its part's coarsest level stands in, so no
+   * pointer move ever tests every triangle of a big part; those hits are listed in `rough` (their triangle ids are
+   * the coarse level's). Objects that are not part meshes use their own raycast.
+   */
+  private rayHits(ray: THREE.Raycaster, fast: boolean, rough?: Set<THREE.Object3D>): THREE.Intersection[] {
+    const hits: THREE.Intersection[] = [];
+    for (const o of this.root.children) {
+      if (!o.visible || !ray.layers.test(o.layers)) continue;
+      const t = pickTag(o);
+      if (!t) { o.raycast(ray, hits); continue; }
+      const mesh = o as THREE.InstancedMesh, g = t.draw.pickGeometry(mesh, t);
+      requestBvh(g);
+      const coarse = fast && !(g as { boundsTree?: unknown }).boundsTree && t.draw.coarsest !== g;
+      if (coarse) rough?.add(mesh);
+      raycastInstances(mesh, coarse ? t.draw.coarsest : g, ray, hits);
     }
-    return undefined;
+    hits.sort((a, b) => a.distance - b.distance);
+    return hits;
   }
 
   /**
@@ -586,18 +603,7 @@ export class PartLayer {
    * too, e.g. the heatmap after leaving that mode) and never a point the section cut away.
    */
   pick(ray: THREE.Raycaster, fast = false): Id[] {
-    // what intersectObjects(children) did, but level meshes and caps go through a per-geometry BVH (src/viewport/pick.ts)
-    const hits: THREE.Intersection[] = [];
-    for (const o of this.root.children) {
-      if (!o.visible || !ray.layers.test(o.layers)) continue;
-      const d = o instanceof THREE.InstancedMesh ? [...this.draws.values()].find((x) => x.levelOf(o) >= 0) : undefined;
-      if (!d) { o.raycast(ray, hits); continue; }
-      const mesh = o as THREE.InstancedMesh;
-      requestBvh(mesh.geometry);
-      const ready = !!(mesh.geometry as { boundsTree?: unknown }).boundsTree;
-      raycastInstances(mesh, fast && !ready ? d.coarsest : mesh.geometry, ray, hits);
-    }
-    hits.sort((a, b) => a.distance - b.distance);
+    const hits = this.rayHits(ray, fast);
     const out: Id[] = [];
     for (const h of hits) {
       if (h.instanceId === undefined || !h.object.visible || this.isClipped(h.point)) continue;
@@ -613,20 +619,8 @@ export class PartLayer {
    * Same path as `pick` (a BVH per drawn geometry), so it is cheap enough for hover.
    */
   pickFace(ray: THREE.Raycaster, fast = false): { id: Id; normal: [number, number, number]; point: [number, number, number]; triangle?: number } | undefined {
-    const hits: THREE.Intersection[] = [];
     const rough = new Set<THREE.Object3D>(); // tested on the coarsest level: its triangle ids are not the part's
-    for (const o of this.root.children) {
-      if (!o.visible || !ray.layers.test(o.layers)) continue;
-      const d = o instanceof THREE.InstancedMesh ? [...this.draws.values()].find((x) => x.levelOf(o) >= 0) : undefined;
-      if (!d) { o.raycast(ray, hits); continue; }
-      const mesh = o as THREE.InstancedMesh;
-      requestBvh(mesh.geometry);
-      // hover (`fast`) never tests every triangle of a big part: until its BVH is ready, the coarsest level stands in
-      const coarse = fast && !(mesh.geometry as { boundsTree?: unknown }).boundsTree && d.coarsest !== mesh.geometry;
-      if (coarse) rough.add(mesh);
-      raycastInstances(mesh, coarse ? d.coarsest : mesh.geometry, ray, hits);
-    }
-    hits.sort((a, b) => a.distance - b.distance);
+    const hits = this.rayHits(ray, fast, rough);
     for (const h of hits) {
       if (h.instanceId === undefined || !h.object.visible || !h.face || this.isClipped(h.point)) continue;
       const id = this.idFor(h.object, h.instanceId);
@@ -634,7 +628,7 @@ export class PartLayer {
       const m = new THREE.Matrix4();
       (h.object as THREE.InstancedMesh).getMatrixAt(h.instanceId, m);
       const p = h.point.clone().applyMatrix4(m.premultiply(h.object.matrixWorld).invert());
-      const full = !rough.has(h.object) && [...this.draws.values()].some((x) => x.levelOf(h.object) === 0) && typeof h.faceIndex === 'number';
+      const full = !rough.has(h.object) && pickTag(h.object)?.level === 0 && typeof h.faceIndex === 'number';
       return { id, normal: [h.face.normal.x, h.face.normal.y, h.face.normal.z], point: [p.x, p.y, p.z], ...(full ? { triangle: h.faceIndex! } : {}) };
     }
     return undefined;

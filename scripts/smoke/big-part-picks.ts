@@ -2,7 +2,10 @@
  * Label on a big part (1M triangles) stays responsive: while the part's picking BVH is still being built, hovering
  * with Label open tests the coarsest detail level (no exact-surface ghost yet, only the chip), and once the BVH is
  * ready the ghost is drawn. Before the fix, every pointer move probed ~70 rays through all 1M triangles
- * (~100 ms each), freezing the app for seconds per move. Run without --drop: the part is generated in the page.
+ * (~100 ms each), freezing the app for seconds per move. Then the other picks on the same part: a press that
+ * slides a selected copy (it used three's raycast over every triangle, ~70 ms per press) and hover in Colour by ›
+ * Wall thickness (the heatmap was picked the same way on every pointer move). Run without --drop: the part is
+ * generated in the page.
  */
 import type { Page } from 'playwright-core';
 export default async function (page: Page) {
@@ -47,5 +50,24 @@ export default async function (page: Page) {
   const late = await q<number>(`(() => { const inter = window.__buildroom.interaction(), probe = inter.surfaceProbe('${id}'); const t = performance.now();
     for (let k = 0; k < 70; k++) probe([0, -90, 26], [0, 1, 0]); return performance.now() - t; })()`);
   if (late > 50) throw new Error(`70 surface rays took ${late.toFixed(0)} ms with the BVH`);
-  return { early: { ...early, ms: +early.ms.toFixed(1), rayMs: early.rayMs && +early.rayMs.toFixed(1) }, ghostRays70ms: +late.toFixed(1) };
+  // a press on the selected copy (slide in Select mode): the grab point goes through the BVH
+  await page.locator('.tool-panel').getByRole('button', { name: 'Cancel' }).click();
+  const slide = await q<number>(`(() => { const inter = window.__buildroom.interaction(), t = performance.now();
+    for (let k = 0; k < 5; k++) inter.pickFace(${at.x}, ${at.y}); return (performance.now() - t) / 5; })()`);
+  const t0 = Date.now();
+  await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.mouse.move(at.x + 20, at.y, { steps: 4 }); await page.mouse.up();
+  const pressMs = Date.now() - t0;
+  const moved = await q<boolean>(`window.__buildroom.scene.getState().build.instances['${id}'].transform[12] !== 0`);
+  if (!moved) throw new Error('the slide did not move the copy');
+  // Colour by › Wall thickness: hover picks go through the full level's BVH, not every triangle
+  await page.getByRole('button', { name: /Colour by/ }).first().click();
+  await page.getByRole('menuitemradio', { name: /Wall thickness/ }).click();
+  await page.waitForFunction(() => [...(window as unknown as { __buildroom: { viewport(): { parts: { draws: Map<string, { heat?: { visible: boolean } }> } } } }).__buildroom.viewport().parts.draws.values()].some((d) => d.heat?.visible), null, { timeout: 180000, polling: 500 });
+  const heat = await q<{ ms: number; hit: boolean }>(`(() => { const inter = window.__buildroom.interaction();
+    let hit = false; const t = performance.now();
+    for (let k = 0; k < 5; k++) hit = !!inter.pick(${at.x + 20}, ${at.y}, true) || hit;
+    return { ms: (performance.now() - t) / 5, hit }; })()`);
+  if (!heat.hit) throw new Error('nothing picked on the heatmap');
+  if (heat.ms > 20) throw new Error(`a hover pick on the heatmap took ${heat.ms.toFixed(0)} ms`);
+  return { slidePickMs: +slide.toFixed(1), slidePressMs: pressMs, heatHoverMs: +heat.ms.toFixed(1), early: { ...early, ms: +early.ms.toFixed(1), rayMs: early.rayMs && +early.rayMs.toFixed(1) }, ghostRays70ms: +late.toFixed(1) };
 }

@@ -269,15 +269,16 @@ export class Interaction {
     const s = scene.getState();
     if (!isEditStage(s.stage) || (this.mode !== 'translate' && this.mode !== 'select')) return false;
     if (this.mode === 'translate' && !this.gizmo.object) return false;
-    const hit = this.pickAll(e.clientX, e.clientY)[0];
-    if (!hit || !s.selection.includes(hit) || s.build.instances[hit]?.locked) return false;
+    // the grabbed point, through the picking BVHs (three's own raycast tested every triangle: ~70 ms per press on a 1M part)
+    const face = this.pickFace(e.clientX, e.clientY);
+    const hit = face?.id;
+    if (!face || !hit || !s.selection.includes(hit) || s.build.instances[hit]?.locked) return false;
     if (this.mode === 'select') this.setPivot(this.movable()); // no gizmo in Select: place the pivot the gizmo would have
-    const at = this.raycaster.intersectObjects(this.vp.parts.root.children, false)
-      .find((h) => h.instanceId !== undefined && h.object.visible && this.vp.parts.idFor(h.object, h.instanceId) === hit)?.point;
-    if (!at) return false;
+    const at = new THREE.Vector3(...face.point).applyMatrix4(new THREE.Matrix4().fromArray(Array.from(s.build.instances[hit].transform)));
     const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -at.z);
     const from = this.pivot.position.clone();
-    const point = (x: number, y: number) => { this.pickAll(x, y); return this.raycaster.ray.intersectPlane(plane, new THREE.Vector3()); };
+    // each move needs only the ray, not a pick
+    const point = (x: number, y: number) => { this.setRay(x, y); return this.raycaster.ray.intersectPlane(plane, new THREE.Vector3()); };
     this.vp.controls.enabled = false;                 // the orbit that started with this press stops here
     this.beginDrag();
     startDrag(e, {
@@ -329,8 +330,7 @@ export class Interaction {
   /** The nearest face under a point: its copy, its normal and the hit point in part space. */
   /** The face under a point (client coordinates). `fast` (hover): may test a coarser surface while a BVH builds. */
   pickFace(clientX: number, clientY: number, fast = false) {
-    const r = this.vp.renderer.domElement.getBoundingClientRect();
-    this.raycaster.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.vp.camera);
+    this.setRay(clientX, clientY);
     return this.vp.parts.pickFace(this.raycaster, fast);
   }
 
@@ -356,10 +356,14 @@ export class Interaction {
 
   /** Every copy under a point, nearest first (what is drawn is what is picked: see PartLayer.pick). */
   pickAll(clientX: number, clientY: number, fast = false): Id[] {
-    const r = this.vp.renderer.domElement.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-    this.raycaster.setFromCamera(ndc, this.vp.camera);
+    this.setRay(clientX, clientY);
     return this.vp.parts.pick(this.raycaster, fast);
+  }
+
+  /** Point the raycaster through a point (client coordinates). */
+  private setRay(clientX: number, clientY: number) {
+    const r = this.vp.renderer.domElement.getBoundingClientRect();
+    this.raycaster.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.vp.camera);
   }
 
   private boxSelect(x0: number, y0: number, x1: number, y1: number, add: boolean) {

@@ -83,8 +83,8 @@ jobs:
           echo "::group::label-tags (labels number copies left to right, tags show it, a second label; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/label-tags.ts npx tsx scripts/smoke.ts /tmp/smoke-label-tags.png
           echo "::endgroup::"
-          echo "::group::label-big (Label on a 1M-triangle part: hover stays quick while its picking BVH builds)"
-          SMOKE_STEPS=$PWD/scripts/smoke/label-big.ts npx tsx scripts/smoke.ts /tmp/smoke-label-big.png
+          echo "::group::big-part-picks (1M-triangle part: Label hover while its BVH builds, slide press, heatmap hover stay quick)"
+          SMOKE_STEPS=$PWD/scripts/smoke/big-part-picks.ts npx tsx scripts/smoke.ts /tmp/smoke-big-part-picks.png
           echo "::endgroup::"
           echo "::group::fix-scope (placement fixes move only the copies they name; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/fix-scope.ts npx tsx scripts/smoke.ts /tmp/smoke-fix-scope.png
