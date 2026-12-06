@@ -30,13 +30,13 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npx vite build
-      - name: Smoke (select, gizmo drag, undo, duplicate, delete; validate; export; heatmap; tooltips)
+      - name: Smoke (select, gizmo drag, undo, duplicate, delete; validate; export; heatmap; tooltips; inputs)
         env:
           SMOKE_HASH: '?debug'
           SMOKE_STRICT: '1'
         run: |
           F=$(ls test/fixtures/*.stl | grep -v broken | head -8)
-          for s in transform validate export heatmap tooltips status-marks issues-panel status-line about; do
+          for s in transform validate export heatmap tooltips status-marks issues-panel status-line about inputs; do
             echo "::group::$s"
             SMOKE_STEPS=$PWD/scripts/smoke/$s.ts npx tsx scripts/smoke.ts /tmp/smoke-$s.png --drop $F
             echo "::endgroup::"

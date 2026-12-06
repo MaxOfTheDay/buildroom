@@ -156,7 +156,7 @@ function VolumeFields({ size, onSet }: { size: { x: number; y: number; z: number
   return (
     <AxisFields label="Size" unit={unit}>
       {(['x', 'y', 'z'] as const).map((k) => (
-        <LengthField key={k} prefix={k.toUpperCase()} showUnit={false} size="sm" label={`Build volume ${k.toUpperCase()}`} value={size[k]} digits={1} min={0} onCommit={(v) => onSet(k, v)} />
+        <LengthField key={k} prefix={k.toUpperCase()} showUnit={false} label={`Build volume ${k.toUpperCase()}`} value={size[k]} digits={1} min={0} onCommit={(v) => onSet(k, v)} />
       ))}
     </AxisFields>
   );

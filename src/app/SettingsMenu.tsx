@@ -58,13 +58,13 @@ export function SettingsMenu() {
         </Row>
         <Row label="Mouse" hint={NAV_HELP[s.navigation].help}>
           <Select value={s.navigation} onValueChange={(v) => setSetting('navigation', v as typeof s.navigation)}>
-            <SelectTrigger size="sm" className="w-36" aria-label="Mouse navigation"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-36" aria-label="Mouse navigation"><SelectValue /></SelectTrigger>
             <SelectContent>{NAVIGATION.map((n) => <SelectItem key={n} value={n}>{NAV_HELP[n].label}</SelectItem>)}</SelectContent>
           </Select>
         </Row>
         <Row label="New builds on" hint="The machine a new build starts on. Change the machine of the current build in the top bar.">
           <Select value={startMachineId(s.defaultMachineId)} onValueChange={(v) => setSetting('defaultMachineId', v)}>
-            <SelectTrigger size="sm" className="w-44" aria-label="Machine for new builds"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-44" aria-label="Machine for new builds"><SelectValue /></SelectTrigger>
             <SelectContent className="max-h-80">
               {machinesByVendor().filter((g) => getTechnology(g.technology)).map((g) => ( // only machines a build can use now
                 <SelectGroup key={`${g.technology}:${g.vendor}`}>

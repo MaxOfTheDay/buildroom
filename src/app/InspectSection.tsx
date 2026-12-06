@@ -22,7 +22,7 @@ export function InspectSection() {
   return (
     <Section title="Wall thickness">
       <Field label="Minimum wall" htmlFor="minwall" hint="Walls thinner than this are flagged. Check the value for your material and machine; 0.8 mm is only a starting point.">
-        <LengthField id="minwall" label="Minimum wall" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} size="sm" />
+        <LengthField id="minwall" label="Minimum wall" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} />
       </Field>
       <Actions><Button variant="outline" size="sm" onClick={() => setColour('thickness')}><Layers />Show heatmap</Button></Actions>
     </Section>
