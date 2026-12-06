@@ -34,11 +34,14 @@ jobs:
           SMOKE_STRICT: '1'
         run: |
           F=$(ls test/fixtures/*.stl | grep -v broken | head -8)
-          for s in transform validate export heatmap tooltips status-marks visibility; do
+          for s in transform validate export heatmap tooltips status-marks issues-panel status-line visibility; do
             echo "::group::$s"
             SMOKE_STEPS=$PWD/scripts/smoke/$s.ts npx tsx scripts/smoke.ts /tmp/smoke-$s.png --drop $F
             echo "::endgroup::"
           done
+          echo "::group::steady (layout shift and input-to-paint per action, report only)"
+          SMOKE_STEPS=$PWD/scripts/smoke/steady.ts npx tsx scripts/smoke.ts /tmp/smoke-steady.png
+          echo "::endgroup::"
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

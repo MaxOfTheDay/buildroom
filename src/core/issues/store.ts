@@ -31,6 +31,21 @@ export interface IssuesState {
 
 const inspections = new Map<Id, MeshInspection>();
 const requested = new Set<Id>();
+/**
+ * Checks that could not run, by mesh. A failed check is never a pass: it shows as an issue (and blocks release when
+ * the check guards errors) until a later run succeeds. Inspection is retried on the next edit, wall thickness too.
+ */
+export type FailedCheck = { check: 'inspect' | 'thickness'; message: string };
+const failures = new Map<Id, FailedCheck>();
+const reason = (e: unknown) => (e instanceof Error ? e.message : String(e ?? 'no result'));
+export function setCheckFailed(meshId: Id, check: FailedCheck['check'], e: unknown) {
+  console.warn(`${check} failed for ${meshId}`, e);
+  failures.set(meshId, { check, message: reason(e) });
+  recompute();
+}
+export function clearCheckFailed(meshId: Id, check: FailedCheck['check']) {
+  if (failures.get(meshId)?.check === check) { failures.delete(meshId); recompute(); }
+}
 let placementFound: Issue[] = [];
 
 export const issuesStore = createStore<IssuesState>()(() => ({ issues: [], counts: { error: 0, warning: 0, info: 0 }, pending: 0, measuring: 0, checkingPlacement: false, draw: 'solid', colour: 'plain', minWall: 0.8, version: 0 }));
@@ -51,7 +66,7 @@ export function setInspection(r: MeshInspection) {
   if (inBuild(r.meshId)) queueThickness(r.meshId);
   recompute();
 }
-meshes.onRelease((id) => { inspections.delete(id); requested.delete(id); dropThickness(id); });
+meshes.onRelease((id) => { inspections.delete(id); requested.delete(id); failures.delete(id); dropThickness(id); });
 
 /** Thickness results arrive in chunks; merge them into the mesh's inspection. */
 export function setThickness(meshId: Id, t: NonNullable<MeshInspection['thickness']>) {
@@ -68,8 +83,9 @@ function recompute() {
   const placement = tech ? tech.validators.flatMap((v) => v(s.build, s.machine, ctx)) : [];
   placement.push(...keepOutIssues(s.build, s.machine, ctx.info, tech?.placement.autoPlaceCommandId));
   // overlap/spacing results may lag one edit behind: drop the ones whose copies are gone
-  placement.push(...placementFound.filter((i) => i.instanceId && s.build.instances[i.instanceId] && i.id.split(':').slice(0, 2).every((id) => s.build.instances[id])));
-  const issues = [...meshIssues(s.build, (id) => inspections.get(id), (id) => meshes.info(id)), ...placement]
+  placement.push(...placementFound.filter((i) => !i.instanceId // a check that could not run concerns the whole build
+    || (s.build.instances[i.instanceId] && i.id.split(':').slice(0, 2).every((id) => s.build.instances[id]))));
+  const issues = [...meshIssues(s.build, (id) => inspections.get(id), (id) => meshes.info(id), (id) => failures.get(id)), ...placement]
     .sort((a, b) => severityRank[a.severity] - severityRank[b.severity]);
   const counts = { error: 0, warning: 0, info: 0 };
   for (const i of issues) counts[i.severity]++;
@@ -86,7 +102,15 @@ function ensureInspected() {
     if (!isWorkerMesh(id)) continue;
     requested.add(id);
     issuesStore.setState({ pending: issuesStore.getState().pending + 1 });
-    void geometryWorker().inspect(id).then((r) => { if (r) { inspections.set(id, r); queueThickness(id); } }).finally(() => {
+    void geometryWorker().inspect(id).then((r) => {
+      if (!r) throw new Error('the worker returned no result');
+      inspections.set(id, r);
+      clearCheckFailed(id, 'inspect');
+      queueThickness(id);
+    }).catch((e) => {
+      requested.delete(id); // try again on the next change
+      setCheckFailed(id, 'inspect', e);
+    }).finally(() => {
       issuesStore.setState({ pending: issuesStore.getState().pending - 1 });
       recompute();
     });

@@ -6,7 +6,8 @@ import { useScene } from '../core/model/store';
 import { IconButton, Toolbar } from '../ui/components/icon-button';
 import { Kbd } from '../ui/components/kbd';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
-import { AXIS_COLOR, SECTION_AXES, SectionPlanes, sectionClip, sectionFrame, sectionHandleAnchor, type SectionAxis } from '../viewport/section';
+import { AXIS_COLOR, SECTION_AXES, SectionPlanes, sectionClip, sectionFrame, sectionHandleCandidates, type SectionAxis } from '../viewport/section';
+import { reachableSpot } from '../viewport/handles';
 import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
 import { startDrag } from '../ui/pointer-drag';
@@ -69,7 +70,11 @@ export function SectionStrip() {
             <Tip text={p.on ? `Turn off the ${a.toUpperCase()} plane` : s.mode === 'slice' ? `Slice across ${a.toUpperCase()}` : `Cut along ${a.toUpperCase()}`}>
               <button aria-pressed={p.on} aria-label={`${a.toUpperCase()} plane`} onClick={() => setPlane(a, { on: !p.on })}>{a.toUpperCase()}</button>
             </Tip>
-            {p.on && s.mode === 'cut' && (
+            {p.on && (
+              <LengthField label={`${a.toUpperCase()} position`} size="sm" className="w-20" value={p.pos} digits={1} step={1}
+                onCommit={(v) => setPlane(a, { pos: v })} />
+            )}
+            {p.on && s.mode !== 'slice' && (
               <Tip text="Hide the other side">
                 <button aria-label={`Flip the ${a.toUpperCase()} plane`} aria-pressed={p.flip} onClick={() => setPlane(a, { flip: !p.flip })}><ArrowLeftRight /></button>
               </Tip>
@@ -79,8 +84,10 @@ export function SectionStrip() {
       })}
       <span className="vp-sep" aria-hidden="true" />
       <div role="radiogroup" aria-label="Section mode" className="flex gap-0.5">
-        <IconButton surface="viewport" checked={s.mode === 'cut'} label="Cut away" detail="one side" onClick={() => setSectionMode('cut')}
+        <IconButton surface="viewport" checked={s.mode === 'cut'} label="Cut away" detail="(every plane hides its side)" onClick={() => setSectionMode('cut')}
           icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 12h8v8" fill="currentColor" fillOpacity=".5" /></svg>} />
+        <IconButton surface="viewport" checked={s.mode === 'corner'} label="Corner cut-away" detail="(only where the planes meet)" onClick={() => setSectionMode('corner')}
+          icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 4h8v8h8v8H4z" fill="currentColor" fillOpacity=".5" /></svg>} />
         <IconButton surface="viewport" checked={s.mode === 'slice'} label="Slice" detail="(show a thin slab only)" onClick={() => setSectionMode('slice')}
           icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" strokeDasharray="2.5 2" /><rect x="4" y="10" width="16" height="4" fill="currentColor" fillOpacity=".6" /></svg>} />
       </div>
@@ -99,7 +106,7 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
   const s = useSection((st) => st);
   const build = useScene((st) => st.build);
   const machine = useScene((st) => st.machine);
-  const [spots, setSpots] = useState<{ a: SectionAxis; x: number; y: number; dir: [number, number] }[]>([]);
+  const [spots, setSpots] = useState<{ a: SectionAxis; x: number; y: number; pinned: boolean; dir: [number, number] }[]>([]);
   const [editing, setEditing] = useState<SectionAxis>();
 
   useEffect(() => {
@@ -109,13 +116,16 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
     const update = () => {
       const w = vp.container.clientWidth, h = vp.container.clientHeight;
       const frame = sectionFrame(vp.volumeBounds(), box);
-      const toScreen = (p: THREE.Vector3) => { const v = p.clone().project(vp.camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h] as const; };
-      setSpots(SECTION_AXES.filter((a) => s.axes[a].on).map((a) => {
-        const p = sectionHandleAnchor(a, frame, s.axes[a].pos);
-        const [x, y] = toScreen(p);
-        const q = p.clone(); q.setComponent(K[a], s.axes[a].pos + 10);
-        const [x2, y2] = toScreen(q);
-        return { a, x, y, dir: [(x2 - x) / 10, (y2 - y) / 10] as [number, number] }; // screen pixels per mm
+      const toScreen = (p: THREE.Vector3) => { const v = p.clone().project(vp.camera); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, behind: v.z > 1 }; };
+      setSpots(SECTION_AXES.filter((a) => s.axes[a].on).flatMap((a) => {
+        // the handle stays on screen: the first plane corner that is visible, else pinned to the nearest edge
+        const cands = sectionHandleCandidates(a, frame, s.axes[a].pos);
+        const spot = reachableSpot(cands.map(toScreen), w, h);
+        if (!spot) return [];
+        const p = cands[spot.index];
+        const p1 = toScreen(p), q = p.clone(); q.setComponent(K[a], s.axes[a].pos + 10);
+        const p2 = toScreen(q);
+        return [{ a, x: spot.x, y: spot.y, pinned: spot.pinned, dir: [(p2.x - p1.x) / 10, (p2.y - p1.y) / 10] as [number, number] }]; // screen pixels per mm
       }));
     };
     update();
@@ -137,7 +147,7 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
   };
 
   return <>{spots.map((sp) => (
-    <div key={sp.a} className="vp-plane-handle" style={{ left: sp.x, top: sp.y, '--axis': AXIS_COLOR[sp.a] } as React.CSSProperties}>
+    <div key={sp.a} className={`vp-plane-handle${sp.pinned ? ' pinned' : ''}`} style={{ left: sp.x, top: sp.y, '--axis': AXIS_COLOR[sp.a] } as React.CSSProperties}>
       <span role="slider" tabIndex={0} aria-label={`${sp.a.toUpperCase()} plane position`} aria-valuenow={s.axes[sp.a].pos} className="knob"
         onPointerDown={(e) => onDown(e, sp)}
         onKeyDown={(e) => {

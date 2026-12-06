@@ -12,9 +12,18 @@ import { Separator } from '@/ui/components/separator';
 import { IssueNote, SeverityCount, SeverityIcon } from '@/ui/components/severity';
 import { ToggleGroup, ToggleGroupItem } from '@/ui/components/toggle-group';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/components/tooltip';
+import { ViewCube } from '@/ui/components/view-cube';
 import { useTheme } from '@/ui/theme';
+import { Actions, AxisFields, CheckField, Disclosure, Field, Note, Section as PanelSection } from '@/ui/components/panel';
 
 const SWATCHES = ['bg', 'panel', 'hover', 'field', 'line', 'line-strong', 'ink', 'muted', 'accent', 'accent-soft', 'accent-text', 'good', 'warn', 'bad', 'info', 'vp-bg', 'vp-panel'];
+
+// the cube's camera turn for iso, front and top, as ViewCube.tsx computes it
+const CUBE_VIEWS: [string, string][] = [
+  ['iso', 'matrix3d(0.806,0.280,0.521,0,-0.591,0.382,0.710,0,0,-0.881,0.474,0,0,0,0,1)'],
+  ['front', 'rotateX(90deg)'],
+  ['top', 'none'],
+];
 
 /** Design-system gallery (open the app with ?ui). Every core component, with its states, in the current theme. */
 export function Gallery() {
@@ -126,6 +135,23 @@ export function Gallery() {
           </div>
         </Section>
 
+        <Section title="Panel layout" note="Section, Field, AxisFields, CheckField, Disclosure, Actions, Note (src/ui/components/panel.tsx). Every pane is built from these; at 240 px the axis label sits above its fields.">
+          {[240, 340].map((w) => (
+            <div key={w} className="flex flex-col gap-3 rounded-md border bg-card p-3" style={{ width: w }}>
+              <PanelSection title="Transform" hint="Numeric input for the gizmo.">
+                <AxisFields label="Position" unit="mm">{['X', 'Y', 'Z'].map((a, k) => <NumberField key={a} size="sm" prefix={a} label={`Position ${a}`} value={[84.77, -55, 0][k]} onCommit={() => {}} />)}</AxisFields>
+                <Disclosure label="Scale this copy only"><CheckField id={`g-uniform-${w}`} label="Uniform scale" checked onCheckedChange={() => {}} /></Disclosure>
+                <Actions><Button size="sm">Drop to plate</Button></Actions>
+              </PanelSection>
+              <PanelSection title="Wall thickness">
+                <Field label="Minimum wall" htmlFor={`g-wall-${w}`} hint="A starting point."><NumberField id={`g-wall-${w}`} size="sm" label="Minimum wall" unit="mm" value={0.8} onCommit={() => {}} /></Field>
+                <Field label="Size" wide>59.5 × 60 × 74.6 mm</Field>
+                <Note>Measuring walls…</Note>
+              </PanelSection>
+            </div>
+          ))}
+        </Section>
+
         <Section title="Badge and separator">
           <Badge>New</Badge><Badge variant="secondary">3MF</Badge><Badge variant="outline">Unverified</Badge>
           <Separator orientation="vertical" className="h-6" />
@@ -141,6 +167,12 @@ export function Gallery() {
             </CollapsibleTrigger>
             <CollapsibleContent className="border-t px-4 py-3 text-sm text-muted-foreground">Click an issue to frame it in the viewport.</CollapsibleContent>
           </Collapsible>
+        </Section>
+
+        <Section title="View cube" note="Viewport corner. Turns with the camera; a face picks that view, a drag turns the camera. Shown here from three standard views.">
+          {CUBE_VIEWS.map(([name, m]) => (
+            <div key={name} className="rounded-md bg-vp p-6"><ViewCube rotation={m} onFace={() => {}} /></div>
+          ))}
         </Section>
       </div>
     </TooltipProvider>

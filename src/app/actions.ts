@@ -50,6 +50,8 @@ export interface Action {
   id: string;
   group: ActionGroup;
   label: string | ((c: ActionContext) => string);
+  /** what it acts on, after the label in tooltips and the palette ("Frame selection") */
+  detail?(c: ActionContext): string;
   icon: LucideIcon | IconName | ((c: ActionContext) => LucideIcon);
   /** 'V', 'Mod+D', 'Delete', 'F2' … one key or chord, shown in tooltips, menus and the palette and bound globally. */
   keys?: string;
@@ -157,12 +159,15 @@ const ACTIONS: Action[] = [
     visible: (c) => needsSelection(c) && Object.keys(c.build.instances).length - c.hidden > c.ids.length, run: (c) => isolate(c.ids) },
   { id: 'view.showAll', group: 'view', label: 'Show all', icon: Eye, keys: 'Alt+H', keywords: ['unhide', 'reveal', 'visibility'],
     visible: (c) => c.hidden > 0, run: () => showAll() },
-  { id: 'view.frame', group: 'view', label: (c) => (c.ids.length ? 'Frame selection' : 'Frame all'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
+  { id: 'view.frame', group: 'view', label: 'Frame', detail: (c) => (c.ids.length ? 'selection' : 'all parts'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
     visible: (c) => c.hasParts, run: frameSelection },
-  { id: 'view.iso', group: 'view', label: 'Iso view', icon: 'viewIso', keys: '0', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('iso') },
+  { id: 'view.iso', group: 'view', label: 'Iso view', icon: 'viewIso', keys: '0', keywords: ['camera', 'home', 'reset'], visible: (c) => c.hasParts, run: goView('iso') },
   { id: 'view.top', group: 'view', label: 'Top view', icon: 'viewTop', keys: '7', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('top') },
   { id: 'view.front', group: 'view', label: 'Front view', icon: 'viewFront', keys: '1', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('front') },
   { id: 'view.right', group: 'view', label: 'Right view', icon: 'viewRight', keys: '3', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('right') },
+  { id: 'view.bottom', group: 'view', label: 'Bottom view', icon: 'viewTop', keywords: ['camera', 'underside'], visible: (c) => c.hasParts, run: goView('bottom') },
+  { id: 'view.back', group: 'view', label: 'Back view', icon: 'viewFront', keywords: ['camera', 'rear'], visible: (c) => c.hasParts, run: goView('back') },
+  { id: 'view.left', group: 'view', label: 'Left view', icon: 'viewRight', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('left') },
 
   // the build file
   { id: 'files.add', group: 'add', label: 'Import files…', icon: FileUp, keys: 'Mod+O', keywords: ['add', 'open', 'import', 'stl', '3mf', 'step', 'zip'], run: () => openFiles(),
@@ -193,6 +198,7 @@ export const wrappedCommandIds = (): Set<string> => new Set(ACTIONS.flatMap((a) 
 export interface ActionState {
   id: string;
   label: string;
+  detail?: string;
   keys?: string;
   visible: boolean;
   /** visible and not disabled */
@@ -205,7 +211,7 @@ export function actionState(id: string, c: ActionContext = actionContext()): Act
   const a = getAction(id);
   const visible = a.visible ? a.visible(c) : true;
   const reason = visible ? a.disabled?.(c) : 'not available here';
-  return { id, label: labelOf(a, c), keys: a.keys, visible, ok: visible && !reason, reason, pressed: a.pressed?.(c) };
+  return { id, label: labelOf(a, c), detail: a.detail?.(c), keys: a.keys, visible, ok: visible && !reason, reason, pressed: a.pressed?.(c) };
 }
 
 /** Runs an action if it applies now; returns whether it ran. */
@@ -239,6 +245,8 @@ export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKe
   const k = e.key.toLowerCase();
   // Alt+letter types another character on a Mac (Alt+H = '˙'): match letters by their physical key there
   if (alt && /^[a-z]$/.test(key) && e.code === `Key${key.toUpperCase()}`) return true;
+  // digits by physical key too: on AZERTY the digit row types & é " ' … without Shift (the rail's Alt+n does the same)
+  if (/^[0-9]$/.test(key) && (e.code === `Digit${key}` || e.code === `Numpad${key}`)) return true;
   return k === key || (key === 'delete' && k === 'backspace');
 }
 

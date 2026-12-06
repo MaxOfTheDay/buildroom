@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { RenameField } from './RenameField';
-import { ActionMenu } from './PartMenu';
+import { ActionMenu, isMenuKey } from './PartMenu';
 import { startRename, useRename } from './drawer';
 import { useFileDragging } from './drop';
-import { Bell, CandyCane, CircleDot, Cookie, Eye, EyeOff, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, X, type LucideIcon } from 'lucide-react';
-import { useScene, run, select, scene } from '../core/model/store';
+import { Bell, CandyCane, CircleDot, Cookie, Eye, EyeOff, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, type LucideIcon } from 'lucide-react';
+import { useScene, run, select } from '../core/model/store';
 import { PartInspector } from './PartInspector';
 import { drawerStore } from './drawer';
 import { useIssues } from '../core/issues/store';
@@ -15,7 +15,7 @@ import { loadSampleManifest, type SampleEntry, type SampleIcon } from '../io/sam
 import { loadSamples } from './samples';
 import { addFiles } from './project';
 import { Button } from '../ui/components/button';
-import { SeverityIcon, SeverityMark } from '../ui/components/severity';
+import { SeverityMark } from '../ui/components/severity';
 import { showIssue } from './IssuesTray';
 import type { Issue } from '../core/model/types';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
@@ -66,7 +66,6 @@ export function PartsColumn() {
   const parts = useScene((s) => s.build.parts);
   const instances = useScene((s) => s.build.instances);
   const selection = useScene((s) => s.selection);
-  const error = useScene((s) => s.error);
   const issues = useIssues((s) => s.issues);
   const hiddenSet = useVisibility((s) => s.hidden);
   const list = Object.values(parts);
@@ -98,12 +97,6 @@ export function PartsColumn() {
         <AddMenu />
         <Button variant="ghost" size="icon-xs" aria-label="Hide parts" title="Hide parts" onClick={() => setHidden(true)}><PanelLeftClose /></Button>
       </header>
-      {error && (
-        <div className="parts-col-error" role="alert">
-          <SeverityIcon severity="error" className="size-3.5" /><span className="selectable">{error}</span>
-          <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={() => scene.setState({ error: undefined })}><X /></Button>
-        </div>
-      )}
       {list.length === 0 ? <p className="empty">Drop STL or 3MF files on the plate.</p> : (
         <ul className="parts-col-list">{list.map((p) => {
           const own = Object.values(instances).filter((i) => i.partId === p.id);
@@ -120,7 +113,17 @@ export function PartsColumn() {
           };
           return (
             <li key={p.id} className={`${picked ? 'picked' : ''}${own.length > 1 ? ' multi' : ''}${hiddenN ? ' off' : ''}${hiddenN && hiddenN === own.length ? ' all-off' : ''}`}
-              onContextMenu={(e) => { e.preventDefault(); if (!picked) select(own.map((i) => i.id)); setMenuAt({ x: e.clientX, y: e.clientY }); }}>
+              onContextMenu={(e) => { e.preventDefault(); if (!picked) select(own.map((i) => i.id));
+                // from the keyboard there is no pointer: open below the row
+                const r = e.currentTarget.getBoundingClientRect(), key = e.button === 0 && !e.clientX && !e.clientY;
+                setMenuAt(key ? { x: r.left + 24, y: r.bottom } : { x: e.clientX, y: e.clientY }); }}
+              onKeyDown={(e) => {
+                if (!isMenuKey(e)) return;
+                e.preventDefault();
+                if (!picked) select(own.map((i) => i.id));
+                const r = e.currentTarget.getBoundingClientRect();
+                setMenuAt({ x: r.left + 24, y: r.bottom });
+              }}>
               <span className="sev">{sev && <SeverityMark severity={sev.severity} label={markLabel(sev)} onShow={() => { select(own.map((i) => i.id)); showIssue(sev); }} />}</span>
               {rename.partId === p.id && rename.where === 'list' ? <RenameField partId={p.id} className="flex-1" /> : (
                 <TruncatedTooltip content={label}>
