@@ -11,10 +11,12 @@ import { Button } from '@/ui/components/button';
  *     <Section …>…</Section>
  *   </ToolPanel>
  */
-export function ToolPanel({ children, status, onApply, onCancel, applyLabel = 'Apply', applyDisabled = false, busy = false, className }: {
+export function ToolPanel({ children, status, notice, onApply, onCancel, applyLabel = 'Apply', applyDisabled = false, busy = false, className }: {
   children: React.ReactNode;
   /** What the preview shows now, or why Apply is off: one line, read out when it changes. */
   status?: React.ReactNode;
+  /** A short line with its own action next to the buttons, e.g. "Off screen · Show" when the preview is out of view. */
+  notice?: React.ReactNode;
   onApply(): void;
   onCancel(): void;
   applyLabel?: string;
@@ -29,6 +31,7 @@ export function ToolPanel({ children, status, onApply, onCancel, applyLabel = 'A
       <div className="tool-panel-body">{children}</div>
       <footer className="tool-panel-foot">
         <p className="tool-panel-status" aria-live="polite">{busy ? 'Preparing preview…' : status}</p>
+        {notice}
         <div className="tool-panel-actions">
           <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
           <Button size="sm" variant="primary" disabled={!canApply} aria-keyshortcuts="Enter" onClick={onApply}>{applyLabel}</Button>

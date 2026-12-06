@@ -5,6 +5,7 @@
 import type { Id, LabelPlacement, PreviewHandle } from '../model/types';
 import { scene, context, run, onNewSession } from '../model/store';
 import { getCommand } from './registry';
+import { createStore } from 'zustand/vanilla';
 
 export interface MeshSwap { meshId: Id; highlight?: Uint32Array }
 export interface PreviewHost {
@@ -17,7 +18,36 @@ export interface PreviewHost {
 
 let host: PreviewHost | undefined;
 export const setPreviewHost = (h: PreviewHost | undefined) => { host = h; };
-export const previewHost = (): PreviewHost => host ?? { swapMeshes: () => () => {}, moveInstances: () => () => {}, showLabels: () => () => {} };
+
+/**
+ * What the preview on screen changes, so the view can tell when it happens out of sight (Show, F): copies drawn at
+ * other transforms, parts drawn with another mesh. Recorded as the preview draws them, cleared with them.
+ */
+export interface PreviewTargets { moved: Map<Id, ArrayLike<number>>; swapped: Map<Id, Id> }
+export const previewTargets = createStore<PreviewTargets>()(() => ({ moved: new Map(), swapped: new Map() }));
+const forget = <K, V>(key: 'moved' | 'swapped', m: Map<K, V>) => () => {
+  const cur = previewTargets.getState()[key] as unknown as Map<K, V>;
+  if (cur === m) previewTargets.setState({ [key]: new Map() });
+};
+
+export const previewHost = (): PreviewHost => {
+  const h = host ?? { swapMeshes: () => () => {}, moveInstances: () => () => {}, showLabels: () => () => {} };
+  return {
+    swapMeshes(byPart) {
+      const m = new Map([...byPart].map(([id, x]) => [id, x.meshId]));
+      previewTargets.setState({ swapped: m });
+      const undo = h.swapMeshes(byPart), clear = forget('swapped', m);
+      return () => { undo(); clear(); };
+    },
+    moveInstances(t) {
+      const m = new Map(t);
+      previewTargets.setState({ moved: m });
+      const undo = h.moveInstances(t), clear = forget('moved', m);
+      return () => { undo(); clear(); };
+    },
+    showLabels: (l) => h.showLabels(l),
+  };
+};
 
 /** A running preview reports what it shows (e.g. the nest's current best). */
 export function setPreviewMessage(message: string) {
