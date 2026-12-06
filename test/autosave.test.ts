@@ -89,6 +89,27 @@ describe('autosave and restore', () => {
     stop();
   });
 
+  it('does not say saved while a change made during a save is still waiting for its own', async () => {
+    const db = new AutosaveDb(new IDBFactory());
+    const backend = backendOn(db);
+    let release = () => {};
+    const save = backend.save;
+    backend.save = async (s) => { await new Promise<void>((r) => { release = r; }); return save(s); };
+    const stop = startAutosave({ backend, delayMs: 200, lock: false });
+    await until(() => autosaveStore.getState().status === 'saved');
+    await run('debug.addTestBox', { at: [0, 0, 0] });
+    await wait(260); // the first save is being written
+    await run('build.rename', { name: 'Second change' }); // its save waits out the 200 ms pause
+    release();
+    await wait(20);
+    // the first write finished, the rename is not written yet: closing now must still ask
+    expect(autosaveStore.getState().status).toBe('saving');
+    await wait(220);
+    release();
+    await until(() => autosaveStore.getState().status === 'saved');
+    stop();
+  });
+
   it('keeps the user\'s build when they start before the restore arrives', async () => {
     const db = new AutosaveDb(new IDBFactory());
     await run('debug.addTestBox', { at: [0, 0, 0] });

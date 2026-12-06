@@ -96,7 +96,9 @@ export function startAutosave({ backend = workerBackend, delayMs = 800, lock = t
         const { manifest, meshIds } = toManifest(build);
         await backend.save({ manifest, meshIds, savedAt: Date.now() }); // settings travel inside the build
         last = build;
-        autosaveStore.setState({ status: 'saved', savedAt: Date.now(), message: undefined });
+        // a change made while this one was written is still waiting for its own save: not saved yet (the page would
+        // close without asking, losing it)
+        if (scene.getState().build === build) autosaveStore.setState({ status: 'saved', savedAt: Date.now(), message: undefined });
         void checkStorage();
       } catch (e) {
         const quota = e instanceof DOMException && e.name === 'QuotaExceededError';
