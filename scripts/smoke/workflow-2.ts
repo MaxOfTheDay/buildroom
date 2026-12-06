@@ -50,7 +50,7 @@ export default async function (page: Page) {
   r.toastCounts = /\d+ cop(y|ies) outside .*Fuse 1/.test(r.toast as string) && /Undo/.test(r.toast as string) && /Auto-nest/.test(r.toast as string);
   await settle();
   r.nextStep = (await page.locator('[data-next-step]').first().textContent())?.trim();
-  r.nextStepPlacementFirst = !/^Repair/.test((r.nextStep as string) ?? '');
+  r.nextStepPlacementFirst = !((r.nextStep as string) ?? '').startsWith('Repair');
   await page.locator('.vp-toast-region').getByRole('button', { name: 'Undo' }).click(); await page.waitForTimeout(500);
   r.undoBringsMachineBack = await q<boolean>(`!/fuse/i.test(${B}.scene.getState().build.machineId)`);
 
