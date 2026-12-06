@@ -1,6 +1,7 @@
 import type { Build, Id, Issue, MeshInspection } from '../model/types';
 import { fmtLength } from '../units';
 import type { MeshInfo } from '../model/types';
+import type { FailedCheck } from './store';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -8,7 +9,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
  * Mesh-quality issues for every part, located on the part's first instance.
  * Pure: inspections and mesh info are passed in.
  */
-export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => MeshInspection | undefined, info: (meshId: Id) => MeshInfo | undefined): Issue[] {
+export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => MeshInspection | undefined, info: (meshId: Id) => MeshInfo | undefined,
+  failed: (meshId: Id) => FailedCheck | undefined = () => undefined): Issue[] {
   const out: Issue[] = [];
   const firstInstance = new Map<Id, Id>();
   for (const i of Object.values(build.instances)) if (!firstInstance.has(i.partId)) firstInstance.set(i.partId, i.id);
@@ -16,6 +18,10 @@ export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => 
     const instanceId = firstInstance.get(part.id);
     if (!instanceId) continue;
     const base = { partId: part.id, instanceId };
+    const f = failed(part.meshId);
+    // a check that could not run is never a pass: inspection guards errors (blocks release), wall thickness warnings
+    if (f) out.push({ ...base, id: `${part.id}:check-failed`, severity: f.check === 'inspect' ? 'error' : 'warning', kind: 'check-failed', location: {},
+      message: `${f.check === 'inspect' ? 'The mesh check' : 'Wall thickness measurement'} could not run (${f.message}). It runs again after the next change, or reload.` });
     const r = inspections(part.meshId);
     if (r) {
       if (r.openEdges > 0) out.push({ ...base, id: `${part.id}:open`, severity: 'error', kind: 'open-edges', location: { triangles: r.edgeProblemTriangles },
@@ -30,10 +36,11 @@ export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => 
         message: `Walls down to ${fmtLength(minOf(r.thickness.perTriangle), 2)}, below the ${fmtLength(r.thickness.minWall, 2)} minimum${r.thickness.done < 1 ? ' (still measuring)' : ''}.` });
     }
     const mi = info(part.meshId);
-    if (mi && part.unitsDetected === 'unknown' && part.unitsAssumed !== 'in') {
+    // a tiny part in a file without units, read as mm and not decided yet: probably inches or centimetres
+    if (mi && part.unitsDetected === 'unknown' && !part.unitsRead && part.unitsAssumed !== 'in') {
       const ext = Math.max(...mi.bounds.max.map((v, k) => v - mi.bounds.min[k]));
       if (ext < 3) out.push({ ...base, id: `${part.id}:units`, severity: 'warning', kind: 'units', location: {},
-        message: `Only ${fmtLength(ext, 2)} across. If the file was in inches or centimetres, scale it up.`, fixCommandId: 'parts.scale' });
+        message: `Only ${fmtLength(ext, 2)} across. If the file was in inches or centimetres, set its file units.`, fixCommandId: 'parts.setUnits' });
     }
   }
   return out;

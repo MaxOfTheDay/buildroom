@@ -91,3 +91,19 @@ describe('auto-nest on the fixture batch', () => {
     expect(checkPlacement(placed, 3, (id) => byName[id]).pairs).toEqual([]);
   }, 60_000);
 });
+
+describe('auto-nest blocker (what the Place panel says)', () => {
+  it('names the real reason: a locked build is not told it lacks a volume', async () => {
+    const { autoNestBlocker } = await import('../src/core/commands/ops/nest');
+    const { getMachine } = await import('../src/machines');
+    const { emptyBuild } = await import('../src/core/model/build');
+    const eos = getMachine('eos-p396');
+    const build = emptyBuild(eos.id, eos.technology);
+    expect(autoNestBlocker({ build, machine: eos })).toBe('nothing');
+    const copy = { id: 'i1', partId: 'p1', transform: new Float32Array(16), locked: true };
+    const locked = { ...build, instances: { i1: copy } };
+    expect(autoNestBlocker({ build: locked, machine: eos })).toBe('locked');
+    expect(autoNestBlocker({ build: { ...build, instances: { i1: { ...copy, locked: false } } }, machine: eos })).toBeNull();
+    expect(autoNestBlocker({ build: locked, machine: getMachine('generic-sls') })).toBe('volume');
+  });
+});

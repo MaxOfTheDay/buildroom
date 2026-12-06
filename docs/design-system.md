@@ -29,7 +29,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 
 - **Themes:** dark is the default; light is the original mockup look. The toggle sits in the top bar and is remembered (`src/ui/theme.ts`). Dark follows Carbon g100 layering: background < panel < hover; borders get lighter, never darker.
 - **Contrast is tested:** `test/ui/contrast.test.ts` checks every text pair at ≥ 4.5:1 and control borders at ≥ 3:1, in both themes. A new token pair in use gets a line in that test.
-- **Type:** Inter 14 px base, 12–13 px in dense panels, 15 px section headings. Tabular figures everywhere numbers appear.
+- **Type:** four sizes (`--type-xs/sm/md/lg`: 11/12/13/15 px); their roles in panels are under "Panel layout". Tabular figures everywhere numbers appear.
 - **Radius:** 6 px controls (`rounded-md`), 8–10 px cards and panels.
 
 ## Core components
@@ -42,13 +42,13 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | Select | `select.tsx` | Choosing one of a short list (machine, material). |
 | ToggleGroup | `toggle-group.tsx` | Mutually exclusive modes (gizmo W/E, viewport overlays). Pressed = selected fill, not primary fill. Joined (default `spacing={0}`): items overlap by 1px and the pressed one is raised, so its frame is whole; never style item borders per use. A group that may wrap uses `spacing={1}` (a joined row cannot wrap cleanly). |
 | Checkbox | `checkbox.tsx` | Independent on/off options (uniform scale). |
-| Tooltip, Kbd | `tooltip.tsx`, `kbd.tsx` | Icon buttons always get a tooltip naming the action and its shortcut. Wrap disabled buttons in a span so the tooltip still explains why. Tooltips let the pointer through and close when it leaves the trigger (only `Hint` stays open under the pointer). `TruncatedTooltip` repeats a label only when it is cut off. See rule 10. |
-| Command, Dialog | `command.tsx` (cmdk), `dialog.tsx` | The command palette only (`src/app/CommandPalette.tsx`). Operations never open a dialog: their parameters live in the context panel. |
-| Collapsible | `collapsible.tsx` | Issues tray, advanced parameter groups. |
+| Tooltip, Kbd | `tooltip.tsx`, `kbd.tsx` | Icon buttons always get a tooltip naming the action and its shortcut. Wrap disabled buttons in a span so the tooltip still explains why. Tooltips let the pointer through and close when it leaves the trigger (only `Hint` stays open under the pointer). `TruncatedTooltip` repeats a label only when it is cut off. They open on pointer hover or keyboard focus only (rule 14). See rule 10. |
+| Command, Dialog | `command.tsx` (cmdk), `dialog.tsx` | The command palette (`src/app/CommandPalette.tsx`) and About Buildroom (`src/app/AboutDialog.tsx`, from the Settings menu's foot) only. Operations never open a dialog: their parameters live in the context panel. |
+| Collapsible | `collapsible.tsx` | Issues tray. Advanced parameters use `Disclosure` (Panel layout). |
 | Popover | `popover.tsx` | Small anchored menus that are not operations: history list, machine picker. |
 | Hint | `hint.tsx` | ⓘ with a tooltip for the why behind a control. Panels show labels, numbers and buttons; explanations go here, not in paragraphs. `corner` pins it to a section's top right. |
 | Tabs | `tabs.tsx` | Switching views inside a panel section. Active tab = selected fill, not primary. Part tools are not tabs: they sit in the floating part toolbar. |
-| SeverityIcon, SeverityCount, IssueNote | `severity.tsx` | Issue states (below). |
+| SeverityIcon, SeverityCount, SeverityMark, IssueNote | `severity.tsx` | Issue states (below). `SeverityMark` is the clickable mark on an object (rule 15). |
 | Action | `src/app/Action.tsx` | Panel action: leading lucide icon + verb, tooltip with the explanation and the key chip. Shortcuts are shown this way only (and in the palette), never as `(L)` in a label or a `title`. |
 | Result toast | `src/app/ResultToast.tsx` | Confirms an announced command with Undo; it is the polite live region for results. |
 | Badge, Separator | `badge.tsx`, `separator.tsx` | Metadata tags (format, unverified), dividers. |
@@ -61,19 +61,101 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 
 ## Usage rules
 
-1. **Density (Carbon compact).** Controls are 32 px (`default`), 28 px (`sm`) in dense rows such as the transform grid, 24 px (`xs`) inline in lists. Panel padding 20 px, 8–10 px between controls, 18–22 px between sections. Don't add larger sizes for chrome.
-2. **Numbers.** Right-aligned, tabular, unit shown, sensible digits (mm 1–2, degrees 0–1, % 0–1). Invalid input is marked in place (red border, message on hover) and never committed; out-of-range values are rejected, not clamped silently. X/Y/Z fields share one column header row instead of repeating labels.
-3. **Issue states.** Three severities, each with its own shape *and* colour, never colour alone: error = octagon (blocks Validate), warning = triangle, info = circle. `IssueNote` is the inline notification (left bar, icon, one-sentence message, optional fix button); `SeverityCount` goes on the stage rail and tray header. Messages are plain language and name the part.
+1. **Density (Carbon compact).** Controls are 32 px (`default`) in bars and empty states, 28 px (`sm`, `--size-row`) in panels, 24 px (`xs`) inline in lists and notes. Spacing follows "Panel layout" below. Don't add larger sizes for chrome.
+2. **Numbers.** Right-aligned, tabular, unit shown, sensible digits (mm 1–2, degrees 0–1, % 0–1). Invalid input is marked in place (red border, message on hover) and never committed; out-of-range values are rejected, not clamped silently. X/Y/Z fields carry the axis letter inside and the unit once on the row (`AxisFields`).
+3. **Issue states.** Colour goes on the status icon and the problem geometry only; labels and note text stay ink, notes have a left bar and no tinted fill. Issue counts appear on the rail and in the Issues tray, nowhere else. Three severities, each with its own shape *and* colour, never colour alone: error = octagon (blocks Validate), warning = triangle, info = circle. `IssueNote` is the inline notification (left bar, icon, one-sentence message, optional fix button); `SeverityCount` goes on the stage rail and tray header. Messages are plain language and name the part.
 4. **One primary in view, opt-in.** `Button` defaults to outline, so a new button never becomes a primary by accident. Clickable rows replace "Show" links. Everything else is outline or ghost. Destructive actions are undoable commands, so they use outline, not red.
 5. **Selected vs primary.** Selection, pressed toggles and the active stage use `--accent-soft`; full `--accent` fill is reserved for the primary action (and the active tool on the dark viewport).
-6. **Viewport overlays** use the `--vp-*` tokens so they look the same in both themes. **Colour in the viewport means state** (selected, error, warning, problem area, added by a preview); parts are neutral greys. The values live in `src/viewport/colors.ts` and are mirrored by the `--vp-*` tokens the legends use (`test/ui/vp-colors.test.ts`).
+6. **Viewport overlays** use the `--vp-*` tokens so they look the same in both themes. **Colour in the viewport means state** (selected, error, warning, problem area, added by a preview); parts are neutral greys. In the Issues view a copy with a problem gets a muted tint (`VP.errorTint`/`warningTint`); full colour is for the affected triangles. The legend lists only the colours on screen now. The values live in `src/viewport/colors.ts` and are mirrored by the `--vp-*` tokens the legends use (`test/ui/vp-colors.test.ts`).
 7. **Keyboard.** Every control is reachable by Tab with a visible focus ring. Global shortcuts (`src/app/shortcuts.ts`) are ignored while typing or while a popup is open.
 8. **One verb per action.** Repair (mesh fixes), Remove (copies), Arrange (flat layout on the plate), Auto-nest (pack the whole volume): the same word in the tray, panel, palette, toast and history. History labels name what changed (`Command.describe`).
 9. **Layout stays cheap to change.** Layout lives in `src/app/app.css` and the mockups; components carry no page layout. Restyle through tokens, never per component.
 10. **Hover shows, it doesn't rearrange.** Hovering never adds, removes or resizes anything in a row or toolbar: a control that appears on hover shrinks its neighbour, which moves that neighbour's tooltip on top of the new control (the parts-list stepper bug). List rows show facts (name, status, ×count); secondary edits go on the part card or the right-click menu. A tooltip never repeats text that is fully visible, and never holds controls.
 11. **Panes crop, never rescale.** Every docked pane (parts column, panel, issues tray, any new one) sizes through `usePane` + `PaneHandle` in `src/app/Pane.tsx`: handle on the edge facing the viewport, drag / arrow keys / double-click resets / Enter hides, size remembered and independent of content (lists scroll). The viewport keeps the scene where it is on screen when a pane changes (`src/viewport/lens.ts`); only explicit framing re-fits. **Folding is one control:** each pane has one `PaneToggle` (28 px ghost IconButton, Panel…Close/Open icon) pinned to the pane's outer top corner; folded, a side pane becomes a 40 px `PaneRail` with the same toggle on the same pixel, the whole rail clickable and highlighting the toggle on hover. The bottom tray folds to its header row (the toggle keeps its x and leads the row). No other hide buttons in pane headers, no animation on fold.
 12. **Presses and drags.** Anything that follows a press (a handle, a pane edge, the viewport's clicks and box select) calls `startDrag` from `src/ui/pointer-drag.ts` in its `onPointerDown`, never its own `pointermove`/`pointerup` listeners. It captures the pointer, ends exactly once (release, or cancelled on pointercancel, lost capture, window blur and Esc, where a drag puts its value back), tells a click from a drag (`dragged` after 4 px, sticky) and from a press that only closed a menu (`dismissed`), and keeps text unselected while it lasts. The shell itself is `user-select: none`; fields stay editable and text worth copying (issue messages, errors) gets `.selectable`.
+13. **One active tool; view toggles are states.** The part strip's modes (Select, Move, Rotate) and part tools (Scale, Cut, Label) are one radio group: exactly one is active (`checked`, filled accent on the viewport). Opening a part tool makes it the active tool and hides the gizmo; closing it (Esc, ‹, the same button again) brings back the mode that was active before; picking a mode closes the tool. The registry decides this once (`activeTool()`, `EXCLUSIVE_GROUPS` in `src/app/actions.ts`; guarded by `test/actions.test.ts`). View toggles (Section, and later Focus, Measure overlays) are independent on/off states: `pressed`, drawn as a soft accent with an accent ring, never the filled tool look. Menus show the current choice with a check, not a fill. This is the pattern of CAD and DCC apps (Fusion, SolidWorks, Blender: one active tool, view options toggled separately).
+14. **Tooltips answer the user, not the code.** A tooltip opens only when the pointer rests on its trigger or keyboard focus (`:focus-visible`) lands on it. Focus moved by code (a menu returning focus to its trigger, a panel focusing a field, a selection changing) never opens one; `TooltipTrigger` enforces this, so never open a tooltip with `open`/`defaultOpen` from app state. Guard: `scripts/smoke/tooltips.ts` (in CI).
+15. **A status mark you can see, you can follow.** Every severity mark that sits on an object (a part's row, a copy) is a `SeverityMark` (`severity.tsx`): no button chrome, pointer cursor and a soft hover ring; hover says what it is in words (the issue's message, "+N more"), click shows it (selects the part, frames it, highlights the issue; the tray does not open). Summary marks belong to the thing they summarise and follow its click: a stage's count is on the stage button (click = go to the stage). An issue note in a panel (part checks, pre-flight) is itself the link (`IssueNote onShow`): clicking it shows the issue, its title is the keyboard path, and there is no separate "Show" button. Pure facts (lock, ×count) get a tooltip, no click. Never a bare `SeverityIcon` where the user will expect to act. Guard: `scripts/smoke/status-marks.ts` (in CI).
+16. **Handles are deliberate.** The viewport's own drag is the camera. A handle (gizmo arrow or ring, plane handle) takes a press only on its thin visible shape, never on a zone around the pivot; in Move mode the selected part itself is the move handle. Handles use the axis tokens, quiet at rest, the selection colour while hovered or dragged (`src/viewport/gizmo-style.ts`).
+17. **Overlays pinned to the scene follow state.** A badge, tag or handle drawn over a point in the scene (lock badges, …) is computed from the current build in an effect and placed with `followAnchors` (`src/viewport/anchors.ts`), which reports every new set at once, also an empty one, and then follows the camera. Never keep a "last drawn" key that can match the empty set: the badge outlives the state (the lock that stayed after unlocking).
+
+## Calm: steady, layered, quick
+
+Review: https://claude.ai/artifact/SPKbLhEb9nGPpCkG9NhTMk. These hold for every screen and every new feature.
+
+1. **Regions are fixed.** Top bar, rail, parts pane, viewport, right panel, issues tray and status line exist in every stage, state and selection (the tray leaves out only Machine, which has no parts). Only their contents change, in place: a new section never appears above an existing one.
+2. **Three levels of detail.** *Always*: where you are and what's next (rail, stage header with its one next step, parts list, status line). *On selection*: the part (inspector, strip tools, gizmo on W/E). *On demand*: detail and explanation (ⓘ, menus, palette, history, heatmaps, full issue text). Nothing climbs a level by itself: background results update counts and badges, they never open a pane or a tray; hover never adds controls (rule 10 above).
+3. **One place says "working".** Background checks (inspecting parts, measuring walls, checking placement) report only in the status line (`useActivity` in `src/app/StatusLine.tsx`); commands over 200 ms use the job strip with progress and Cancel. Don't add "Checking…" lines to panels or the tray; a panel shows its last counts.
+4. **Latency budgets.** Direct manipulation (drag, hover highlight, gizmo) answers within one frame. Any click or key gets visible acknowledgement (pressed, selected, stage switched) within 100 ms; derived content may follow. Over 200 ms: job strip. Over 1 s: result toast. The thing you touched reacts first.
+5. **Motion only for things that pass over the layout.** Menus, tooltips and toasts may fade or slide in ≤ 160 ms. Pane sizes, the tray, panel sections and the camera never animate; the camera moves only on an explicit framing (F, a view, load). `prefers-reduced-motion` turns motion off (tokens.css).
+6. **Measured.** `scripts/smoke/steady.ts` replays everyday actions and reports layout shift and input-to-paint per action. Run it before and after a layout change.
+
+## Issues panel
+
+The build's issue list, docked under the viewport (`src/app/IssuesTray.tsx`). Users call it **Issues**; never "tray", "problems" or "pane" in the UI.
+
+- **Where:** every stage but Machine, always the same place. Its header line has one height whether the build is empty, clean or broken.
+- **Header, always visible:** chevron, "Issues", then one count per severity: status icon + number ("✕ 0  ⚠ 1"), the way an editor's status bar does it. A zero stays, greyed, so the line never changes shape and a clean build reads as zeros, not as a sentence. Notes appear only when there are any. The words ("1 warning", "0 errors", "2 warnings so far" while checks run) are in each count's tooltip and accessible name. No "No issues" / "No parts yet" text; with nothing to list the header is not a button. Nothing else at rest: no buttons, no filter chips.
+- **Opening:** closed on a first visit. Opens only when asked: a click on the header, or on a count (which also filters to that severity; a second click shows all). It then stays as the user left it, across stages and reloads. New issues change the counts, never the panel: no auto-open, no flash, no colour pulse.
+- **Open:** a resizable list (`Pane` handle on its top edge); list-wide actions (Repair N parts, Preview) appear in the header only while open. A row shows the part and the issue; a click shows it on the part. Pre-flight and the part inspector link to the same issues; they never open the panel for you.
+- **Words:** an *issue* is anything a check found; an *error* blocks export, a *warning* doesn't, a *note* is information. Counts are "N errors", never "Errors N". "Checking…" is never shown here: running checks are in the status line.
+- Guard: `scripts/smoke/issues-panel.ts` (CI) checks the header is in every stage at the same place and height, closed by default, still closed after a new error, and that a count opens the list filtered.
+
+## Panel layout
+
+Every pane (context panel, part inspector, part tools, settings) is built from the primitives in `src/ui/components/panel.tsx`, so spacing and alignment are decided once. Values live in `tokens.css`.
+
+| Piece | Use |
+|---|---|
+| `Section` | A titled group: title 13 px semibold, optional ⓘ (`hint`) and trailing `actions` on the title row. Sections are separated by a soft rule. A tool whose pane header already names it uses `titleHidden`: its ⓘ moves next to the header (`SectionHintSlot`). |
+| `Field` | One property: 12 px muted label left, control in the value column (`--width-value`, 104 px) right, so every field in a pane lines up. `wide` lets a segmented control or a plain value take its own width; `stacked` puts a long control under its label; `note` is a short line under the control (a range, what text will read). |
+| `AxisFields` | X/Y/Z values: label and unit once ("Position (mm)"), the axis letter inside each field (`NumberField prefix`), never a separate X/Y/Z header row or a unit per field. In narrow panes (< 300 px, the part inspector) one axis per row beside the label, so a value like −158.25 never clips; in wider panes the three sit side by side (container query). |
+| `CheckField` | An on/off option: box, clickable label, optional ⓘ. |
+| `Disclosure` | Advanced or rare settings, closed by default (one level down; it never opens by itself). |
+| `Actions` | The section's buttons, after its fields: left aligned, 8 px apart, wrapping. `size="sm"` (28 px). |
+| `Note` | A short muted line (a state, a reason). Explanations go in a Hint. |
+
+- **Rhythm:** 4 px grid (`--space-1…5`: 4, 8, 12, 16, 24). 8 px between rows in a section, 12 px and a rule between sections, `--inset-pane` (12 px) from a pane's edges. Rows are `--size-row` (28 px): fields and buttons in panels use `size="sm"`.
+- **Type:** pane title and the part's name 15 px semibold · section title 13 px semibold · field label 12 px muted · values and body 13 px · notes 12 px muted. Nothing else.
+- **Icons:** 16 px in buttons and toolbars, 14 px inline in text rows and status lines, 12 px only in `xs` buttons.
+- **Order in a pane: attention first.** Title → what needs attention (each problem as an `IssueNote` with its one fix, only while there is one; no heading, no "all clear" block) → properties (`Field` rows) → the subject's actions → sections for the current mode (Transform while Move/Rotate) → `Disclosure` for advanced. A clean subject shows no attention block at all, so the properties never move for it.
+- **Problems on a part:** the note is the link (`IssueNote onShow`: shows the problem on the part); the one button is its fix (`Repair…` opens the preview). The fix is not repeated among the card's actions.
+- A new panel needs no CSS: compose these. If one doesn't fit, change the primitive (UI rule 11), not the panel.
+
+## Status line
+
+The line at the bottom of the viewport (`src/app/StatusLine.tsx`) holds **state, not a manual**.
+
+- What it shows: what is hovered, else what is selected ("Bauble selected", "3 copies selected"), and the one running background check (`useActivity`). Nothing when nothing is hovered or selected.
+- At most one hint, only for the gesture that is not visible on screen (Move: "Drag to slide · Ctrl snaps 10 mm"; Rotate: "Drag a ring to turn"). No key lists.
+- Keys live where the command is: the button's tooltip, the menu item, the palette. The status line never lists them.
+- Guard: `scripts/smoke/status-line.ts` (CI).
 
 ## Lint
 
 `npm run lint` (also in CI) enforces the parts of these rules a machine can check: no raw colours outside `tokens.css` and `src/viewport/colors.ts`; font size, radius, shadow and z-index from tokens in CSS; no raw `<button>`, `<input>`, `<select>` or `title=` in `src/app`; no Tailwind arbitrary values (`text-[13px]`) in `src/app`; inline `style` only for positions, sizes and CSS variables; no hand-written `pointerup`/`pointercancel`/`mouseup` listeners, `setPointerCapture` or `onPointerUp`/`onMouseDown` props outside `startDrag`. Our rules live in `scripts/lint/plugin.mjs` and `stylelint.config.mjs`. Problems that existed when the rules arrived are baselined (`scripts/lint/baseline.json`) and shown as a count; new code must pass.
+
+## Viewport visual rules
+
+What the 3D view draws follows one rule per meaning, so a look never has to be learned twice. Values live in `src/viewport/colors.ts` (mirrored by the `--vp-*` tokens for legends).
+
+1. **Parts are neutral.** Plain parts are greys that differ only in lightness. Anything with a hue means something.
+2. **One hue, one meaning.**
+
+   | Hue | Means | Where |
+   |---|---|---|
+   | Red (`error`, `affected`) | Error, or the triangles a problem affects | Issue tints and highlights, out-of-volume hatch, thin walls |
+   | Yellow (`warning`) | Warning | Issue tints |
+   | Blue (`selected`) | Selected | Selected copies, box select |
+   | Green (`added`) | Changed by a preview or the last command | Repair preview, result flash |
+   | Axis red/green/blue | X/Y/Z | Lines and small marks only: triad, gizmo, section plane outlines and knobs. Never a fill, so the Z blue can't read as selected |
+
+   Labels, cut faces and measurements carry no hue: they are geometry, not state (labels are dark neutral, they read as engraved).
+3. **Data ramps replace part colour, they don't mix with it.** Wall thickness and height colour the whole surface and come with a legend; the legend lists only colours on screen. Their low end avoids the selection blue's meaning where it can; red in a ramp means the same as red elsewhere (too thin).
+4. **Hatching means you are looking into material.** Fine neutral hatch (the part's own grey, darker) = a section cut face. Red hatch = material outside the build volume. Nothing else is hatched.
+5. **Overlays are lines, not sheets.** Planes, the build volume, box select and measure are thin lines (box select may have a faint fill while dragging). A filled translucent sheet over the build hides the parts and is not used.
+6. **Handles sit on something.** A handle lives on the geometry it moves (a section knob on the build-volume outline, the gizmo on the part), never floating in empty space. Its tag is neutral (`--vp-panel`) with the axis letter in the axis colour.
+7. **Draw styles change geometry, not meaning.** Solid, Wireframe and X-ray keep the same colours. Section caps show only in Solid (Wireframe and X-ray already show the inside). X-ray is one uniform opacity; no extra fills are layered under it.
+8. **Layering (back to front):** plate and grid → build volume lines → parts (with caps, out-of-volume hatch) → issue highlights and preview geometry (drawn on top) → plane outlines and handles → HTML overlays (tags, legend, status line).
+9. **Handles stay reachable.** Every handle drawn over the viewport (section knobs, gizmo, measure points, label placement and whatever comes next) places itself through `reachableSpot` (`src/viewport/handles.ts`): the first candidate spot on its geometry that is on screen and clear of the toolbars (`HANDLE_INSET`), else the preferred spot pinned to the nearest edge (dashed knob: the geometry is off screen, dragging still works). And every handle has a fixed equivalent that never depends on the camera: keyboard nudging from its toolbar or panel counts (the section strip: ↑/↓ on a plane's chip move that plane 1 mm, Shift 10 mm), as do arrow keys on the focused handle; a visible field is only added where typing an exact value is the job (Transform), not to every handle. `test/viewport-handles.test.ts` guards the placement.
+10. **Section planes combine.** Every active plane cuts: it hides its side (the flip arrow picks which), so two or three planes keep the box they enclose, like a section box in CAD. A corner cut-away (remove only where all planes' sides meet) is an explicit mode in the strip, and Slice keeps a thin band around one plane. A plane that is on always visibly cuts. `test/section-clip.test.ts` guards the combination.

@@ -6,7 +6,8 @@ import { useScene } from '../core/model/store';
 import { IconButton, Toolbar } from '../ui/components/icon-button';
 import { Kbd } from '../ui/components/kbd';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
-import { AXIS_COLOR, SECTION_AXES, SectionPlanes, sectionClip, type SectionAxis } from '../viewport/section';
+import { AXIS_COLOR, SECTION_AXES, SectionPlanes, sectionClip, sectionFrame, sectionHandleCandidates, type SectionAxis } from '../viewport/section';
+import { reachableSpot } from '../viewport/handles';
 import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
 import { startDrag } from '../ui/pointer-drag';
@@ -16,9 +17,24 @@ import { addShortcut } from './shortcuts';
 const K = { x: 0, y: 1, z: 2 } as const;
 const fmt = (v: number) => v.toFixed(1);
 
+/**
+ * The fixed keyboard equivalent of a plane handle: ↑/↓ on the plane's chip in the strip (←/→ move between
+ * the strip's buttons) or any arrow on the focused knob moves the plane 1 mm, 10 mm with Shift.
+ */
+function nudgePlane(a: SectionAxis, e: React.KeyboardEvent, horizontalToo = false): boolean {
+  const up = e.key === 'ArrowUp' || (horizontalToo && e.key === 'ArrowRight');
+  const down = e.key === 'ArrowDown' || (horizontalToo && e.key === 'ArrowLeft');
+  if (!up && !down) return false;
+  const step = e.shiftKey ? 10 : 1;
+  const pos = sectionStore.getState().axes[a].pos;
+  setPlane(a, { pos: Math.round((pos + (up ? step : -step)) * 10) / 10 });
+  return true;
+}
+
 /** Keeps the viewport's clipping and plane quads in step with the section state. */
 export function useSectionBinding(vp?: Viewport, inter?: Interaction) {
   const build = useScene((s) => s.build);
+  const machine = useScene((s) => s.machine);
   useEffect(() => {
     if (!vp || !inter) return;
     const planes = new SectionPlanes();
@@ -26,7 +42,7 @@ export function useSectionBinding(vp?: Viewport, inter?: Interaction) {
     const apply = () => {
       const s = sectionStore.getState();
       vp.parts.setSection(s.open ? sectionClip(s) : undefined);
-      planes.update(s.open ? s : undefined, inter.allBox());
+      planes.update(s.open ? s : undefined, sectionFrame(vp.volumeBounds(), inter.allBox()));
       vp.invalidate();
     };
     apply();
@@ -39,8 +55,8 @@ export function useSectionBinding(vp?: Viewport, inter?: Interaction) {
     });
     return () => { off(); offKey(); vp.scene.remove(planes.root); planes.dispose(); vp.parts.setSection(undefined); };
   }, [vp, inter]);
-  // the plane quads are sized to the parts
-  useEffect(() => { if (vp && inter) { const s = sectionStore.getState(); if (s.open) sectionStore.setState({}); } }, [build, vp, inter]);
+  // the plane outlines follow the volume and the parts
+  useEffect(() => { if (vp && inter) { const s = sectionStore.getState(); if (s.open) sectionStore.setState({}); } }, [build, machine, vp, inter]);
 }
 
 /** Toggle for the view cluster: opens the section with the planes through the middle of the parts. */
@@ -65,10 +81,11 @@ export function SectionStrip() {
         const p = s.axes[a];
         return (
           <span key={a} className={`vp-axis-chip${p.on ? ' on' : ''}`} style={{ '--axis': AXIS_COLOR[a] } as React.CSSProperties}>
-            <Tip text={p.on ? `Turn off the ${a.toUpperCase()} plane` : s.mode === 'slice' ? `Slice across ${a.toUpperCase()}` : `Cut along ${a.toUpperCase()}`}>
-              <button aria-pressed={p.on} aria-label={`${a.toUpperCase()} plane`} onClick={() => setPlane(a, { on: !p.on })}>{a.toUpperCase()}</button>
+            <Tip text={p.on ? `Turn off the ${a.toUpperCase()} plane (↑ ↓ move it)` : s.mode === 'slice' ? `Slice across ${a.toUpperCase()}` : `Cut along ${a.toUpperCase()}`}>
+              <button aria-pressed={p.on} aria-label={`${a.toUpperCase()} plane`} onClick={() => setPlane(a, { on: !p.on })}
+                onKeyDown={(e) => { if (p.on && nudgePlane(a, e)) { e.preventDefault(); e.stopPropagation(); } }}>{a.toUpperCase()}</button>
             </Tip>
-            {p.on && s.mode === 'cut' && (
+            {p.on && s.mode !== 'slice' && (
               <Tip text="Hide the other side">
                 <button aria-label={`Flip the ${a.toUpperCase()} plane`} aria-pressed={p.flip} onClick={() => setPlane(a, { flip: !p.flip })}><ArrowLeftRight /></button>
               </Tip>
@@ -78,8 +95,10 @@ export function SectionStrip() {
       })}
       <span className="vp-sep" aria-hidden="true" />
       <div role="radiogroup" aria-label="Section mode" className="flex gap-0.5">
-        <IconButton surface="viewport" checked={s.mode === 'cut'} label="Cut away" detail="one side" onClick={() => setSectionMode('cut')}
+        <IconButton surface="viewport" checked={s.mode === 'cut'} label="Cut away" detail="(every plane hides its side)" onClick={() => setSectionMode('cut')}
           icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 12h8v8" fill="currentColor" fillOpacity=".5" /></svg>} />
+        <IconButton surface="viewport" checked={s.mode === 'corner'} label="Corner cut-away" detail="(only where the planes meet)" onClick={() => setSectionMode('corner')}
+          icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 4h8v8h8v8H4z" fill="currentColor" fillOpacity=".5" /></svg>} />
         <IconButton surface="viewport" checked={s.mode === 'slice'} label="Slice" detail="(show a thin slab only)" onClick={() => setSectionMode('slice')}
           icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" strokeDasharray="2.5 2" /><rect x="4" y="10" width="16" height="4" fill="currentColor" fillOpacity=".6" /></svg>} />
       </div>
@@ -97,7 +116,8 @@ export function SectionStrip() {
 export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction }) {
   const s = useSection((st) => st);
   const build = useScene((st) => st.build);
-  const [spots, setSpots] = useState<{ a: SectionAxis; x: number; y: number; dir: [number, number] }[]>([]);
+  const machine = useScene((st) => st.machine);
+  const [spots, setSpots] = useState<{ a: SectionAxis; x: number; y: number; pinned: boolean; dir: [number, number] }[]>([]);
   const [editing, setEditing] = useState<SectionAxis>();
 
   useEffect(() => {
@@ -106,24 +126,23 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
     if (box.isEmpty()) { setSpots([]); return; }
     const update = () => {
       const w = vp.container.clientWidth, h = vp.container.clientHeight;
-      const c = box.getCenter(new THREE.Vector3());
-      const toScreen = (p: THREE.Vector3) => { const v = p.clone().project(vp.camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h] as const; };
-      setSpots(SECTION_AXES.filter((a) => s.axes[a].on).map((a) => {
-        // the handle sits on the plane's edge: past the parts on the next axis
-        const p = c.clone();
-        p.setComponent(K[a], s.axes[a].pos);
-        const side = a === 'z' ? 0 : 2;
-        p.setComponent(side, box.max.getComponent(side) + 10);
-        const [x, y] = toScreen(p);
-        const q = p.clone(); q.setComponent(K[a], s.axes[a].pos + 10);
-        const [x2, y2] = toScreen(q);
-        return { a, x, y, dir: [(x2 - x) / 10, (y2 - y) / 10] as [number, number] }; // screen pixels per mm
+      const frame = sectionFrame(vp.volumeBounds(), box);
+      const toScreen = (p: THREE.Vector3) => { const v = p.clone().project(vp.camera); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, behind: v.z > 1 }; };
+      setSpots(SECTION_AXES.filter((a) => s.axes[a].on).flatMap((a) => {
+        // the handle stays on screen: the first plane corner that is visible, else pinned to the nearest edge
+        const cands = sectionHandleCandidates(a, frame, s.axes[a].pos);
+        const spot = reachableSpot(cands.map(toScreen), w, h);
+        if (!spot) return [];
+        const p = cands[spot.index];
+        const p1 = toScreen(p), q = p.clone(); q.setComponent(K[a], s.axes[a].pos + 10);
+        const p2 = toScreen(q);
+        return [{ a, x: spot.x, y: spot.y, pinned: spot.pinned, dir: [(p2.x - p1.x) / 10, (p2.y - p1.y) / 10] as [number, number] }]; // screen pixels per mm
       }));
     };
     update();
     const off = vp.onCamera(update);
     return () => { off(); };
-  }, [s, build, vp, inter]);
+  }, [s, build, machine, vp, inter]);
 
   const onDown = (e: React.PointerEvent, spot: (typeof spots)[number]) => {
     if (e.button !== 0) return;
@@ -139,19 +158,13 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
   };
 
   return <>{spots.map((sp) => (
-    <div key={sp.a} className="vp-plane-handle" style={{ left: sp.x, top: sp.y, '--axis': AXIS_COLOR[sp.a] } as React.CSSProperties}>
+    <div key={sp.a} className={`vp-plane-handle${sp.pinned ? ' pinned' : ''}`} style={{ left: sp.x, top: sp.y, '--axis': AXIS_COLOR[sp.a] } as React.CSSProperties}>
       <span role="slider" tabIndex={0} aria-label={`${sp.a.toUpperCase()} plane position`} aria-valuenow={s.axes[sp.a].pos} className="knob"
         onPointerDown={(e) => onDown(e, sp)}
-        onKeyDown={(e) => {
-          const step = e.shiftKey ? 10 : 1;
-          if (e.key === 'ArrowUp' || e.key === 'ArrowRight') setPlane(sp.a, { pos: s.axes[sp.a].pos + step });
-          else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') setPlane(sp.a, { pos: s.axes[sp.a].pos - step });
-          else return;
-          e.preventDefault(); e.stopPropagation();
-        }} />
+        onKeyDown={(e) => { if (nudgePlane(sp.a, e, true)) { e.preventDefault(); e.stopPropagation(); } }} />
       {editing === sp.a
         ? <EditPos a={sp.a} value={s.axes[sp.a].pos} done={() => setEditing(undefined)} />
-        : <button className="tag" title="Type a position" onClick={() => setEditing(sp.a)}>{sp.a.toUpperCase()} {fmt(s.axes[sp.a].pos)}</button>}
+        : <button className="tag" title="Type a position" onClick={() => setEditing(sp.a)}><b>{sp.a.toUpperCase()}</b> {fmt(s.axes[sp.a].pos)}</button>}
     </div>
   ))}</>;
 }

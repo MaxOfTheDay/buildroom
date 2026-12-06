@@ -40,6 +40,7 @@ const cases: Record<string, (() => unknown) | { covered: string }> = {
   'parts.import': { covered: 'needs files read by the worker: test/import.test.ts, samples' },
   'parts.cut': { covered: 'test/cut.test.ts (apply + undo through its runner)' },
   'parts.scale': { covered: 'test/scale.test.ts' },
+  'parts.setUnits': { covered: 'test/units.test.ts' },
   'parts.repair': { covered: 'test/repair.test.ts' },
   'instances.label': { covered: 'test/label.test.ts' },
   'build.autoNest': { covered: 'test/nest.test.ts' },

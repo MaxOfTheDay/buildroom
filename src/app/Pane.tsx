@@ -18,6 +18,8 @@ export interface PaneSpec {
   initial: number;
   /** Names the pane in the handle's accessible label ("Resize the parts list"). */
   label: string;
+  /** Starts hidden on the first visit (the issues list: opened on demand). */
+  initialHidden?: boolean;
 }
 export interface PaneState { size: number; hidden: boolean }
 
@@ -29,7 +31,7 @@ export function loadPane(spec: PaneSpec): PaneState {
     const v = JSON.parse(localStorage.getItem(key(spec.id)) ?? '') as Partial<PaneState>;
     if (typeof v.size === 'number') return { size: clamp(spec, v.size), hidden: !!v.hidden };
   } catch { /* first visit or private mode */ }
-  return { size: spec.initial, hidden: false };
+  return { size: spec.initial, hidden: !!spec.initialHidden };
 }
 
 /** The pane's size and hidden state, remembered. */
@@ -83,13 +85,13 @@ const ICONS = { left: [PanelLeftClose, PanelLeftOpen], right: [PanelRightClose, 
  * The one fold/unfold control of a pane: the same 28 px ghost IconButton, the same hover, at the same screen spot
  * open and folded (`.pane-toggle`, pinned to the pane's outer top corner; in the folded rail it sits there too).
  */
-export function PaneToggle({ spec, side, state, set }: { spec: PaneSpec; side: PaneSide; state: PaneState; set(s: PaneState): void }) {
+export function PaneToggle({ spec, side, state, set, disabledReason }: { spec: PaneSpec; side: PaneSide; state: PaneState; set(s: PaneState): void; disabledReason?: string }) {
   const [Close, Open] = ICONS[side];
   const Icon = state.hidden ? Open : Close;
   return (
     <IconButton surface="ghost" className="pane-toggle" data-side={side} label={`${state.hidden ? 'Show' : 'Hide'} the ${spec.label}`}
-      tooltipSide={side === 'right' ? 'left' : side === 'left' ? 'right' : 'top'} aria-expanded={!state.hidden}
-      icon={<Icon />} onClick={(e) => { e.stopPropagation(); set({ ...state, hidden: !state.hidden }); }} />
+      tooltipSide={side === 'right' ? 'left' : side === 'left' ? 'right' : 'top'} aria-expanded={!state.hidden} disabledReason={disabledReason}
+      icon={<Icon />} onClick={(e) => { e.stopPropagation(); if (!disabledReason) set({ ...state, hidden: !state.hidden }); }} />
   );
 }
 
