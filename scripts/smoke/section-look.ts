@@ -4,7 +4,9 @@
  *   inside), and in Plain;
  * - cut-line twins are drawn while the section is on, in Plain and in Wall thickness, and gone once it is off;
  * - the Z tag says what the cut crosses ("6.9 % of plate · 3 parts") and names them in its tooltip;
- * - seen from the top, the Z handle and its tag stay clear of the view cube and the camera buttons.
+ * - seen from the top, the Z handle and its tag stay clear of the view cube and the camera buttons;
+ * - Slice fills the slab's cut with the worker's real cut faces (it used to show hollow rings), and Layer view from
+ *   the palette turns it into one thin layer seen from above at the same height.
  * Run without --drop (it adds the sample build). SMOKE_SHOT_DIR saves screenshots.
  */
 import type { Page } from 'playwright-core';
@@ -72,11 +74,37 @@ export default async function (page: Page) {
   out.tagClear = await q<boolean>(`(() => { const h = [...document.querySelectorAll('.vp-plane-handle')].map((e) => e.getBoundingClientRect());
     const c = [...document.querySelectorAll('.vp-cube, .vp-camera')].map((e) => e.getBoundingClientRect());
     return h.length > 0 && h.every((a) => c.every((b) => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom)); })()`);
+  // Slice from above: the tree's cut is filled by real faces, not a ring around the plate
+  const faces = () => q<{ ready: boolean; tris: number }>(`(() => { const f = window.__buildroom.viewport().parts.cutFaces; return { ready: f.ready, tris: f.triangles }; })()`);
+  await page.getByRole('radio', { name: /^Slice/ }).click();
+  await page.waitForFunction(() => (window as any).__buildroom.viewport().parts.cutFaces.ready, null, { timeout: 10000 });
+  await page.mouse.move(5, 5);
+  out.sliceMiddle = await middle('slice-top');
+  await page.waitForFunction(() => (window as any).__buildroom.viewport().parts.cutFaces.ready, null, { timeout: 10000 });
+  out.sliceFaces = await faces();
+  out.sliceFilled = (out.sliceFaces as { tris: number }).tris > 0 && (out.sliceMiddle as number) > 60;
+  // Layer view from the palette: Slice on Z with a thin slab at the same height, looking straight down
+  await q(`(() => { const vp = window.__buildroom.viewport(); vp.view('iso'); vp.invalidate(); })()`);
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('Layer view');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(800);
+  await page.waitForFunction(() => (window as any).__buildroom.viewport().parts.cutFaces.ready, null, { timeout: 10000 });
+  out.layer = await q<object>(`(() => { const s = window.__buildroom.section.getState(); const vp = window.__buildroom.viewport();
+    const d = vp.controls.target.clone().sub(vp.camera.position).normalize(); return { mode: s.mode, thickness: s.thickness, z: s.axes.z.pos, x: s.axes.x.on, y: s.axes.y.on, down: d.z }; })()`);
+  const L = out.layer as { mode: string; thickness: number; z: number; x: boolean; y: boolean; down: number };
+  out.layerFaces = await faces();
+  out.layerMiddle = await middle('layer');
+  out.layerView = L.mode === 'slice' && L.thickness <= 0.2 && Math.abs(L.z - 20) < 1e-6 && !L.x && !L.y && L.down < -0.99
+    && (out.layerFaces as { tris: number }).tris > 0 && (out.layerMiddle as number) > 60;
+  out.layerPressed = await page.getByRole('button', { name: /^Layer view/ }).getAttribute('aria-pressed') === 'true';
   // off: no line twins left
   await page.keyboard.press('Escape');
   await page.evaluate(() => (document.querySelector('canvas') as HTMLElement).focus());
   await page.keyboard.press('s');
   await page.waitForTimeout(600);
   out.offNoLines = (await lines()) === 0;
+  out.offNoFaces = !(await q<boolean>(`window.__buildroom.viewport().parts.cutFaces.root.visible`));
   return out;
 }

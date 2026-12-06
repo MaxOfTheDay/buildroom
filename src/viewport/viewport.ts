@@ -9,6 +9,7 @@ import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { EffectiveVolume } from '../machines';
 import { PartLayer, setPartScheme, setShaderVolume } from './parts';
+import { geometryWorker } from '../geometry/client';
 import { QualityGovernor, qualityProfile } from './quality';
 import type { ViewportQuality } from '../core/settings';
 import { orbitButtons, leftOrbits } from './navigation';
@@ -118,8 +119,9 @@ export class Viewport {
     this.camera.add(this.key);
     this.scene.add(this.camera);
     this.scene.add(this.volumeGroup);
-    this.parts = new PartLayer(() => this.invalidate());
+    this.parts = new PartLayer(() => this.invalidate(), (items, planes) => geometryWorker().sectionFaces(items, planes));
     this.scene.add(this.parts.root);
+    this.scene.add(this.parts.cutFaces.root); // outside the parts' clipping: each face is clipped by the other planes only
     this.pickMarks = new PickMarks(() => this.invalidate());
     this.parts.root.add(this.pickMarks.root); // clipped by the section view like the parts
     this.pickMarks.setScheme(this.scheme);
