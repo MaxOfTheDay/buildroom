@@ -35,7 +35,7 @@ import { isProject, readProject, writeProject, type ProjectManifest } from '../i
 import { vertexNormals } from './normals';
 import { extentOf, type Extent } from './extent';
 import { contactRegion, type Contact } from './contact';
-import { engrave, findLabelPoint, labelMesh, suggestLabelSpot, type LabelFace, type LabelSpec } from './label';
+import { engrave, findLabelPoint, labelMesh, suggestLabelSpot, wallUnder, type LabelFace, type LabelSpec } from './label';
 
 export interface AutoNestRequest {
   groups: { meshId: string; linear: number[]; instanceIds: string[]; volume: number }[];
@@ -312,6 +312,8 @@ const api = {
   },
   /** Where a label goes on a face of a stored mesh (part coordinates). */
   labelPoint(meshId: string, face: LabelFace) { const m = store.get(meshId); return m ? findLabelPoint(m, face) : undefined; },
+  /** The part's thickness behind a label spot (part space, mm; Infinity when open behind). */
+  labelWall(meshId: string, point: Vec3, normal: Vec3) { const m = store.get(meshId); return m ? wallUnder(m, point, normal) : undefined; },
   /** Where a label of this text reads best on a stored mesh seen along `view` (part space), if anywhere. */
   labelSuggest(meshId: string, view: [number, number, number], text: string, height: number) { const m = store.get(meshId); return m ? suggestLabelSpot(m, view, text, height) : undefined; },
   /** Display mesh of a label on a stored mesh (part coordinates, wrapped onto its surface), transferred. */
