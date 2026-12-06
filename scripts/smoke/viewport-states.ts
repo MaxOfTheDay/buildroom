@@ -2,7 +2,8 @@
  * Viewport states (docs/design-system.md, "States on parts"): selected copies get an outline in every colour mode
  * (no box at rest), hovered copies a faint one,
  * hover is shared between the viewport and the parts list, and Colour by Issues puts a clickable mark on a part
- * with a problem (Grip's thin wall, in the clean fixture set).
+ * with a problem (Grip's thin wall, in the clean fixture set). The plate never covers the outline: seen from low
+ * down, the outline along the bottom edge of a part on the plate draws the same with and without the plate.
  * SMOKE_HASH='?debug&noautosave' SMOKE_STEPS=$PWD/scripts/smoke/viewport-states.ts npx tsx scripts/smoke.ts /tmp/s.png --drop <STLs>
  */
 import type { Page } from 'playwright-core';
@@ -53,5 +54,38 @@ export default async function (page: Page) {
   await q(`window.__buildroom.issues.setState({ colour: 'plain' })`);
   await page.waitForTimeout(300);
   out.noMarksInPlain = (await page.locator('.vp-issue-mark').count()) === 0;
+  out.outlineOverPlate = await outlineOverPlate(page);
   return out;
+}
+
+/** Outline pixels around each part seen from low down, with the plate (grid, outline, marker) drawn and hidden.
+ * The hull dips below a part resting on the plate; plate lines that wrote depth cut its bottom edge into dashes. */
+async function outlineOverPlate(page: Page): Promise<boolean> {
+  const q = <T>(fn: string) => page.evaluate(fn) as Promise<T>;
+  const names = await q<string[]>(`(() => { const s = window.__buildroom.scene.getState(); return Object.values(s.build.instances).map((i) => i.id); })()`);
+  const counts: [number, number][] = [];
+  for (const id of names.slice(0, 4)) {
+    const rect = await q<{ x: number; y: number; width: number; height: number }>(`(() => {
+      const B = window.__buildroom, vp = B.viewport(); B.select(['${id}']);
+      const b = B.interaction().selectionBox(), c = b.getCenter(b.min.clone()), d = b.getSize(b.max.clone()).length() * 2.2;
+      const e = 14 * Math.PI / 180, az = -55 * Math.PI / 180;
+      vp.controls.target.copy(c); vp.camera.position.set(c.x + d * Math.cos(e) * Math.sin(az), c.y - d * Math.cos(e) * Math.cos(az), c.z + d * Math.sin(e));
+      vp.controls.update(); vp.invalidate();
+      const r = vp.renderer.domElement.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height };
+    })()`);
+    const blue = async (plate: boolean) => {
+      await q(`(() => { const vp = window.__buildroom.viewport(); vp.volumeGroup.visible = ${plate}; vp.invalidate(); })()`);
+      await page.waitForTimeout(700);
+      const png = (await page.screenshot({ clip: rect })).toString('base64');
+      return q<number>(`new Promise((ok) => { const im = new Image(); im.onload = () => {
+        const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 2] > d[i] + 50 && d[i + 2] > d[i + 1] + 25) n++;
+        ok(n); }; im.src = 'data:image/png;base64,${png}'; })`);
+    };
+    counts.push([await blue(true), await blue(false)]);
+  }
+  await q(`(() => { const B = window.__buildroom; B.viewport().volumeGroup.visible = true; B.select([]); B.viewport().invalidate(); })()`);
+  console.log('[smoke-info] outline px with/without plate', JSON.stringify(counts));
+  return counts.every(([withPlate, without]) => without > 0 && withPlate >= without * 0.97);
 }
