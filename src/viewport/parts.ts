@@ -4,7 +4,9 @@
  * instance goes to the level that fits its size on screen (coarser only while interacting with slow frames).
  */
 import * as THREE from 'three/webgpu';
-import { uniform, positionWorld, vec3, float, mix, step, max, fract, length, select, clamp, screenCoordinate, varying, fwidth, smoothstep, abs } from 'three/tsl';
+import { uniform, positionWorld, vec3, float, mix, step, max, min, fract, length, select, clamp, screenCoordinate, varying, fwidth, smoothstep, abs, vertexIndex, textureLoad, int, ivec2, positionLocal } from 'three/tsl';
+import { wireIndices, wirePositions } from './wire-textures';
+import { HEAT_TEX_WIDTH } from '../geometry/heat-textures';
 import { HEIGHT_RAMP } from './view-modes';
 import type { Id } from '../core/model/types';
 import { heatDraw } from './heatmap';
@@ -84,7 +86,10 @@ function heightNode() {
   return mix(vec3(1), ramp, step(0.5, heightTop));
 }
 function outsideMaterial() {
-  const m = new THREE.MeshStandardNodeMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0, flatShading: true });
+  return partShading(new THREE.MeshStandardNodeMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0, flatShading: true }));
+}
+/** The part shade, colour by height and out-of-volume marks, on any part material (solid, X-ray, wireframe). */
+function partShading<M extends THREE.MeshStandardNodeMaterial>(m: M): M {
   const { out, wall } = outsideNodes();
   const base = heightNode();
   // fine diagonal hatch in screen pixels (like the section caps): the same density at any zoom, no aliasing far away
@@ -156,8 +161,40 @@ export function partMaterial(look: PartLook = 'solid') {
   return (PART_MATERIALS[look] = m);
 }
 
+/** Half the wireframe line width in pixels (each side of an edge draws its half). */
+const WIRE_HALF_PX = 0.35;
+/** Barycentric change per pixel above which a triangle counts as dense (under ~2 px across). */
+const WIRE_DENSE = 0.5;
+const texelAt = (i: ReturnType<typeof int>) => ivec2(i.mod(HEAT_TEX_WIDTH), i.div(HEAT_TEX_WIDTH));
+/**
+ * Wireframe as triangles that keep only the pixels next to an edge (src/viewport/wire-textures.ts): one non-indexed
+ * draw of 3 vertices per triangle, corners pulled from textures, the corner number giving the barycentric
+ * coordinate. Same shading as the solid part, so colour modes and out-of-volume marks show in Wireframe too.
+ */
+class WireMaterial extends THREE.MeshStandardNodeMaterial {
+  constructor(private pos: THREE.DataTexture, private idx: THREE.DataTexture) {
+    super({ color: WHITE, roughness: 0.7, metalness: 0, flatShading: true, side: THREE.DoubleSide }); // back edges show through, as GPU lines drew them
+    partShading(this);
+    const corner = int(vertexIndex).mod(3);
+    const bary = varying(vec3(select(corner.equal(0), 1, 0), select(corner.equal(1), 1, 0), select(corner.equal(2), 1, 0)), 'vWireBary');
+    const fw = max(fwidth(bary), vec3(1e-6));
+    const px = bary.div(fw);
+    const edge = min(px.x, min(px.y, px.z)).lessThan(WIRE_HALF_PX);
+    // triangles a few pixels across are all edge: keep every other pixel there, so a dense mesh reads as a fine
+    // mesh (as GPU lines drew it), not as a solid part
+    const dense = max(fw.x, max(fw.y, fw.z)).greaterThan(WIRE_DENSE);
+    const checker = fract(screenCoordinate.x.add(screenCoordinate.y).floor().mul(0.5)).lessThan(0.25);
+    this.maskNode = edge.and(dense.not().or(checker));
+  }
+  setupPosition(builder: Parameters<THREE.MeshStandardNodeMaterial['setupPosition']>[0]) {
+    const v = int(textureLoad(this.idx, texelAt(int(vertexIndex))).x);
+    positionLocal.assign(textureLoad(this.pos, texelAt(v)).xyz);
+    return super.setupPosition(builder);
+  }
+}
+
 /** What a pickable mesh under the layer's root draws: its part and detail level (caps share their level's tag). */
-interface PickTag { draw: PartDraw; level: number; heat?: boolean }
+interface PickTag { draw: PartDraw; level: number; heat?: boolean; wire?: boolean }
 const pickTag = (o: THREE.Object3D) => o.userData.pick as PickTag | undefined;
 
 class PartDraw {
@@ -180,6 +217,9 @@ class PartDraw {
   private tints: (THREE.Color | undefined)[] = [];
   /** Outline twins per level: same index and positions plus smooth normals, only the outlined copies. */
   private outlines: THREE.InstancedMesh[] = [];
+  /** Wireframe twins per level (WireMaterial), sharing the level's instance buffers; made on first use. */
+  private wires: (THREE.InstancedMesh | undefined)[] = [];
+  private wirePos?: THREE.DataTexture;
   /**
    * What the level meshes' instance buffers hold now: the detail level of each copy (255 = hidden), and whether the
    * matrices, tints or shades changed since. Unchanged buffers are not uploaded again: writing them every frame cost
@@ -210,6 +250,7 @@ class PartDraw {
   }
 
   private grow(cap: number) {
+    this.dropWires(false);
     for (const m of this.levels) { this.root.remove(m); m.dispose(); }
     this.levels.length = 0; this.ids.length = 0;
     this.setCaps(false);
@@ -289,6 +330,37 @@ class PartDraw {
       for (const c of this.caps) this.root.remove(c);
       this.caps = [];
     }
+  }
+
+  /** The wireframe twin of a level: same instance buffers, triangles pulled from textures (WireMaterial). */
+  private wireAt(level: number): THREE.InstancedMesh {
+    let w = this.wires[level];
+    if (w) return w;
+    const m = this.levels[level];
+    this.wirePos ??= wirePositions(this.gpu.positions);
+    const triangles = this.gpu.lods[level].length / 3;
+    const g = new THREE.BufferGeometry();
+    g.setDrawRange(0, triangles * 3);
+    g.boundingSphere = new THREE.Sphere(this.gpu.center.clone(), this.gpu.radius);
+    w = new THREE.InstancedMesh(g, new WireMaterial(this.wirePos, wireIndices(this.gpu.lods[level])), this.capacity);
+    w.instanceMatrix = m.instanceMatrix;
+    w.instanceColor = m.instanceColor;
+    w.frustumCulled = false;
+    // picked through the level's own geometry and its BVH (pickGeometry): this one has no vertex buffer
+    w.userData.pick = { draw: this, level, wire: true } satisfies PickTag;
+    this.root.add(w);
+    return (this.wires[level] = w);
+  }
+  /** Free the wireframe twins (all: textures too). */
+  private dropWires(all: boolean) {
+    for (const w of this.wires) if (w) {
+      this.root.remove(w);
+      const mat = w.material as WireMaterial;
+      (mat as unknown as { idx: THREE.Texture }).idx.dispose();
+      mat.dispose(); w.geometry.dispose(); w.dispose();
+    }
+    this.wires = [];
+    if (all) { this.wirePos?.dispose(); this.wirePos = undefined; }
   }
 
   /** The outline twin of a level (made once the mesh's normals have arrived; undefined until then). */
@@ -373,6 +445,7 @@ class PartDraw {
     };
     if (heatmap) {
       const tris = this.updateHeat();
+      if (tris >= 0) for (const w of this.wires) if (w) { w.visible = false; w.count = 0; }
       // marks over the heatmap too: a preview's green (repair, cut) must show in every colour mode
       if (tris >= 0) { this.placeHighlight(); this.instances.forEach((inst, k) => { if (!inst.hidden) mark(inst, k, 0); }); return tris + this.drawOutlines(outlined, ready); }
     }
@@ -412,6 +485,10 @@ class PartDraw {
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
       }
       if (this.caps[l]) this.caps[l].count = counts[l];
+      // Wireframe: the level's triangles drawn by WireMaterial instead of GPU lines (wire-textures.ts)
+      const wire = look === 'wireframe' && counts[l] > 0 ? this.wireAt(l) : this.wires[l];
+      if (wire) { wire.count = look === 'wireframe' ? counts[l] : 0; wire.visible = wire.count > 0; }
+      m.visible = look !== 'wireframe';
       tris += counts[l] * this.gpu.lods[l].length / 3;
     });
     return tris + this.drawOutlines(outlined, ready);
@@ -456,7 +533,7 @@ class PartDraw {
   /** The coarsest detail level's geometry (hover picks against it until a level's BVH is ready). */
   get coarsest() { return this.geoms[this.geoms.length - 1]; }
   /** The geometry a level mesh, cap or heatmap is picked against (the heatmap: the full-detail level). */
-  pickGeometry(o: THREE.InstancedMesh, tag: PickTag) { return tag.heat ? this.full : o.geometry; }
+  pickGeometry(o: THREE.InstancedMesh, tag: PickTag) { return tag.heat ? this.full : tag.wire ? this.geoms[tag.level] : o.geometry; }
 
   /**
    * Thickness heatmap: full detail, drawn by vertex pulling (heatmap.ts), no LOD in this mode. Picking uses the
@@ -516,6 +593,7 @@ class PartDraw {
     if (this.heatCap) { this.root.remove(this.heatCap); this.heatCap.dispose(); }
     for (const t of this.cutLines) { this.root.remove(t); t.dispose(); }
     for (const o of this.outlines) if (o) { this.root.remove(o); o.geometry.dispose(); o.dispose(); }
+    this.dropWires(true);
     for (const m of this.levels) { this.root.remove(m); m.dispose(); }
     for (const g of this.geoms) { dropBvh(g); g.dispose(); } // the material is shared by every part (partMaterial)
   }
