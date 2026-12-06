@@ -13,7 +13,7 @@ const at = (x: number) => new THREE.Matrix4().makeTranslation(x, 0, 0);
 function scene(camDist: number, opts: { selected?: boolean; interacting?: boolean; force?: number } = {}) {
   const layer = new PartLayer(() => {});
   layer.forceLevel = opts.force;
-  layer.sync([{ key: 'p', meshId: 'm', instances: [{ id: 'a', matrix: at(0), selected: !!opts.selected, outside: false }] }], () => gpu());
+  layer.sync([{ key: 'p', meshId: 'm', instances: [{ id: 'a', matrix: at(0), selected: !!opts.selected }] }], () => gpu());
   const cam = new THREE.PerspectiveCamera(35, 1, 1, 1e5);
   cam.position.set(0, -camDist, 50);
   cam.lookAt(0, 0, 50);

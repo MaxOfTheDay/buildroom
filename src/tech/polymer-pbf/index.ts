@@ -4,7 +4,8 @@
  */
 import type { BuildMetric, Issue, TechnologyModule } from '../../core/model/types';
 import { instanceBounds, unionBox } from '../../core/model/bounds';
-import { effectiveVolume, outsideVolume } from '../../machines';
+import { effectiveVolume, extentOutside, outsideVolume } from '../../machines';
+import { extentBox } from '../../geometry/extent';
 import { linearDet } from '../../core/model/mat4';
 
 export const polymerPbf: TechnologyModule = {
@@ -13,15 +14,23 @@ export const polymerPbf: TechnologyModule = {
   stages: ['machine', 'inspect', 'place', 'validate', 'export'],
   placement: { mode: 'volume-3d', autoPlaceCommandId: 'build.autoNest', checkSpacing: true, spacingReason: 'Parts this close can fuse.' },
   validators: [
-    // every instance inside the build volume (needs a known volume)
+    // every copy inside the build volume (needs a known volume). The turned box corners only bound a copy: inside
+    // them it is inside for sure; otherwise its exact extent decides (the same answer the part shader draws), and
+    // while that is measured the copy is left out rather than guessed
     (build, machine, ctx) => {
       const v = effectiveVolume(machine, build.machineOverrides.buildVolume);
       if (!v.known) return [];
       const out: Issue[] = [];
       for (const i of Object.values(build.instances)) {
         const part = build.parts[i.partId];
-        const b = part && instanceBounds(ctx.info(part.meshId), i.transform);
-        if (!b || !outsideVolume(b, v)) continue;
+        const corners = part && instanceBounds(ctx.info(part.meshId), i.transform);
+        if (!corners || !outsideVolume(corners, v)) continue;
+        let b = corners;
+        if (ctx.extent) {
+          const e = ctx.extent(part.meshId, i.transform);
+          if (!e || !extentOutside(e, i.transform, v)) continue;
+          b = extentBox(e, i.transform);
+        }
         out.push({ id: `${i.id}:volume`, severity: 'error', kind: 'out-of-volume', instanceId: i.id, partId: i.partId,
           location: { point: [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2] },
           message: 'Sticks out of the build volume. Move it inside or run auto-nest.', fixCommandId: 'build.autoNest' });

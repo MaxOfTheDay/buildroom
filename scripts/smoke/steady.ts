@@ -1,5 +1,5 @@
 /**
- * Steady-screen check (docs/design-system.md, "Calm" rule 6): replays everyday actions on "Samples with issues"
+ * Steady-screen check (docs/design-system.md, "Calm" rule 6): replays everyday actions on the sample build
  * and reports, per action, Chrome's layout-shift score with the elements that moved, and the longest
  * input-to-paint time. Target: no shift outside the area acted on, every input under 100 ms (headless uses a
  * software GPU, so times are pessimistic; compare before/after on the same machine).
@@ -29,9 +29,9 @@ export default async function (page: Page) {
     }, t0);
   }
   const part = (name: string) => page.getByText(name, { exact: true }).first();
-  await step('load samples with issues', () => page.getByRole('button', { name: 'Samples with issues' }).click(), 8000);
+  await step('add the sample build', () => page.getByRole('button', { name: /^Add sample build/ }).first().click(), 8000);
   await step('select a part', () => part('Cracked bauble').click());
-  await step('select another part', () => part('Inside out star').click());
+  await step('select another part', () => part('Bell in inches').click());
   await step('clear selection (Esc)', () => page.keyboard.press('Escape'));
   await step('go to Place (Alt+2)', () => page.keyboard.press('Alt+2'), 3000);
   await step('select a part in Place', () => part('Fragile snowflake').click());
