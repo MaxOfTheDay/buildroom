@@ -20,6 +20,7 @@ import { usePickChip } from './pick-chip';
 import { SectionHandles, SectionStrip, SectionToggle, useSectionBinding } from './SectionView';
 import { StatusLine } from './StatusLine';
 import { LockBadges } from './LockBadges';
+import { LabelTags } from './LabelTags';
 import { IssueMarkers } from './IssueMarkers';
 import { bindViewport } from '../viewport/bind';
 import { PreviewBar } from './PreviewBar';
@@ -180,6 +181,7 @@ export function ViewportHost() {
       </>}
       {vpReady && interReady && <PartMenu vp={vpReady} inter={interReady} />}
       {vpReady && <LockBadges vp={vpReady} />}
+      {vpReady && <LabelTags vp={vpReady} />}
       {vpReady && <IssueMarkers vp={vpReady} />}
       {vpReady && !empty && <ViewCube vp={vpReady} />}
       {!empty && (stage === 'place' || !editing ? <BuildMetrics suffix={vol.known ? volumeLabel(vol.size, vol.shape) : undefined} />

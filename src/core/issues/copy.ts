@@ -11,6 +11,7 @@ export const ISSUE_HINTS = {
   degenerate: 'Triangles with no area. Harmless for most slicers; Repair removes them.',
   'thin-wall': 'Walls thinner than the minimum wall may not build or may break. Thicken them in CAD, or lower the minimum if your material allows.',
   units: 'A part this small was probably modelled in inches or centimetres. Set its file units.',
+  'label-wall': 'An engraving this deep leaves a wall under the label thinner than the minimum wall, so it may break through. Make the label shallower, or emboss it.',
   'keep-out': 'The machine keeps this zone free. Move the copy out of it.',
   collision: 'Overlapping copies fuse into one piece.',
   spacing: 'Copies closer than the minimum spacing may stick together.',

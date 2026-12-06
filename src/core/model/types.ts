@@ -66,7 +66,7 @@ export interface Instance {          // one placed copy of a part
   partId: Id;
   transform: Mat4;
   locked: boolean;
-  label?: { text: string; placement: LabelPlacement; template?: string; start?: number; side?: '+z' | '-z' | '+x' | '-x' | '+y' | '-y' }; // what the Label tool reopens with (no side = a clicked spot)
+  label?: { text: string; placement: LabelPlacement; template?: string; start?: number; side?: '+z' | '-z' | '+x' | '-x' | '+y' | '-y'; order?: 'selection' }; // what the Label tool reopens with (no side = a clicked spot)
 }
 
 export interface Support {           // reserved for metal PBF / VPP
@@ -77,11 +77,11 @@ export interface Support {           // reserved for metal PBF / VPP
 }
 
 /**
- * Where an engraved label sits, in part coordinates: surface point, the normal it was placed with (averaged over the
+ * Where a label sits, in part coordinates (`raised`: embossed `depth` mm above the surface instead of engraved): surface point, the normal it was placed with (averaged over the
  * label's footprint when drawn and engraved), text height and engraving depth (mm), turn about the normal (degrees),
  * and `flat` to lay it on the tangent plane instead of wrapping it onto the surface.
  */
-export interface LabelPlacement { point: Vec3; normal: Vec3; height: number; depth: number; rotation?: number; flat?: boolean }
+export interface LabelPlacement { point: Vec3; normal: Vec3; height: number; depth: number; rotation?: number; flat?: boolean; raised?: boolean }
 
 export interface AnalysisSummary {
   triangles: number;
@@ -272,3 +272,9 @@ export interface OutputAdapter {
   export(build: Readonly<Build>, ctx: ExportContext): Promise<{ fileName: string; blob: Blob }[]>;
 }
 
+
+/**
+ * One part a preview changes, as the preview bar lists it (fix buttons rule 4): its name, what changes on it, the
+ * copies it lights on hover, and whether the fix still includes it (unticked = left as it is).
+ */
+export interface PreviewItem { id: Id; name: string; change: string; copies: Id[]; on: boolean }

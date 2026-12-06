@@ -1,10 +1,11 @@
 import type { Command, Id, Issue } from '../../model/types';
 import { edit } from '../../model/build';
+import { scene } from '../../model/store';
 import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
 import { geometryWorker, meshes, addWorkerMesh } from '../../../geometry/client';
 import { setInspection, issuesStore } from '../../issues/store';
-import { previewHost, setPreviewMessage, type MeshSwap } from '../preview';
+import { previewHost, setPreviewItems, setPreviewMessage, type MeshSwap } from '../preview';
 import type { RepairReport } from '../../../geometry/repair';
 import { diffBuilds, partNames } from '../../model/diff';
 
@@ -45,17 +46,22 @@ export const repairParts: Command<RepairParams> = registerCommand<RepairParams>(
   async preview(ctx, { partIds }) {
     const swaps = new Map<Id, MeshSwap>();
     const reports: RepairReport[] = [];
+    const items: { id: Id; name: string; change: string; copies: Id[] }[] = [];
     for (const pid of partIds) {
       const part = ctx.build.parts[pid];
       if (!part) continue;
       const r = await repaired(part.meshId);
       if (!r) continue;
       reports.push(r.report);
+      const steps = repairSteps([r.report]);
+      items.push({ id: pid, name: part.name, change: steps.length ? steps.join(', ') : 'nothing to repair', copies: Object.values(ctx.build.instances).filter((i) => i.partId === pid).map((i) => i.id) });
       // green = every triangle the repair adds or turns (removed ones are gone, so nothing to mark)
       if (r.report.addedTriangles + r.report.flipped + r.report.removedDegenerate + r.report.removedDuplicate > 0) swaps.set(pid, { meshId: r.meshId, highlight: changedTriangles(r.report) });
     }
     const names = partIds.map((id) => ctx.build.parts[id]?.name).filter(Boolean) as string[];
     setPreviewMessage(repairMessage(names, reports));
+    // several parts: the bar lists each with its own change, and unticking one leaves it as it is
+    if (items.length > 1 || scene.getState().preview?.items) setPreviewItems(items, (on) => ({ partIds: on.map((i) => i.id) }));
     const undo = previewHost().swapMeshes(swaps);
     return { dispose: undo };
   },
@@ -105,15 +111,25 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
  * What the repair preview shows, in words: what changes, and "green" only when something green is on screen
  * (hole fills and turned triangles; removed triangles leave nothing to mark).
  */
-export function repairMessage(names: string[], reports: Pick<RepairReport, 'holesFilled' | 'addedTriangles' | 'flipped' | 'removedDegenerate' | 'removedDuplicate'>[]): string {
-  const what = names.length === 1 ? names[0] : names.length ? count(names.length, 'part') : 'The build';
-  const sum = (k: 'holesFilled' | 'addedTriangles' | 'flipped' | 'removedDegenerate' | 'removedDuplicate') => reports.reduce((n, r) => n + r[k], 0);
+type ReportSums = Pick<RepairReport, 'holesFilled' | 'addedTriangles' | 'flipped' | 'removedDegenerate' | 'removedDuplicate'>;
+
+/** What a repair does, summed over the reports, as short clauses ("closes 2 holes", "turns 14 inside-out triangles outward"). */
+export function repairSteps(reports: ReportSums[]): string[] {
+  const sum = (k: keyof ReportSums) => reports.reduce((n, r) => n + r[k], 0);
   const holes = sum('holesFilled'), flipped = sum('flipped'), empty = sum('removedDegenerate'), dup = sum('removedDuplicate');
   const steps: string[] = [];
   if (holes) steps.push(`closes ${count(holes, 'hole')}`);
   if (flipped) steps.push(`turns ${count(flipped, 'inside-out triangle')} outward`);
   if (empty) steps.push(`removes ${count(empty, 'empty triangle')}`);
   if (dup) steps.push(`removes ${count(dup, 'duplicate triangle')}`);
+  return steps;
+}
+
+export function repairMessage(names: string[], reports: ReportSums[]): string {
+  const what = names.length === 1 ? names[0] : names.length ? count(names.length, 'part') : 'The build';
+  const sum = (k: keyof ReportSums) => reports.reduce((n, r) => n + r[k], 0);
+  const holes = sum('holesFilled'), flipped = sum('flipped');
+  const steps = repairSteps(reports);
   if (!steps.length) return `${what}: nothing to repair.`;
   const green = holes && flipped ? 'Green shows the new and turned triangles.' : holes ? 'Green shows what is added.' : flipped ? 'Green shows the turned triangles.' : '';
   return `Repair ${what}: ${steps.join(', ')}.${green ? ` ${green}` : ''}`;

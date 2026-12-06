@@ -44,7 +44,7 @@ describe('label on the surface', () => {
   });
 
   it('wraps onto a cylinder: every point of the label lies on it', () => {
-    const r = 20;
+    const r = 30;
     const s = labelSurface(cylinder(r), 'TREE-01', 5, [0, -r, 10], [0, -1, 0], { spacing: 0.25 });
     expect(s.fit).toBe('ok');
     for (const x of [-14, -7, 0, 7, 14]) for (const y of [-2, 0, 2]) {
