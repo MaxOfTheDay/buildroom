@@ -21,6 +21,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/toolti
 import { ACCEPT } from '../io/formats';
 import { PaneHandle, PaneRail, PaneToggle, usePane, type PaneSpec } from './Pane';
 import { setHover, useHover } from '../core/model/hover';
+import { issueText } from '../core/issues/copy';
 
 const PANE: PaneSpec = { id: 'parts', min: 200, max: 420, initial: 240, label: 'parts list' };
 /** The selected part under the list: its height (the list takes the rest and keeps at least four rows). */
@@ -83,7 +84,7 @@ export function PartsColumn() {
     const top = own.find((i) => i.severity === 'error') ?? own[0];
     return top ? { ...top, more: own.length - 1 } : undefined;
   };
-  const markLabel = (i: Issue & { more: number }) => i.more > 0 ? `${i.message} (+${i.more} more)` : i.message;
+  const markLabel = (i: Issue & { more: number }) => i.more > 0 ? `${issueText(i)} (+${i.more} more)` : issueText(i);
   return (
     <aside className={`parts-col${dragging ? ' dropping' : ''}`} aria-label="Parts" style={{ flexBasis: pane.size }}>
       <PaneHandle spec={PANE} edge="right" state={pane} set={setPane} />

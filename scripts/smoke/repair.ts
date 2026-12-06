@@ -2,7 +2,7 @@
 import type { Page } from 'playwright-core';
 import { openIssues } from './open-issues';
 export default async function (page: Page) {
-  const issues = () => page.evaluate(() => document.querySelectorAll('.tray-list tr').length);
+  const issues = () => page.evaluate(() => document.querySelectorAll('.tray-list [data-slot=issue-list] > li').length);
   await page.evaluate(() => (window as any).__buildroom.setStage('inspect'));
   await openIssues(page);
   const before = await issues();
