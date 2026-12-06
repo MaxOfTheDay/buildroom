@@ -17,6 +17,8 @@ import { startDrag } from '../ui/pointer-drag';
 import { PlaneHandle } from '../ui/components/plane-handle';
 import { cutReadout, probeStore, sectionStore, setPlane, setSectionMode, toggleSection, useSection } from './section';
 import { addShortcut } from './shortcuts';
+import { getAction, useActionContext } from './actions';
+import { ActionButton } from './PartStrip';
 
 const K = { x: 0, y: 1, z: 2 } as const;
 /** Viewport controls a plane handle must not sit under (its tag would hide behind them). */
@@ -89,6 +91,7 @@ export function SectionToggle({ inter }: { inter?: Interaction }) {
 /** The slim strip under the view cluster while the section is on: axis chips, cut away or slice, close. */
 export function SectionStrip() {
   const s = useSection((st) => st);
+  const actions = useActionContext();
   if (!s.open) return null;
   return (
     <Toolbar surface="viewport" label="Section" className="vp-section">
@@ -117,6 +120,7 @@ export function SectionStrip() {
         <IconButton surface="viewport" checked={s.mode === 'slice'} label="Slice" detail="(show a thin slab only)" onClick={() => setSectionMode('slice')}
           icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" strokeDasharray="2.5 2" /><rect x="4" y="10" width="16" height="4" fill="currentColor" fillOpacity=".6" /></svg>} />
       </div>
+      <ActionButton action={getAction('view.layer')} c={actions} surface="viewport" tooltipSide="bottom" />
       {s.mode === 'slice' && <LengthField label="Slice thickness" className="w-20" value={s.thickness} digits={1} step={0.5} min={0.1} max={100} onCommit={(v) => sectionStore.setState({ thickness: v })} />}
       <span className="vp-sep" aria-hidden="true" />
       <IconButton surface="viewport" label="Section off" keys="S" icon={<X />} onClick={() => sectionStore.setState({ open: false })} />

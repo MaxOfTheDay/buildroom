@@ -43,6 +43,25 @@ export function setSectionMode(mode: SectionSpec['mode']) {
 }
 const AXES: SectionAxis[] = ['x', 'y', 'z'];
 
+/** Slab of Layer view (mm): thin enough that only the faces on its two planes show from above. */
+export const LAYER_SLAB = 0.2;
+
+/**
+ * Layer view: one build layer as a slicer shows it, the filled cut faces of every part at height z seen from above.
+ * Slice mode on Z alone with a thin slab; the Z cut keeps its height when it is on, else z (the parts' middle). The
+ * camera turn to Top is the caller's (actions.ts), so this stays a store change. ↑/↓ on the Z tag step through layers.
+ */
+export function layerView(z: number) {
+  const s = sectionStore.getState();
+  const pos = s.open && s.axes.z.on ? s.axes.z.pos : Math.round(z * 10) / 10;
+  sectionStore.setState({
+    open: true, mode: 'slice', thickness: LAYER_SLAB,
+    axes: { x: { ...s.axes.x, on: false }, y: { ...s.axes.y, on: false }, z: { ...s.axes.z, on: true, pos, flip: false } },
+  });
+}
+/** Whether the section is in Layer view now. */
+export const isLayerView = (s: SectionState) => s.open && s.mode === 'slice' && s.axes.z.on && !s.axes.x.on && !s.axes.y.on && s.thickness <= LAYER_SLAB;
+
 /**
  * A height pointed at outside the section view (the cross-section graph's hovered layer), drawn as a faint
  * Z outline in the build volume. View only: it never clips.
