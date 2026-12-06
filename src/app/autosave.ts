@@ -12,7 +12,8 @@ import type { Build, Id } from '../core/model/types';
 import { scene, loadBuild, announce, run, commandsRunning } from '../core/model/store';
 import { geometryWorker, ensureInWorker, addWorkerMesh } from '../geometry/client';
 import { toManifest, fromManifest, type ProjectManifest } from '../io/project';
-import type { SavedBuild } from '../io/autosave-db';
+import { NEWER_DATA, type SavedBuild } from '../io/autosave-db';
+import { askPersistQuietly, checkStorage } from './storage';
 import type { ProjectMesh } from '../geometry/worker';
 import { knownMachineId } from '../machines';
 
@@ -75,7 +76,8 @@ export function startAutosave({ backend = workerBackend, delayMs = 800, lock = t
     try {
       await restore(backend);
     } catch (e) {
-      autosaveStore.setState({ status: 'error', message: `Could not restore the last build: ${e instanceof Error ? e.message : String(e)}` });
+      const msg = e instanceof Error ? e.message : String(e);
+      autosaveStore.setState({ status: 'error', message: msg === NEWER_DATA ? msg : `Could not restore the last build: ${msg}` });
     }
     if (stopped) return;
     let saving = false, again = false;
@@ -92,9 +94,11 @@ export function startAutosave({ backend = workerBackend, delayMs = 800, lock = t
         await backend.save({ manifest, meshIds, savedAt: Date.now() }); // settings travel inside the build
         last = build;
         autosaveStore.setState({ status: 'saved', savedAt: Date.now(), message: undefined });
+        void checkStorage();
       } catch (e) {
         const quota = e instanceof DOMException && e.name === 'QuotaExceededError';
-        autosaveStore.setState({ status: 'error', message: quota ? 'The browser has no room left to keep this build. Save it as a file.' : `Autosave failed: ${e instanceof Error ? e.message : String(e)}` });
+        const msg = e instanceof Error ? e.message : String(e);
+        autosaveStore.setState({ status: 'error', message: quota ? 'The browser has no room left to keep this build. Save it as a file.' : msg === NEWER_DATA ? msg : `Autosave failed: ${msg}` });
       } finally {
         saving = false;
         if (again && !stopped) { again = false; void save(); }
@@ -107,13 +111,14 @@ export function startAutosave({ backend = workerBackend, delayMs = 800, lock = t
     };
     const unBuild = scene.subscribe((s, prev) => { if (s.build !== prev.build) changed(); });
     unsub = unBuild;
-    // ask the browser not to evict the build under storage pressure (granted silently or not at all)
-    void navigator.storage?.persist?.().catch(() => false);
+    // ask the browser not to evict the build under storage pressure, where that never prompts (storage.ts)
+    askPersistQuietly();
+    void checkStorage(true);
   };
 
   if (lock && typeof navigator !== 'undefined' && navigator.locks) {
     void navigator.locks.request('buildroom-autosave', { ifAvailable: true }, (l) => {
-      if (!l || stopped) { if (!stopped) autosaveStore.setState({ status: 'other-tab', message: 'Buildroom is open in another tab, which keeps its build. Save this one as a file.' }); return undefined; }
+      if (!l || stopped) { if (!stopped) autosaveStore.setState({ status: 'other-tab', message: 'Buildroom is open in another window, which keeps its build. Save this one as a file.' }); return undefined; }
       void begin();
       return new Promise<void>((res) => { releaseLock = res; }); // held while this tab is open
     });

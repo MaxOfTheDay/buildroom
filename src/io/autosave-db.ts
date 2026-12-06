@@ -9,11 +9,17 @@
  */
 import type { Mesh } from '../geometry/mesh';
 import type { Id } from '../core/model/types';
-import type { ProjectManifest } from './project';
+import { PROJECT_VERSION, type ProjectManifest } from './project';
 
 export const DB_NAME = 'buildroom';
 const DB_VERSION = 1;
 const BUILDS = 'builds', MESHES = 'meshes', CURRENT = 'current';
+
+/**
+ * A newer Buildroom (another window, or a version this one hasn't reloaded onto) keeps its build here in a
+ * format this one doesn't know: it never restores it and never writes over it.
+ */
+export const NEWER_DATA = 'A newer version of Buildroom keeps its build in this browser. Reload to update; until then save this build as a file.';
 
 export interface SavedBuild {
   manifest: Omit<ProjectManifest, 'meshes'>;
@@ -33,6 +39,8 @@ export class AutosaveDb {
   private db?: Promise<IDBDatabase>;
   /** Mesh ids known to be in the database (saves skip them). */
   private stored?: Set<Id>;
+  /** Set once newer data or a newer database was seen: every later save and load refuses. */
+  private newer = false;
   constructor(private factory: IDBFactory = indexedDB, private name = DB_NAME) {}
 
   private open(): Promise<IDBDatabase> {
@@ -43,10 +51,22 @@ export class AutosaveDb {
         if (!db.objectStoreNames.contains(BUILDS)) db.createObjectStore(BUILDS);
         if (!db.objectStoreNames.contains(MESHES)) db.createObjectStore(MESHES);
       };
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-      r.onblocked = () => rej(new Error('Autosave storage is blocked by another tab'));
+      r.onsuccess = () => {
+        const db = r.result;
+        // a newer version upgrades the database: let it, and stop writing in the old format
+        db.onversionchange = () => { db.close(); this.db = undefined; this.stored = undefined; this.newer = true; };
+        res(db);
+      };
+      r.onerror = () => rej(r.error?.name === 'VersionError' ? this.markNewer() : r.error);
+      r.onblocked = () => rej(new Error('Autosave storage is blocked by another Buildroom window'));
     }).catch((e) => { this.db = undefined; throw e; }));
+  }
+
+  private markNewer(): Error { this.newer = true; return new Error(NEWER_DATA); }
+
+  private async openCurrent(): Promise<IDBDatabase> {
+    if (this.newer) throw new Error(NEWER_DATA);
+    return this.open();
   }
 
   private async storedIds(db: IDBDatabase): Promise<Set<Id>> {
@@ -59,7 +79,7 @@ export class AutosaveDb {
    * `mesh(id)` gives the canonical mesh (IndexedDB copies it; nothing is detached).
    */
   async save(saved: SavedBuild, mesh: (id: Id) => Mesh | undefined): Promise<{ wroteMeshes: number }> {
-    const db = await this.open();
+    const db = await this.openCurrent();
     const known = await this.storedIds(db);
     const want = new Set(saved.meshIds);
     const fresh = saved.meshIds.filter((id) => !known.has(id));
@@ -82,10 +102,11 @@ export class AutosaveDb {
 
   /** The saved build and every mesh it needs that is still stored (by id). Undefined when nothing is saved. */
   async load(): Promise<{ saved: SavedBuild; meshes: Map<Id, Mesh> } | undefined> {
-    const db = await this.open();
+    const db = await this.openCurrent();
     const tx = db.transaction([BUILDS, MESHES]);
     const saved = await req(tx.objectStore(BUILDS).get(CURRENT)) as SavedBuild | undefined;
     if (!saved) return undefined;
+    if ((saved.manifest.version ?? 0) > PROJECT_VERSION) throw this.markNewer();
     const meshes = new Map<Id, Mesh>();
     const ms = tx.objectStore(MESHES);
     const ids = [...new Set(saved.meshIds)];
@@ -97,7 +118,7 @@ export class AutosaveDb {
 
   /** Forget the saved build and every mesh. */
   async clear() {
-    const db = await this.open();
+    const db = await this.openCurrent();
     const tx = db.transaction([BUILDS, MESHES], 'readwrite');
     tx.objectStore(BUILDS).clear(); tx.objectStore(MESHES).clear();
     await done(tx);

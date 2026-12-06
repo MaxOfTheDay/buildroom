@@ -3,9 +3,9 @@ import { IDBFactory } from 'fake-indexeddb';
 import '../src/core/commands';
 import { scene, run, resetScene, undo } from '../src/core/model/store';
 import { meshes } from '../src/geometry/client';
-import { AutosaveDb } from '../src/io/autosave-db';
+import { AutosaveDb, NEWER_DATA } from '../src/io/autosave-db';
 import { startAutosave, autosaveStore, type AutosaveBackend } from '../src/app/autosave';
-import { toManifest } from '../src/io/project';
+import { toManifest, PROJECT_VERSION } from '../src/io/project';
 
 const st = () => scene.getState();
 const meshOf = (id: string) => { const b = meshes.buffers(id); return b && { positions: b.positions, indices: b.lods[0] }; };
@@ -104,5 +104,32 @@ describe('autosave and restore', () => {
     await wait(60);
     expect(st().build.name).toBe('Mine');
     stop();
+  });
+});
+
+describe('autosave next to a newer Buildroom', () => {
+  it('never restores or overwrites a build saved in a newer format', async () => {
+    const factory = new IDBFactory();
+    await run('debug.addTestBox', { at: [0, 0, 0] });
+    const { manifest, meshIds } = toManifest(st().build);
+    await new AutosaveDb(factory).save({ manifest: { ...manifest, version: PROJECT_VERSION + 1 }, meshIds, savedAt: 1 }, meshOf);
+    const db = new AutosaveDb(factory);
+    await expect(db.load()).rejects.toThrow(NEWER_DATA);
+    await expect(db.save({ manifest, meshIds, savedAt: 2 }, meshOf)).rejects.toThrow(NEWER_DATA);
+    const still = await new AutosaveDb(factory).load().catch((e: Error) => e.message);
+    expect(still).toBe(NEWER_DATA); // the newer build is still there, untouched
+  });
+
+  it('steps aside when a newer version upgrades the database, and refuses an older connection after', async () => {
+    const factory = new IDBFactory();
+    await run('debug.addTestBox', { at: [0, 0, 0] });
+    const { manifest, meshIds } = toManifest(st().build);
+    const db = new AutosaveDb(factory);
+    await db.save({ manifest, meshIds, savedAt: 1 }, meshOf);
+    // a newer Buildroom opens version 2: the old connection must close rather than block it
+    const upgraded = await new Promise<IDBDatabase>((res, rej) => { const r = factory.open('buildroom', 2); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked')); });
+    upgraded.close();
+    await expect(db.save({ manifest, meshIds, savedAt: 2 }, meshOf)).rejects.toThrow(NEWER_DATA);
+    await expect(new AutosaveDb(factory).load()).rejects.toThrow(NEWER_DATA); // version 1 can't open version 2
   });
 });
