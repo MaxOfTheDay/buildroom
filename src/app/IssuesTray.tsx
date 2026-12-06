@@ -76,7 +76,8 @@ export function IssuesTray() {
   }, [build.instances]);
   const copies = (pid?: string) => (pid ? copyCount.get(pid) ?? 0 : 0);
   const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
-  if (stage === 'machine') return null;
+  // nothing to report on an empty build: the welcome card is the only thing to read
+  if (stage === 'machine' || (Object.keys(build.instances).length === 0 && pending === 0)) return null;
   // VS Code's convention: the counts are always there, the same width and place; zero is a quiet grey
   const sevs = (['error', 'warning', 'info'] as const).filter((v) => v !== 'info' || counts.info > 0);
   const word = { error: 'error', warning: 'warning', info: 'note' } as const;

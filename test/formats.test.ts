@@ -169,3 +169,11 @@ describe.runIf(existsSync(occtFiles))('CAD formats (Open CASCADE)', () => {
     expect(s.parts.filter((p) => p.analysis.watertight).length / s.parts.length).toBeGreaterThan(0.8);
   }, 60_000);
 });
+
+describe('format summary', () => {
+  it('names the chosen formats and counts the rest from the registry', async () => {
+    const { FORMATS, formatSummary } = await import('../src/io/formats');
+    expect(formatSummary()).toBe(`STL, 3MF, STEP and ${FORMATS.length - 3} more`);
+    expect(formatSummary(FORMATS.map((f) => f.id))).toBe(FORMATS.map((f) => f.label).join(', '));
+  });
+});

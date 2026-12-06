@@ -92,7 +92,7 @@ export function PartsColumn() {
         <h2>Parts{list.length > 0 && <span className="muted"> {list.length}</span>}</h2>
         <AddMenu />
       </header>
-      {list.length === 0 ? <p className="empty">Drop STL or 3MF files on the plate.</p> : (
+      {list.length === 0 ? null : (
         <ul className="parts-col-list">{list.map((p) => {
           const own = Object.values(instances).filter((i) => i.partId === p.id);
           const locked = own.filter((i) => i.locked).length;
