@@ -21,8 +21,12 @@ import type { Mesh } from './mesh';
 import { onForgetMesh } from './mesh-resources';
 import type { PlacementItem } from './placement';
 
-/** mm per slice, and the mean part area (mm²) of each slice k, between z = k · step and (k + 1) · step. */
-export interface CrossSections { step: number; areas: Float32Array }
+/**
+ * mm per slice, and the mean part area (mm²) of each slice k, between z = k · step and (k + 1) · step. `groups` splits
+ * the same areas by the items' `group` (the part id: the graph draws the selected part's band), one array per group,
+ * each as long as `areas`; items without a group count only in `areas`.
+ */
+export interface CrossSections { step: number; areas: Float32Array; groups?: Record<string, Float32Array> }
 
 /** Profile cells per slice step. Each cell holds the area at its middle height (midpoint rule). */
 const FINE = 50;
@@ -121,23 +125,31 @@ function integral(p: Profile, z: number): number {
 
 export function crossSections(items: PlacementItem[], step: number, getMesh: (meshId: string) => Mesh | undefined): CrossSections {
   pruneCrossSections(getMesh);
-  const copies: { prof: Profile; scale: number; tz: number }[] = [];
+  const copies: { prof: Profile; scale: number; tz: number; group?: string }[] = [];
   let top = 0;
   for (const item of items) {
     const mesh = getMesh(item.meshId);
     if (!mesh) continue;
-    const c = { ...profileFor(item.meshId, mesh, item.matrix, step), tz: item.matrix[14] };
+    const c = { ...profileFor(item.meshId, mesh, item.matrix, step), tz: item.matrix[14], group: item.group };
     copies.push(c);
     top = Math.max(top, c.prof.top + c.tz);
   }
   const n = Math.max(1, Math.ceil(top / step));
   const areas = new Float64Array(n);
-  for (const { prof, scale, tz } of copies) {
+  const groups = new Map<string, Float64Array>();
+  for (const { prof, scale, tz, group } of copies) {
+    let g: Float64Array | undefined;
+    if (group !== undefined) { g = groups.get(group); if (!g) groups.set(group, g = new Float64Array(n)); }
     const lo = prof.z0 + tz, hi = prof.top + tz;
     const k0 = Math.max(0, Math.floor(lo / step)), k1 = Math.min(n - 1, Math.floor(hi / step));
-    for (let k = k0; k <= k1; k++) areas[k] += scale * (integral(prof, (k + 1) * step - tz) - integral(prof, k * step - tz)) / step;
+    for (let k = k0; k <= k1; k++) {
+      const a = scale * (integral(prof, (k + 1) * step - tz) - integral(prof, k * step - tz)) / step;
+      areas[k] += a;
+      if (g) g[k] += a;
+    }
   }
-  return { step, areas: Float32Array.from(areas, (a) => Math.max(0, a)) };
+  const pos = (a: Float64Array) => Float32Array.from(a, (v) => Math.max(0, v));
+  return { step, areas: pos(areas), ...(groups.size ? { groups: Object.fromEntries([...groups].map(([id, a]) => [id, pos(a)])) } : {}) };
 }
 
 /** Forget cached profiles of meshes the store no longer holds (or holds as a different mesh). */

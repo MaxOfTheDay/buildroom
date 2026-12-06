@@ -2,7 +2,8 @@
  * Cross-section graph (Place › Build detail) on the sample build: layers are drawn as steps in % of the plate
  * (the slice through the candy canes' equator at 4–5 mm is not empty); hovering a layer names it; a click opens
  * the section view cut at that layer's middle; Shift+↑ on the focused graph moves the cut 10 mm; Whole volume
- * shows the machine's height. Run without --drop (it adds the sample build). SMOKE_SHOT_DIR saves screenshots.
+ * shows the machine's height; selecting a part draws its layers as a band and names it; steps of more than 2 % of the
+ * plate are marked and named on hover. Run without --drop (it adds the sample build). SMOKE_SHOT_DIR saves screenshots.
  */
 import type { Page } from 'playwright-core';
 export default async function (page: Page) {
@@ -47,5 +48,30 @@ export default async function (page: Page) {
   await page.waitForTimeout(300);
   out.wholeVolume = (await ticks()).includes('600');
   if (dir) await page.locator('#build-section').screenshot({ path: `${dir}/cross-section-volume.png` });
+  await page.getByRole('radio', { name: 'Parts' }).click();
+  // jump marks: each is a step of more than 2 % of the plate; hovering its layer names the change
+  const jumps = await page.evaluate(() => [...document.querySelectorAll('.xsection .jump')].map((l) => Number(l.getAttribute('y1'))));
+  out.jumpCount = jumps.length;
+  if (jumps.length) {
+    await page.mouse.move(b.x + b.width * 0.6, b.y + ((jumps[0] - 0.8) / 200) * b.height);
+    await page.waitForTimeout(300);
+    out.jumpNamed = /% from the layer below/.test(await caption());
+  }
+  // select one copy of a part: its part's layers become the band, the rest goes grey
+  const part = await page.evaluate(() => {
+    const br = (window as any).__buildroom, s = br.scene.getState();
+    const inst = Object.values(s.build.instances as Record<string, { id: string; partId: string }>).find((i) => /cane/i.test(s.build.parts[i.partId].name))!;
+    br.scene.setState({ selection: [inst.id] });
+    return s.build.parts[inst.partId].name as string;
+  });
+  await page.mouse.move(b.x - 40, b.y - 40);
+  await page.waitForTimeout(400);
+  out.bandDrawn = await page.evaluate(() => !!document.querySelector('.xsection.has-band .band-line'));
+  out.bandCaption = (await caption()).startsWith(part);
+  const b2 = (await svg.boundingBox())!;
+  await page.mouse.move(b2.x + b2.width * 0.6, b2.y + ((180 - (4.5 / top) * 172) / 200) * b2.height);
+  await page.waitForTimeout(300);
+  out.bandHover = (await caption()).includes(`${part} `);
+  if (dir) await page.locator('#build-section').screenshot({ path: `${dir}/cross-section-band.png` });
   return out;
 }

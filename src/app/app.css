@@ -250,6 +250,14 @@
 .xsection .peak { fill: var(--accent); stroke: var(--panel); stroke-width: 1.5; }
 .xsection .hover { fill: var(--accent); opacity: 0.25; }
 .xsection .cut { stroke: var(--accent); stroke-width: 1.5; }
+/* with parts selected the build is grey and their layers carry the accent */
+.xsection.has-band .area { fill: var(--field-rest); }
+.xsection.has-band .line { stroke: var(--muted); stroke-width: 1; }
+.xsection.has-band .peak { fill: var(--muted); }
+.xsection .band { fill: var(--accent-soft); }
+.xsection .band-line { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: miter; }
+.xsection .jump { stroke: var(--warn); stroke-width: 2; }
+.xsection-jump { color: var(--warn-ink); }
 .xsection figcaption { font-size: var(--type-sm); margin-top: 4px; font-variant-numeric: tabular-nums; }
 
 /* Validate: pre-flight checklist */
