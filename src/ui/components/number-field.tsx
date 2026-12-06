@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn } from '@/ui/cn';
-import { checkRange, formatNumber, parseNumber, stepValue } from '@/ui/numeric';
+import { clampRange, formatNumber, parseNumber, stepValue } from '@/ui/numeric';
 import { startDrag } from '@/ui/pointer-drag';
 
 /** Pixels of horizontal drag on the prefix per `step` (scrubbing). */
@@ -11,7 +11,8 @@ export const SCRUB_PX = 4;
  * - Commits on Enter or blur: one command per edit, never per keystroke.
  * - Escape restores the current value. ↑/↓ step by `step` (Shift ×10, Alt ×0.1) and commit.
  * - Accepts a decimal comma and simple arithmetic (`120/3`).
- * - Invalid input (not a number, out of range) marks the field and keeps the text on Enter; blur reverts it.
+ * - A number out of range is clamped to `min`/`max` and committed, so the field always shows what is used.
+ * - Text that is not a number marks the field and keeps the text on Enter; blur reverts it.
  * - NaN value shows the placeholder (e.g. "Mixed" for a multi-selection).
  * - Right-aligned tabular figures, unit shown inside the field (or once on the row, with an axis `prefix` inside).
  * - Looks: the shared `.ui-control` (theme.css; docs/design-system.md "Inputs"): quiet fill at rest, border on hover,
@@ -53,9 +54,9 @@ export function NumberField({
 
   /** Returns true when the text was accepted (committed or unchanged). */
   const commit = (t: string): boolean => {
-    const v = parseNumber(t);
-    const problem = v === null ? 'Enter a number' : checkRange(v, min, max);
-    if (problem || v === null) { setError(problem); return false; }
+    const typed = parseNumber(t);
+    if (typed === null) { setError('Enter a number'); return false; }
+    const v = clampRange(typed, min, max);
     setError(null);
     const rounded = +v.toFixed(digits);
     setText(formatNumber(rounded, digits));

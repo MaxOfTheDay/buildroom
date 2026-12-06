@@ -41,7 +41,8 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
     if (!single || !trs) return;
     const t = { position: [...trs.position] as Vec3, rotationDeg: [...trs.rotationDeg] as Vec3, scale: [...trs.scale] as Vec3 };
     patch(t);
-    void run(cmd, { transforms: { [single.id]: Array.from(compose(t)) } });
+    // a typed rotation turns about the copy's origin; keepBottom puts its lowest point back where it was, like Turn 90°
+    void run(cmd, { transforms: { [single.id]: Array.from(compose(t)) }, keepBottom: cmd === 'instances.rotate' });
   };
   /** Multi-selection: move the whole selection so its box centre (Z: bottom) lands on the value. */
   const moveGroup = (k: number, v: number) => {

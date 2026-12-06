@@ -32,6 +32,6 @@ describe('scale part', () => {
     undo();
     expect(st().build.parts[pid].meshId).toBe(before);
     expect(await run('parts.scale', { partIds: [pid], factors: [0, 1, 1] })).toBe(false);
-    expect(st().error).toMatch(/positive/);
+    expect(st().error).toMatch(/Use 1 % to/);
   });
 });
