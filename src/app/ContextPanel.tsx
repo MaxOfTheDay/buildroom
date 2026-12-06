@@ -155,7 +155,7 @@ function ArrangeSection() {
         hint={spacing.source === 'user' ? `A starting point: the machine profile has no spacing yet (${fmtLength(DEFAULT_SPACING)} default). Use your material's guidance.` : undefined}>
         {spacing.source === 'machine'
           ? <>{fmtLength(spacing.value)} <Note>machine profile</Note></>
-          : <LengthField id="min-spacing" label="Minimum spacing" size="sm" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => void setPlaceSettings({ spacing: v })} />}
+          : <LengthField id="min-spacing" label="Minimum spacing" value={spacing.value} digits={1} step={0.5} min={0} onCommit={(v) => void setPlaceSettings({ spacing: v })} />}
       </Field>
       <Field label="Rotation" labelId="nest-turns" wide>
         <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="nest-turns" value={rotations}
