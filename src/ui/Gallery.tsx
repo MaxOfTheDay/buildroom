@@ -14,6 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/ui/components/toggle-group';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/components/tooltip';
 import { ViewCube } from '@/ui/components/view-cube';
 import { useTheme } from '@/ui/theme';
+import { Actions, AxisFields, CheckField, Disclosure, Field, Note, Section as PanelSection } from '@/ui/components/panel';
 
 const SWATCHES = ['bg', 'panel', 'hover', 'field', 'line', 'line-strong', 'ink', 'muted', 'accent', 'accent-soft', 'accent-text', 'good', 'warn', 'bad', 'info', 'vp-bg', 'vp-panel'];
 
@@ -132,6 +133,23 @@ export function Gallery() {
             <IssueNote severity="warning" title="Thin wall on Clip_A">0.6 mm at the tab; the material minimum is 0.8 mm.</IssueNote>
             <IssueNote severity="info">Build volume unknown for this machine. Set it in the Machine stage.</IssueNote>
           </div>
+        </Section>
+
+        <Section title="Panel layout" note="Section, Field, AxisFields, CheckField, Disclosure, Actions, Note (src/ui/components/panel.tsx). Every pane is built from these; at 240 px the axis label sits above its fields.">
+          {[240, 340].map((w) => (
+            <div key={w} className="flex flex-col gap-3 rounded-md border bg-card p-3" style={{ width: w }}>
+              <PanelSection title="Transform" hint="Numeric input for the gizmo.">
+                <AxisFields label="Position" unit="mm">{['X', 'Y', 'Z'].map((a, k) => <NumberField key={a} size="sm" prefix={a} label={`Position ${a}`} value={[84.77, -55, 0][k]} onCommit={() => {}} />)}</AxisFields>
+                <Disclosure label="Scale this copy only"><CheckField id={`g-uniform-${w}`} label="Uniform scale" checked onCheckedChange={() => {}} /></Disclosure>
+                <Actions><Button size="sm">Drop to plate</Button></Actions>
+              </PanelSection>
+              <PanelSection title="Wall thickness">
+                <Field label="Minimum wall" htmlFor={`g-wall-${w}`} hint="A starting point."><NumberField id={`g-wall-${w}`} size="sm" label="Minimum wall" unit="mm" value={0.8} onCommit={() => {}} /></Field>
+                <Field label="Size" wide>59.5 × 60 × 74.6 mm</Field>
+                <Note>Measuring walls…</Note>
+              </PanelSection>
+            </div>
+          ))}
         </Section>
 
         <Section title="Badge and separator">

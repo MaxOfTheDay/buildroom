@@ -23,9 +23,9 @@ export function PartStrip() {
 }
 
 /** Things done to the selection at once (with undo; Repair previews), on the part card. */
-export function PartActions() {
+export function PartActions({ omit = [] }: { omit?: string[] } = {}) {
   const c = useActionContext();
-  const shown = CARD_ACTIONS.map(getAction).filter((a) => actionState(a.id, c).visible);
+  const shown = CARD_ACTIONS.filter((id) => !omit.includes(id)).map(getAction).filter((a) => actionState(a.id, c).visible);
   if (!shown.length) return null;
   return (
     <Toolbar label="Part actions" className="part-actions">
