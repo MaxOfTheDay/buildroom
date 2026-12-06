@@ -19,6 +19,9 @@ import { registerCommand } from '../registry';
 import { previewHost, setPreviewMessage } from '../preview';
 import { exactWorldBounds, meshes } from '../../../geometry/client';
 import { whatParts } from '../../model/diff';
+import { labelsForPiece } from '../../model/label-follow';
+
+const AXIS = { x: 0, y: 1, z: 2 } as const;
 
 export type CutAxis = 'x' | 'y' | 'z';
 export type CutKeep = 'both' | 'below' | 'above';
@@ -165,7 +168,8 @@ export const cutPart: Command<CutParams> = registerCommand<CutParams>({
         d.parts[pid] = { ...structuredClone({ ...part, analysis: undefined }), id: pid, name: keep === 'both' ? `${part.name} (${sideName(p, piece.side)})` : part.name, meshId: piece.meshId, analysis: piece.analysis, quantity: copies.length };
         for (const { copy, transforms } of placed) {
           const iid = newId('inst');
-          d.instances[iid] = { id: iid, partId: pid, transform: transforms[k], locked: copy.locked };
+          const labels = labelsForPiece(copy.labels, AXIS[axis], offset, piece.side, piece.offset);
+          d.instances[iid] = { id: iid, partId: pid, transform: transforms[k], locked: copy.locked, ...(labels && { labels }) };
         }
       });
       for (const c of copies) delete d.instances[c.id];

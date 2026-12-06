@@ -9,6 +9,7 @@ import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
 import { scaleMesh } from './scale';
 import { whatParts } from '../../model/diff';
+import { scaleLabels } from '../../model/label-follow';
 
 /** Millimetres per file unit. */
 export const MM: Record<FileUnits, number> = { mm: 1, cm: 10, in: 25.4 };
@@ -31,23 +32,23 @@ export const setUnits: Command<SetUnitsParams> = registerCommand<SetUnitsParams>
   isAvailable: (ctx) => Object.values(ctx.build.parts).some((p) => !!fileUnits(p)),
   async apply(ctx, { partIds, units }) {
     if (!FILE_UNITS.includes(units)) throw new Error('Units must be mm, cm or inch');
-    const out: [Id, Id | undefined, Part['analysis']][] = [];
+    const out: [Id, Id | undefined, Part['analysis'], number][] = [];
     for (const pid of partIds) {
       const part = ctx.build.parts[pid];
       const now = part && fileUnits(part);
       if (!part || !now || (now === units && part.unitsRead)) continue;
       const f = MM[units] / MM[now];
-      if (f === 1) { out.push([pid, undefined, undefined]); continue; }
+      if (f === 1) { out.push([pid, undefined, undefined, 1]); continue; }
       const r = await abortable(scaleMesh(part.meshId, [f, f, f]), ctx.signal);
       if (ctx.signal.aborted) return [];
       if (!r) throw new Error(`Could not rescale ${part.name}`);
-      out.push([pid, r.meshId, r.analysis]);
+      out.push([pid, r.meshId, r.analysis, f]);
     }
     if (!out.length) return [];
     return edit(ctx.build, (d) => {
-      for (const [pid, meshId, analysis] of out) {
+      for (const [pid, meshId, analysis, f] of out) {
         d.parts[pid].unitsRead = units;
-        if (meshId) d.parts[pid].meshId = meshId;
+        if (meshId) { d.parts[pid].meshId = meshId; scaleLabels(d, pid, [f, f, f]); }
         if (analysis) d.parts[pid].analysis = analysis;
       }
     });
