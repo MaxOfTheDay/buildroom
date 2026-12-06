@@ -59,6 +59,7 @@ export function Gallery() {
           <Button variant="outline">Outline</Button>
           <Button variant="secondary">Secondary</Button>
           <Button variant="ghost">Ghost</Button>
+          <span className="muted">Copy 3 of 12 · <Button variant="quiet" size="inline">Select all copies</Button></span>
           <Button variant="destructive">Delete</Button>
           <Button variant="outline" aria-pressed="true">Pressed</Button>
           <Button variant="primary" disabled>Disabled</Button>

@@ -1,4 +1,5 @@
 import type { Build, Id } from './types';
+import { scopeObject, selectionScope } from './scope';
 
 export interface BuildDiff { added: Id[]; removed: Id[]; changed: Id[]; partsChanged: Id[] }
 
@@ -23,10 +24,14 @@ export function diffBuilds(before: Readonly<Build>, after: Readonly<Build>): Bui
 export const partLabel = (name: string) => name.replace(/_/g, ' ');
 
 export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
-/** "Bauble" for copies of one part, else "3 copies". */
+/** History and toasts name copies the way the card does: "copy 2 of Bauble", "Bauble (12 copies)", "5 copies" (src/core/model/scope.ts). */
 export function whatCopies(build: Readonly<Build>, ids: Id[]): string {
+  return scopeObject(selectionScope(build, ids));
+}
+/** "Bauble" for copies of one part, else "3 copies": for copies a command just made. */
+export function newCopies(build: Readonly<Build>, ids: Id[]): string {
   const parts = new Set(ids.map((id) => build.instances[id]?.partId).filter(Boolean));
-  if (ids.length === 1 && parts.size === 1) { const n = build.parts[[...parts][0]!]?.name; return n ? partLabel(n) : count(1, 'copy', 'copies'); }
+  if (parts.size === 1) { const n = build.parts[[...parts][0]!]?.name; if (n) return ids.length === 1 ? partLabel(n) : `${count(ids.length, 'copy', 'copies')} of ${partLabel(n)}`; }
   return count(ids.length, 'copy', 'copies');
 }
 export function whatParts(build: Readonly<Build>, ids: Id[]): string {

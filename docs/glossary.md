@@ -14,10 +14,10 @@ palette `keywords` are exempt, so search still finds the old words).
 | Lock / Unlock | Lock in place | Keep copies where they are during arrange and auto-nest |
 | Auto-nest | Auto-nest build | Pack the build automatically (3D) |
 | Rotation: Free · Z only · Fixed | Any, On Z, Turn on Z, Keep | How far auto-nest may turn parts |
-| Remove | — | Take copies out of the build (key: Delete) |
+| Remove | — | Take copies out of the build (key: Delete); says "Remove copy", "Remove 3 copies" or "Remove part" (every copy) |
 | Import files… | Add parts… | Open files from disk; the parts list button is "Add" |
 | part | object, model, body | One source geometry (it can have several copies) |
-| copy | instance | One placed copy of a part |
+| copy | instance | One placed copy of a part; named "Copy 2 of 12" by the order copies were added (src/core/model/scope.ts) |
 
 Issue titles (one per kind, used in rows, tooltips and the job sheet):
 
