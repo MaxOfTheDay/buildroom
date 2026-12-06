@@ -4,16 +4,19 @@ const out = document.getElementById('out') ?? Object.assign(document.body.append
 const log = (s: string) => { out.textContent += s + '\n'; };
 
 async function main() {
-  const W = 1920, H = 1080;
+  const o0 = (window as unknown as { __spike?: { w?: number; h?: number } }).__spike ?? {};
+  const W = o0.w ?? 1920, H = o0.h ?? 1080;
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
   canvas.style.width = '480px'; canvas.style.height = '270px';
   document.body.appendChild(canvas);
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
+  const opts = (window as unknown as { __spike?: { aa?: boolean; w?: number; h?: number } }).__spike ?? {};
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: opts.aa ?? true });
   renderer.setPixelRatio(1);
   renderer.setSize(W, H, false);
   await renderer.init();
   const be = renderer.backend as unknown as { isWebGPUBackend?: boolean; device?: GPUDevice };
+  log(`size ${W}×${H} · MSAA ${opts.aa ?? true}`);
   log(`backend: ${be.isWebGPUBackend ? 'WebGPU' : 'WebGL2'} · ${(be.device as unknown as { adapterInfo?: GPUAdapterInfo })?.adapterInfo?.description ?? ''} ${(be.device as unknown as { adapterInfo?: GPUAdapterInfo })?.adapterInfo?.architecture ?? ''}`);
   const done = () => (be.device ? be.device.queue.onSubmittedWorkDone() : new Promise((r) => requestAnimationFrame(() => r(undefined))));
 
