@@ -68,7 +68,7 @@ describe('3MF with labels', () => {
     const box = boxMesh(40, 20, 10);
     const spec = { text: 'A1', ...findLabelPoint(box, '+z')!, height: 5, depth: 0.5 };
     const T = (x: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1];
-    const req = { parts: [{ name: 'Box', meshId: 'b' }], items: [{ part: 0, transform: T(0), label: spec }, { part: 0, transform: T(50) }], metadata: {} };
+    const req = { parts: [{ name: 'Box', meshId: 'b' }], items: [{ part: 0, transform: T(0), labels: [spec] }, { part: 0, transform: T(50) }], metadata: {} };
     const engraved = await engrave(box, spec);
     const model = read3mf(build3mf(req, () => box, new Map([[0, engraved]])).buffer as ArrayBuffer);
     expect(model.items).toHaveLength(2);

@@ -1,10 +1,11 @@
 /**
- * instances.label: gives each selected copy an engraved label (serial, job id). The label is
- * data on the copy until export, where the 3MF writer engraves it, so placing and nesting stay
+ * instances.label: gives each selected copy an engraved label (serial, job id). Labels are
+ * data on the copy until export, where the 3MF writer engraves them, so placing and nesting stay
  * instanced and fast. `{n}` in the text numbers the copies (`{nn}`, `{nnn}` pad with zeros).
+ * A copy can carry several labels: `slot` says which one this sets (past the end adds one).
  */
 import { fmtLength } from '../../units';
-import type { Command, Id, LabelPlacement, Vec3 } from '../../model/types';
+import type { Command, Id, Instance, InstanceLabel, Vec3 } from '../../model/types';
 import { edit } from '../../model/build';
 import { registerCommand } from '../registry';
 import { previewHost, setPreviewMessage } from '../preview';
@@ -21,8 +22,10 @@ export interface LabelSpot { partId: Id; point: Vec3; normal: Vec3 }
  * `faceSpace: 'build'`: `face` is a side as each copy sits ('+z' = the side facing up), else a side of the part itself.
  * `spots` (or the older single `at`): a spot per part (clicked or suggested); copies of a part with a spot get it,
  * the rest go on `face`. `rotation` turns the text about the normal (degrees); `flat` keeps it off the surface's curve.
+ * `slot`: which of a copy's labels this sets (0 = the first; at or past the end adds one). Empty text removes that
+ * label, or every label of the copies when `slot` is left out.
  */
-export interface LabelParams { ids: Id[]; text: string; face: LabelFace; faceSpace?: 'build' | 'part'; height: number; depth: number; start?: number; at?: LabelSpot; spots?: LabelSpot[]; rotation?: number; flat?: boolean; order?: LabelOrder; raised?: boolean }
+export interface LabelParams { ids: Id[]; text: string; slot?: number; face: LabelFace; faceSpace?: 'build' | 'part'; height: number; depth: number; start?: number; at?: LabelSpot; spots?: LabelSpot[]; rotation?: number; flat?: boolean; order?: LabelOrder; raised?: boolean }
 
 type Placer = (meshId: Id, face: LabelFace) => Promise<{ point: Vec3; normal: Vec3 } | undefined>;
 let placer: Placer = async (meshId, face) => {
@@ -51,7 +54,7 @@ export const labelText = (template: string, n: number, part?: string, date = dat
   .replace(/\{part\}/g, part === undefined ? '{part}' : partToken(part))
   .replace(/\{date\}/g, date);
 
-type Resolved = { text: string; placement: LabelPlacement; template: string; start: number; side?: LabelFace; order?: 'selection' };
+type Resolved = InstanceLabel;
 /** Width the text has along a part side: top and bottom run along X, the sides stay horizontal (as `frame` in geometry/label.ts). */
 function sideWidth(size: Vec3, face: LabelFace): number {
   return face[1] === 'x' ? size[1] : size[0];
@@ -85,26 +88,41 @@ async function resolve(ctx: Parameters<Command['isAvailable']>[0], p: LabelParam
   return out;
 }
 
+/** A copy's labels after setting `slot` to `label` (undefined removes it; no slot and no label removes them all). */
+export function withLabel(inst: Readonly<Instance>, slot: number | undefined, label: InstanceLabel | undefined): InstanceLabel[] | undefined {
+  const list = [...(inst.labels ?? [])];
+  if (label) { if (slot !== undefined && slot < list.length) list[slot] = label; else if (slot === undefined && list.length) list[0] = label; else list.push(label); }
+  else if (slot === undefined) return undefined;
+  else list.splice(slot, 1);
+  return list.length ? list : undefined;
+}
+
+/** Number of labels on the copies (the most any one has). */
+export const labelCount = (build: { instances: Record<Id, Instance> }, ids: Id[]) => Math.max(0, ...ids.map((i) => build.instances[i]?.labels?.length ?? 0));
+
 export const labelInstances: Command<LabelParams> = registerCommand<LabelParams>({
   id: 'instances.label',
   palette: 'panel',
   label: 'Label',
   announce: true,
-  describe: ({ ids, text }, before) => (text ? `Label ${whatCopies(before, ids)} “${text}”` : `Remove labels from ${whatCopies(before, ids)}`),
+  describe: ({ ids, text, slot }, before) => (text ? `Label ${whatCopies(before, ids)} “${text}”` : `Remove ${slot === undefined ? 'labels' : 'a label'} from ${whatCopies(before, ids)}`),
   stages: ['place', 'validate'],
   isAvailable: (ctx) => ctx.selection.some((i) => ctx.build.instances[i]),
   async preview(ctx, params) {
     const wide: { text: string; width: number; room: number; part: string }[] = [];
     const labels = await resolve(ctx, params, wide);
     setPreviewMessage(labelMessage([...labels.values()].filter((l): l is Resolved => !!l).map((l) => l.text), params.depth, wide, params.raised));
-    return { dispose: previewHost().showLabels(labels) };
+    const lists = new Map([...labels].map(([id, l]) => [id, withLabel(ctx.build.instances[id], params.slot, l)]));
+    return { dispose: previewHost().showLabels(lists) };
   },
   async apply(ctx, params) {
     const labels = await resolve(ctx, params);
     return edit(ctx.build, (d) => {
       for (const [id, l] of labels) {
-        if (!d.instances[id]) continue;
-        if (l) d.instances[id].label = l; else delete d.instances[id].label;
+        const inst = d.instances[id];
+        if (!inst) continue;
+        const list = withLabel(inst, params.slot, l);
+        if (list) inst.labels = list; else delete inst.labels;
       }
     });
   },
@@ -117,7 +135,7 @@ export const labelInstances: Command<LabelParams> = registerCommand<LabelParams>
 export function labelMessage(texts: string[], depth: number, tooWide: { text: string; width: number; room: number; part: string }[] = [], raised = false): string {
   if (!texts.length) return 'Removing labels.';
   const first = engravedText(texts[0]), last = engravedText(texts.at(-1)!);
-  let msg = `${raised ? 'Raises' : 'Engraves'} ${texts.length === 1 ? first : `${first} … ${last}`} on ${texts.length} ${texts.length === 1 ? 'copy' : 'copies'}, ${fmtLength(depth, 2)} ${raised ? 'high' : 'deep'} in the exported file.`;
+  let msg = `${raised ? 'Raises' : 'Engraves'} ${first === last ? first : `${first} … ${last}`} on ${texts.length} ${texts.length === 1 ? 'copy' : 'copies'}, ${fmtLength(depth, 2)} ${raised ? 'high' : 'deep'} in the exported file.`;
   const missing = [...new Set(texts.flatMap(missingChars))];
   if (missing.length) msg += ` The font has no ${missing.join(' ')}: ${missing.length === 1 ? 'it is' : 'they are'} left out.`;
   if (tooWide.length) {

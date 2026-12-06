@@ -2,7 +2,7 @@
  * Preview before commit (CLAUDE.md §1.3): a command's preview() draws ghost results through
  * the preview host (the viewport registers itself); Apply runs the command, Cancel disposes.
  */
-import type { Id, LabelPlacement, PreviewHandle, PreviewItem } from '../model/types';
+import type { Id, InstanceLabel, PreviewHandle, PreviewItem } from '../model/types';
 import { scene, context, run, onNewSession } from '../model/store';
 import { getCommand } from './registry';
 import { createStore } from 'zustand/vanilla';
@@ -12,8 +12,8 @@ export interface PreviewHost {
   swapMeshes(byPart: Map<Id, MeshSwap>): () => void;
   /** Draw instances at other transforms (column-major) until the returned function is called. */
   moveInstances(transforms: Map<Id, ArrayLike<number>>): () => void;
-  /** Draw these labels instead of the copies' own (undefined = no label) until the returned function is called. */
-  showLabels(labels: Map<Id, { text: string; placement: LabelPlacement } | undefined>): () => void;
+  /** Draw these labels instead of the copies' own (undefined = none) until the returned function is called. */
+  showLabels(labels: Map<Id, InstanceLabel[] | undefined>): () => void;
 }
 
 let host: PreviewHost | undefined;
@@ -58,6 +58,8 @@ export function setPreviewMessage(message: string) {
 let active: { commandId: string; params: unknown; handle?: PreviewHandle; build: unknown } | undefined;
 /** True while a preview is on screen or loading: its meshes are in use but not in the build. */
 export const previewActive = () => !!active;
+/** True while Apply runs the previewed command. */
+let applying = false;
 
 /**
  * The parts the preview on screen changes, ticked or not (fix buttons rule 4). Unticked parts stay listed so they can
@@ -95,6 +97,8 @@ export function togglePreviewItem(id: Id) {
 export const previewNothingTicked = (p: { items?: PreviewItem[] } | undefined) => !!p?.items?.length && !p.items.some((i) => i.on);
 
 export async function startPreview(commandId: string, params: unknown, opts: { keepItems?: boolean } = {}) {
+  // a panel reacting to the build its Apply just changed must not open a new preview behind it (it stayed open)
+  if (applying) return;
   const keep = opts.keepItems ? { items, paramsFor } : undefined;
   cancelPreview();
   if (keep) ({ items, paramsFor } = keep);
@@ -121,7 +125,8 @@ export async function applyPreview() {
   if (!a || previewNothingTicked(scene.getState().preview)) return;
   active = undefined;
   items = []; paramsFor = undefined;
-  await run(a.commandId, a.params);
+  applying = true;
+  try { await run(a.commandId, a.params); } finally { applying = false; }
   a.handle?.dispose();
   scene.setState({ preview: undefined });
 }

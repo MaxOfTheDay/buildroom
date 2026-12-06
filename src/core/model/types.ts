@@ -66,8 +66,12 @@ export interface Instance {          // one placed copy of a part
   partId: Id;
   transform: Mat4;
   locked: boolean;
-  label?: { text: string; placement: LabelPlacement; template?: string; start?: number; side?: '+z' | '-z' | '+x' | '-x' | '+y' | '-y'; order?: 'selection' }; // what the Label tool reopens with (no side = a clicked spot)
+  /** Labels on this copy, in the order they were added (none = unlabelled; never an empty list). */
+  labels?: InstanceLabel[];
 }
+
+/** One label on a copy, with what the Label tool reopens it with (no side = a clicked or suggested spot). */
+export interface InstanceLabel { text: string; placement: LabelPlacement; template?: string; start?: number; side?: '+z' | '-z' | '+x' | '-x' | '+y' | '-y'; order?: 'selection' }
 
 export interface Support {           // reserved for metal PBF / VPP
   id: Id;

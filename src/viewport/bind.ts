@@ -16,7 +16,7 @@ import { VP } from './colors';
 import { hover } from '../core/model/hover';
 import type { MarkedCopy } from './selection-marks';
 import { ensureInWorker, geometryWorker } from '../geometry/client';
-import type { LabelPlacement } from '../core/model/types';
+import type { InstanceLabel } from '../core/model/types';
 
 const STATUS = { ok: VP.ok, warning: VP.warningTint, error: VP.errorTint };
 const FLASH_MS = 900;
@@ -47,7 +47,7 @@ export function bindViewport(vp: Viewport) {
   /** Instance transforms shown by a command preview (e.g. auto-nest); a gizmo drag wins over these. */
   let moved = new Map<Id, THREE.Matrix4>();
   /** Labels shown by a command preview, by instance (undefined hides the copy's own label). */
-  let previewLabels: Map<Id, { text: string; placement: LabelPlacement } | undefined> | undefined;
+  let previewLabels: Map<Id, InstanceLabel[] | undefined> | undefined;
   const labels = new LabelLayer(async (meshId, spec) => { await ensureInWorker([meshId]); return geometryWorker().labelMesh(meshId, spec); }, () => vp.invalidate());
   vp.scene.add(labels.root);
   const ADDED = VP.added;
@@ -122,12 +122,13 @@ export function bindViewport(vp: Viewport) {
     vp.parts.setDimmed(dim);
     vp.marks.update(marked);
     syncHover(s);
-    const labelled = [];
+    const labelled: Parameters<typeof labels.sync>[0] = [];
     for (const inst of Object.values(s.build.instances)) {
-      const label = previewLabels?.has(inst.id) ? previewLabels.get(inst.id) : inst.label;
+      const list = previewLabels?.has(inst.id) ? previewLabels.get(inst.id) : inst.labels;
       const part = s.build.parts[inst.partId];
-      if (!label || !part || hidden.has(inst.id)) continue;
-      labelled.push({ id: inst.id, meshId: part.meshId, label, matrix: previews.get(inst.id) ?? moved.get(inst.id) ?? new THREE.Matrix4().fromArray(inst.transform) });
+      if (!list?.length || !part || hidden.has(inst.id)) continue;
+      const matrix = previews.get(inst.id) ?? moved.get(inst.id) ?? new THREE.Matrix4().fromArray(inst.transform);
+      list.forEach((label, k) => labelled.push({ id: `${inst.id}#${k}`, meshId: part.meshId, label, matrix }));
     }
     labels.sync(labelled);
     vp.invalidate();

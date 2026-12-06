@@ -17,8 +17,8 @@ describe('wall under a label', () => {
     const b = emptyBuild('eos-p396', 'polymer-pbf');
     b.parts.p = { id: 'p', name: 'Tag', source: { fileName: 't.stl', format: 'stl' }, unitsDetected: 'mm', meshId: 'm', quantity: 2 };
     const label = (depth: number, raised = false) => ({ text: '01', placement: { point: [0, 0, 1] as [number, number, number], normal: [0, 0, 1] as [number, number, number], height: 5, depth, ...(raised ? { raised } : {}) } });
-    b.instances.a = { id: 'a', partId: 'p', transform: translation([10, 0, 0]), locked: false, label: label(0.5) };
-    b.instances.b = { id: 'b', partId: 'p', transform: translation([0, 0, 0]), locked: false, label: label(0.5, true) };
+    b.instances.a = { id: 'a', partId: 'p', transform: translation([10, 0, 0]), locked: false, labels: [label(0.5)] };
+    b.instances.b = { id: 'b', partId: 'p', transform: translation([0, 0, 0]), locked: false, labels: [label(0.5, true)] };
     expect(labelWallIssues(b, 0.8)).toEqual([]); // measuring: nothing guessed
     await new Promise((r) => setTimeout(r, 0));
     const found = labelWallIssues(b, 0.8);

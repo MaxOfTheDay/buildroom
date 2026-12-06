@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { engrave, findLabelPoint, labelMesh, labelSolid, suggestLabelSpot, textStrokes, textWidth } from '../src/geometry/label';
+import { engrave, engraveAll, findLabelPoint, labelMesh, labelSolid, suggestLabelSpot, textStrokes, textWidth } from '../src/geometry/label';
 import { manifold } from '../src/geometry/cut';
 import { boxMesh } from '../src/geometry/client';
 import { analyzeMesh } from '../src/geometry/analysis';
@@ -110,6 +110,26 @@ describe('labels on curved, sloped surfaces', () => {
     const s = suggestLabelSpot(mesh, [0, 1, 0], '01', 5)!; // looking along +y: the −y side faces the eye
     expect(s.normal[1]).toBeLessThan(-0.5);
   });
+
+  it('keeps a new label clear of the copy\'s other labels', () => {
+    const box = boxMesh(80, 60, 10);
+    const first = suggestLabelSpot(box, [0, 0, -1], 'A01', 5)!; // looking down: the top
+    const second = suggestLabelSpot(box, [0, 0, -1], 'TRAY', 5, [{ point: first.point, r: Math.hypot(textWidth('A01', 5), 5) / 2 }])!;
+    const apart = Math.hypot(...first.point.map((x, k) => x - second.point[k]));
+    expect(apart).toBeGreaterThan((Math.hypot(textWidth('A01', 5), 5) + Math.hypot(textWidth('TRAY', 5), 5)) / 2);
+    expect(second.normal[2]).toBeGreaterThan(0.9); // still on the top, beside the first
+  });
+
+  it('engraves several labels into one part, each where it was placed', async () => {
+    const box = boxMesh(60, 30, 10);
+    const top = { text: 'A1', ...findLabelPoint(box, '+z')!, height: 5, depth: 0.5 };
+    const front = { text: 'B2', ...findLabelPoint(box, '-y')!, height: 5, depth: 0.5 };
+    const raised = { text: 'C', ...findLabelPoint(box, '+x')!, height: 5, depth: 0.5, raised: true };
+    const one = vol(box) - vol(await engrave(box, top)), two = vol(box) - vol(await engrave(box, front)), up = vol(await engrave(box, raised)) - vol(box);
+    const all = await engraveAll(box, [top, front, raised]);
+    expect(analyzeMesh(all).watertight).toBe(true);
+    expect(vol(box) - vol(all)).toBeCloseTo(one + two - up, 1);
+  });
 });
 
 describe('label command', () => {
@@ -131,11 +151,26 @@ describe('label command', () => {
     expect(await run('instances.label', { ids: st().selection, text: 'J{nn}', face: '+z', height: 4, depth: 0.5 })).toBe(true);
     // numbered as the plate reads: front row first, left to right
     const byPlace = Object.values(st().build.instances).sort((a, b) => a.transform[13] - b.transform[13] || a.transform[12] - b.transform[12]);
-    expect(byPlace.map((i) => i.label?.text)).toEqual(['J01', 'J02', 'J03']);
+    expect(byPlace.map((i) => i.labels?.[0].text)).toEqual(['J01', 'J02', 'J03']);
     const req = threeMfRequest(st().build, { machine: st().machine }, 't');
-    expect(req.items.every((i) => i.label && i.label.depth === 0.5)).toBe(true);
+    expect(req.items.every((i) => i.labels?.[0].depth === 0.5)).toBe(true);
+    // a second label is added beside the first; removing one keeps the other
+    const ids = st().selection;
+    expect(await run('instances.label', { ids, text: '{part}', slot: 1, face: '-y', faceSpace: 'build', height: 4, depth: 0.5 })).toBe(true);
+    expect(Object.values(st().build.instances).every((i) => i.labels?.length === 2 && i.labels[1].side === '-y')).toBe(true);
+    expect(threeMfRequest(st().build, { machine: st().machine }, 't').items.every((i) => i.labels?.length === 2)).toBe(true);
+    expect(await run('instances.label', { ids, text: 'K{n}', slot: 0, face: '+z', height: 4, depth: 0.5 })).toBe(true);
+    const now = byPlace.map((i) => st().build.instances[i.id].labels!);
+    expect(now.map((l) => l[0].text)).toEqual(['K1', 'K2', 'K3']); // the first label changed, the second kept
+    expect(new Set(now.map((l) => l[1].side))).toEqual(new Set(['-y']));
+    expect(await run('instances.label', { ids, text: '', slot: 0, face: '+z', height: 4, depth: 0.5 })).toBe(true);
+    expect(Object.values(st().build.instances).every((i) => i.labels?.length === 1 && i.labels[0].side === '-y')).toBe(true);
+    expect(await run('instances.label', { ids, text: '', face: '+z', height: 4, depth: 0.5 })).toBe(true); // no slot: all
+    expect(Object.values(st().build.instances).every((i) => !i.labels)).toBe(true);
+    undo(); undo(); undo(); undo();
+    expect(Object.values(st().build.instances).every((i) => i.labels?.length === 1)).toBe(true);
     undo();
-    expect(Object.values(st().build.instances).every((i) => !i.label)).toBe(true);
+    expect(Object.values(st().build.instances).every((i) => !i.labels)).toBe(true);
   });
 
   it('puts the label at a clicked spot on copies of that part', async () => {
@@ -146,11 +181,11 @@ describe('label command', () => {
     const at = { partId: pid, point: [3, -5, 2] as [number, number, number], normal: [0, -1, 0] as [number, number, number] };
     expect(await run('instances.label', { ids: st().selection, text: 'S', face: '+z', height: 4, depth: 0.5, at })).toBe(true);
     for (const i of Object.values(st().build.instances)) {
-      expect(i.label?.placement.point).toEqual([3, -5, 2]);
-      expect(i.label?.placement.normal).toEqual([0, -1, 0]);
+      expect(i.labels?.[0].placement.point).toEqual([3, -5, 2]);
+      expect(i.labels?.[0].placement.normal).toEqual([0, -1, 0]);
     }
     // a spot on another part is ignored: the side is used
     expect(await run('instances.label', { ids: st().selection, text: 'S', face: '+z', height: 4, depth: 0.5, at: { ...at, partId: 'other' } })).toBe(true);
-    expect(Object.values(st().build.instances).every((i) => i.label!.placement.normal[2] > 0.9)).toBe(true);
+    expect(Object.values(st().build.instances).every((i) => i.labels![0].placement.normal[2] > 0.9)).toBe(true);
   });
 });

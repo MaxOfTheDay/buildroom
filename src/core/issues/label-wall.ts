@@ -2,7 +2,7 @@
  * Engraved labels must leave a wall behind them: the part's thickness under a label's middle (measured in the
  * geometry worker straight in from the spot, cached per mesh and spot) minus the engraving depth is compared with
  * the minimum wall. A label on a 0.8 mm wall engraved 0.5 mm deep left 0.3 mm and passed every check before.
- * Raised labels add material and are never flagged. One warning per labelled copy that falls short.
+ * Raised labels add material and are never flagged. One warning per copy, for its label that leaves the least.
  */
 import type { Build, Id, Issue, Vec3 } from '../model/types';
 import { fmtLength } from '../units';
@@ -42,17 +42,22 @@ function wallFor(meshId: Id, point: Vec3, normal: Vec3): number | undefined {
 export function labelWallIssues(build: Readonly<Build>, minWall: number): Issue[] {
   const out: Issue[] = [];
   for (const i of Object.values(build.instances)) {
-    const l = i.label;
     const part = build.parts[i.partId];
-    if (!l || !part || l.placement.raised) continue;
-    const t = wallFor(part.meshId, l.placement.point, l.placement.normal);
-    if (t === undefined || !Number.isFinite(t)) continue;
-    const left = t - l.placement.depth;
-    if (left >= minWall) continue;
-    const m = i.transform, p = l.placement.point;
+    if (!part) continue;
+    // one warning per copy: the label that leaves the least behind it
+    let least: { left: number; at: Vec3 } | undefined;
+    for (const l of i.labels ?? []) {
+      if (l.placement.raised) continue;
+      const t = wallFor(part.meshId, l.placement.point, l.placement.normal);
+      if (t === undefined || !Number.isFinite(t)) continue;
+      const left = t - l.placement.depth;
+      if (left < minWall && (!least || left < least.left)) least = { left, at: l.placement.point };
+    }
+    if (!least) continue;
+    const m = i.transform, p = least.at;
     const world: Vec3 = [0, 1, 2].map((k) => m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2] + m[12 + k]) as Vec3;
     out.push({ id: `${i.id}:label-wall`, severity: 'warning', kind: 'label-wall', instanceId: i.id, partId: i.partId,
-      location: { point: world }, title: 'Thin under label', detail: `${fmtLength(Math.max(0, left), 2)} left (min ${fmtLength(minWall, 1)})`, hint: ISSUE_HINTS['label-wall'] });
+      location: { point: world }, title: 'Thin under label', detail: `${fmtLength(Math.max(0, least.left), 2)} left (min ${fmtLength(minWall, 1)})`, hint: ISSUE_HINTS['label-wall'] });
   }
   return out;
 }

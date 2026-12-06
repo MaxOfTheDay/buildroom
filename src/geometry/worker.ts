@@ -35,7 +35,7 @@ import { isProject, readProject, writeProject, type ProjectManifest } from '../i
 import { vertexNormals } from './normals';
 import { extentOf, type Extent } from './extent';
 import { contactRegion, type Contact } from './contact';
-import { engrave, findLabelPoint, labelMesh, suggestLabelSpot, wallUnder, type LabelFace, type LabelSpec } from './label';
+import { engraveAll, findLabelPoint, labelMesh, suggestLabelSpot, wallUnder, type LabelFace, type LabelSpec } from './label';
 
 export interface AutoNestRequest {
   groups: { meshId: string; linear: number[]; instanceIds: string[]; volume: number }[];
@@ -315,7 +315,7 @@ const api = {
   /** The part's thickness behind a label spot (part space, mm; Infinity when open behind). */
   labelWall(meshId: string, point: Vec3, normal: Vec3) { const m = store.get(meshId); return m ? wallUnder(m, point, normal) : undefined; },
   /** Where a label of this text reads best on a stored mesh seen along `view` (part space), if anywhere. */
-  labelSuggest(meshId: string, view: [number, number, number], text: string, height: number) { const m = store.get(meshId); return m ? suggestLabelSpot(m, view, text, height) : undefined; },
+  labelSuggest(meshId: string, view: [number, number, number], text: string, height: number, avoid?: { point: Vec3; r: number }[]) { const m = store.get(meshId); return m ? suggestLabelSpot(m, view, text, height, avoid) : undefined; },
   /** Display mesh of a label on a stored mesh (part coordinates, wrapped onto its surface), transferred. */
   async labelMesh(meshId: string, spec: LabelSpec): Promise<Mesh | undefined> {
     const part = store.get(meshId);
@@ -326,14 +326,14 @@ const api = {
   /** Zipped 3MF build package of stored meshes, as compressed chunks (transferred, never joined). */
   async export3mf(req: Build3mfRequest): Promise<Uint8Array[]> {
     const labelled = new Map<number, Mesh>();
-    const engraved = new Map<string, Mesh>(); // same part + same label → engrave once
+    const engraved = new Map<string, Mesh>(); // same part + same labels → engrave once
     for (const [k, item] of req.items.entries()) {
-      if (!item.label) continue;
+      if (!item.labels?.length) continue;
       const meshId = req.parts[item.part].meshId, mesh = store.get(meshId);
       if (!mesh) continue;
-      const key = `${meshId}|${JSON.stringify(item.label)}`;
+      const key = `${meshId}|${JSON.stringify(item.labels)}`;
       let m = engraved.get(key);
-      if (!m) { m = await engrave(mesh, item.label); engraved.set(key, m); }
+      if (!m) { m = await engraveAll(mesh, item.labels); engraved.set(key, m); }
       labelled.set(k, m);
     }
     const chunks = build3mfChunks(req, (id) => store.get(id), labelled);
