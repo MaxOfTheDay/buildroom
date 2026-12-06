@@ -13,9 +13,6 @@
     "react(set-state-in-effect)": 1
   },
   "src/app/ContextPanel.tsx": {
-    "br(no-title-attr)": 2,
-    "jsx-a11y(no-noninteractive-element-interactions)": 1,
-    "jsx-a11y(no-static-element-interactions)": 1,
     "jsx-a11y(prefer-tag-over-role)": 2
   },
   "src/app/CrossSectionChart.tsx": {
@@ -24,19 +21,9 @@
   "src/app/CutSection.tsx": {
     "react(set-state-in-effect)": 1
   },
-  "src/app/InspectSection.tsx": {
-    "br(style-positions-only)": 1,
-    "jsx-a11y(prefer-tag-over-role)": 1
-  },
-  "src/app/IssuesTray.tsx": {
-    "jsx-a11y(prefer-tag-over-role)": 1
-  },
   "src/app/JobStrip.tsx": {
     "jsx-a11y(prefer-tag-over-role)": 2,
     "react(purity)": 1
-  },
-  "src/app/LabelSection.tsx": {
-    "jsx-a11y(label-has-associated-control)": 3
   },
   "src/app/MachinePicker.tsx": {
     "br(no-arbitrary-tailwind)": 2,
@@ -50,14 +37,10 @@
   },
   "src/app/PartsColumn.tsx": {
     "br(no-raw-control)": 1,
-    "br(no-title-attr)": 1,
     "jsx-a11y(no-noninteractive-element-interactions)": 1
   },
   "src/app/PreviewBar.tsx": {
     "jsx-a11y(prefer-tag-over-role)": 1
-  },
-  "src/app/RenameField.tsx": {
-    "br(no-raw-control)": 1
   },
   "src/app/ResultToast.tsx": {
     "jsx-a11y(prefer-tag-over-role)": 1,
@@ -95,7 +78,6 @@
     "eslint(no-unused-vars)": 2
   },
   "src/app/ValidateSection.tsx": {
-    "eslint(no-unused-vars)": 1,
     "jsx-a11y(prefer-tag-over-role)": 3
   },
   "src/app/ViewMenus.tsx": {

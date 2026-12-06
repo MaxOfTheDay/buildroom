@@ -1,6 +1,7 @@
 import type { Build, Id, Issue, MeshInspection } from '../model/types';
 import { fmtLength } from '../units';
 import type { MeshInfo } from '../model/types';
+import type { FailedCheck } from './store';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -8,7 +9,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
  * Mesh-quality issues for every part, located on the part's first instance.
  * Pure: inspections and mesh info are passed in.
  */
-export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => MeshInspection | undefined, info: (meshId: Id) => MeshInfo | undefined): Issue[] {
+export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => MeshInspection | undefined, info: (meshId: Id) => MeshInfo | undefined,
+  failed: (meshId: Id) => FailedCheck | undefined = () => undefined): Issue[] {
   const out: Issue[] = [];
   const firstInstance = new Map<Id, Id>();
   for (const i of Object.values(build.instances)) if (!firstInstance.has(i.partId)) firstInstance.set(i.partId, i.id);
@@ -16,6 +18,10 @@ export function meshIssues(build: Readonly<Build>, inspections: (meshId: Id) => 
     const instanceId = firstInstance.get(part.id);
     if (!instanceId) continue;
     const base = { partId: part.id, instanceId };
+    const f = failed(part.meshId);
+    // a check that could not run is never a pass: inspection guards errors (blocks release), wall thickness warnings
+    if (f) out.push({ ...base, id: `${part.id}:check-failed`, severity: f.check === 'inspect' ? 'error' : 'warning', kind: 'check-failed', location: {},
+      message: `${f.check === 'inspect' ? 'The mesh check' : 'Wall thickness measurement'} could not run (${f.message}). It runs again after the next change, or reload.` });
     const r = inspections(part.meshId);
     if (r) {
       if (r.openEdges > 0) out.push({ ...base, id: `${part.id}:open`, severity: 'error', kind: 'open-edges', location: { triangles: r.edgeProblemTriangles },

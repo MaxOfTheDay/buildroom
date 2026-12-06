@@ -12,6 +12,7 @@ import { startMeshGc } from '../core/model/mesh-gc';
 import { ViewportHost } from './ViewportHost';
 import { TooltipProvider } from '../ui/components/tooltip';
 import { CommandPalette } from './CommandPalette';
+import { AboutDialog } from './AboutDialog';
 import { startAutosave, autosaveCurrent, autosaveStore } from './autosave';
 
 /** ?bench (benchmark scenes) and ?noautosave run without restoring or saving the build. */
@@ -50,6 +51,7 @@ export function App() {
         <ContextPanel stage={stage} />
       </div>
       <CommandPalette />
+      <AboutDialog />
     </div>
     </TooltipProvider>
   );

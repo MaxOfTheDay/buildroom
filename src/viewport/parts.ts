@@ -9,6 +9,7 @@ import { HEIGHT_RAMP } from './view-modes';
 import type { Id } from '../core/model/types';
 import { heatDraw } from './heatmap';
 import { VOLUME_TOL } from '../machines';
+import { raycastInstances, requestBvh, dropBvh } from './pick';
 
 import { VP, VP_SCENE, VP_STATE, type VpScheme } from './colors';
 import { outlineMaterial, outlineNormals, setOutlineLook, setOutlineScale } from './outline';
@@ -324,6 +325,8 @@ class PartDraw {
   }
 
   isHeat(o: THREE.Object3D) { return o === this.heat; }
+  /** The coarsest detail level's geometry (hover picks against it until a level's BVH is ready). */
+  get coarsest() { return this.geoms[this.geoms.length - 1]; }
   /** Detail level a level mesh or its section cap draws, or -1. */
   levelOf(o: THREE.Object3D) { const l = this.levels.indexOf(o as THREE.InstancedMesh); return l >= 0 ? l : this.caps.indexOf(o as THREE.InstancedMesh); }
 
@@ -392,7 +395,7 @@ class PartDraw {
     this.setCaps(false);
     for (const o of this.outlines) if (o) { this.root.remove(o); o.geometry.dispose(); o.dispose(); }
     for (const m of this.levels) { this.root.remove(m); m.dispose(); }
-    for (const g of this.geoms) g.dispose(); // the material is shared by every part (partMaterial)
+    for (const g of this.geoms) { dropBvh(g); g.dispose(); } // the material is shared by every part (partMaterial)
   }
 }
 
@@ -463,14 +466,36 @@ export class PartLayer {
    * detail level, its section cap where a plane cuts it), never a hidden mesh (three raycasts invisible objects
    * too, e.g. the heatmap after leaving that mode) and never a point the section cut away.
    */
-  pick(ray: THREE.Raycaster): Id[] {
+  pick(ray: THREE.Raycaster, fast = false): Id[] {
+    // what intersectObjects(children) did, but level meshes and caps go through a per-geometry BVH (src/viewport/pick.ts)
+    const hits: THREE.Intersection[] = [];
+    for (const o of this.root.children) {
+      if (!o.visible || !ray.layers.test(o.layers)) continue;
+      const d = o instanceof THREE.InstancedMesh ? [...this.draws.values()].find((x) => x.levelOf(o) >= 0) : undefined;
+      if (!d) { o.raycast(ray, hits); continue; }
+      const mesh = o as THREE.InstancedMesh;
+      requestBvh(mesh.geometry);
+      const ready = !!(mesh.geometry as { boundsTree?: unknown }).boundsTree;
+      raycastInstances(mesh, fast && !ready ? d.coarsest : mesh.geometry, ray, hits);
+    }
+    hits.sort((a, b) => a.distance - b.distance);
     const out: Id[] = [];
-    for (const h of ray.intersectObjects(this.root.children, false)) {
+    for (const h of hits) {
       if (h.instanceId === undefined || !h.object.visible || this.isClipped(h.point)) continue;
       const id = this.idFor(h.object, h.instanceId);
       if (id && !out.includes(id)) out.push(id);
     }
     return out;
+  }
+
+  /** The nearest drawn face under a ray: its copy and its normal in part space (the mesh's own coordinates). */
+  pickFace(ray: THREE.Raycaster): { id: Id; normal: [number, number, number] } | undefined {
+    for (const h of ray.intersectObjects(this.root.children, false)) {
+      if (h.instanceId === undefined || !h.object.visible || !h.face || this.isClipped(h.point)) continue;
+      const id = this.idFor(h.object, h.instanceId);
+      if (id) return { id, normal: [h.face.normal.x, h.face.normal.y, h.face.normal.z] };
+    }
+    return undefined;
   }
 
   update(camera: THREE.PerspectiveCamera, heightPx: number, interacting: boolean) {

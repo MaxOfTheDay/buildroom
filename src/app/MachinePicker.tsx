@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSettings } from '../core/settings';
-import { LengthField } from './LengthField';
+import { LengthField, useLengthUnit } from './LengthField';
+import { AxisFields } from '../ui/components/panel';
 import { useScene, run, setStage } from '../core/model/store';
 import { Check, ChevronDown } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/components/popover';
@@ -151,15 +152,12 @@ export function MachinePanel() {
 }
 
 function VolumeFields({ size, onSet }: { size: { x: number; y: number; z: number }; onSet(k: 'x' | 'y' | 'z', v: number): void }) {
+  const unit = useLengthUnit();
   return (
-    <>
-      <div className="xyz" aria-hidden="true"><span /><span>X</span><span>Y</span><span>Z</span></div>
-      <div className="xyz">
-        <span>Size</span>
-        {(['x', 'y', 'z'] as const).map((k) => (
-          <LengthField key={k} label={`Build volume ${k.toUpperCase()}`} value={size[k]} digits={1} min={0} onCommit={(v) => onSet(k, v)} />
-        ))}
-      </div>
-    </>
+    <AxisFields label="Size" unit={unit}>
+      {(['x', 'y', 'z'] as const).map((k) => (
+        <LengthField key={k} prefix={k.toUpperCase()} showUnit={false} label={`Build volume ${k.toUpperCase()}`} value={size[k]} digits={1} min={0} onCommit={(v) => onSet(k, v)} />
+      ))}
+    </AxisFields>
   );
 }

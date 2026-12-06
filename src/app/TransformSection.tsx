@@ -7,14 +7,13 @@ import { meshes } from '../geometry/client';
 import { instanceBounds, unionBox } from '../core/model/bounds';
 import { compose, decompose, translate } from '../core/model/mat4';
 import { NumberField } from '../ui/components/number-field';
-import { LengthField } from './LengthField';
-import { ArrowDownToLine, ChevronRight, Lock, LockOpen } from 'lucide-react';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/components/collapsible';
+import { LengthField, useLengthUnit } from './LengthField';
+import { ArrowDownToDot, ArrowDownToLine, Lock, LockOpen, RotateCw } from 'lucide-react';
+import { AxisFields, Actions, CheckField, Disclosure, Field, Note, Section } from '../ui/components/panel';
+import { actionState, runAction, useActionContext } from './actions';
+import { useDrawerRequest } from './drawer';
 import { Action } from './Action';
 import { partLabel } from '../core/model/diff';
-import { Checkbox } from '../ui/components/checkbox';
-import { Hint } from '../ui/components/hint';
-import { Label } from '../ui/components/label';
 
 const AX = ['X', 'Y', 'Z'] as const;
 
@@ -24,6 +23,7 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
   const build = useScene((s) => s.build);
   const [uniform, setUniform] = useState(true);
   const [advanced, setAdvanced] = useState(false);
+  const { mode } = useDrawerRequest();
   const ids = selection.filter((id) => build.instances[id]);
   if (!ids.length) return null;
 
@@ -55,51 +55,71 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
   };
 
   return (
-    <>
-      <section>
-        <h2>Transform</h2>
-        {locked && <p className="muted">Locked parts in the selection are not changed.</p>}
-        <div className="xyz" aria-hidden="true"><span /><span>X</span><span>Y</span><span>Z</span></div>
-        {single && trs ? (
-          <>
-            <Row label="Position" unit="mm" values={trs.position} onSet={(k, v) => setTrs('instances.move', (t) => { t.position[k] = v; })} />
-            <Row label="Rotation" unit="°" values={trs.rotationDeg} step={15} onSet={(k, v) => setTrs('instances.rotate', (t) => { t.rotationDeg[k] = v; })} />
-            {/* Scale normally means the part (Scale part, every copy). A copy scaled on its own is rare and usually a
-                mistake in powder bed work, so it sits closed under Advanced and says so when used. */}
-            <Collapsible open={advanced || copyScaled} onOpenChange={setAdvanced}>
-              <CollapsibleTrigger className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-                <ChevronRight className={`size-3.5 transition-transform ${advanced || copyScaled ? 'rotate-90' : ''}`} />Advanced: scale this copy only
-              </CollapsibleTrigger>
-              <CollapsibleContent className="flex flex-col gap-2 pt-2">
-                <Row label="Scale" unit="%" values={trs.scale.map((s) => s * 100) as Vec3} step={1} min={0.1} onSet={(k, v) => setTrs('instances.scale', (t) => {
-                  if (uniform) { const f = v / 100 / t.scale[k]; t.scale = t.scale.map((s) => s * f) as Vec3; } else t.scale[k] = v / 100;
-                })} />
-                <div className="flex items-center gap-2"><Checkbox id="uniform-scale" checked={uniform} onCheckedChange={(c) => setUniform(c === true)} /><Label htmlFor="uniform-scale" className="text-xs font-normal text-muted-foreground">Uniform scale</Label></div>
-                {copyScaled ? <p className="muted">This copy is scaled differently from the other copies.</p> : <Hint label="About per-copy scale">To change the size of every copy (shrinkage, units), use Scale part (R).</Hint>}
-              </CollapsibleContent>
-            </Collapsible>
-          </>
-        ) : box && (
+    <Section title="Transform">
+      {locked && <Note>Locked parts in the selection are not changed.</Note>}
+      {single && trs ? (
+        <>
+          <Row label="Position" unit="mm" values={trs.position} onSet={(k, v) => setTrs('instances.move', (t) => { t.position[k] = v; })} />
+          <Row label="Rotation" unit="°" values={trs.rotationDeg} step={15} onSet={(k, v) => setTrs('instances.rotate', (t) => { t.rotationDeg[k] = v; })} />
+          {mode === 'rotate' && <TurnRow />}
+          {/* Scale normally means the part (Scale part, every copy). A copy scaled on its own is rare and usually a
+              mistake in powder bed work, so it sits closed under a disclosure and says so when used. */}
+          <Disclosure label="Scale this copy only" open={advanced || copyScaled} onOpenChange={setAdvanced}>
+            <Row label="Scale" unit="%" values={trs.scale.map((s) => s * 100) as Vec3} step={1} min={0.1} onSet={(k, v) => setTrs('instances.scale', (t) => {
+              if (uniform) { const f = v / 100 / t.scale[k]; t.scale = t.scale.map((s) => s * f) as Vec3; } else t.scale[k] = v / 100;
+            })} />
+            <CheckField id="uniform-scale" label="Uniform scale" checked={uniform} onCheckedChange={setUniform}
+              hint={copyScaled ? undefined : 'To change the size of every copy (shrinkage, units), use Scale part (R).'} />
+            {copyScaled && <Note>This copy is scaled differently from the other copies.</Note>}
+          </Disclosure>
+        </>
+      ) : box && (
+        <>
           <Row label="Centre" unit="mm" values={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, box.min[2]]} onSet={moveGroup} />
-        )}
-        <div className="toolrow">
-          <Action variant="outline" size="sm" tip="Lower onto the plate" onClick={() => run('instances.dropToFloor')}><ArrowDownToLine />Drop to plate</Action>
-          {lockable && <Action variant="outline" size="sm" tip={allLocked ? 'Let auto-nest and arrange move these copies again' : 'Keep these copies where they are when nesting or arranging'} keys="L"
-            onClick={() => run('instances.setLocked', { ids, locked: !allLocked })}>{allLocked ? <><LockOpen />Unlock</> : <><Lock />Lock</>}</Action>}
-        </div>
-      </section>
-    </>
+          {mode === 'rotate' && <TurnRow />}
+        </>
+      )}
+      <Actions>
+        <Action variant="outline" size="sm" tip="Lower onto the plate" onClick={() => run('instances.dropToFloor')}><ArrowDownToLine />Drop to plate</Action>
+        <LayFlatButton />
+        {lockable && <Action variant="outline" size="sm" tip={allLocked ? 'Let auto-nest and arrange move these copies again' : 'Keep these copies where they are when nesting or arranging'} keys="L"
+          onClick={() => run('instances.setLocked', { ids, locked: !allLocked })}>{allLocked ? <><LockOpen />Unlock</> : <><Lock />Lock</>}</Action>}
+      </Actions>
+    </Section>
   );
 }
 
+/**
+ * Rotate by intent, next to the free rings: a quarter turn about a world axis (each copy about its own centre,
+ * bottom kept) and Lay flat (click the face that goes down). From the action registry, like the menu entries.
+ */
+function TurnRow() {
+  const c = useActionContext();
+  const turn = (axis: 'X' | 'Y' | 'Z') => {
+    const st = actionState(`part.turn${axis}`, c);
+    return st.visible && <Action key={axis} variant="outline" size="sm" tip={st.label} aria-label={st.label} onClick={() => runAction(st.id, c)}><RotateCw />{axis}</Action>;
+  };
+  return <Field label="Turn 90°" wide><span className="flex gap-2">{turn('X')}{turn('Y')}{turn('Z')}</span></Field>;
+}
+
+/** Lay flat: waits for a click on the face that goes down (pressed while it waits). */
+function LayFlatButton() {
+  const c = useActionContext();
+  const st = actionState('part.layFlat', c);
+  if (!st.visible) return null;
+  return <Action variant="outline" size="sm" aria-pressed={!!st.pressed} tip={st.pressed ? 'Click the face that goes down (Esc cancels)' : 'Click a face of the part to put it down'}
+    onClick={() => runAction(st.id, c)}><ArrowDownToDot />{st.pressed ? 'Click a face…' : st.label}</Action>;
+}
+
+/** One value per axis: label and unit once, the axis letter inside each field (UI review P5: values never clip). */
 function Row({ label, unit, values, onSet, step = 1, min }: { label: string; unit: string; values: Vec3 | number[]; onSet(k: number, v: number): void; step?: number; min?: number }) {
+  const lengthUnit = useLengthUnit();
   return (
-    <div className="xyz">
-      <span>{label}</span>
+    <AxisFields label={label} unit={unit === 'mm' ? lengthUnit : unit}>
       {AX.map((a, k) => unit === 'mm'
-        ? <LengthField key={a} label={`${label} ${a}`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />
-        : <NumberField key={a} label={`${label} ${a} (${unit})`} unit={unit} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
-    </div>
+        ? <LengthField key={a} prefix={a} showUnit={false} label={`${label} ${a}`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />
+        : <NumberField key={a} prefix={a} label={`${label} ${a} (${unit})`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
+    </AxisFields>
   );
 }
 
