@@ -8,7 +8,8 @@
     "react/exhaustive-deps": "error",
     "react/react-in-jsx-scope": "off",
     "br/no-raw-colour": "error",
-    "br/no-raw-drag": "error"
+    "br/no-raw-drag": "error",
+    "br/no-raw-link": "error"
   },
   "ignorePatterns": ["dist/**", "public/**", "node_modules/**", "spikes/viewport/public/**"],
   "overrides": [
@@ -23,7 +24,7 @@
     },
     {
       "files": ["scripts/**", "spikes/**", "test/**"],
-      "rules": { "br/no-raw-drag": "off" }
+      "rules": { "br/no-raw-drag": "off", "br/no-raw-link": "off" }
     },
     {
       "files": ["src/viewport/colors.ts", "src/ui/**", "scripts/**", "spikes/**", "test/**"],
