@@ -1,5 +1,8 @@
 import { bindFacePick } from './lay-flat';
 import { bindLabelSpot } from './label-spot';
+import { bindToolMarks } from './tool-marks';
+import { bindDragReadout } from './drag-readout';
+import { CutHandle, ScaleTrace } from './ToolHandles';
 import { useEffect, useRef, useState } from 'react';
 import { settings, type AppSettings } from '../core/settings';
 import { useViewportScheme } from './viewport-scheme';
@@ -131,7 +134,7 @@ export function ViewportHost() {
       const gizmoMode = (d: ReturnType<typeof drawerStore.getState>) => (d.tool ? 'select' : d.mode);
       inter.setMode(gizmoMode(drawerStore.getState()));
       cleanup.push(drawerStore.subscribe((d) => { if (gizmoMode(d) !== inter.mode) inter.setMode(gizmoMode(d)); }));
-      cleanup.push(bindFacePick(inter, vp), bindLabelSpot(inter, vp), () => inter.dispose(), installViewportShortcuts());
+      cleanup.push(bindFacePick(inter, vp), bindLabelSpot(inter, vp), bindToolMarks(vp), bindDragReadout(inter), () => inter.dispose(), installViewportShortcuts());
       // app settings the viewport follows (Settings menu)
       let quality: AppSettings['viewportQuality'] | undefined;
       const applySettings = (a: AppSettings) => { vp.navigation = a.navigation; if (a.viewportQuality !== quality) vp.setQuality(quality = a.viewportQuality); };
@@ -168,6 +171,8 @@ export function ViewportHost() {
         <HiddenChip />
         <PickChip />
         {vpReady && interReady && <SectionHandles vp={vpReady} inter={interReady} />}
+        {vpReady && <CutHandle vp={vpReady} />}
+        {vpReady && <ScaleTrace vp={vpReady} />}
         <Toolbar surface="viewport" label="Camera" className="vp-camera">
           <ActionButton action={getAction('view.frame')} c={actions} surface="viewport" tooltipSide="top" />
           <ActionButton action={getAction('view.iso')} c={actions} surface="viewport" tooltipSide="top" />
