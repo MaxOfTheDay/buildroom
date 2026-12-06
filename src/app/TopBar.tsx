@@ -4,7 +4,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioG
 import { Icon } from '../ui/icons';
 import { startBuildRename, stopRename, useRename } from './drawer';
 import { EditableName } from '../ui/components/editable-name';
-import { useScene, undo, redo, setStage, goToHistory, run } from '../core/model/store';
+import { scene, useScene, undo, redo, setStage, goToHistory, run } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
 import { SettingsMenu } from './SettingsMenu';
 import { UpdateNotice } from './UpdateNotice';
@@ -151,7 +151,7 @@ function BuildMenu() {
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label={`Build file menu. ${browser}. ${inFile}.`} className="buildmenu-trigger">
-              {problem ? <span className="unsaved" aria-hidden="true" /> : <ChevronDown />}
+              {problem && !(new URLSearchParams(location.search).get('wv') && !Object.keys(scene.getState().build.parts).length) ? <span className="unsaved" aria-hidden="true" /> : <ChevronDown />}
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>

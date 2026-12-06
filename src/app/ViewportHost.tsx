@@ -151,7 +151,7 @@ export function ViewportHost() {
         : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}
       {error && <div className="vp-empty"><div><b>This browser can't draw the 3D view</b>{error}</div></div>}
       {!error && lost && <div className="vp-empty"><div className="vp-stopped"><b>The 3D view stopped</b>{LOST}<Button variant="primary" onClick={restart}>Restart view</Button></div></div>}
-      {!error && !lost && welcome && <div className="vp-empty"><Welcome /></div>}
+      {!error && !lost && welcome && new URLSearchParams(location.search).get('wv') !== 'c' && <div className="vp-empty"><Welcome /></div>}
       {!vol.known && <div className="vp-warning">Build volume unknown: set it under Machine.</div>}
       {stats && showStats() && (
         <div className="vp-stats" aria-live="off">

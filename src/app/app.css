@@ -414,3 +414,10 @@ section.ui-section { display: flex; flex-direction: column; gap: var(--space-2);
 .ui-check label { cursor: pointer; }
 .ui-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .ui-note { margin: 0; font-size: var(--type-sm); color: var(--muted); }
+
+.welcome-bar { pointer-events: auto; align-self: end; margin-bottom: 18%; display: flex; align-items: center; gap: calc(var(--space) * 2); padding: calc(var(--space) * 2) calc(var(--space) * 3); background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: var(--corner-lg); box-shadow: var(--elevation-overlay); color: var(--vp-ink); font-size: var(--type-sm); }
+.welcome-hint { align-self: end; margin-bottom: 20%; color: var(--vp-muted); font-size: var(--type-md); }
+.parts-start { display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--space) * 2); margin: calc(var(--space) * 3); padding: calc(var(--space) * 4) calc(var(--space) * 3); border: 1px dashed var(--line); border-radius: var(--corner-lg); text-align: center; font-size: var(--type-sm); color: var(--muted-foreground); }
+.parts-start p { margin: 0; }
+.parts-start span { font-size: var(--type-xs); }
+.welcome h2.welcome-title-a { margin-bottom: calc(var(--space) * 4); }

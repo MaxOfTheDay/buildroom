@@ -70,7 +70,7 @@ function StageHeader({ stage, label }: { stage: StageId; label: string }) {
     <header className="panel-head">
       <div className="min-w-0 flex-1">
         <h2>{label}</h2>
-        <p className="status" role="status">{status.severity && <SeverityIcon severity={status.severity} className="size-3.5" />}<span>{status.text}</span></p>
+        <p className="status" role="status">{status.severity && <SeverityIcon severity={status.severity} className="size-3.5" />}<span>{new URLSearchParams(location.search).get('wv') && status.text.startsWith('Nothing') ? '' : status.text}</span></p>
       </div>
       {stage === 'machine' ? next && <Button size="sm" variant={primary ? 'primary' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>
         : <NextStepButton stage={stage} />}

@@ -55,6 +55,33 @@ export function Welcome() {
   const stages = (getTechnology(technology)?.stages ?? STAGES.map((s) => s.id)).filter((s) => s !== 'machine');
   const sample = actionState('samples.addBuild', c), files = actionState('files.add', c), open = actionState('build.open', c), browse = actionState('samples.browse', c);
   const sampleNote = useSampleSummary() ?? getAction('samples.addBuild').explore?.hint;
+  const wv = new URLSearchParams(location.search).get('wv');
+  if (wv === 'a') return (
+    <section className="welcome" aria-label="Get started">
+      <h2 className="welcome-title-a">Start a build</h2>
+      <div className="welcome-paths">
+        <Button variant="primary" className="welcome-tile" disabled={!sample.ok} onClick={() => runAction('samples.addBuild')}>
+          {actionIcon(getAction('samples.addBuild'), c)}<b>Try the sample build</b><span>{sampleNote}</span>
+        </Button>
+        <Button variant="outline" className="welcome-tile" disabled={!files.ok} onClick={() => runAction('files.add')}>
+          {actionIcon(getAction('files.add'), c)}<b>{files.label}</b><span>{formatSummary()}, or drop them anywhere</span>
+        </Button>
+      </div>
+      <div className="welcome-more">
+        <Button variant="link" size="xs" onClick={() => runAction('build.open')}>{open.label}</Button>
+      </div>
+    </section>
+  );
+  if (wv === 'b') return (
+    <section className="welcome-bar" aria-label="Get started">
+      <span>Drop parts here, or</span>
+      <Button size="sm" variant="primary" onClick={() => runAction('files.add')}>{files.label}</Button>
+      <Button size="sm" onClick={() => runAction('samples.addBuild')}>Try the sample build</Button>
+    </section>
+  );
+  if (wv === 'c') return (
+    <section className="welcome-hint" aria-label="Get started"><span>Drop parts here</span></section>
+  );
   return (
     <section className="welcome" aria-label="Get started">
       <h2>Prepare a build</h2>

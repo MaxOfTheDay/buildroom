@@ -18,7 +18,8 @@ import { SeverityMark } from '../ui/components/severity';
 import { showIssue } from './IssuesTray';
 import type { Issue } from '../core/model/types';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
-import { ACCEPT } from '../io/formats';
+import { ACCEPT, formatSummary } from '../io/formats';
+import { runAction } from './actions';
 import { PaneHandle, PaneRail, PaneToggle, usePane, type PaneSpec } from './Pane';
 import { setHover, useHover } from '../core/model/hover';
 import { issueText } from '../core/issues/copy';
@@ -110,7 +111,14 @@ export function PartsColumn() {
         <AddMenu />
       </header>
       <div className="parts-col-split" style={{ '--list-rows': Math.min(list.length, 4) || 1, ...(insp.size ? { '--inspector-h': `${insp.size}px` } : {}) } as React.CSSProperties}>
-      {list.length === 0 ? null : (
+      {list.length === 0 ? (new URLSearchParams(location.search).get('wv') === 'c' ? (
+        <div className="parts-start">
+          <p>Drop parts here, or</p>
+          <Button variant="primary" onClick={() => runAction('files.add')}>Import files…</Button>
+          <Button onClick={() => runAction('samples.addBuild')}>Try the sample build</Button>
+          <span>{formatSummary()}</span>
+          <Button variant="link" size="xs" onClick={() => runAction('build.open')}>Open build…</Button>
+        </div>) : null) : (
         <ul className="parts-col-list">{list.map((p) => {
           const own = Object.values(instances).filter((i) => i.partId === p.id);
           const ids = own.map((i) => i.id);
