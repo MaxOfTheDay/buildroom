@@ -12,6 +12,7 @@ import { whatCopies } from '../../model/diff';
 import { meshes } from '../../../geometry/client';
 import { partFaceFor } from '../../model/axes';
 import { engravedText, missingChars, textWidth } from '../../../geometry/label-font';
+import { labelOrder, type LabelOrder } from '../../model/label-order';
 
 export type LabelFace = '+z' | '-z' | '+x' | '-x' | '+y' | '-y';
 /** A spot clicked on a part, in part space: copies of that part put their label there instead of on `face`. */
@@ -21,7 +22,7 @@ export interface LabelSpot { partId: Id; point: Vec3; normal: Vec3 }
  * `spots` (or the older single `at`): a spot per part (clicked or suggested); copies of a part with a spot get it,
  * the rest go on `face`. `rotation` turns the text about the normal (degrees); `flat` keeps it off the surface's curve.
  */
-export interface LabelParams { ids: Id[]; text: string; face: LabelFace; faceSpace?: 'build' | 'part'; height: number; depth: number; start?: number; at?: LabelSpot; spots?: LabelSpot[]; rotation?: number; flat?: boolean }
+export interface LabelParams { ids: Id[]; text: string; face: LabelFace; faceSpace?: 'build' | 'part'; height: number; depth: number; start?: number; at?: LabelSpot; spots?: LabelSpot[]; rotation?: number; flat?: boolean; order?: LabelOrder; raised?: boolean }
 
 type Placer = (meshId: Id, face: LabelFace) => Promise<{ point: Vec3; normal: Vec3 } | undefined>;
 let placer: Placer = async (meshId, face) => {
@@ -40,8 +41,8 @@ const spot = (meshId: Id, face: LabelFace) => {
   return p;
 };
 
-/** What `{part}` reads for a part name: upper case, spaces as -, only characters the label font has. */
-export const partToken = (name: string) => name.toUpperCase().replace(/\s+/g, '-').replace(/[^A-Z0-9\-_/+=]/g, '');
+/** What `{part}` reads for a part name: as written, spaces as -, only characters the label font has. */
+export const partToken = (name: string) => [...name.trim().replace(/\s+/g, '-')].filter((c) => !missingChars(c).length).join('');
 /** `{date}`: today as YYMMDD. */
 export const dateToken = (d = new Date()) => `${String(d.getFullYear() % 100).padStart(2, '0')}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 /** `A-{nnn}` → `A-007` for n = 7; `{part}` → the part's name, `{date}` → YYMMDD */
@@ -50,7 +51,7 @@ export const labelText = (template: string, n: number, part?: string, date = dat
   .replace(/\{part\}/g, part === undefined ? '{part}' : partToken(part))
   .replace(/\{date\}/g, date);
 
-type Resolved = { text: string; placement: LabelPlacement; template: string; start: number; side?: LabelFace };
+type Resolved = { text: string; placement: LabelPlacement; template: string; start: number; side?: LabelFace; order?: 'selection' };
 /** Width the text has along a part side: top and bottom run along X, the sides stay horizontal (as `frame` in geometry/label.ts). */
 function sideWidth(size: Vec3, face: LabelFace): number {
   return face[1] === 'x' ? size[1] : size[0];
@@ -60,7 +61,7 @@ async function resolve(ctx: Parameters<Command['isAvailable']>[0], p: LabelParam
   if (!(p.height > 0.5 && p.height < 200) || !(p.depth > 0 && p.depth < 20)) throw new Error('Label height and depth must be positive');
   const out = new Map<Id, Resolved | undefined>();
   let n = p.start ?? 1;
-  for (const id of p.ids) {
+  for (const id of labelOrder(ctx.build, p.ids, p.order, (m) => ctx.geometry.info(m))) {
     const inst = ctx.build.instances[id];
     const part = inst && ctx.build.parts[inst.partId];
     if (!part) continue;
@@ -78,7 +79,7 @@ async function resolve(ctx: Parameters<Command['isAvailable']>[0], p: LabelParam
       if (width > room) tooWide.push({ text, width, room, part: part.name });
     }
     const turn = ((((p.rotation ?? 0) % 360) + 540) % 360) - 180; // -180…180, 0 left out so old labels stay equal
-    out.set(id, { text, placement: { ...at, height: p.height, depth: p.depth, ...(turn ? { rotation: turn } : {}), ...(p.flat ? { flat: true } : {}) }, template: p.text, start: p.start ?? 1, ...(own ? {} : { side: p.face }) });
+    out.set(id, { text, placement: { ...at, height: p.height, depth: p.depth, ...(turn ? { rotation: turn } : {}), ...(p.flat ? { flat: true } : {}), ...(p.raised ? { raised: true } : {}) }, template: p.text, start: p.start ?? 1, ...(own ? {} : { side: p.face }), ...(p.order === 'selection' ? { order: 'selection' as const } : {}) });
     n++;
   }
   return out;
@@ -95,7 +96,7 @@ export const labelInstances: Command<LabelParams> = registerCommand<LabelParams>
   async preview(ctx, params) {
     const wide: { text: string; width: number; room: number; part: string }[] = [];
     const labels = await resolve(ctx, params, wide);
-    setPreviewMessage(labelMessage([...labels.values()].filter((l): l is Resolved => !!l).map((l) => l.text), params.depth, wide));
+    setPreviewMessage(labelMessage([...labels.values()].filter((l): l is Resolved => !!l).map((l) => l.text), params.depth, wide, params.raised));
     return { dispose: previewHost().showLabels(labels) };
   },
   async apply(ctx, params) {
@@ -113,10 +114,10 @@ export const labelInstances: Command<LabelParams> = registerCommand<LabelParams>
  * The Label preview's line: the text exactly as engraved (upper case, `·` for characters the font can't draw), and
  * what would not fit, so a label never runs off its side or loses letters unseen.
  */
-export function labelMessage(texts: string[], depth: number, tooWide: { text: string; width: number; room: number; part: string }[] = []): string {
+export function labelMessage(texts: string[], depth: number, tooWide: { text: string; width: number; room: number; part: string }[] = [], raised = false): string {
   if (!texts.length) return 'Removing labels.';
   const first = engravedText(texts[0]), last = engravedText(texts.at(-1)!);
-  let msg = `Engraves ${texts.length === 1 ? first : `${first} … ${last}`} on ${texts.length} ${texts.length === 1 ? 'copy' : 'copies'}, ${fmtLength(depth, 2)} deep when exported.`;
+  let msg = `${raised ? 'Raises' : 'Engraves'} ${texts.length === 1 ? first : `${first} … ${last}`} on ${texts.length} ${texts.length === 1 ? 'copy' : 'copies'}, ${fmtLength(depth, 2)} ${raised ? 'high' : 'deep'} in the exported file.`;
   const missing = [...new Set(texts.flatMap(missingChars))];
   if (missing.length) msg += ` The font has no ${missing.join(' ')}: ${missing.length === 1 ? 'it is' : 'they are'} left out.`;
   if (tooWide.length) {
