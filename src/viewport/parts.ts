@@ -9,7 +9,7 @@ import { HEIGHT_RAMP } from './view-modes';
 import type { Id } from '../core/model/types';
 import { heatDraw } from './heatmap';
 import { VOLUME_TOL } from '../machines';
-import { raycastInstances, requestBvh, dropBvh } from './pick';
+import { raycastInstances, requestBvh, requestBvhIdle, dropBvh } from './pick';
 
 import { VP, VP_SCENE, VP_STATE, type VpScheme } from './colors';
 import { outlineMaterial, outlineNormals, setOutlineScale, warmOutlineNormals } from './outline';
@@ -323,6 +323,7 @@ class PartDraw {
     let tris = 0;
     this.levels.forEach((m, l) => {
       m.count = counts[l];
+      if (counts[l]) requestBvhIdle(m.geometry); // ready before the first hover over it
       if (write) {
         m.instanceMatrix.needsUpdate = true;
         m.boundingSphere = null; // recomputed on demand for picking
