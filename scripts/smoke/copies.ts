@@ -2,6 +2,7 @@
  * A part is the shape, a copy is where one sits (src/core/model/scope.ts). With the sample build: a row click shows
  * "All 12 copies" and one hook's size (not the box around all twelve); one copy shows "Copy n of 12" with Select all
  * copies; Esc steps up copy → part → nothing; the card, status line and history say which copies a change touched.
+ * The parts list marks a part with some copies selected ("1 of 12") and lists its copies under a chevron.
  * Run without --drop (it adds the sample build). SMOKE_SHOT_DIR saves screenshots.
  */
 import type { Page } from 'playwright-core';
@@ -38,6 +39,21 @@ export default async function (page: Page) {
   out.oneStatus = (await status()).startsWith('Copy 3 of Ornament hook selected');
   out.removeSaysCopy = await q<boolean>(`[...document.querySelectorAll('.part-card button')].some((b) => b.getAttribute('aria-label') === 'Remove copy')`);
   await shot('one-copy');
+  // the list: the part row says some of its copies are selected; its copies open from the chevron only
+  const hookRow = page.locator('.parts-col-list li:not(.copy)').filter({ hasText: 'Ornament hook' });
+  out.rowSome = await hookRow.evaluate((li) => li.classList.contains('some') && !li.classList.contains('picked') && /1 of 12/.test(li.textContent ?? ''));
+  out.listClosed = await page.locator('.parts-col-list li.copy').count() === 0;
+  await hookRow.getByRole('button', { name: 'Show copies' }).click();
+  await page.waitForTimeout(200);
+  out.copyRows = await page.locator('.parts-col-list li.copy').count() === 12;
+  out.copyRowPicked = (await page.locator('.parts-col-list li.copy.picked').textContent())?.trim() === 'Copy 3';
+  await shot('list-open');
+  await page.locator('.parts-col-list li.copy').filter({ hasText: 'Copy 5' }).getByRole('button', { name: 'Copy 5' }).click();
+  await page.waitForTimeout(200);
+  out.copyRowSelects = (await card()).scope.startsWith('Copy 5 of 12');
+  await hookRow.getByRole('button', { name: 'Hide copies' }).click();
+  await q(`(() => { const b = window.__buildroom, s = b.scene.getState(); const hook = Object.values(s.build.parts).find((p) => p.name === 'Ornament hook'); b.select([Object.values(s.build.instances).filter((i) => i.partId === hook.id)[2].id]); })()`);
+  await page.waitForTimeout(200);
 
   // Esc steps up: copy → all copies → nothing
   await page.locator('canvas').first().focus();
