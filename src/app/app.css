@@ -50,7 +50,9 @@
 .body { flex: 1; display: flex; min-height: 0; }
 .rail { flex: 0 0 96px; background: var(--panel); border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 4px; font-size: var(--type-sm); font-weight: 500; }
 .rail button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 0; border-radius: var(--corner-lg); background: none; color: var(--muted); position: relative; }
+.rail button:hover { background: var(--hover); color: var(--ink); }
 .rail button[aria-current='page'] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.rail button[aria-current='page']:hover { background: var(--accent-soft-hover); }
 .rail .rail-mark { position: absolute; top: 3px; right: 4px; }
 /* a small count in the corner that never covers the stage icon; the same colours as the tray and the parts list */
 .rail .rail-mark.sev { height: 16px; min-width: 16px; padding: 0 4px; border-radius: 999px; display: grid; place-items: center; font-size: var(--type-xs); font-weight: 700; color: var(--on-status); box-shadow: 0 0 0 2px var(--panel); }
@@ -77,31 +79,27 @@
   grid-template-rows: minmax(var(--list-min), max-content) minmax(min(var(--inspector-h, 120px), calc(100% - var(--list-min))), max-content); }
 .parts-col-split:not(:has(> .parts-col-inspector)) { grid-template-rows: minmax(0, max-content); }
 .parts-col-list li { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 6px; border-radius: var(--corner-md); }
-.parts-col-list li:hover, .parts-col-list li.hovered { background: var(--line-soft); }
-.parts-col-list li.picked { background: var(--accent-soft); color: var(--accent-ink); }
 .parts-col-list .sev { flex: none; width: 14px; display: inline-flex; }
-/* Part → copies (docs/design-system.md "Parts and copies"): a reserved disclosure column, a part with some copies
-   selected gets an edge mark and "1 of 12" in its count, copy rows sit one step in */
+/* Part → copies (docs/design-system.md "Parts and copies"): a reserved disclosure column, copy rows sit one step in.
+   Hover, selected and partly selected fills are the shared row states (docs/design-system.md "Rows", theme.css). */
 .parts-col-list .tw { flex: none; width: 16px; display: inline-flex; margin-right: -4px; }
 .parts-col-list .twisty { width: 16px; height: 16px; opacity: 0; color: var(--muted); }
 .parts-col-list .twisty svg { width: 12px; height: 12px; }
 /* the chevron behaves like the eye: its column is always there, it is drawn on hover, keyboard focus, while open
    and while some copies are selected (the row that has something worth opening shows it) */
-.parts-col-list li:hover .twisty, .parts-col-list li.hovered .twisty, .parts-col-list li.some .twisty,
+.parts-col-list li:hover .twisty, .parts-col-list li[data-hovered] .twisty, .parts-col-list li[data-partly] .twisty,
+.parts-col-list li:has([data-row-main]:focus-visible) .twisty,
 .parts-col-list .twisty[aria-expanded=true], .parts-col-list .twisty:focus-visible { opacity: 1; }
-/* some copies selected: the selection fill at half strength; the count stays ×N */
-.parts-col-list li.some { background: var(--accent-faint); }
-.parts-col-list li.some:hover, .parts-col-list li.some.hovered { background: var(--accent-faint-hover); }
 .parts-col-list li.copy { padding-left: 22px; height: 26px; }
 .parts-col-list li.copy .name { color: var(--muted); }
-.parts-col-list li.copy.picked .name, .parts-col-list li.copy:hover .name { color: inherit; }
+.parts-col-list li.copy[data-selected] .name, .parts-col-list li.copy:hover .name { color: inherit; }
 .parts-col-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; padding: 0; text-align: left; color: inherit; height: 100%; }
 .parts-col-list .lk, .parts-col-list .q { color: var(--muted); font-size: var(--type-sm); display: inline-flex; }
-.parts-col-list li.picked .q, .parts-col-list li.picked .lk { color: inherit; }
+.parts-col-list li[data-selected] .q, .parts-col-list li[data-selected] .lk { color: inherit; }
 /* Visibility: the eye's column is always there; only its opacity changes (hover, selection, keyboard focus, hidden) */
 .parts-col-list .eye { flex: none; width: 22px; height: 22px; opacity: 0; }
 .parts-col-list .eye svg { width: 14px; height: 14px; }
-.parts-col-list li:hover .eye, .parts-col-list li.picked .eye, .parts-col-list .eye:focus-visible, .parts-col-list li.off .eye { opacity: 1; }
+.parts-col-list li:hover .eye, .parts-col-list li[data-selected] .eye, .parts-col-list li:has([data-row-main]:focus-visible) .eye, .parts-col-list li.off .eye { opacity: 1; }
 .parts-col-list li.all-off .name { color: var(--muted); }
 .vp-hidden { top: 16px; left: 50%; transform: translateX(-50%); gap: 6px; padding: 2px 2px 2px 10px; font-size: var(--type-sm); color: var(--vp-ink); }
 /* long names keep both ends: the start shrinks with an ellipsis, the last characters stay */
@@ -158,18 +156,6 @@
 /* the folded header is a status bar, not a pane title: status-line size, muted; ink while hovered or open (docs/design-system.md, "Issues panel") */
 .tray-head h2 { font-size: var(--type-sm); font-weight: 500; color: var(--muted); }
 .tray-head:hover h2, .tray.open .tray-head h2 { color: var(--ink); }
-/* a narrow tray stacks each issue: severity, part and fix on one line, the message under them at full width */
-.tray { container: tray / inline-size; }
-@container tray (width < 640px) {
-  .tray .tray-list table, .tray-list tbody { display: block; }
-  .tray .tray-list tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 4px; padding: 4px 0 6px; border-top: 1px solid var(--line-soft); }
-  .tray .tray-list tbody tr:first-child { border-top: 0; }
-  .tray .tray-list td { padding: 0 4px; border-top: 0; }
-  .tray .tray-list .sev { width: auto; }
-  .tray .tray-list .name { overflow: hidden; text-overflow: ellipsis; }
-  .tray .tray-list td.act { grid-column: 3; grid-row: 1; }
-  .tray .tray-list td.selectable { grid-column: 1 / -1; grid-row: 2; padding-top: 2px; }
-}
 .tray-head button.toggle { border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 8px; }
 .tray p { margin: 8px 0 0; font-size: var(--type-md); color: var(--muted); }
 
@@ -201,6 +187,7 @@
 .machine-group + .machine-group { margin-top: 12px; }
 .machine-group h3 { margin: 0 0 6px; font-size: var(--type-sm); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .machine-list { display: flex; flex-direction: column; gap: 6px; }
+.machine-card:hover:not(:disabled, [aria-checked='true']) { background: var(--hover); }
 .machine-card { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--corner-lg); background: var(--panel); }
 .machine-card[aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); }
 .machine-card > span { font-size: var(--type-sm); color: var(--muted); }
@@ -224,19 +211,6 @@
 
 /* issues tray */
 .tray-list { flex: 1; min-height: 0; margin: 10px -12px 0 0; }
-.tray-list table { width: 100%; border-collapse: collapse; font-size: var(--type-md); }
-.tray-list td { padding: 7px 8px; border-top: 1px solid var(--line-soft); vertical-align: top; }
-.tray-list tr:first-child td { border-top: 0; }
-.tray-list tr.focused { background: var(--accent-soft); }
-.tray-list .sev { width: 96px; color: var(--muted); white-space: nowrap; }
-.tray-list tbody tr { cursor: pointer; }
-.tray-list tbody tr:hover { background: var(--hover); }
-.tray-list tbody tr.focused { background: var(--accent-soft); }
-.tray-list .row-link { height: auto; padding: 0; font-weight: 600; font-size: inherit; color: var(--ink); background: none; }
-.tray-list .row-link:hover { background: none; text-decoration: underline; }
-.tray-list .name { font-weight: 600; white-space: nowrap; }
-.tray-list .q { color: var(--muted); font-weight: 400; }
-.tray-list .act { text-align: right; width: 1%; white-space: nowrap; }
 .vp-toast-region { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: min(560px, calc(100% - 32px)); }
 .vp-toast { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: var(--corner-md); background: var(--vp-panel); border: 1px solid var(--vp-line); color: var(--vp-ink); font-size: var(--type-md); box-shadow: var(--elevation-overlay); animation: toast-in 160ms ease-out; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
@@ -253,7 +227,7 @@
 /* Lay flat waits for a click on a face (src/app/lay-flat.ts) */
 [data-face-pick] canvas, [data-label-spot] canvas { cursor: crosshair; }
 .vp-dims { position: absolute; right: 16px; bottom: 14px; font-size: var(--type-sm); color: var(--vp-muted); pointer-events: none; }
-.vp-metrics { pointer-events: auto; display: flex; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; }
+.vp-metrics { pointer-events: auto; display: flex; gap: 12px; background: none; border: 0; padding: 0; }
 .vp-metrics:hover { color: var(--vp-ink); }
 .vp-metrics b { color: var(--vp-ink); font-weight: 600; }
 .vp-legend { display: flex; align-items: center; gap: 12px; padding: 3px 8px; border-radius: var(--corner-md); background: color-mix(in srgb, var(--vp-panel) 80%, transparent); font-size: var(--type-xs); color: var(--vp-ink); pointer-events: none; font-variant-numeric: tabular-nums; }
@@ -295,11 +269,10 @@
 .pane-toggle[data-side='left'] { left: 6px; }
 .pane-toggle[data-side='right'] { right: 6px; }
 /* Folded side pane: a 40 px rail holding the same toggle at the same spot; hovering the rail highlights the toggle. */
-.pane-rail[data-side='left'], .pane-rail[data-side='right'] { position: relative; flex: 0 0 40px; background: var(--panel); cursor: pointer; }
+.pane-rail[data-side='left'], .pane-rail[data-side='right'] { position: relative; flex: 0 0 40px; background: var(--panel); }
 .pane-rail[data-side='left'] { border-right: 1px solid var(--line); }
 .pane-rail[data-side='right'] { border-left: 1px solid var(--line); }
 .pane-rail:hover .pane-toggle { background: var(--hover); color: var(--ink); }
-.pane-rail[data-side='bottom'] { cursor: pointer; }
 .pane-rail .parts-col-count { position: absolute; top: 44px; left: 0; right: 0; text-align: center; }
 .viewport:has(.vp-metrics) .vp-hint { right: 430px; }
 /* Corner overlays in a narrow viewport (wide panes, small window): a metric never breaks inside itself and the line
@@ -320,7 +293,7 @@
 .hint-corner { position: absolute; top: 0; right: 0; }
 /* section view: strip under the view cluster, plane handles in the scene */
 .vp-section { gap: 3px; box-shadow: var(--elevation-overlay); }
-.vp-section button { display: inline-grid; place-items: center; border: 0; background: none; color: var(--vp-ink); cursor: pointer; }
+.vp-section button { display: inline-grid; place-items: center; border: 0; background: none; color: var(--vp-ink); }
 .vp-axis-chip { display: inline-flex; align-items: center; height: 28px; border-radius: 999px; border: 1px solid var(--vp-line); color: var(--vp-muted); padding: 0 2px; }
 .vp-axis-chip button { height: 24px; min-width: 24px; padding: 0 6px; border-radius: 999px; font-weight: 700; font-size: var(--type-sm); color: inherit; }
 .vp-axis-chip button svg { width: 13px; height: 13px; }
@@ -411,6 +384,5 @@ section.ui-section { display: flex; flex-direction: column; gap: var(--space-2);
 .ui-disclosure-trigger[data-state='open'] svg { transform: rotate(90deg); }
 .ui-disclosure-body { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); }
 .ui-check { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; font-size: var(--type-sm); color: var(--muted); }
-.ui-check label { cursor: pointer; }
 .ui-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .ui-note { margin: 0; font-size: var(--type-sm); color: var(--muted); }

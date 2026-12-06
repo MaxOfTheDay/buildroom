@@ -64,28 +64,19 @@ const noteVariants = cva('flex items-start gap-2 rounded-md border-l-[3px] px-3 
 /**
  * Inline notification (Carbon pattern; no tinted fill: the bar and the icon carry the severity, the text stays plain): a located issue or a panel-level notice, with an optional fix action
  * and dismiss. Errors are announced (role=alert); warnings and info are polite (role=status).
- * With `onShow` the note itself is the link to the issue (rule 15): a click anywhere but its buttons shows it, and the
- * title is a button for the keyboard. No separate "Show" button.
+ * A note states; it is not a link. An issue you can show is an IssueRow (docs/design-system.md "Rows").
  */
-export function IssueNote({ severity, title, children, action, onDismiss, onShow, className, ...props }: {
+export function IssueNote({ severity, title, children, action, onDismiss, className, ...props }: {
   severity: Severity;
   title?: React.ReactNode;
   action?: React.ReactNode;
   onDismiss?(): void;
-  onShow?(): void;
 } & Omit<React.ComponentProps<'div'>, 'title'>) {
-  const showable = !!onShow;
   return (
-    // the whole note is a pointer target; its title button is the keyboard path
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-    <div data-slot="issue-note" data-showable={showable || undefined} role={severity === 'error' ? 'alert' : 'status'}
-      className={cn(noteVariants({ severity }), showable && 'cursor-pointer hover:bg-accent/60', className)}
-      onClick={showable ? (e) => { if (!(e.target as Element).closest('button:not([data-slot=issue-note-show])')) onShow!(); } : undefined} {...props}>
+    <div data-slot="issue-note" role={severity === 'error' ? 'alert' : 'status'} className={cn(noteVariants({ severity }), className)} {...props}>
       <SeverityIcon severity={severity} className="mt-0.5" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {title && (showable
-          ? <button type="button" data-slot="issue-note-show" className="cursor-pointer border-0 bg-transparent p-0 text-left font-medium text-foreground hover:underline focus-visible:underline" onClick={(e) => { e.stopPropagation(); onShow!(); }}>{title}</button>
-          : <div className="font-medium">{title}</div>)}
+        {title && <div className="font-medium">{title}</div>}
         {children && <div className="text-muted-foreground">{children}</div>}
         {action && <div className="mt-1 flex flex-wrap gap-2">{action}</div>}
       </div>
@@ -108,7 +99,7 @@ export function SeverityMark({ severity, label, onShow, className }: { severity:
     <Tooltip>
       <TooltipTrigger asChild>
         <button type="button" data-slot="severity-mark" aria-label={`${LABEL[severity]}: ${label}. Show it`}
-          className={cn('inline-flex cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0.5 -m-0.5 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring', className)}
+          className={cn('inline-flex items-center justify-center rounded-sm border-0 bg-transparent p-0.5 -m-0.5 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring', className)}
           onClick={(e) => { e.stopPropagation(); onShow(); }}>
           <SeverityIcon severity={severity} decorative className="size-3.5" />
         </button>
