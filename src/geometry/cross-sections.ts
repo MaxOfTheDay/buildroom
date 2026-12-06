@@ -24,12 +24,16 @@ import type { PlacementItem } from './placement';
 /** mm per slice, and the mean part area (mm²) of each slice k, between z = k · step and (k + 1) · step. */
 export interface CrossSections { step: number; areas: Float32Array }
 
-/** Profile samples per slice step. Areas between samples are interpolated linearly. */
+/** Profile cells per slice step. Each cell holds the area at its middle height (midpoint rule). */
 const FINE = 50;
 const CACHE_LIMIT = 256;
 
-/** Area per height of one mesh under one linear map (no translation): area at z = z0 + i · dz; `cum[i]` = its integral from z0 to there. */
-interface Profile { mesh: Mesh; z0: number; dz: number; areas: Float32Array; cum: Float64Array }
+/**
+ * Area per height of one mesh under one linear map (no translation), in cells of height dz from z0: `areas[i]` is
+ * the area at the middle of cell i (z0 + (i + 0.5) · dz), `cum[i]` the integral from z0 to the start of cell i.
+ * Midpoints keep a cell's sample off the mesh's bottom and top faces, which would read as empty.
+ */
+interface Profile { mesh: Mesh; z0: number; dz: number; areas: Float32Array; cum: Float64Array; top: number }
 const profiles = new Map<string, Profile>();
 
 const flat = (m: ArrayLike<number>) => Math.abs(m[2]) < 1e-9 && Math.abs(m[6]) < 1e-9 && m[10] > 0;
@@ -95,25 +99,24 @@ function profileFor(meshId: string, mesh: Mesh, m: ArrayLike<number>, step: numb
   const dz = step / FINE;
   const [lo, hi] = zRange(mesh, lin);
   const z0 = Math.floor(lo / dz) * dz;
-  const n = Math.max(2, Math.ceil((hi - z0) / dz) + 1);
-  const areas = Float32Array.from(sliceAreas(mesh, lin, z0, dz, n));
-  const cum = new Float64Array(n);
-  for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + ((areas[i - 1] + areas[i]) / 2) * dz;
-  const prof: Profile = { mesh, z0, dz, areas, cum };
+  const n = Math.max(1, Math.ceil((hi - z0) / dz));
+  const areas = Float32Array.from(sliceAreas(mesh, lin, z0 + dz / 2, dz, n));
+  const cum = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) cum[i + 1] = cum[i] + areas[i] * dz;
+  const prof: Profile = { mesh, z0, dz, areas, cum, top: hi };
   profiles.delete(key);
   profiles.set(key, prof);
   if (profiles.size > CACHE_LIMIT) profiles.delete(profiles.keys().next().value as string);
   return { prof, scale };
 }
 
-/** Integral of a profile's area from its start to local height z (linear between samples). */
+/** Integral of a profile's area from its start to local height z (each cell's area constant over the cell). */
 function integral(p: Profile, z: number): number {
-  const last = p.areas.length - 1;
-  const f = (z - p.z0) / p.dz;
+  const n = p.areas.length, f = (z - p.z0) / p.dz;
   if (f <= 0) return 0;
-  if (f >= last) return p.cum[last];
-  const i = Math.floor(f), t = f - i, a0 = p.areas[i], a1 = p.areas[i + 1];
-  return p.cum[i] + (a0 + (a1 - a0) * t / 2) * t * p.dz;
+  if (f >= n) return p.cum[n];
+  const i = Math.floor(f);
+  return p.cum[i] + p.areas[i] * (f - i) * p.dz;
 }
 
 export function crossSections(items: PlacementItem[], step: number, getMesh: (meshId: string) => Mesh | undefined): CrossSections {
@@ -125,12 +128,12 @@ export function crossSections(items: PlacementItem[], step: number, getMesh: (me
     if (!mesh) continue;
     const c = { ...profileFor(item.meshId, mesh, item.matrix, step), tz: item.matrix[14] };
     copies.push(c);
-    top = Math.max(top, c.prof.z0 + (c.prof.areas.length - 1) * c.prof.dz + c.tz);
+    top = Math.max(top, c.prof.top + c.tz);
   }
   const n = Math.max(1, Math.ceil(top / step));
   const areas = new Float64Array(n);
   for (const { prof, scale, tz } of copies) {
-    const lo = prof.z0 + tz, hi = lo + (prof.areas.length - 1) * prof.dz;
+    const lo = prof.z0 + tz, hi = prof.top + tz;
     const k0 = Math.max(0, Math.floor(lo / step)), k1 = Math.min(n - 1, Math.floor(hi / step));
     for (let k = k0; k <= k1; k++) areas[k] += scale * (integral(prof, (k + 1) * step - tz) - integral(prof, k * step - tz)) / step;
   }

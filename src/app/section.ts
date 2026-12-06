@@ -40,3 +40,23 @@ export function setSectionMode(mode: SectionSpec['mode']) {
   });
 }
 const AXES: SectionAxis[] = ['x', 'y', 'z'];
+
+/**
+ * A height pointed at outside the section view (the cross-section graph's hovered layer), drawn as a faint
+ * Z outline in the build volume. View only: it never clips.
+ */
+export const probeStore = createStore<{ z?: number }>()(() => ({}));
+export const useProbe = () => useStore(probeStore, (s) => s.z);
+export const setProbe = (z: number | undefined) => { if (probeStore.getState().z !== z) probeStore.setState({ z }); };
+
+/**
+ * Cut the view at height z: opens the section with only Z on (cut away above, the mode kept unless it is
+ * Slice), or, when it is already open, moves the Z plane there and turns it on.
+ */
+export function sectionAtHeight(z: number) {
+  const pos = Math.round(z * 10) / 10;
+  const s = sectionStore.getState();
+  if (s.open) { setPlane('z', { on: true, pos }); return; }
+  const axes = { x: { ...s.axes.x, on: false }, y: { ...s.axes.y, on: false }, z: { ...s.axes.z, on: true, pos, flip: false } };
+  sectionStore.setState({ open: true, mode: s.mode === 'slice' ? 'cut' : s.mode, axes });
+}
