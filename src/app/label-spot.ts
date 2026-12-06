@@ -123,16 +123,20 @@ export function bindLabelSpot(inter: Interaction, vp: Viewport): () => void {
       return true;
     });
     const offAim = onAim(el, (cx, cy, x, y) => {
-      const hit = inter.pickFace(cx, cy);
+      const hit = inter.pickFace(cx, cy, true);
       const s = scene.getState();
       const inst = hit && s.selection.includes(hit.id) ? s.build.instances[hit.id] : undefined;
       const ghost = labelSpotStore.getState().ghost;
       if (!hit || !inst || !ghost?.text.trim()) { clear(); return; }
       el.setAttribute('data-label-aim', '');
-      const surf = hoverSurface(inter.surfaceProbe(inst.id, inst.transform), ghost, hit.point, hit.normal);
+      const size = fmtLengths([textWidth(ghost.text, ghost.height), ghost.height]);
+      // the ghost needs the copy's surface index (a big part's takes a few seconds after it is selected): until
+      // then the chip alone says what a click does, and the next move after it is ready draws the ghost
+      const probe = inter.surfaceProbe(inst.id);
+      if (!probe) { vp.pickMarks.showRegion(undefined, undefined); setPickChip({ x, y, text: FIT_CHIP.ok.text, detail: size }); return; }
+      const surf = hoverSurface(probe, ghost, hit.point, hit.normal);
       const ribbons = labelRibbons(ghost.text, ghost.height, surf, 0.05);
       vp.pickMarks.showRegion(ribbons, Uint32Array.from({ length: ribbons.index.length / 3 }, (_, k) => k), inst.transform);
-      const size = fmtLengths([textWidth(ghost.text, ghost.height), ghost.height]);
       const chip = FIT_CHIP[surf.fit];
       setPickChip({ x, y, text: chip.text, detail: chip.detail ?? size, ...(chip.tone ? { tone: chip.tone } : {}) });
     }, clear);

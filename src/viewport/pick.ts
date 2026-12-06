@@ -15,26 +15,38 @@ type WithBvh = THREE.BufferGeometry & { boundsTree?: MeshBVH };
 
 let generator: { generate(g: THREE.BufferGeometry, o: object): Promise<MeshBVH> } | null | undefined;
 const building = new WeakSet<THREE.BufferGeometry>();
+const failures = new WeakMap<THREE.BufferGeometry, number>();
+/**
+ * Builds run one after another: three-mesh-bvh's worker takes one job at a time and throws "Already running job"
+ * for a second. Started side by side (idle queue, a hover, Label's surface probe), every build but the first used
+ * to fail and its geometry was never tried again, so that part was picked by testing every triangle for good.
+ */
+let queue: Promise<unknown> = Promise.resolve();
 
 /** Start building the geometry's BVH in a worker, once. No Worker (tests, very old browsers): never. */
 export function requestBvh(g: THREE.BufferGeometry) {
   const geo = g as WithBvh;
   if (geo.boundsTree || building.has(g) || generator === null) return;
   building.add(g);
-  void (async () => {
+  queue = queue.then(async () => {
     try {
       if (generator === undefined) {
         if (typeof Worker === 'undefined') { generator = null; return; }
         const { GenerateMeshBVHWorker } = await import('three-mesh-bvh/worker');
         generator = new GenerateMeshBVHWorker();
       }
-      const bvh = await generator!.generate(g, { indirect: true });
+      if (generator === null) return;
+      const bvh = await generator.generate(g, { indirect: true });
       // a geometry disposed meanwhile is simply never picked again
       geo.boundsTree = bvh;
     } catch (e) {
+      // a later request may try again (twice at most): until then hover tests the coarsest level, clicks stay exact
+      const n = (failures.get(g) ?? 0) + 1;
+      failures.set(g, n);
+      if (n < 3) building.delete(g);
       console.warn('picking BVH build failed; picking stays exact but slower', e);
     }
-  })();
+  });
 }
 
 /**
