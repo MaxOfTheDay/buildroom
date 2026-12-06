@@ -113,7 +113,9 @@
 .vp-cluster { position: absolute; display: flex; align-items: center; background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: var(--corner-md); padding: 3px; gap: 2px; }
 /* three jobs, three places: edit tools on the left edge, view modes top right, camera next to the triad */
 .vp-tools { top: 16px; left: 16px; flex-direction: column; }
-.vp-views { top: 16px; right: 16px; }
+.vp-top-right { position: absolute; top: 16px; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.vp-top-right > * { pointer-events: auto; }
+.vp-top-right > .vp-cluster { position: static; }
 .vp-camera { right: 104px; bottom: 64px; }
 .vp-sep { width: 1px; align-self: stretch; margin: 3px 2px; background: var(--vp-line); }
 .vp-sep-h { height: 1px; align-self: stretch; margin: 3px 4px; background: var(--vp-line); }
@@ -207,9 +209,10 @@
 .vp-metrics { pointer-events: auto; display: flex; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; }
 .vp-metrics:hover { color: var(--vp-ink); }
 .vp-metrics b { color: var(--vp-ink); font-weight: 600; }
-.vp-legend { position: absolute; bottom: 40px; left: 16px; display: flex; gap: 16px; font-size: var(--type-sm); color: var(--vp-ink); pointer-events: none; }
-.vp-legend span { display: flex; align-items: center; gap: 6px; }
-.vp-legend i { min-width: 10px; width: 10px; height: 10px; border-radius: var(--corner-sm); display: inline-block; }
+.vp-legend { display: flex; align-items: center; gap: 12px; padding: 3px 8px; border-radius: var(--corner-md); background: color-mix(in srgb, var(--vp-panel) 80%, transparent); font-size: var(--type-xs); color: var(--vp-ink); pointer-events: none; font-variant-numeric: tabular-nums; }
+.vp-legend span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.vp-legend i { width: 8px; height: 8px; border-radius: var(--corner-sm); display: inline-block; flex: none; }
+.vp-legend i.ramp { width: 40px; }
 .job-strip { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100% - 24px)); padding: 10px 12px; border-radius: var(--corner-lg); background: var(--panel); box-shadow: var(--elevation-overlay); font-size: var(--type-sm); z-index: var(--z-handle); }
 .job { display: flex; flex-direction: column; gap: 4px; }
 .job-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -262,7 +265,7 @@
 .hint:hover, .hint:focus-visible { color: var(--ink); outline: none; background: var(--line-soft); }
 .hint-corner { position: absolute; top: 0; right: 0; }
 /* section view: strip under the view cluster, plane handles in the scene */
-.vp-section { top: 58px; right: 16px; gap: 3px; box-shadow: var(--elevation-overlay); }
+.vp-section { gap: 3px; box-shadow: var(--elevation-overlay); }
 .vp-section button { display: inline-grid; place-items: center; border: 0; background: none; color: var(--vp-ink); cursor: pointer; }
 .vp-axis-chip { display: inline-flex; align-items: center; height: 28px; border-radius: 999px; border: 1px solid var(--vp-line); color: var(--vp-muted); padding: 0 2px; }
 .vp-axis-chip button { height: 24px; min-width: 24px; padding: 0 6px; border-radius: 999px; font-weight: 700; font-size: var(--type-sm); color: inherit; }
