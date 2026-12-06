@@ -79,6 +79,8 @@
   grid-template-rows: minmax(var(--list-min), max-content) minmax(min(var(--inspector-h, 120px), calc(100% - var(--list-min))), max-content); }
 .parts-col-split:not(:has(> .parts-col-inspector)) { grid-template-rows: minmax(0, max-content); }
 .parts-col-list li { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 6px; border-radius: var(--corner-md); }
+/* a long list skips layout and paint of the rows out of view (the browser windows it; rows keep their 30px) */
+.parts-col-list.long > li { content-visibility: auto; contain-intrinsic-size: auto 30px; }
 .parts-col-list .sev { flex: none; width: 14px; display: inline-flex; }
 /* Part → copies (docs/design-system.md "Parts and copies"): a reserved disclosure column, copy rows sit one step in.
    Hover, selected and partly selected fills are the shared row states (docs/design-system.md "Rows", theme.css). */
