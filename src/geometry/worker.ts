@@ -254,7 +254,7 @@ const api = {
   /** Part cross-section area per height for the whole build (mm² per `step` mm slice). */
   crossSections(items: PlacementItem[], step: number): CrossSections {
     const r = crossSections(items, step, (id) => store.get(id));
-    return transfer(r, [r.areas.buffer as ArrayBuffer]);
+    return transfer(r, [r.areas.buffer as ArrayBuffer, ...Object.values(r.groups ?? {}).map((a) => a.buffer as ArrayBuffer)]);
   },
   /** A scaled copy of a stored mesh as a new stored mesh (about its own origin: bottom centre after import). */
   async scale(meshId: string, f: [number, number, number]): Promise<{ part: WorkerPart; inspection: MeshInspection } | undefined> {
