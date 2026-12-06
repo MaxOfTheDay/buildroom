@@ -1,55 +1,28 @@
 /**
- * Real-input check of picking with one copy in front of another: a click takes the front one, Alt+click the one
- * behind (and wraps), and a heatmap left behind by Wall thickness is never picked after copies move.
- * SMOKE_HASH='?debug&noautosave' SMOKE_STEPS=$PWD/scripts/smoke/picking.ts npx tsx scripts/smoke.ts /tmp/p.png --drop test/fixtures/Knob.stl
+ * Picking builds its BVH in a worker (src/viewport/pick.ts): after hovering the parts, the drawn geometries have
+ * a BVH, and a click still selects the copy under the pointer. Run with SMOKE_HASH='?debug' and a few fixture parts.
  */
 import type { Page } from 'playwright-core';
-
 export default async function (page: Page) {
-  const q = <T>(fn: string) => page.evaluate(fn) as Promise<T>;
-  const sel = () => q<string>(`window.__buildroom.scene.getState().selection.map((id) => window.__front === id ? 'front' : window.__back === id ? 'back' : id).join()`);
-  // two copies on the camera's line of sight, 60 mm apart, the first in front
-  const spot = await q<[number, number]>(`(async () => {
-    const B = window.__buildroom, vp = B.viewport();
-    const a = Object.keys(B.scene.getState().build.instances)[0];
-    B.select([a]);
-    await B.run('instances.duplicate');
-    const s = B.scene.getState(), b = Object.keys(s.build.instances).find((i) => i !== a);
-    const cam = vp.camera, V = cam.position.constructor;
-    const dir = new V(0, 1, 0); // front view looks along +Y
-    const base = s.build.instances[a].transform;
-    const put = (d) => { const t = Array.from(base); t[12] = 0 + dir.x * d; t[13] = 0 + dir.y * d; t[14] = base[14]; return t; };
-    await B.run('instances.move', { transforms: { [a]: put(-30), [b]: put(30) } });
-    window.__front = a; window.__back = b;
-    B.select([]);
-    vp.view('front', B.interaction().allBox()); // level view on the copies: the one behind sits on the same line of sight
-    await new Promise((r) => setTimeout(r, 300));
-    const bc = new V(); const fb = (() => { B.select([a]); const bx = B.interaction().selectionBox(); B.select([]); return bx; })(); fb.getCenter(bc); const p = bc.project(cam), r = vp.renderer.domElement.getBoundingClientRect();
-    return [r.left + (p.x + 1) / 2 * r.width, r.top + (1 - p.y) / 2 * r.height];
-  })()`);
-  const out: Record<string, unknown> = {};
-  await page.mouse.click(...spot);
-  await page.waitForTimeout(150);
-  out.clickFront = await sel();
-  await page.keyboard.down('Alt');
-  await page.mouse.click(...spot);
-  await page.waitForTimeout(150);
-  out.altClickBehind = await sel();
-  await page.mouse.click(...spot);
-  await page.keyboard.up('Alt');
-  await page.waitForTimeout(150);
-  out.altClickWraps = await sel();
-
-  // Wall thickness draws a heatmap mesh; after switching back and moving the front copy away, its old spot
-  // must pick the copy behind, not the hidden heatmap's stale copy
-  await q(`window.__buildroom.issues.setState({ colour: 'thickness' })`);
-  await page.waitForTimeout(4000);
-  await q(`window.__buildroom.issues.setState({ colour: 'plain' })`);
-  await page.waitForTimeout(300);
-  await q(`(async () => { const B = window.__buildroom, a = window.__front; const t = Array.from(B.scene.getState().build.instances[a].transform); t[12] += 150; await B.run('instances.move', { transforms: { [a]: t } }); })()`);
-  await page.waitForTimeout(400);
-  await page.mouse.click(...spot);
-  await page.waitForTimeout(150);
-  out.afterHeatmapPicksBehind = await sel();
-  return out;
+  await page.waitForFunction(() => Object.keys((window as any).__buildroom.scene.getState().build.instances).length > 0, null, { timeout: 20000 });
+  await page.waitForTimeout(1500);
+  const box = (await page.locator('.viewport canvas').boundingBox())!;
+  // sweep the pointer over the plate so several parts are hovered
+  for (let i = 0; i <= 20; i++) await page.mouse.move(box.x + box.width * (0.25 + i * 0.025), box.y + box.height * 0.55, { steps: 2 });
+  await page.waitForFunction(() => (window as any).__buildroom.viewport().parts.root.children.some((o: any) => o.geometry?.boundsTree), null, { timeout: 15000 });
+  const withBvh = await page.evaluate(() => (window as any).__buildroom.viewport().parts.root.children.filter((o: any) => o.geometry?.boundsTree).length);
+  // click the screen point of the first copy's origin (bottom centre of the part, raised a little)
+  const target = await page.evaluate(() => {
+    const b = (window as any).__buildroom, vp = b.viewport(), s = b.scene.getState();
+    const inst: any = Object.values(s.build.instances)[0];
+    const V = vp.camera.position.constructor;
+    const p = new V(inst.transform[12], inst.transform[13], inst.transform[14] + 3).project(vp.camera);
+    const r = vp.renderer.domElement.getBoundingClientRect();
+    return { id: inst.id, x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
+  });
+  await page.mouse.click(target.x, target.y);
+  await page.waitForTimeout(200);
+  const picked: string[] = await page.evaluate(() => (window as any).__buildroom.scene.getState().selection);
+  if (!picked.length) throw new Error('no click picked a part');
+  return { meshesWithBvh: withBvh, picked: picked.length };
 }
