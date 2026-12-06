@@ -31,6 +31,13 @@ export interface ImportParams {
   asNew?: boolean;
 }
 export interface ImportReport { file: string; ok: boolean; message: string }
+/** "notes.txt skipped: unsupported file type" / "2 files skipped (notes.txt: …; a.doc: …)": the files an import left out. */
+export function skippedText(report: readonly ImportReport[]): string {
+  const bad = report.filter((r) => !r.ok);
+  if (!bad.length) return '';
+  if (bad.length === 1) return `${bad[0].file} skipped: ${bad[0].message}`;
+  return `${bad.length} files skipped (${bad.map((r) => `${r.file}: ${r.message}`).join('; ')})`;
+}
 /** Last import's per-file outcome, for the panel. */
 export let lastImportReport: ImportReport[] = [];
 /** Copies the last import added to parts that were already in the build (identical shape), for the toast's offer. */
@@ -127,7 +134,9 @@ export const importParts: Command<ImportParams> = registerCommand({
         const tris = r.parts.reduce((s, p) => s + p.analysis.triangles, 0);
         report.push({ file: file.name, ok: true, message: `${r.parts.length} part${r.parts.length === 1 ? '' : 's'}, ${tris.toLocaleString()} triangles, ${Math.round(r.ms)} ms${r.warnings.length ? ` · ${r.warnings.join(' ')}` : ''}` });
       } catch (e) {
-        report.push({ file: file.name, ok: false, message: e instanceof Error ? e.message : String(e) });
+        // readers often start their message with the file name; the report names the file itself
+        const msg = e instanceof Error ? e.message : String(e);
+        report.push({ file: file.name, ok: false, message: msg.startsWith(`${file.name}: `) ? msg.slice(file.name.length + 2) : msg });
       }
       ctx.progress(++done / files.length);
     }

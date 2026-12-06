@@ -45,7 +45,7 @@ export default async function (page: Page) {
   })()`);
   await page.mouse.move(...spot);
   await page.waitForTimeout(400);
-  out.rowLitByViewportHover = (await page.locator('.parts-col-list li.hovered').count()) === 1;
+  out.rowLitByViewportHover = (await page.locator('.parts-col-list li[data-hovered]').count()) === 1;
   out.hoverOutline = (await outlined()) === 1;
   await page.mouse.move(5, 5);
   // Colour by Issues: one mark for the copy outside, and clicking it selects it and shows the issue

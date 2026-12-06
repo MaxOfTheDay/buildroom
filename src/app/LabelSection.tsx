@@ -1,16 +1,18 @@
-import { useEffect, useState } from 'react';
+import { OffscreenShow } from './OffscreenShow';
+import { useEffect, useRef, useState } from 'react';
 import { LengthField } from './LengthField';
 import { scene, useScene } from '../core/model/store';
 import { startPreview, cancelPreview } from '../core/commands/preview';
 import type { LabelFace, LabelParams } from '../core/commands/ops/label';
 import { labelText } from '../core/commands/ops/label';
+import { engravedText } from '../geometry/label-font';
 import { Button } from '../ui/components/button';
 import { Input } from '../ui/components/input';
 import { NumberField } from '../ui/components/number-field';
 import { Actions, Field, Section } from '../ui/components/panel';
 import { ToolPanel } from '../ui/components/tool-panel';
 import { applyTool, cancelTool, useToolPreview } from './tool-preview';
-import { clearLabelSpot, useLabelSpot } from './label-spot';
+import { clearLabelSpot, labelSpotStore, setLabelGhost, useLabelSpot } from './label-spot';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 
 const FACES: [LabelFace, string][] = [['+z', 'Top'], ['-z', 'Bottom'], ['-y', 'Front'], ['+y', 'Back'], ['-x', 'Left'], ['+x', 'Right']];
@@ -26,15 +28,33 @@ export function LabelSection() {
   const ids = selection.filter((i) => instances[i]);
   const parts = useScene((s) => s.build.parts);
   const nameOf = (k: number) => parts[instances[ids[k]]?.partId ?? '']?.name;
-  const [p, setP] = useState<Omit<LabelParams, 'ids'>>({ text: '{nn}', face: '+z', height: 5, depth: 0.5, start: 1 });
+  // reopening on a labelled copy starts from its label, so the live preview shows it unchanged instead of overwriting it
+  const labelledId = ids.find((i) => instances[i].label);
+  const [p, setP] = useState<Omit<LabelParams, 'ids'>>(() => {
+    const l = labelledId ? instances[labelledId].label : undefined;
+    return { text: l ? l.template ?? l.text : '{nn}', face: l?.side ?? '+z', faceSpace: 'build', height: l?.placement.height ?? 5, depth: l?.placement.depth ?? 0.5, start: l?.start ?? 1 };
+  });
   const preview = useToolPreview('label');
   const spot = useLabelSpot(); // a click on a selected copy places the label there (label-spot.ts)
+  const restored = useRef(false);
   const key = ids.join(',');
   // live: the preview starts with the tool (and with each new selection); leaving drops it
   useEffect(() => {
+    // a label placed at a clicked spot comes back at that spot (the spot store drives the preview)
+    const l = labelledId ? instances[labelledId].label : undefined;
+    if (l && !l.side && !spot && !restored.current) {
+      restored.current = true;
+      labelSpotStore.setState({ spot: { partId: instances[labelledId!].partId, point: l.placement.point, normal: l.placement.normal } });
+      return;
+    }
+    restored.current = true;
     if (ids.length) void startPreview('instances.label', { ids, ...p, at: spot });
     return () => { if (labelPreviewOn()) cancelPreview(); };
   }, [key, spot]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the label that follows the pointer over a selected copy shows the first copy's text at these settings
+  const ghostText = ids.length ? engravedText(labelText(p.text, p.start ?? 1, nameOf(0))) : '';
+  useEffect(() => { setLabelGhost({ text: ghostText, height: p.height, depth: p.depth }); }, [ghostText, p.height, p.depth]);
+  useEffect(() => () => setLabelGhost(undefined), []);
   if (!ids.length) return null;
   const labelled = ids.filter((i) => instances[i].label).length;
   const update = (next: Partial<Omit<LabelParams, 'ids'>>) => {
@@ -43,9 +63,9 @@ export function LabelSection() {
     void startPreview('instances.label', { ids, ...all, at: spot });
   };
   return (
-    <ToolPanel status={preview?.message} busy={!!preview?.loading} applyDisabled={!preview} onApply={() => void applyTool()} onCancel={cancelTool}>
+    <ToolPanel notice={<OffscreenShow />} status={preview?.message} busy={!!preview?.loading} applyDisabled={!preview} onApply={() => void applyTool()} onCancel={cancelTool}>
       <Section title="Label" titleHidden hint={<>Engraves text into each selected copy, for serial numbers or job ids. {'{n}'} counts up ({'{nn}'} → 01, 02 …), {'{part}'} is the part's name, {'{date}'} today as YYMMDD. Letters, digits and - _ / + = only.</>}>
-        <Field label="Text" htmlFor="label-text" note={ids.length > 1 ? `${labelText(p.text, p.start ?? 1, nameOf(0))} … ${labelText(p.text, (p.start ?? 1) + ids.length - 1, nameOf(ids.length - 1))}` : labelText(p.text, p.start ?? 1, nameOf(0))}>
+        <Field label="Text" htmlFor="label-text" note={ids.length > 1 ? `${engravedText(labelText(p.text, p.start ?? 1, nameOf(0)))} … ${engravedText(labelText(p.text, (p.start ?? 1) + ids.length - 1, nameOf(ids.length - 1)))}` : engravedText(labelText(p.text, p.start ?? 1, nameOf(0)))}>
           <Input id="label-text" value={p.text} onChange={(e) => update({ text: e.target.value })} />
         </Field>
         <Field label="Side" labelId="label-side" stacked note={spot ? 'At the spot you clicked. Pick a side to go back.' : 'Or click on the part to place it there.'}>

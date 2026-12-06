@@ -66,7 +66,7 @@ export interface Instance {          // one placed copy of a part
   partId: Id;
   transform: Mat4;
   locked: boolean;
-  label?: { text: string; placement: LabelPlacement };
+  label?: { text: string; placement: LabelPlacement; template?: string; start?: number; side?: '+z' | '-z' | '+x' | '-x' | '+y' | '-y' }; // what the Label tool reopens with (no side = a clicked spot)
 }
 
 export interface Support {           // reserved for metal PBF / VPP

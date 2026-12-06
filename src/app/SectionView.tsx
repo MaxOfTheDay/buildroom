@@ -12,7 +12,8 @@ import { reachableSpot } from '../viewport/handles';
 import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
 import { startDrag } from '../ui/pointer-drag';
-import { sectionStore, setPlane, setSectionMode, toggleSection, useSection } from './section';
+import { PlaneHandle } from '../ui/components/plane-handle';
+import { probeStore, sectionStore, setPlane, setSectionMode, toggleSection, useSection } from './section';
 import { addShortcut } from './shortcuts';
 
 const K = { x: 0, y: 1, z: 2 } as const;
@@ -43,18 +44,23 @@ export function useSectionBinding(vp?: Viewport, inter?: Interaction) {
     const apply = () => {
       const s = sectionStore.getState();
       vp.parts.setSection(s.open ? sectionClip(s) : undefined);
-      planes.update(s.open ? s : undefined, sectionFrame(vp.volumeBounds(), inter.allBox()));
+      const frame = sectionFrame(vp.volumeBounds(), inter.allBox());
+      planes.update(s.open ? s : undefined, frame);
+      // the graph's hovered height, unless the Z cut already sits there
+      const z = probeStore.getState().z;
+      planes.updateProbe(z !== undefined && !(s.open && s.axes.z.on && Math.abs(s.axes.z.pos - z) < 0.05) ? z : undefined, frame);
       vp.invalidate();
     };
     apply();
     const off = sectionStore.subscribe(apply);
+    const offProbe = probeStore.subscribe(apply);
     const offKey = addShortcut((e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== 's') return false;
       const b = inter.allBox();
       toggleSection(b.isEmpty() ? undefined : b.getCenter(new THREE.Vector3()).toArray() as [number, number, number]);
       return true;
     });
-    return () => { off(); offKey(); vp.scene.remove(planes.root); planes.dispose(); vp.parts.setSection(undefined); };
+    return () => { off(); offProbe(); offKey(); vp.scene.remove(planes.root); planes.dispose(); vp.parts.setSection(undefined); };
   }, [vp, inter]);
   // the plane outlines follow the volume and the parts
   useEffect(() => { if (vp && inter) { const s = sectionStore.getState(); if (s.open) sectionStore.setState({}); } }, [build, machine, vp, inter]);
@@ -117,7 +123,6 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
   const build = useScene((st) => st.build);
   const machine = useScene((st) => st.machine);
   const [spots, setSpots] = useState<{ a: SectionAxis; x: number; y: number; pinned: boolean; dir: [number, number] }[]>([]);
-  const [editing, setEditing] = useState<SectionAxis>();
 
   useEffect(() => {
     if (!s.open) { setSpots([]); return; }
@@ -157,26 +162,22 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
   };
 
   return <>{spots.map((sp) => (
-    <div key={sp.a} className={`vp-plane-handle${sp.pinned ? ' pinned' : ''}`} style={{ left: sp.x, top: sp.y, '--axis': AXIS_COLOR[sp.a] } as React.CSSProperties}>
-      <span role="slider" tabIndex={0} aria-label={`${sp.a.toUpperCase()} plane position`} aria-valuenow={s.axes[sp.a].pos} className="knob"
-        onPointerDown={(e) => onDown(e, sp)}
-        onKeyDown={(e) => { if (nudgePlane(sp.a, e, true)) { e.preventDefault(); e.stopPropagation(); } }} />
-      {editing === sp.a
-        ? <EditPos a={sp.a} value={s.axes[sp.a].pos} done={() => setEditing(undefined)} />
-        : <button className="tag" title="Type a position" onClick={() => setEditing(sp.a)}><b>{sp.a.toUpperCase()}</b> {fmt(s.axes[sp.a].pos)}</button>}
-    </div>
+    <PlaneHandle key={sp.a} x={sp.x} y={sp.y} pinned={sp.pinned} color={AXIS_COLOR[sp.a]} axis={sp.a.toUpperCase()} value={fmt(s.axes[sp.a].pos)}
+      label={`${sp.a.toUpperCase()} plane position`} now={s.axes[sp.a].pos} onPress={(e) => onDown(e, sp)}
+      onKey={(e) => { if (nudgePlane(sp.a, e, true)) { e.preventDefault(); e.stopPropagation(); } }}
+      editor={(done) => <PlaneTagField label={`${sp.a.toUpperCase()} plane position`} value={s.axes[sp.a].pos} onCommit={(v) => setPlane(sp.a, { pos: v })} done={done} />} />
   ))}</>;
 }
 
-/** The typed position: focused on open, closes on commit or when focus leaves. */
-function EditPos({ a, value, done }: { a: SectionAxis; value: number; done(): void }) {
+/** A plane handle's typed position (Section view, Cut): focused on open, closes on commit or when focus leaves. */
+export function PlaneTagField({ label, value, min, max, onCommit, done }: { label: string; value: number; min?: number; max?: number; onCommit(v: number): void; done(): void }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => { const i = ref.current?.querySelector('input'); i?.focus(); i?.select(); }, []);
   return (
     <span ref={ref} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) done(); }}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); done(); } }}>
-      <LengthField label={`${a.toUpperCase()} plane position`} className="w-24" value={value} digits={1}
-        onCommit={(v) => { setPlane(a, { pos: v }); done(); }} />
+      <LengthField label={label} className="w-24" value={value} digits={1} min={min} max={max}
+        onCommit={(v) => { onCommit(v); done(); }} />
     </span>
   );
 }

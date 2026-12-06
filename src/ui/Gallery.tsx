@@ -1,3 +1,7 @@
+import { PlaneHandle } from './components/plane-handle';
+import { AXIS_COLOR } from '../viewport/section';
+import { PointerChip } from './components/pointer-chip';
+import { ExternalLink } from './components/external-link';
 import * as React from 'react';
 import { ChevronDown, Moon, Redo2, Sun, Undo2 } from 'lucide-react';
 import { Badge } from '@/ui/components/badge';
@@ -15,6 +19,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/c
 import { ViewCube } from '@/ui/components/view-cube';
 import { useTheme } from '@/ui/theme';
 import { ToolPanel } from '@/ui/components/tool-panel';
+import { ListRow, RowList } from '@/ui/components/list-row';
+import { IssueGroup, IssueList, IssueRow } from '@/ui/components/issue-row';
 import { Actions, AxisFields, CheckField, Disclosure, Field, Note, Section as PanelSection } from '@/ui/components/panel';
 
 const SWATCHES = ['bg', 'panel', 'hover', 'field', 'line', 'line-strong', 'ink', 'muted', 'accent', 'accent-soft', 'accent-faint', 'accent-text', 'good', 'warn', 'bad', 'info', 'vp-bg', 'vp-panel'];
@@ -150,6 +156,21 @@ export function Gallery() {
           </div>
         </Section>
 
+        <Section title="Rows" note="ListRow / RowList: the hover fill means the whole row is the target; chevron, ⓘ and fix are their own buttons. One Tab stop per list, arrows inside, Right/Left open and close. Rows at rest, hovered elsewhere, partly selected, selected, a fact (no fill).">
+          <div className="flex w-full max-w-xl flex-col gap-3">
+            <RowList aria-label="Row states">
+              <ListRow className="issue-row" onActivate={() => {}}><button type="button" data-row-main className="issue-row-title">At rest</button></ListRow>
+              <ListRow className="issue-row" hovered onActivate={() => {}}><button type="button" data-row-main className="issue-row-title">Hovered in the 3D view</button></ListRow>
+              <ListRow className="issue-row" partly onActivate={() => {}}><button type="button" data-row-main className="issue-row-title">Partly selected</button></ListRow>
+              <ListRow className="issue-row" selected onActivate={() => {}}><button type="button" data-row-main className="issue-row-title">Selected</button></ListRow>
+              <ListRow className="issue-row"><span className="issue-row-title">A fact: no fill, no click</span></ListRow>
+            </RowList>
+            <IssueList aria-label="Issue rows">
+              <IssueRow severity="error" title="Open edges" part="Bracket" detail="8 edges · 1 hole" hint="Why it matters." onShow={() => {}} action={<Button variant="outline" size="xs">Repair</Button>} />
+              <IssueGroup severity="warning" title="Thin walls" summary="2 parts" hint="Why it matters." open={false} onOpenChange={() => {}}>{null}</IssueGroup>
+            </IssueList>
+          </div>
+        </Section>
         <Section title="Panel layout" note="Section, Field, AxisFields, CheckField, Disclosure, Actions, Note (src/ui/components/panel.tsx). Every pane is built from these; at 240 px the axis label sits above its fields.">
           {[240, 340].map((w) => (
             <div key={w} className="flex flex-col gap-3 rounded-md border bg-card p-3" style={{ width: w }}>
@@ -187,6 +208,10 @@ export function Gallery() {
           <span className="text-sm text-muted-foreground">Shortcut <Kbd>⌘K</Kbd></span>
         </Section>
 
+        <Section title="External link" note="The only link in the app (ExternalLink): opens beside Buildroom, never in its window; the arrow says so before the click. Lint: br/no-raw-link.">
+          <span className="text-sm text-muted-foreground">Build volume from <ExternalLink href="https://www.eos.info/">EOS datasheet</ExternalLink>.</span>
+        </Section>
+
         <Section title="Collapsible" note="Issues tray, advanced parameters.">
           <Collapsible open={open} onOpenChange={setOpen} className="w-full max-w-xl rounded-lg border bg-card">
             <CollapsibleTrigger className="flex w-full items-center gap-2 px-4 py-2.5 text-left">
@@ -201,6 +226,20 @@ export function Gallery() {
         <Section title="View cube" note="Viewport corner. Turns with the camera; a face picks that view, a drag turns the camera. Shown here from three standard views.">
           {CUBE_VIEWS.map(([name, m]) => (
             <div key={name} className="rounded-md bg-vp p-6"><ViewCube rotation={m} onFace={() => {}} /></div>
+          ))}
+        </Section>
+
+        <Section title="Pointer chip" note="Pick tools (Lay flat, Label): what a click does where the pointer is. Warning tone when the click works but the result is poor.">
+          {([['Goes down', '5.1 cm²'], ['Click to place', '7.3 × 5 mm'], ['May tip over', 'its weight is not over this face', 'warn'], ['Crosses an edge', 'the text would break up', 'warn']] as const).map(([t, d, tone]) => (
+            <div key={t} className="relative h-16 w-72 rounded-md bg-vp"><PointerChip x={0} y={0} text={t} detail={d} tone={tone} /></div>
+          ))}
+        </Section>
+
+        <Section title="Plane handle" note="Section view and Cut: the knob drags the plane, the tag takes a typed value; dashed when the plane is off screen and the handle waits at the edge.">
+          {([['Z', '23 mm', false, AXIS_COLOR.z], ['X', '41.5', false, AXIS_COLOR.x], ['Y', '-12', true, AXIS_COLOR.y]] as const).map(([a, v, pinned, color]) => (
+            <div key={a} className="relative h-12 w-72 rounded-md bg-vp">
+              <PlaneHandle x={24} y={24} color={color} axis={a} value={v} pinned={pinned} label={`${a} plane position`} now={0} onPress={() => {}} editor={(done) => <Button size="sm" onClick={done}>Done</Button>} />
+            </div>
           ))}
         </Section>
       </div>

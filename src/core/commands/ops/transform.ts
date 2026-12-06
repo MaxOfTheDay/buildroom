@@ -11,7 +11,8 @@ import { exactWorldBounds } from '../../../geometry/client';
 import { previewHost, setPreviewMessage } from '../preview';
 import { diffBuilds, newCopies, whatCopies } from '../../model/diff';
 
-export interface TransformParams { transforms: Record<Id, number[] | Mat4> }
+/** `keepBottom`: each copy's lowest point stays at the height it had (exact, from the worker mesh). */
+export interface TransformParams { transforms: Record<Id, number[] | Mat4>; keepBottom?: boolean }
 
 const unlocked = (ctx: Parameters<Command['isAvailable']>[0]) => ctx.selection.filter((id) => ctx.build.instances[id] && !ctx.build.instances[id].locked);
 
@@ -21,15 +22,23 @@ function setTransforms(id: string, label: string, shortcut?: string): Command<Tr
     describe: ({ transforms }, before) => `${label} ${whatCopies(before, Object.keys(transforms))}`,
     stages: ['place', 'inspect', 'import'],
     isAvailable: (ctx) => unlocked(ctx).length > 0,
-    async apply(ctx, { transforms }) {
-      return edit(ctx.build, (d) => {
-        for (const [iid, m] of Object.entries(transforms)) {
-          const inst = d.instances[iid];
-          if (!inst || inst.locked) continue;
-          if (m.length !== 16 || Array.from(m).some((v) => !Number.isFinite(v))) throw new Error('Invalid transform');
-          inst.transform = new Float32Array(Array.from(m));
+    async apply(ctx, { transforms, keepBottom }) {
+      const out: [Id, Mat4][] = [];
+      for (const [iid, m] of Object.entries(transforms)) {
+        const inst = ctx.build.instances[iid];
+        if (!inst || inst.locked) continue;
+        if (m.length !== 16 || Array.from(m).some((v) => !Number.isFinite(v))) throw new Error('Invalid transform');
+        let t: Mat4 = new Float32Array(Array.from(m));
+        if (keepBottom) {
+          const meshId = ctx.build.parts[inst.partId].meshId;
+          const before = await abortable(exactWorldBounds(meshId, inst.transform), ctx.signal);
+          const after = await abortable(exactWorldBounds(meshId, t), ctx.signal);
+          if (ctx.signal.aborted || !before || !after) return [];
+          t = translate(t, [0, 0, before.min[2] - after.min[2]]);
         }
-      });
+        out.push([iid, t]);
+      }
+      return edit(ctx.build, (d) => { for (const [iid, t] of out) d.instances[iid].transform = t; });
     },
   });
 }

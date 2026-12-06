@@ -2,9 +2,6 @@
   "src/app/Action.tsx": {
     "jsx-a11y(no-noninteractive-tabindex)": 1
   },
-  "src/app/BenchSection.tsx": {
-    "br(style-positions-only)": 9
-  },
   "src/app/BuildMetrics.tsx": {
     "br(no-raw-control)": 1,
     "br(no-title-attr)": 1
@@ -14,9 +11,6 @@
   },
   "src/app/ContextPanel.tsx": {
     "jsx-a11y(prefer-tag-over-role)": 1
-  },
-  "src/app/CrossSectionChart.tsx": {
-    "jsx-a11y(no-noninteractive-element-interactions)": 1
   },
   "src/app/CutSection.tsx": {
     "react(set-state-in-effect)": 1
@@ -31,9 +25,6 @@
     "jsx-a11y(interactive-supports-focus)": 1,
     "jsx-a11y(prefer-tag-over-role)": 1
   },
-  "src/app/PartsColumn.tsx": {
-    "jsx-a11y(no-noninteractive-element-interactions)": 1
-  },
   "src/app/PreviewBar.tsx": {
     "jsx-a11y(prefer-tag-over-role)": 1
   },
@@ -45,10 +36,8 @@
     "react(set-state-in-effect)": 1
   },
   "src/app/SectionView.tsx": {
-    "br(no-raw-control)": 3,
-    "br(no-title-attr)": 1,
+    "br(no-raw-control)": 2,
     "jsx-a11y(no-static-element-interactions)": 1,
-    "jsx-a11y(prefer-tag-over-role)": 1,
     "react(set-state-in-effect)": 1
   },
   "src/app/SettingsMenu.tsx": {

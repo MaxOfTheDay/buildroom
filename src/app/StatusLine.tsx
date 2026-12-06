@@ -1,4 +1,4 @@
-import { useLayFlat } from './lay-flat';
+import { layFlatStore, useLayFlat } from './lay-flat';
 import { scopeObject, selectionScope } from '../core/model/scope';
 import { useEffect, useState } from 'react';
 import { useScene } from '../core/model/store';
@@ -48,15 +48,24 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
   useEffect(() => {
     if (!vp || !inter) return;
     const el = vp.renderer.domElement;
-    let last = 0, timer = 0;
-    const onMove = (e: PointerEvent) => {
-      if (e.buttons) { setPointerHover({}); return; } // dragging: orbit, pan or gizmo
-      const now = performance.now();
-      clearTimeout(timer);
-      const go = () => { last = performance.now(); const id = inter.pick(e.clientX, e.clientY, true); setHover(id); setPointerHover({ instance: id }); };
-      if (now - last > 120) go(); else timer = window.setTimeout(go, 120);
+    // Hover follows the pointer within a frame (docs/design-system.md, "Calm" latency: direct manipulation = 1 frame):
+    // at most one pick per animation frame, at the latest pointer position. A pick is a BVH ray (src/viewport/pick.ts),
+    // so this costs well under a millisecond; it used to wait up to 120 ms behind a timer.
+    let frame = 0, at: { x: number; y: number } | undefined;
+    const go = () => {
+      frame = 0;
+      if (!at) return;
+      const id = inter.pick(at.x, at.y, true);
+      setHover(id);
+      setPointerHover({ instance: id });
     };
-    const onLeave = () => { clearTimeout(timer); setHover(undefined); setPointerHover({}); };
+    const onMove = (e: PointerEvent) => {
+      if (e.buttons) { at = undefined; setPointerHover({}); return; } // dragging: orbit, pan or gizmo
+      if (layFlatStore.getState().picking) { at = undefined; setHover(undefined); setPointerHover({}); return; } // the face is marked, not the copy
+      at = { x: e.clientX, y: e.clientY };
+      if (!frame) frame = requestAnimationFrame(go);
+    };
+    const onLeave = () => { at = undefined; cancelAnimationFrame(frame); frame = 0; setHover(undefined); setPointerHover({}); };
     const onKey = (e: KeyboardEvent) => {
       const step = e.shiftKey ? 45 : 15;
       const k = e.key;
@@ -84,7 +93,7 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerleave', onLeave);
     el.addEventListener('keydown', onKey);
-    return () => { clearTimeout(timer); window.removeEventListener('keydown', onWinKey, true); el.removeEventListener('focus', onFocus); el.removeEventListener('blur', onBlur); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointerleave', onLeave); el.removeEventListener('keydown', onKey); };
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('keydown', onWinKey, true); el.removeEventListener('focus', onFocus); el.removeEventListener('blur', onBlur); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointerleave', onLeave); el.removeEventListener('keydown', onKey); };
   }, [vp, inter]);
 
   const ids = selection.filter((id) => build.instances[id]);
@@ -102,6 +111,6 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
   useEffect(() => { vp?.renderer.domElement.setAttribute('aria-label', `3D view. ${what}. Arrow keys turn the view, plus and minus zoom.`); }, [vp, what]);
 
   const activity = useActivity();
-  if (picking) return <div className="vp-hint"><b>Lay flat</b><span className="vp-hint-tip">click the face that goes down · Esc cancels</span></div>;
+  if (picking) return <div className="vp-hint"><b>Lay flat</b><span className="vp-hint-tip">Esc cancels</span></div>;
   return <div className="vp-hint">{activity && <output className="vp-activity"><LoaderCircle className="size-3 animate-spin" aria-hidden="true" />{activity}</output>}{hovering ? <b>{hovering}</b> : ids.length > 0 && <><b>{what}</b>{hint && <span className="vp-hint-tip">{hint}</span>}</>}</div>;
 }

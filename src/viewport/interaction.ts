@@ -24,6 +24,19 @@ import { IS_MAC } from '../ui/shortcut';
 export type GizmoMode = 'select' | 'translate' | 'rotate';
 const COMMAND: Record<Exclude<GizmoMode, 'select'>, string> = { translate: 'instances.move', rotate: 'instances.rotate' };
 
+/**
+ * Snapping while dragging (docs/design-system.md "Picking in the view", rule 4): Ctrl (⌘ on a Mac) takes the coarse
+ * step, Shift the fine one, the same in every drag. Moves snap to whole millimetres, turns to whole degrees.
+ */
+export const SNAP = { move: { coarse: 10, fine: 1 }, turn: { coarse: 15, fine: 1 } } as const;
+export type SnapStep = 'coarse' | 'fine' | undefined;
+const snapOf = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): SnapStep => (e.ctrlKey || e.metaKey ? 'coarse' : e.shiftKey ? 'fine' : undefined);
+
+/** What a drag is doing now, for the readout next to the pointer (`x`, `y` in the viewport's pixels). */
+export type DragInfo = { x: number; y: number; snap: SnapStep } & (
+  | { kind: 'move'; axis: string; delta: [number, number, number] }
+  | { kind: 'turn'; axis: string; degrees: number });
+
 export class Interaction {
   readonly gizmo: TransformControls;
   private pivot = new THREE.Object3D();
@@ -34,6 +47,8 @@ export class Interaction {
   private unsub: () => void;
   mode: GizmoMode = 'select';
   private listeners = new Set<() => void>();
+  private dragListeners = new Set<(info: DragInfo | undefined) => void>();
+  private pointer = { x: 0, y: 0, snap: undefined as SnapStep };
 
   constructor(private vp: Viewport, private binding: ReturnType<typeof bindViewport>) {
     const dom = vp.renderer.domElement;
@@ -53,6 +68,9 @@ export class Interaction {
     vp.container.append(this.boxEl);
     dom.addEventListener('pointerdown', this.onDown);
     dom.addEventListener('dblclick', this.onDoubleClick);
+    // before the gizmo's own listener (capture on the same element): the snap the next move uses, and where the readout goes
+    dom.addEventListener('pointermove', this.onAnyMove, { capture: true });
+    dom.addEventListener('pointerdown', this.onAnyMove, { capture: true });
 
     let prevSel: Id[] | undefined, prevBuild: unknown, prevStage: unknown;
     this.unsub = scene.subscribe((s) => {
@@ -77,6 +95,8 @@ export class Interaction {
     const dom = this.vp.renderer.domElement;
     dom.removeEventListener('pointerdown', this.onDown);
     dom.removeEventListener('dblclick', this.onDoubleClick);
+    dom.removeEventListener('pointermove', this.onAnyMove, { capture: true });
+    dom.removeEventListener('pointerdown', this.onAnyMove, { capture: true });
     this.gizmo.detach();
     this.gizmo.dispose();
     this.boxEl.remove();
@@ -134,7 +154,37 @@ export class Interaction {
     return out;
   }
 
-  private preview() { if (this.start) this.binding.setPreview(this.current()); }
+  private preview() {
+    if (!this.start) return;
+    this.binding.setPreview(this.current());
+    this.emitDrag();
+  }
+
+  /** The readout while a drag is on (distance or angle since the press); undefined when it ends. */
+  onDrag(fn: (info: DragInfo | undefined) => void) { this.dragListeners.add(fn); return () => { this.dragListeners.delete(fn); }; }
+
+  private onAnyMove = (e: PointerEvent) => {
+    const r = this.vp.container.getBoundingClientRect();
+    this.pointer = { x: e.clientX - r.left, y: e.clientY - r.top, snap: snapOf(e) };
+    const s = this.pointer.snap;
+    this.gizmo.setTranslationSnap(s ? SNAP.move[s] : null);
+    this.gizmo.setRotationSnap(s ? THREE.MathUtils.degToRad(SNAP.turn[s]) : null);
+  };
+
+  private emitDrag(axisOverride?: string) {
+    if (!this.start || !this.dragListeners.size) return;
+    const { x, y, snap } = this.pointer;
+    let info: DragInfo;
+    if (this.mode === 'rotate' && !axisOverride) {
+      const g = this.gizmo as unknown as { rotationAngle: number; axis: string | null };
+      info = { x, y, snap, kind: 'turn', axis: g.axis ?? '', degrees: THREE.MathUtils.radToDeg(g.rotationAngle) };
+    } else {
+      const p0 = new THREE.Vector3().setFromMatrixPosition(this.start.pivot);
+      const d = this.pivot.position.clone().sub(p0);
+      info = { x, y, snap, kind: 'move', axis: axisOverride ?? (this.gizmo as unknown as { axis: string | null }).axis ?? 'XYZ', delta: [d.x, d.y, d.z] };
+    }
+    for (const fn of this.dragListeners) fn(info);
+  }
 
   private async commit() {
     if (!this.start) return;
@@ -149,6 +199,7 @@ export class Interaction {
       if (this.mode !== 'select') await run(COMMAND[this.mode], { transforms });
     }
     this.binding.setPreview(undefined);
+    for (const fn of this.dragListeners) fn(undefined);
     this.placePivot();
   }
 
@@ -199,7 +250,7 @@ export class Interaction {
   /**
    * Move by dragging the part itself: in Move mode, a press on a copy of the selection that the gizmo would move
    * drags the whole selection in XY on the horizontal plane through the grabbed point, so the part follows the
-   * pointer; height stays. Ctrl snaps the offset to whole 10 mm steps. Same preview and one command on release as a
+   * pointer; height stays. Ctrl snaps the offset to whole 10 mm steps, Shift to 1 mm (`SNAP`). Same preview and one command on release as a
    * gizmo drag; Esc, blur or a cancelled pointer put everything back.
    */
   private slideOnPlate(e: PointerEvent): boolean {
@@ -221,10 +272,12 @@ export class Interaction {
         const p = point(event.clientX, event.clientY);
         if (!p) return;
         let dx = p.x - at.x, dy = p.y - at.y;
-        if (event.ctrlKey || event.metaKey) { dx = Math.round(dx / 10) * 10; dy = Math.round(dy / 10) * 10; }
+        const snap = snapOf(event);
+        if (snap) { const st = SNAP.move[snap]; dx = Math.round(dx / st) * st; dy = Math.round(dy / st) * st; }
         this.pivot.position.set(from.x + dx, from.y + dy, from.z);
         this.pivot.updateMatrixWorld(true);
-        this.preview();
+        if (this.start) this.binding.setPreview(this.current());
+        this.emitDrag('XY');
         this.vp.invalidate();
       },
       end: ({ cancelled, dragged, dismissed }) => {
@@ -264,6 +317,22 @@ export class Interaction {
     const r = this.vp.renderer.domElement.getBoundingClientRect();
     this.raycaster.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.vp.camera);
     return this.vp.parts.pickFace(this.raycaster);
+  }
+
+  /**
+   * The surface of one copy along a ray given in its part space (origin, direction): the distance to the first
+   * drawn face of that copy and the face's normal, or undefined when the ray meets nothing of it (Label's fit check).
+   */
+  probeSurface(id: Id, transform: ArrayLike<number>, origin: readonly number[], dir: readonly number[]): { distance: number; normal: [number, number, number] } | undefined {
+    const m = new THREE.Matrix4().fromArray(Array.from(transform));
+    const o = new THREE.Vector3(origin[0], origin[1], origin[2]);
+    const tip = o.clone().add(new THREE.Vector3(dir[0], dir[1], dir[2])).applyMatrix4(m);
+    o.applyMatrix4(m);
+    this.raycaster.set(o, tip.sub(o).normalize());
+    const hit = this.vp.parts.pickFace(this.raycaster);
+    if (!hit || hit.id !== id) return undefined;
+    const d = [0, 1, 2].map((k) => hit.point[k] - origin[k]);
+    return { distance: d[0] * dir[0] + d[1] * dir[1] + d[2] * dir[2], normal: hit.normal };
   }
 
   /** Double-click focuses: on a copy, select it and frame it; on empty space, frame every copy. */

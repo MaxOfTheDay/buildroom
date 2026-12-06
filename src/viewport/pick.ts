@@ -3,7 +3,8 @@
  * every copy under the ray: 40 ms per 1M-triangle copy on the main thread, and hover picks every 120 ms.
  *
  * - Each drawn geometry gets a BVH built off the main thread (three-mesh-bvh's worker, `indirect`, so the index
- *   buffer and triangle ids never change) the first time it is picked. With it a ray costs microseconds.
+ *   buffer and triangle ids never change), started at idle once it is drawn (`requestBvhIdle`) or the first time it
+ *   is picked, whichever comes first. With it a ray costs microseconds.
  * - Until it is ready, a click still tests the full surface (exact, as before); hover tests the part's coarsest
  *   detail level instead, which is plenty to name what the pointer is over.
  */
@@ -36,8 +37,34 @@ export function requestBvh(g: THREE.BufferGeometry) {
   })();
 }
 
+/**
+ * Build a drawn geometry's BVH ahead of the first hover, at idle, one geometry per idle slot: starting a build
+ * copies the geometry to the worker on the main thread (~8 ms for a large part), which used to land on the first
+ * hover over each part. Only geometries that are drawn are queued, so memory matches what hovering would build.
+ */
+const idleQueue = new Set<THREE.BufferGeometry>();
+let idleScheduled = false;
+export function requestBvhIdle(g: THREE.BufferGeometry) {
+  if ((g as WithBvh).boundsTree || building.has(g) || generator === null || idleQueue.has(g)) return;
+  idleQueue.add(g);
+  if (!idleScheduled) scheduleIdle();
+}
+function scheduleIdle() {
+  idleScheduled = true;
+  const run = () => {
+    idleScheduled = false;
+    const next = idleQueue.values().next();
+    if (next.done) return;
+    idleQueue.delete(next.value);
+    requestBvh(next.value);
+    if (idleQueue.size) scheduleIdle();
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2000 });
+  else setTimeout(run, 50);
+}
+
 /** Free a geometry's BVH with the geometry. */
-export function dropBvh(g: THREE.BufferGeometry) { delete (g as WithBvh).boundsTree; }
+export function dropBvh(g: THREE.BufferGeometry) { delete (g as WithBvh).boundsTree; idleQueue.delete(g); }
 
 const tmp = new THREE.Mesh();
 const m4 = new THREE.Matrix4();

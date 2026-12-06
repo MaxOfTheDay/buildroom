@@ -1,5 +1,5 @@
 /**
- * Samples: empty viewport → "Add sample build" (one undo step, planted issues listed).
+ * Samples: empty viewport → "Try the sample build" (one undo step, planted issues listed).
  * Then set the bell's file units to inches (no out-of-volume or spacing issue may follow), undo it, and Add → Browse sample parts…
  * (gallery screenshot at SMOKE_SHOT), pick two cards and add them next to the build: no overlaps with what was there.
  */
@@ -8,7 +8,7 @@ import { openIssues } from './open-issues';
 export default async function (page: Page) {
   const st = () => page.evaluate(() => { const s = (window as any).__buildroom.scene.getState(); return { name: s.build.name, parts: Object.values(s.build.parts).map((p: any) => `${p.name} ×${p.quantity}`), copies: Object.keys(s.build.instances).length, history: s.historyLabels?.length }; });
   const rows = () => page.evaluate(() => [...document.querySelectorAll('.tray-list [data-slot=issue-list] > li')].map((tr) => tr.textContent));
-  await page.getByRole('button', { name: 'Add sample build' }).click();
+  await page.getByRole('button', { name: /^Try the sample build/ }).click();
   await page.waitForFunction(() => Object.keys((window as any).__buildroom.scene.getState().build.instances).length > 0, null, { timeout: 30000 });
   await page.waitForTimeout(6000);
   await openIssues(page);
