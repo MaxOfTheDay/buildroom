@@ -18,6 +18,10 @@ import { PickMarks } from './pick-marks';
 import { ToolMarks } from './tool-marks';
 import { SelectionMarks } from './selection-marks';
 import { anchorLens, followResize, viewOffset, type Lens, type Rect } from './lens';
+import { buildPlate, setPlatePixelRatio, setPlateShadeTexture } from './plate';
+import { ContactShade } from './contact-shade';
+import { LineSegments2 } from 'three/addons/lines/webgpu/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
 export interface ViewportStats {
   backend: string;
@@ -61,6 +65,9 @@ export class Viewport {
   /** What a part tool is defining (Cut plane and ghost, Scale's size before): outside the clipping group. */
   readonly toolMarks: ToolMarks;
   private volumeGroup = new THREE.Group();
+  /** Soft darkening of the plate around where copies touch it (contact-shade.ts); redrawn only when copies move. */
+  private shade = new ContactShade();
+  private shadeEpoch = -1;
   private hemi = new THREE.HemisphereLight();
   private key = new THREE.DirectionalLight();
   private scheduled = 0;
@@ -104,6 +111,8 @@ export class Viewport {
       for (const fn of this.lostListeners) fn(info.message);
     };
     this.renderer.setPixelRatio(this.basePixelRatio);
+    setPlatePixelRatio(this.basePixelRatio);
+    setPlateShadeTexture(this.shade.target.texture);
     container.prepend(this.renderer.domElement);
     this.applyScheme();
 
@@ -114,7 +123,9 @@ export class Viewport {
     // sky along +Z (Z is up here; three's default is +Y, which lit the back wall instead of the tops)
     this.hemi.position.set(0, 0, 1);
     this.scene.add(this.hemi);
-    this.key.position.set(-0.35, 0.6, 1); // follows the camera: from above and a little left, so tops and sides differ
+    // follows the camera, from well above and to the left: tops read lighter than sides and the two sides of a part
+    // differ, so form reads without shadows (a light from near the eye flattened every part into one grey)
+    this.key.position.set(-0.6, 1, 0.55);
     this.camera.add(this.key);
     this.scene.add(this.camera);
     this.scene.add(this.volumeGroup);
@@ -197,6 +208,7 @@ export class Viewport {
     this.parts.dispose();
     this.toolMarks.dispose();
     this.marks.dispose();
+    this.shade.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
@@ -352,59 +364,44 @@ export class Viewport {
     for (const c of [...this.volumeGroup.children]) {
       this.volumeGroup.remove(c);
       (c as THREE.Mesh).geometry?.dispose();
-      ((c as THREE.Mesh).material as THREE.Material | undefined)?.dispose();
+      if (!c.userData.shared) ((c as THREE.Mesh).material as THREE.Material | undefined)?.dispose();
     }
     const known = v.known;
+    const cylinder = known && v.shape === 'cylinder';
     const sx = known ? v.size.x : 400, sy = known ? v.size.y : 400;
     const cx = known ? (v.min[0] + v.max[0]) / 2 : 0, cy = known ? (v.min[1] + v.max[1]) / 2 : 0;
-    // plate grid: 10 mm minor, 50 mm major
-    const minor: number[] = [], major: number[] = [];
-    for (let x = 0; x <= sx + 1e-6; x += 10) (Math.round(x) % 50 === 0 ? major : minor).push(cx - sx / 2 + x, cy - sy / 2, 0, cx - sx / 2 + x, cy + sy / 2, 0);
-    for (let y = 0; y <= sy + 1e-6; y += 10) (Math.round(y) % 50 === 0 ? major : minor).push(cx - sx / 2, cy - sy / 2 + y, 0, cx + sx / 2, cy - sy / 2 + y, 0);
-    const lines = (pts: number[], color: string, opacity = 1) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity }));
-    };
-    // Everything drawn on the plate (grid, outline, front marker) is background: drawn first, before every part,
-    // opaque (a faint line is its colour mixed into the plate's, not a transparent line drawn after the parts) and
-    // with no depth, so parts and the selection outline always cover it. The outline's hull reaches below a part
-    // resting on the plate; a grid line that wrote depth at z = 0 cut it into dashes wherever it ran along the line.
-    const plateLines = (pts: number[], color: string, opacity = 1) => {
-      const l = lines(pts, new THREE.Color(C.plate).lerp(new THREE.Color(color), opacity).getStyle(), 1);
-      l.material.depthWrite = false;
-      l.material.depthTest = false;
-      l.renderOrder = PLATE_ORDER + 1;
-      return l;
-    };
-    this.volumeGroup.add(plateLines(minor, C.gridMinor, known ? 1 : 0.6), plateLines(major, C.gridMajor, known ? 1 : 0.6));
-    // the plate's outline: the strongest line of the plate, so its extent reads at any zoom
-    const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2;
-    if (!(known && v.shape === 'cylinder')) this.volumeGroup.add(plateLines([x0, y0, 0.05, x1, y0, 0.05, x1, y0, 0.05, x1, y1, 0.05, x1, y1, 0.05, x0, y1, 0.05, x0, y1, 0.05, x0, y0, 0.05], C.plateEdge, known ? 1 : 0.6));
-    // the plate itself: first of all, no depth (same reason as the plate lines)
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy), new THREE.MeshBasicMaterial({ color: C.plate, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
-    plate.renderOrder = PLATE_ORDER;
-    plate.position.set(cx, cy, -0.05);
-    this.volumeGroup.add(plate);
-    if (known && v.shape === 'cylinder') {
-      // circles at the bottom and top, plus four vertical edges
-      const r = v.size.x / 2, n = 96, pts: number[] = [];
-      const circle = (z: number) => { const ring: number[] = []; for (let k = 0; k < n; k++) {
-        const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
-        ring.push(cx + r * Math.cos(a0), cy + r * Math.sin(a0), z, cx + r * Math.cos(a1), cy + r * Math.sin(a1), z);
-      } return ring; };
-      for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; pts.push(cx + r * Math.cos(a), cy + r * Math.sin(a), 0, cx + r * Math.cos(a), cy + r * Math.sin(a), v.size.z); }
-      this.volumeGroup.add(plateLines(circle(0.05), C.plateEdge), lines([...circle(v.size.z), ...pts], C.edges, C.volumeOpacity));
-    } else if (known) {
-      // walls and top fainter than the plate outline: the plate is where parts sit, the walls only bound them
-      const z1 = v.size.z;
-      this.volumeGroup.add(lines([x0, y0, 0, x0, y0, z1, x1, y0, 0, x1, y0, z1, x1, y1, 0, x1, y1, z1, x0, y1, 0, x0, y1, z1,
-        x0, y0, z1, x1, y0, z1, x1, y0, z1, x1, y1, z1, x1, y1, z1, x0, y1, z1, x0, y1, z1, x0, y0, z1], C.edges, C.volumeOpacity));
-    }
+    // The plate (fill, 10/50 mm grid, outline, front edge, contact shade) is one shader mesh (plate.ts), plus a small
+    // front arrow. Both are background: drawn first, before every part, with no depth, so parts and the selection
+    // outline always cover them (the outline's hull reaches below a part resting on the plate; anything at z = 0 that
+    // wrote depth cut it into dashes).
+    const [plate, arrow] = buildPlate(C, { cx, cy, sx, sy, cylinder, known }, PLATE_ORDER);
+    this.volumeGroup.add(plate, arrow);
+    this.shade.setPlate(cx, cy, sx, sy);
     this.volumeBox.set(new THREE.Vector3(cx - sx / 2, cy - sy / 2, 0), new THREE.Vector3(cx + sx / 2, cy + sy / 2, known ? v.size.z : 200));
-    // the front edge (−Y): a brighter line with a small arrow pointing out, so the plate reads like the machine
-    const fy = cy - sy / 2, a = Math.min(sx, sy) * 0.04;
-    this.volumeGroup.add(plateLines([cx - sx / 2, fy, 0.1, cx + sx / 2, fy, 0.1, cx - a, fy - a * 0.4, 0.1, cx, fy - a * 1.4, 0.1, cx, fy - a * 1.4, 0.1, cx + a, fy - a * 0.4, 0.1], C.front));
+    if (!known) return;
+    // Walls and top: anti-aliased screen-space lines 1 CSS px wide (GL lines are always 1 device px and alias into
+    // stairs), fainter than the plate outline: the plate is where parts sit, the walls only bound them. Opaque (their
+    // faintness is premixed with the backdrop) and depth-tested without writing depth, so parts hide them.
+    const z1 = v.size.z, x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2;
+    const pts: number[] = [];
+    if (cylinder) {
+      const r = sx / 2, n = 128;
+      for (let k = 0; k < n; k++) {
+        const a0 = (k / n) * Math.PI * 2, a1 = ((k + 1) / n) * Math.PI * 2;
+        pts.push(cx + r * Math.cos(a0), cy + r * Math.sin(a0), z1, cx + r * Math.cos(a1), cy + r * Math.sin(a1), z1);
+      }
+      for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; pts.push(cx + r * Math.cos(a), cy + r * Math.sin(a), 0, cx + r * Math.cos(a), cy + r * Math.sin(a), z1); }
+    } else {
+      pts.push(x0, y0, 0, x0, y0, z1, x1, y0, 0, x1, y0, z1, x1, y1, 0, x1, y1, z1, x0, y1, 0, x0, y1, z1,
+        x0, y0, z1, x1, y0, z1, x1, y0, z1, x1, y1, z1, x1, y1, z1, x0, y1, z1, x0, y1, z1, x0, y0, z1);
+    }
+    const g = new LineSegmentsGeometry().setPositions(pts);
+    const wallColor = new THREE.Color(C.bg).lerp(new THREE.Color(C.edges), C.volumeOpacity);
+    const m = new THREE.Line2NodeMaterial({ color: wallColor, linewidth: C.wallWidth, depthWrite: false });
+    const walls = new LineSegments2(g, m);
+    walls.computeLineDistances?.();
+    walls.raycast = () => {};
+    this.volumeGroup.add(walls);
   }
 
   private frameVolume(size: { x: number; y: number; z: number }, c: [number, number]) {
@@ -461,6 +458,7 @@ export class Viewport {
   setPixelRatio(r: number) {
     if (Math.abs(this.renderer.getPixelRatio() - r) < 1e-3) return;
     this.renderer.setPixelRatio(r);
+    setPlatePixelRatio(r);
     this.stats.pixelRatio = r;
   }
 
@@ -511,6 +509,8 @@ export class Viewport {
     if (!this.dirty && !this.continuous) return;
     this.dirty = false;
     this.parts.update(this.camera, this.viewHeight, this.stats.interacting && this.adaptive && this.quality.lowDetail);
+    if (this.shadeEpoch !== this.parts.placementEpoch) { this.shadeEpoch = this.parts.placementEpoch; this.shade.setFootprints(this.parts.footprints()); }
+    if (VP_SCENE[this.scheme].contactShade > 0) this.shade.update(this.renderer);
     this.renderer.render(this.scene, this.camera);
     const now = performance.now();
     const s = this.stats;
