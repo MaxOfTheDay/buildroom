@@ -42,10 +42,10 @@ const reason = (e: unknown) => (e instanceof Error ? e.message : String(e ?? 'no
 export function setCheckFailed(meshId: Id, check: FailedCheck['check'], e: unknown) {
   console.warn(`${check} failed for ${meshId}`, e);
   failures.set(meshId, { check, message: reason(e) });
-  recompute();
+  recomputeSoon();
 }
 export function clearCheckFailed(meshId: Id, check: FailedCheck['check']) {
-  if (failures.get(meshId)?.check === check) { failures.delete(meshId); recompute(); }
+  if (failures.get(meshId)?.check === check) { failures.delete(meshId); recomputeSoon(); }
 }
 let placementFound: Issue[] = [];
 /** The overlap/spacing check is running (extents being measured also count as checking placement). */
@@ -67,7 +67,7 @@ export function setInspection(r: MeshInspection) {
   inspections.set(r.meshId, r);
   requested.add(r.meshId);
   if (inBuild(r.meshId)) queueThickness(r.meshId);
-  recompute();
+  recomputeSoon();
 }
 meshes.onRelease((id) => { inspections.delete(id); requested.delete(id); failures.delete(id); dropThickness(id); });
 
@@ -76,10 +76,41 @@ export function setThickness(meshId: Id, t: NonNullable<MeshInspection['thicknes
   const r = inspections.get(meshId);
   if (!r) return;
   r.thickness = t;
-  recompute();
+  recomputeSoon();
 }
 
+/**
+ * Inspections, wall-thickness runs and check failures finish in the background, often dozens at once (150 files
+ * dropped together). Each used to publish its own store update, and React re-rendered every subscriber per update
+ * (with enough of them back to back it gave up with "Maximum update depth exceeded"). Background results now mark
+ * the issues dirty and one update per frame publishes them, together with the running counts: `pending` and
+ * `measuring` drop in the same update that shows the results, so "nothing running" always means "issues current"
+ * (the release gate relies on it). Edits to the build still recompute at once (the scene subscription).
+ */
+let pendingN = 0;
+let measuringN = 0;
+let soon: ReturnType<typeof setTimeout> | undefined;
+const FLUSH_MS = 16;
+function recomputeSoon() {
+  soon ??= setTimeout(recompute, FLUSH_MS);
+}
+/** A background check started: published at once when nothing was shown running, so the release gate never sees a gap. */
+function startCheck(kind: 'pending' | 'measuring', n = 1) {
+  if (kind === 'pending') pendingN += n; else measuringN += n;
+  const st = issuesStore.getState();
+  if (st[kind] === 0) issuesStore.setState({ pending: pendingN, measuring: measuringN });
+  else recomputeSoon();
+}
+/** A background check ended: the count drops with the next published results. */
+function endCheck(kind: 'pending' | 'measuring') {
+  if (kind === 'pending') pendingN--; else measuringN--;
+  recomputeSoon();
+}
+export const startMeasuring = () => startCheck('measuring');
+export const endMeasuring = () => endCheck('measuring');
+
 function recompute() {
+  if (soon !== undefined) { clearTimeout(soon); soon = undefined; }
   const s = scene.getState();
   const tech = getTechnology(s.build.technology);
   const ctx = { info: (id: Id) => meshes.info(id), extent: extentFor };
@@ -93,18 +124,19 @@ function recompute() {
   const counts = { error: 0, warning: 0, info: 0 };
   for (const i of issues) counts[i.severity]++;
   const st = issuesStore.getState();
-  issuesStore.setState({ issues, counts, checkingPlacement: placementRunning || pendingExtents() > 0, version: st.version + 1, focused: issues.some((i) => i.id === st.focused) ? st.focused : undefined });
+  issuesStore.setState({ issues, counts, pending: pendingN, measuring: measuringN, checkingPlacement: placementRunning || pendingExtents() > 0, version: st.version + 1, focused: issues.some((i) => i.id === st.focused) ? st.focused : undefined });
 }
 
 /** Inspect every mesh in the build that has not been inspected yet (worker meshes only). */
 function ensureInspected() {
   const s = scene.getState();
+  let asked = 0;
   for (const p of Object.values(s.build.parts)) {
     const id = p.meshId;
     if (requested.has(id)) { if (inspections.has(id)) queueThickness(id); continue; } // inspected as a preview: measure now that it is used
     if (!isWorkerMesh(id)) continue;
     requested.add(id);
-    issuesStore.setState({ pending: issuesStore.getState().pending + 1 });
+    asked++;
     void geometryWorker().inspect(id).then((r) => {
       if (!r) throw new Error('the worker returned no result');
       inspections.set(id, r);
@@ -113,11 +145,9 @@ function ensureInspected() {
     }).catch((e) => {
       requested.delete(id); // try again on the next change
       setCheckFailed(id, 'inspect', e);
-    }).finally(() => {
-      issuesStore.setState({ pending: issuesStore.getState().pending - 1 });
-      recompute();
-    });
+    }).finally(() => endCheck('pending'));
   }
+  if (asked) startCheck('pending', asked);
 }
 
 let started = false;
@@ -139,7 +169,7 @@ export function startIssues(): () => void {
   settings.subscribe((a, b) => { if (a.displayUnits !== b.displayUnits) recompute(); }); // messages quote lengths
   ensureInspected();
   recompute();
-  const unExtent = onExtent(recompute);
+  const unExtent = onExtent(recomputeSoon); // extents of many new parts arrive together
   const stopChecks = startPlacementChecks((found, checking) => {
     if (found) placementFound = found;
     placementRunning = checking;
