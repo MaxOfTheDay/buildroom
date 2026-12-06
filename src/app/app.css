@@ -47,10 +47,9 @@
 .center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* parts column: the build's parts in every stage, between the rail and the viewport */
 .parts-col { flex: 0 0 240px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; padding: 10px 8px 10px 10px; gap: 6px; }
-.parts-col header { display: flex; align-items: center; gap: 4px; padding: 0 0 4px 2px; }
+.parts-col header { display: flex; align-items: center; gap: 4px; padding: 0 0 4px 30px; min-height: 32px; }
 .parts-col h2 { margin: 0; font-size: var(--type-md); font-weight: 600; }
 .parts-col .empty { font-size: var(--type-sm); color: var(--muted); margin: 4px 2px; }
-.parts-col.collapsed { flex-basis: 40px; align-items: center; padding: 10px 0; }
 .parts-col-count { font-size: var(--type-xs); color: var(--muted); }
 .parts-col-list { list-style: none; margin: 0 -8px 0 0; padding: 0 0 var(--space-1); min-height: 0; display: flex; flex-direction: column; gap: 1px; font-size: var(--type-md); }
 /* Parts column split, list over the selected part (docs/design-system.md "Space and scrolling"): sized by content.
@@ -119,7 +118,7 @@
 
 /* context panel: header (stage, status, Continue) · body (stage sections, parts); or one tool for the selection */
 .panel { position: relative; flex: 0 1 360px; min-width: 300px; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-.panel-head { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-2) var(--space-3) var(--inset-pane); border-bottom: 1px solid var(--line-soft); }
+.panel-head { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) 44px var(--space-3) var(--inset-pane); border-bottom: 1px solid var(--line-soft); }
 .panel-head h2 { margin: 0; font-size: var(--type-lg); }
 /* name and next step share the first line; the status has the whole second line, so it never wraps into a column
    beside the button */
@@ -236,9 +235,17 @@
 .pane-handle[data-edge='top'] { top: -3px; }
 .pane-handle[data-edge='bottom'] { bottom: -3px; }
 .pane-handle:hover, .pane-handle:focus-visible { background: var(--accent); opacity: 0.6; outline: none; }
-.panel-reopen { flex: 0 0 28px; display: grid; place-items: start center; padding-top: 14px; background: var(--panel); border: 0; border-left: 1px solid var(--line); color: var(--muted); }
-.panel-reopen:hover { color: var(--ink); background: var(--hover); }
-.panel-reopen svg { width: 16px; height: 16px; }
+/* Pane fold toggle (Pane.tsx): one 28 px ghost button pinned to the pane's outer top corner, open or folded. */
+.pane-toggle[data-side='left'], .pane-toggle[data-side='right'] { position: absolute; top: 10px; z-index: var(--z-handle); }
+.pane-toggle[data-side='left'] { left: 6px; }
+.pane-toggle[data-side='right'] { right: 6px; }
+/* Folded side pane: a 40 px rail holding the same toggle at the same spot; hovering the rail highlights the toggle. */
+.pane-rail[data-side='left'], .pane-rail[data-side='right'] { position: relative; flex: 0 0 40px; background: var(--panel); cursor: pointer; }
+.pane-rail[data-side='left'] { border-right: 1px solid var(--line); }
+.pane-rail[data-side='right'] { border-left: 1px solid var(--line); }
+.pane-rail:hover .pane-toggle { background: var(--hover); color: var(--ink); }
+.pane-rail[data-side='bottom'] { cursor: pointer; }
+.pane-rail .parts-col-count { position: absolute; top: 44px; left: 0; right: 0; text-align: center; }
 .viewport:has(.vp-metrics) .vp-hint { right: 430px; }
 /* Corner overlays in a narrow viewport (wide panes, small window): a metric never breaks inside itself and the line
    wraps upward instead of under the view cube; below 600 px the status line gives way (what it says is in the parts

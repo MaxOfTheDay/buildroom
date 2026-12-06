@@ -2,9 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useSettings } from '../core/settings';
 import { fmtLength } from '../core/units';
 import { LengthField } from './LengthField';
-import { ArrowRight, Boxes, LayoutGrid, PanelRightClose } from 'lucide-react';
-import { PanelReopen } from './PanelResizer';
-import { PaneHandle, usePane, type PaneSpec } from './Pane';
+import { ArrowRight, Boxes, LayoutGrid } from 'lucide-react';
+import { PaneHandle, PaneRail, PaneToggle, usePane, type PaneSpec } from './Pane';
 
 const PANE: PaneSpec = { id: 'panel', min: 300, max: 560, initial: 360, label: 'panel' };
 import { Action } from './Action';
@@ -38,11 +37,12 @@ export function ContextPanel({ stage }: { stage: StageId }) {
   useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [stage]);
   const label = STAGES.find((s) => s.id === stage)?.label ?? stage;
   const [size, setSize] = usePane(PANE);
-  if (size.hidden) return <PanelReopen onOpen={() => setSize({ ...size, hidden: false })} />;
+  if (size.hidden) return <PaneRail spec={PANE} side="right" state={size} set={setSize} />;
   return (
     <aside className="panel" aria-label={`${label} panel`} style={{ flexBasis: size.size }}>
       <PaneHandle spec={PANE} edge="left" state={size} set={setSize} />
-      <StageHeader stage={stage} label={label} onHide={() => setSize({ ...size, hidden: true })} />
+      <PaneToggle spec={PANE} side="right" state={size} set={setSize} />
+      <StageHeader stage={stage} label={label} />
       <div className="panel-body" ref={body}>
         {benchMode() && <BenchSection />}
         {stage === 'machine' ? <MachinePanel /> : <>
@@ -58,7 +58,7 @@ export function ContextPanel({ stage }: { stage: StageId }) {
 }
 
 /** Stage name, what state it is in, and the way on to the next stage. */
-function StageHeader({ stage, label, onHide }: { stage: StageId; label: string; onHide(): void }) {
+function StageHeader({ stage, label }: { stage: StageId; label: string }) {
   const technology = useScene((s) => s.build.technology);
   const shown = getTechnology(technology)?.stages ?? STAGES.map((s) => s.id);
   const order = STAGES.filter((s) => shown.includes(s.id) && s.id !== 'machine');
@@ -74,7 +74,6 @@ function StageHeader({ stage, label, onHide }: { stage: StageId; label: string; 
       </div>
       {stage === 'machine' ? next && <Button size="sm" variant={primary ? 'primary' : 'outline'} onClick={() => setStage(next.id)}>{next.label}<ArrowRight /></Button>
         : <NextStepButton stage={stage} />}
-      <Button variant="ghost" size="icon-xs" aria-label="Hide the panel" title="Hide the panel" onClick={onHide}><PanelRightClose /></Button>
     </header>
   );
 }
