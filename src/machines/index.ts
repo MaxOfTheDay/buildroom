@@ -1,3 +1,4 @@
+import { extentBox, extentRadius, type Extent } from '../geometry/extent';
 import type { MachineProfile, TechnologyId, Vec3 } from '../core/model/types';
 import { fmtLengths } from '../core/units';
 import type { Box } from '../core/model/bounds';
@@ -75,8 +76,26 @@ export function effectiveVolume(m: MachineProfile, override?: { x: number; y: nu
   return { size: s, shape, known: !!size, userEntered: !profileKnown && !!size, min, max, plate };
 }
 
-/** True when a part's bounding box is not fully inside the volume (cylinder: every XY corner within the radius). */
-export function outsideVolume(b: Box, v: EffectiveVolume, tol = 1e-3): boolean {
+/**
+ * How far (mm) geometry may pass a wall before it counts as outside. One value for the check and for the part
+ * shader, so a copy flagged outside always shows where, and a copy resting on the plate or against a wall is in.
+ */
+export const VOLUME_TOL = 0.01;
+
+/**
+ * True when some vertex of a copy leaves the volume: exact, from the copy's extent (geometry/extent.ts) and
+ * translation. Box: the X/Y/Z ranges; cylinder: the outline's furthest point from the axis.
+ */
+export function extentOutside(e: Extent, t: ArrayLike<number>, v: EffectiveVolume, tol = VOLUME_TOL): boolean {
+  const b = extentBox(e, t);
+  if (b.min.some((x, k) => x < v.min[k] - tol) || b.max.some((x, k) => x > v.max[k] + tol)) return true;
+  if (v.shape !== 'cylinder') return false;
+  return extentRadius(e, t, (v.min[0] + v.max[0]) / 2, (v.min[1] + v.max[1]) / 2) > v.size.x / 2 + tol;
+}
+
+/** True when a box is not fully inside the volume (cylinder: every XY corner within the radius). For a copy's
+ *  turned box corners this is only a bound: false means inside for sure, true means "check the geometry". */
+export function outsideVolume(b: Box, v: EffectiveVolume, tol = VOLUME_TOL): boolean {
   if (b.min.some((x, k) => x < v.min[k] - tol) || b.max.some((x, k) => x > v.max[k] + tol)) return true;
   if (v.shape !== 'cylinder') return false;
   const cx = (v.min[0] + v.max[0]) / 2, cy = (v.min[1] + v.max[1]) / 2, r = v.size.x / 2 + tol;
