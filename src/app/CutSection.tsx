@@ -42,7 +42,7 @@ export function CutSection() {
         </ToggleGroup>
       </Field>
       <Field label={`Plane at ${axis.toUpperCase()}`} note={`${fmtLength(lo)} to ${fmtLength(hi)}`}>
-        <LengthField size="sm" label={`Cut plane position along ${axis.toUpperCase()}`} value={offset} digits={2} step={1} min={lo} max={hi} onCommit={(v) => show(axis, v)} />
+        <LengthField label={`Cut plane position along ${axis.toUpperCase()}`} value={offset} digits={2} step={1} min={lo} max={hi} onCommit={(v) => show(axis, v)} />
       </Field>
       <Actions><Button size="sm" variant="outline" onClick={() => show(axis, offset, true)}>Preview cut</Button></Actions>
     </Section>

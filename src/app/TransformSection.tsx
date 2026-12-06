@@ -8,8 +8,10 @@ import { instanceBounds, unionBox } from '../core/model/bounds';
 import { compose, decompose, translate } from '../core/model/mat4';
 import { NumberField } from '../ui/components/number-field';
 import { LengthField, useLengthUnit } from './LengthField';
-import { ArrowDownToLine, Lock, LockOpen } from 'lucide-react';
-import { AxisFields, Actions, CheckField, Disclosure, Note, Section } from '../ui/components/panel';
+import { ArrowDownToDot, ArrowDownToLine, Lock, LockOpen, RotateCw } from 'lucide-react';
+import { AxisFields, Actions, CheckField, Disclosure, Field, Note, Section } from '../ui/components/panel';
+import { actionState, runAction, useActionContext } from './actions';
+import { useDrawerRequest } from './drawer';
 import { Action } from './Action';
 import { partLabel } from '../core/model/diff';
 
@@ -21,6 +23,7 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
   const build = useScene((s) => s.build);
   const [uniform, setUniform] = useState(true);
   const [advanced, setAdvanced] = useState(false);
+  const { mode } = useDrawerRequest();
   const ids = selection.filter((id) => build.instances[id]);
   if (!ids.length) return null;
 
@@ -58,6 +61,7 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
         <>
           <Row label="Position" unit="mm" values={trs.position} onSet={(k, v) => setTrs('instances.move', (t) => { t.position[k] = v; })} />
           <Row label="Rotation" unit="°" values={trs.rotationDeg} step={15} onSet={(k, v) => setTrs('instances.rotate', (t) => { t.rotationDeg[k] = v; })} />
+          {mode === 'rotate' && <TurnRow />}
           {/* Scale normally means the part (Scale part, every copy). A copy scaled on its own is rare and usually a
               mistake in powder bed work, so it sits closed under a disclosure and says so when used. */}
           <Disclosure label="Scale this copy only" open={advanced || copyScaled} onOpenChange={setAdvanced}>
@@ -70,15 +74,41 @@ export function TransformSection({ lockable = false }: { lockable?: boolean }) {
           </Disclosure>
         </>
       ) : box && (
-        <Row label="Centre" unit="mm" values={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, box.min[2]]} onSet={moveGroup} />
+        <>
+          <Row label="Centre" unit="mm" values={[(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, box.min[2]]} onSet={moveGroup} />
+          {mode === 'rotate' && <TurnRow />}
+        </>
       )}
       <Actions>
         <Action variant="outline" size="sm" tip="Lower onto the plate" onClick={() => run('instances.dropToFloor')}><ArrowDownToLine />Drop to plate</Action>
+        <LayFlatButton />
         {lockable && <Action variant="outline" size="sm" tip={allLocked ? 'Let auto-nest and arrange move these copies again' : 'Keep these copies where they are when nesting or arranging'} keys="L"
           onClick={() => run('instances.setLocked', { ids, locked: !allLocked })}>{allLocked ? <><LockOpen />Unlock</> : <><Lock />Lock</>}</Action>}
       </Actions>
     </Section>
   );
+}
+
+/**
+ * Rotate by intent, next to the free rings: a quarter turn about a world axis (each copy about its own centre,
+ * bottom kept) and Lay flat (click the face that goes down). From the action registry, like the menu entries.
+ */
+function TurnRow() {
+  const c = useActionContext();
+  const turn = (axis: 'X' | 'Y' | 'Z') => {
+    const st = actionState(`part.turn${axis}`, c);
+    return st.visible && <Action key={axis} variant="outline" size="sm" tip={st.label} aria-label={st.label} onClick={() => runAction(st.id, c)}><RotateCw />{axis}</Action>;
+  };
+  return <Field label="Turn 90°" wide><span className="flex gap-2">{turn('X')}{turn('Y')}{turn('Z')}</span></Field>;
+}
+
+/** Lay flat: waits for a click on the face that goes down (pressed while it waits). */
+function LayFlatButton() {
+  const c = useActionContext();
+  const st = actionState('part.layFlat', c);
+  if (!st.visible) return null;
+  return <Action variant="outline" size="sm" aria-pressed={!!st.pressed} tip={st.pressed ? 'Click the face that goes down (Esc cancels)' : 'Click a face of the part to put it down'}
+    onClick={() => runAction(st.id, c)}><ArrowDownToDot />{st.pressed ? 'Click a face…' : st.label}</Action>;
 }
 
 /** One value per axis: label and unit once, the axis letter inside each field (UI review P5: values never clip). */
@@ -87,8 +117,8 @@ function Row({ label, unit, values, onSet, step = 1, min }: { label: string; uni
   return (
     <AxisFields label={label} unit={unit === 'mm' ? lengthUnit : unit}>
       {AX.map((a, k) => unit === 'mm'
-        ? <LengthField key={a} prefix={a} showUnit={false} size="sm" label={`${label} ${a}`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />
-        : <NumberField key={a} prefix={a} size="sm" label={`${label} ${a} (${unit})`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
+        ? <LengthField key={a} prefix={a} showUnit={false} label={`${label} ${a}`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />
+        : <NumberField key={a} prefix={a} label={`${label} ${a} (${unit})`} value={values[k]} step={step} min={min} onCommit={(v) => onSet(k, v)} />)}
     </AxisFields>
   );
 }

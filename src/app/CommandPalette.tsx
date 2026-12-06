@@ -133,6 +133,7 @@ export function CommandPalette() {
         </CommandGroup>
         <CommandGroup heading="Settings">
           <CommandItem value={`Switch to ${other} theme`} keywords={['theme', 'dark', 'light']} onSelect={choose(() => setTheme(other))}>Switch to {other} theme</CommandItem>
+          {actionsIn('app').map((a) => <ActionItem key={a.id} action={a} c={ctx} choose={choose} />)}
         </CommandGroup>
       </CommandList>
     </CommandDialog>

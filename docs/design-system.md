@@ -18,7 +18,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | `--bg` | App background, gaps between panels | `bg-background` |
 | `--panel` | Top bar, rail, context panel, tray, cards, popovers | `bg-card` |
 | `--hover` | Hover fill for rows, ghost/outline controls | `bg-accent` |
-| `--field` / `--field-border` | Input fill (sunken) and border (≥ 3:1) | `bg-field` / `border-input` |
+| `--field-rest` / `--field` / `--field-border` | Input fill at rest (quiet, raised), while editing (sunken), and the hover/invalid border (≥ 3:1 on panel, field and field-rest) | `.ui-control` (see Inputs) |
 | `--line` / `--line-soft` / `--line-strong` | Panel borders / dividers inside a panel / emphasis | `border-border` |
 | `--ink` / `--muted` | Primary / secondary text (labels, units, hints) | `text-foreground` / `text-muted-foreground` |
 | `--accent` / `--on-accent` | Primary action fill and its text | `bg-primary text-primary-foreground` |
@@ -37,13 +37,13 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | Component | File | Use |
 |---|---|---|
 | Button | `button.tsx` | `outline` is the default; `primary` is opt-in for the one action in view (the stage's next step, Apply in a preview, an empty state's action). Other actions stay outline, `ghost` in toolbars, `destructive` only where nothing can be undone. `aria-pressed` for on/off buttons. |
-| NumberField | `number-field.tsx` | Every numeric parameter. Commits on Enter/blur (one command per edit), Esc reverts, ↑/↓ steps (Shift ×10, Alt ×0.1), accepts `12,5` and `120/3`. Unit inside the field. `NaN` + `placeholder="Mixed"` for multi-selections. |
+| NumberField | `number-field.tsx` | Every numeric parameter. Commits on Enter/blur (one command per edit), Esc reverts, ↑/↓ steps (Shift ×10, Alt ×0.1), accepts `12,5` and `120/3`. Unit inside the field. `NaN` + `placeholder="Mixed"` for multi-selections. `readOnly` shows a bare value. Dragging sideways on the `prefix` scrubs. |
 | Input, Label | `input.tsx`, `label.tsx` | Text entry. Always labelled (visible label or `aria-label`). |
 | Select | `select.tsx` | Choosing one of a short list (machine, material). |
 | ToggleGroup | `toggle-group.tsx` | Mutually exclusive modes (gizmo W/E, viewport overlays). Pressed = selected fill, not primary fill. Joined (default `spacing={0}`): items overlap by 1px and the pressed one is raised, so its frame is whole; never style item borders per use. A group that may wrap uses `spacing={1}` (a joined row cannot wrap cleanly). |
 | Checkbox | `checkbox.tsx` | Independent on/off options (uniform scale). |
 | Tooltip, Kbd | `tooltip.tsx`, `kbd.tsx` | Icon buttons always get a tooltip naming the action and its shortcut. Wrap disabled buttons in a span so the tooltip still explains why. Tooltips let the pointer through and close when it leaves the trigger (only `Hint` stays open under the pointer). `TruncatedTooltip` repeats a label only when it is cut off. They open on pointer hover or keyboard focus only (rule 14). See rule 10. |
-| Command, Dialog | `command.tsx` (cmdk), `dialog.tsx` | The command palette only (`src/app/CommandPalette.tsx`). Operations never open a dialog: their parameters live in the context panel. |
+| Command, Dialog | `command.tsx` (cmdk), `dialog.tsx` | The command palette (`src/app/CommandPalette.tsx`) and About Buildroom (`src/app/AboutDialog.tsx`, from the Settings menu's foot) only. Operations never open a dialog: their parameters live in the context panel. |
 | Collapsible | `collapsible.tsx` | Issues tray. Advanced parameters use `Disclosure` (Panel layout). |
 | Popover | `popover.tsx` | Small anchored menus that are not operations: history list, machine picker. |
 | Hint | `hint.tsx` | ⓘ with a tooltip for the why behind a control. Panels show labels, numbers and buttons; explanations go here, not in paragraphs. `corner` pins it to a section's top right. |
@@ -77,6 +77,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 14. **Tooltips answer the user, not the code.** A tooltip opens only when the pointer rests on its trigger or keyboard focus (`:focus-visible`) lands on it. Focus moved by code (a menu returning focus to its trigger, a panel focusing a field, a selection changing) never opens one; `TooltipTrigger` enforces this, so never open a tooltip with `open`/`defaultOpen` from app state. Guard: `scripts/smoke/tooltips.ts` (in CI).
 15. **A status mark you can see, you can follow.** Every severity mark that sits on an object (a part's row, a copy) is a `SeverityMark` (`severity.tsx`): no button chrome, pointer cursor and a soft hover ring; hover says what it is in words (the issue's message, "+N more"), click shows it (selects the part, frames it, highlights the issue; the tray does not open). Summary marks belong to the thing they summarise and follow its click: a stage's count is on the stage button (click = go to the stage). An issue note in a panel (part checks, pre-flight) is itself the link (`IssueNote onShow`): clicking it shows the issue, its title is the keyboard path, and there is no separate "Show" button. Pure facts (lock, ×count) get a tooltip, no click. Never a bare `SeverityIcon` where the user will expect to act. Guard: `scripts/smoke/status-marks.ts` (in CI).
 16. **Handles are deliberate.** The viewport's own drag is the camera. A handle (gizmo arrow or ring, plane handle) takes a press only on its thin visible shape, never on a zone around the pivot; in Move mode the selected part itself is the move handle. Handles use the axis tokens, quiet at rest, the selection colour while hovered or dragged (`src/viewport/gizmo-style.ts`).
+17. **Overlays pinned to the scene follow state.** A badge, tag or handle drawn over a point in the scene (lock badges, …) is computed from the current build in an effect and placed with `followAnchors` (`src/viewport/anchors.ts`), which reports every new set at once, also an empty one, and then follows the camera. Never keep a "last drawn" key that can match the empty set: the badge outlives the state (the lock that stayed after unlocking).
 
 ## Calm: steady, layered, quick
 
@@ -128,12 +129,30 @@ Every pane (context panel, part inspector, part tools, settings) is built from t
 | `Actions` | The section's buttons, after its fields: left aligned, 8 px apart, wrapping. `size="sm"` (28 px). |
 | `Note` | A short muted line (a state, a reason). Explanations go in a Hint. |
 
-- **Rhythm:** 4 px grid (`--space-1…5`: 4, 8, 12, 16, 24). 8 px between rows in a section, 12 px and a rule between sections, `--inset-pane` (12 px) from a pane's edges. Rows are `--size-row` (28 px): fields and buttons in panels use `size="sm"`.
+- **Rhythm:** 4 px grid (`--space-1…5`: 4, 8, 12, 16, 24). 8 px between rows in a section, 12 px and a rule between sections, `--inset-pane` (12 px) from a pane's edges. Rows are `--size-row` (28 px): fields are that high by default, buttons in panels use `size="sm"`.
 - **Type:** pane title and the part's name 15 px semibold · section title 13 px semibold · field label 12 px muted · values and body 13 px · notes 12 px muted. Nothing else.
 - **Icons:** 16 px in buttons and toolbars, 14 px inline in text rows and status lines, 12 px only in `xs` buttons.
 - **Order in a pane: attention first.** Title → what needs attention (each problem as an `IssueNote` with its one fix, only while there is one; no heading, no "all clear" block) → properties (`Field` rows) → the subject's actions → sections for the current mode (Transform while Move/Rotate) → `Disclosure` for advanced. A clean subject shows no attention block at all, so the properties never move for it.
 - **Problems on a part:** the note is the link (`IssueNote onShow`: shows the problem on the part); the one button is its fix (`Repair…` opens the preview). The fix is not repeated among the card's actions.
 - A new panel needs no CSS: compose these. If one doesn't fit, change the primitive (UI rule 11), not the panel.
+
+## Inputs
+
+One look for every field (`.ui-control` in `src/ui/theme.css`), used by `Input`, `NumberField`, `LengthField` and `SelectTrigger`. Never style a field in app code; a new kind of field uses `.ui-control` too. Checkbox and toggles are not fields and keep their own border.
+
+| State | Look | Why |
+|---|---|---|
+| Rest | `--field-rest` fill (a step above the panel), no border | Ten fields in an inspector read as aligned values, not a grid of boxes. The fill marks them as fields (contrast test keeps it ≥ 1.1:1 on the panel and quiet, < 1.5:1). |
+| Hover | `--field-border` (≥ 3:1) | Says "you can edit this" where the pointer is. |
+| Editing (focus, open select) | `--field` (sunken) fill, accent border + 1 px ring, text selected | One field is clearly the one taking keys. |
+| Invalid | Red border at all times; message on hover; Enter keeps the text, Esc or blur reverts | Visible without hovering, never committed. |
+| Read-only | No fill, no border: just the value (focusable, selectable) | Not mistaken for an input. |
+| Disabled | No fill, `--line` border, muted text | Present but out of reach; the reason goes in a Hint. |
+
+- **Numbers:** right-aligned tabular figures; unit as a muted 12 px suffix, or the axis letter as a muted prefix with the unit once on the row (`AxisFields`).
+- **Size:** `--size-row` (28 px) everywhere; `size="lg"` (32 px) only in dialogs. No other sizes, no per-field colours.
+- **Keyboard:** Tab to focus (the text is selected), Enter commits, Esc reverts, ↑/↓ step (Shift ×10, Alt ×0.1).
+- **Scrubbing:** a sideways drag on a field's prefix (the axis letter) changes the value by one step per 4 px (Shift ×10, Alt ×0.1) through `startDrag`, shows it live and commits one command on release; Esc puts it back. A click on the prefix just focuses the field. Guard: `scripts/smoke/inputs.ts` (in CI).
 
 ## Status line
 
@@ -170,4 +189,5 @@ What the 3D view draws follows one rule per meaning, so a look never has to be l
 6. **Handles sit on something.** A handle lives on the geometry it moves (a section knob on the build-volume outline, the gizmo on the part), never floating in empty space. Its tag is neutral (`--vp-panel`) with the axis letter in the axis colour.
 7. **Draw styles change geometry, not meaning.** Solid, Wireframe and X-ray keep the same colours. Section caps show only in Solid (Wireframe and X-ray already show the inside). X-ray is one uniform opacity; no extra fills are layered under it.
 8. **Layering (back to front):** plate and grid → build volume lines → parts (with caps, out-of-volume hatch) → issue highlights and preview geometry (drawn on top) → plane outlines and handles → HTML overlays (tags, legend, status line).
-9. **Handles stay reachable.** Every handle drawn over the viewport (section knobs, gizmo, measure points, label placement and whatever comes next) places itself through `reachableSpot` (`src/viewport/handles.ts`): the first candidate spot on its geometry that is on screen and clear of the toolbars (`HANDLE_INSET`), else the preferred spot pinned to the nearest edge (dashed knob: the geometry is off screen, dragging still works). And every handle has a fixed equivalent that never depends on the camera: a field in its toolbar or panel (the section strip shows each plane's position) and arrow keys on the focused handle. `test/viewport-handles.test.ts` guards the placement.
+9. **Handles stay reachable.** Every handle drawn over the viewport (section knobs, gizmo, measure points, label placement and whatever comes next) places itself through `reachableSpot` (`src/viewport/handles.ts`): the first candidate spot on its geometry that is on screen and clear of the toolbars (`HANDLE_INSET`), else the preferred spot pinned to the nearest edge (dashed knob: the geometry is off screen, dragging still works). And every handle has a fixed equivalent that never depends on the camera: keyboard nudging from its toolbar or panel counts (the section strip: ↑/↓ on a plane's chip move that plane 1 mm, Shift 10 mm), as do arrow keys on the focused handle; a visible field is only added where typing an exact value is the job (Transform), not to every handle. `test/viewport-handles.test.ts` guards the placement.
+10. **Section planes combine.** Every active plane cuts: it hides its side (the flip arrow picks which), so two or three planes keep the box they enclose, like a section box in CAD. A corner cut-away (remove only where all planes' sides meet) is an explicit mode in the strip, and Slice keeps a thin band around one plane. A plane that is on always visibly cuts. `test/section-clip.test.ts` guards the combination.

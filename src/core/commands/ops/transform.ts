@@ -1,8 +1,9 @@
-import type { Command, Id, Mat4 } from '../../model/types';
+import * as THREE from 'three';
+import type { Command, Id, Mat4, Vec3 } from '../../model/types';
 import { edit, newId } from '../../model/build';
 import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
-import { translate } from '../../model/mat4';
+import { toMat4, toMatrix4, translate } from '../../model/mat4';
 import { instanceBounds, type Box } from '../../model/bounds';
 import { placeOnPlate } from '../../model/arrange';
 import { effectiveVolume } from '../../../machines';
@@ -145,5 +146,81 @@ export const arrangeOnPlate: Command<void> = registerCommand<void>({
   async apply(ctx) {
     const moves = arrangement(ctx);
     return edit(ctx.build, (d) => { for (const [id, m] of moves) d.instances[id].transform = m; });
+  },
+});
+
+// ---------------------------------------------------------------- rotate by intent
+
+export type Axis = 'x' | 'y' | 'z';
+export interface TurnParams { axis: Axis; degrees: number; ids?: Id[] }
+export interface LayFlatParams { ids: Id[]; localNormal: Vec3 }
+
+const AXES: Record<Axis, THREE.Vector3> = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+
+/** `rot` applied about the copy's world-box centre, with the copy's lowest point kept at the same height. */
+async function turnInPlace(ctx: Parameters<Command['isAvailable']>[0] & { signal: AbortSignal }, id: Id, rot: THREE.Matrix4): Promise<Mat4 | undefined> {
+  const i = ctx.build.instances[id];
+  const meshId = ctx.build.parts[i.partId].meshId;
+  const before = await abortable(exactWorldBounds(meshId, i.transform), ctx.signal);
+  if (!before) return undefined;
+  const c = new THREE.Vector3(...before.min).add(new THREE.Vector3(...before.max)).multiplyScalar(0.5);
+  const about = new THREE.Matrix4().makeTranslation(c.x, c.y, c.z).multiply(rot).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z));
+  const m = toMat4(about.multiply(toMatrix4(i.transform)));
+  // a quarter turn leaves 1e-17 where a 0 belongs: keep the matrix clean so the numbers read 0 and 90
+  for (let k = 0; k < 12; k++) if (Math.abs(m[k]) < 1e-6) m[k] = 0;
+  const after = await abortable(exactWorldBounds(meshId, m), ctx.signal);
+  if (!after) return undefined;
+  return translate(m, [0, 0, before.min[2] - after.min[2]]);
+}
+
+const AXIS_NAME: Record<Axis, string> = { x: 'X', y: 'Y', z: 'Z' };
+
+/** Turns each selected copy by a fixed angle about a world axis through its centre; its bottom stays where it was. */
+export const turnInstances: Command<TurnParams> = registerCommand<TurnParams>({
+  id: 'instances.turn',
+  label: 'Turn',
+  palette: 'hidden',
+  describe: ({ axis, degrees }, before, after) => `Turn ${whatCopies(before, diffBuilds(before, after).changed)} ${degrees}° about ${AXIS_NAME[axis]}`,
+  stages: ['place', 'inspect', 'import'],
+  isAvailable: (ctx) => unlocked(ctx).length > 0,
+  async apply(ctx, { axis, degrees, ids }) {
+    if (!AXES[axis] || !Number.isFinite(degrees)) throw new Error('Invalid turn');
+    const rot = new THREE.Matrix4().makeRotationAxis(AXES[axis], THREE.MathUtils.degToRad(degrees));
+    const out: [Id, Mat4][] = [];
+    for (const id of (ids ?? ctx.selection).filter((x) => ctx.build.instances[x] && !ctx.build.instances[x].locked)) {
+      const m = await turnInPlace(ctx, id, rot);
+      if (!m) return [];
+      out.push([id, m]);
+    }
+    return edit(ctx.build, (d) => { for (const [id, m] of out) d.instances[id].transform = m; });
+  },
+});
+
+/** The world-space direction of a part-space normal under a copy's transform (inverse transpose). */
+export function worldNormal(transform: ArrayLike<number>, local: Vec3): THREE.Vector3 {
+  const n = new THREE.Matrix3().getNormalMatrix(toMatrix4(transform));
+  return new THREE.Vector3(...local).applyMatrix3(n).normalize();
+}
+
+/** Turns each copy so the given face (a normal in part space) points straight down; its bottom stays where it was. */
+export const layFlat: Command<LayFlatParams> = registerCommand<LayFlatParams>({
+  id: 'instances.layFlat',
+  label: 'Lay flat',
+  palette: 'hidden',
+  describe: (_p, before, after) => `Lay ${whatCopies(before, diffBuilds(before, after).changed)} flat`,
+  stages: ['place', 'inspect', 'import'],
+  isAvailable: (ctx) => unlocked(ctx).length > 0,
+  async apply(ctx, { ids, localNormal }) {
+    if (localNormal.length !== 3 || localNormal.some((v) => !Number.isFinite(v)) || Math.hypot(...localNormal) < 1e-9) throw new Error('Invalid face');
+    const down = new THREE.Vector3(0, 0, -1);
+    const out: [Id, Mat4][] = [];
+    for (const id of ids.filter((x) => ctx.build.instances[x] && !ctx.build.instances[x].locked)) {
+      const n = worldNormal(ctx.build.instances[id].transform, localNormal);
+      if (n.dot(down) > 1 - 1e-9) continue; // already down
+      const m = await turnInPlace(ctx, id, new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(n, down)));
+      if (!m) return [];
+      out.push([id, m]);
+    }
+    return edit(ctx.build, (d) => { for (const [id, m] of out) d.instances[id].transform = m; });
   },
 });
