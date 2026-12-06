@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, Eye, Wrench } from 'lucide-react';
+import { Eye, Wrench } from 'lucide-react';
 import { partLabel } from '../core/model/diff';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/components/collapsible';
+import { Collapsible, CollapsibleContent } from '../ui/components/collapsible';
 import { Button } from '../ui/components/button';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { SeverityIcon } from '../ui/components/severity';
@@ -13,7 +13,7 @@ import { getCommand } from '../core/commands/registry';
 import { startPreview } from '../core/commands/preview';
 import type { Issue } from '../core/model/types';
 import { activeInteraction, activeViewport } from './ViewportHost';
-import { PaneHandle, usePane, type PaneSpec } from './Pane';
+import { PaneHandle, PaneToggle, usePane, type PaneSpec } from './Pane';
 import { askFileUnits } from './drawer';
 
 type Filter = 'all' | 'error' | 'warning' | 'info';
@@ -83,10 +83,11 @@ export function IssuesTray() {
     <Collapsible asChild open={open} onOpenChange={setOpen}>
       <section className={cn('tray', open && 'open')} aria-label="Issues" style={open ? { height: pane.size } : undefined}>
         {open && <PaneHandle spec={PANE} edge="top" state={pane} set={setPane} />}
-        <div className="tray-head">
-          <CollapsibleTrigger className="flex items-center gap-2 rounded-sm" disabled={none} aria-label={open ? 'Close the issues list' : 'Open the issues list'}>
-            <ChevronDown className={cn('size-3.5 text-muted-foreground', !open && 'rotate-180', none && 'invisible')} aria-hidden="true" /><h2>Issues</h2>
-          </CollapsibleTrigger>
+        {/* folded, the head is the rail: hovering it highlights the toggle, a click on it (not on a control) opens */}
+        {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- mouse convenience; the toggle is the keyboard stop */}
+        <div className={cn('tray-head', !open && !none && 'pane-rail')} data-side="bottom" onClick={(e) => { if (!open && !none && !(e.target as Element).closest('button')) setOpen(true); }}>
+          <PaneToggle spec={PANE} side="bottom" state={{ ...pane, hidden: !open }} set={(s) => setOpen(!s.hidden)} disabledReason={none ? 'No issues' : undefined} />
+          <h2>Issues</h2>
           {/* the counts are the filter: a click opens the list showing that severity, a second click shows all */}
           <ToggleGroup type="single" size="sm" variant="default" spacing={1} aria-label="Show issues of one kind" value={open && filter !== 'all' ? filter : ''}
             onValueChange={(f) => { setFilter((f || 'all') as Filter); setOpen(true); }}>
