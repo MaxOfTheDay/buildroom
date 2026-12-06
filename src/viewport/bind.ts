@@ -13,6 +13,8 @@ import { setPreviewHost, type MeshSwap } from '../core/commands/preview';
 import { initHeatmaps, setHeatMinWall, gpuVerifier } from './heatmap';
 import { LabelLayer } from './labels';
 import { VP } from './colors';
+import { hover } from '../core/model/hover';
+import type { MarkedCopy } from './selection-marks';
 import { geometryWorker } from '../geometry/client';
 import type { LabelPlacement } from '../core/model/types';
 
@@ -78,6 +80,8 @@ export function bindViewport(vp: Viewport) {
     if (key !== volumeKey) { volumeKey = key; vp.setVolume(vol); }
     const sel = new Set(s.selection);
     const hidden = visibility.getState().hidden;
+    const primary = s.selection[s.selection.length - 1];
+    const marked: MarkedCopy[] = [];
     const byPart = new Map<Id, InstanceDraw[]>();
     for (const inst of Object.values(s.build.instances)) {
       const part = s.build.parts[inst.partId];
@@ -85,6 +89,8 @@ export function bindViewport(vp: Viewport) {
       const matrix = previews.get(inst.id) ?? moved.get(inst.id) ?? new THREE.Matrix4().fromArray(inst.transform);
       const b = instanceBounds(meshes.info(part.meshId), new Float32Array(matrix.elements));
       if (b) topZ = Math.max(topZ, b.max[2]);
+      const info = meshes.info(part.meshId);
+      if (sel.has(inst.id) && info && !hidden.has(inst.id)) marked.push({ local: info.bounds, matrix, primary: inst.id === primary });
       const list = byPart.get(part.id) ?? [];
       list.push({ id: inst.id, matrix, selected: sel.has(inst.id), hidden: hidden.has(inst.id), outside: !!(vol.known && b && outsideVolume(b, vol)),
         tint: flash.has(inst.id) ? VP.added : issuesMode ? STATUS[worst.get(part.id) ?? 'ok'] : undefined });
@@ -95,6 +101,8 @@ export function bindViewport(vp: Viewport) {
     vp.parts.setHeightColour(render === 'height' ? Math.max(topZ, 1) : undefined);
     vp.parts.sync(Object.values(s.build.parts).map((p) => ({ key: p.id, meshId: swaps.get(p.id)?.meshId ?? p.meshId, instances: byPart.get(p.id) ?? [] })), gpuFor);
     vp.parts.setHighlights(highlights, colors);
+    vp.marks.update(marked);
+    syncHover(s);
     const labelled = [];
     for (const inst of Object.values(s.build.instances)) {
       const label = previewLabels?.has(inst.id) ? previewLabels.get(inst.id) : inst.label;
@@ -105,6 +113,16 @@ export function bindViewport(vp: Viewport) {
     labels.sync(labelled);
     vp.invalidate();
   };
+
+  /** Hovered copies: the one under the pointer, or every copy of the part hovered in the parts list. */
+  const syncHover = (s: SceneState) => {
+    const h = hover.getState();
+    const ids = new Set<Id>(h.instance && s.build.instances[h.instance] ? [h.instance] : []);
+    if (h.part) for (const i of Object.values(s.build.instances)) if (i.partId === h.part) ids.add(i.id);
+    for (const id of visibility.getState().hidden) ids.delete(id); // nothing marks what is hidden
+    vp.parts.setHover(ids);
+  };
+  const unHover = hover.subscribe(() => syncHover(scene.getState()));
 
   const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const unsub = scene.subscribe((s) => {
@@ -151,7 +169,7 @@ export function bindViewport(vp: Viewport) {
     },
   });
   return {
-    unbind() { clearTimeout(flashTimer); unsub(); unMesh(); unIssues(); unVis(); unHeat(); setPreviewHost(undefined); vp.scene.remove(labels.root); },
+    unbind() { clearTimeout(flashTimer); unsub(); unMesh(); unIssues(); unHover(); unVis(); unHeat(); setPreviewHost(undefined); vp.scene.remove(labels.root); },
     setPreview(m: Map<Id, THREE.Matrix4> | undefined) {
       previews.clear();
       if (m) for (const [k, v] of m) previews.set(k, v);
