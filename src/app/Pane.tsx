@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { PanelBottomClose, PanelBottomOpen, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { IconButton } from '../ui/components/icon-button';
 import { startDrag } from '../ui/pointer-drag';
 
 /**
@@ -72,5 +74,37 @@ export function PaneHandle({ spec, edge, state, set }: { spec: PaneSpec; edge: P
         else return;
         e.preventDefault();
       }} />
+  );
+}
+
+/** Where the pane sits; its toggle lives in the corner on that outer side, which stays put when it folds. */
+export type PaneSide = 'left' | 'right' | 'bottom';
+const ICONS = { left: [PanelLeftClose, PanelLeftOpen], right: [PanelRightClose, PanelRightOpen], bottom: [PanelBottomClose, PanelBottomOpen] } as const;
+
+/**
+ * The one fold/unfold control of a pane: the same 28 px ghost IconButton, the same hover, at the same screen spot
+ * open and folded (`.pane-toggle`, pinned to the pane's outer top corner; in the folded rail it sits there too).
+ */
+export function PaneToggle({ spec, side, state, set, disabledReason }: { spec: PaneSpec; side: PaneSide; state: PaneState; set(s: PaneState): void; disabledReason?: string }) {
+  const [Close, Open] = ICONS[side];
+  const Icon = state.hidden ? Open : Close;
+  return (
+    <IconButton surface="ghost" className="pane-toggle" data-side={side} label={`${state.hidden ? 'Show' : 'Hide'} the ${spec.label}`}
+      tooltipSide={side === 'right' ? 'left' : side === 'left' ? 'right' : 'top'} aria-expanded={!state.hidden} disabledReason={disabledReason}
+      icon={<Icon />} onClick={(e) => { e.stopPropagation(); if (!disabledReason) set({ ...state, hidden: !state.hidden }); }} />
+  );
+}
+
+/**
+ * A folded side pane: a 40 px rail holding the same toggle at the same spot. The whole rail is a click target and
+ * hovering it highlights the toggle, so folding and unfolding look and feel like one control.
+ */
+export function PaneRail({ spec, side, state, set, children }: { spec: PaneSpec; side: Exclude<PaneSide, 'bottom'>; state: PaneState; set(s: PaneState): void; children?: React.ReactNode }) {
+  return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- mouse convenience; the toggle inside is the keyboard stop
+    <div className="pane-rail" data-side={side} onClick={() => set({ ...state, hidden: false })}>
+      <PaneToggle spec={spec} side={side} state={state} set={set} />
+      {children}
+    </div>
   );
 }
