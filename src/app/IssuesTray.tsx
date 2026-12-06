@@ -142,7 +142,7 @@ export function IssueGroups({ issues, label, className }: { issues: Issue[]; lab
               : <Button variant="outline" size="xs" onClick={() => fixAll(g.issues)}>{gl}</Button>) : <AcceptButton issues={g.issues} all />}>
             {g.rows.slice(0, MAX_ROWS).map((r) => {
               const rl = rowFixLabel(r.issues);
-              return <IssueRow key={r.issue.id} part={name(r.issue)} count={r.issues.length} detail={r.issue.detail}
+              return <IssueRow key={r.issue.id} part={name(r.issue)} count={copiesIn(r.issues)} detail={r.issue.detail}
                 focused={r.issues.some((i) => i.id === focused)} onShow={() => showIssue(r.issue, r.issues)} onHover={hoverOn(r.issue)}
                 onMenu={menuFor(r.issue, r.issues, rl ? { label: rl, run: () => fixAll(r.issues) } : undefined)}
                 action={!gl && !ACCEPTABLE.has(r.issue.kind) && rowFix(r.issues)} />;
@@ -159,6 +159,9 @@ export function IssueGroups({ issues, label, className }: { issues: Issue[]; lab
 
 /** Open height is the user's (handle on the top edge), never the content's: the list scrolls. Closed on a first visit. */
 const PANE: PaneSpec = { id: 'issues', min: 120, max: 520, initial: 220, label: 'issues list', initialHidden: true };
+
+/** ×N on a row counts its copies, not its issues: one copy too close to two others is one copy. */
+const copiesIn = (xs: Issue[]) => new Set(xs.map((i) => i.instanceId ?? i.id)).size;
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 

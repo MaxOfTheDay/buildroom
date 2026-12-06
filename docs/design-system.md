@@ -120,6 +120,19 @@ One pattern for every clickable row, in every list now and later: the Issues pan
 
 Guards: `test/ui/rows.test.ts` (no click handler on a non-interactive element outside ListRow and the listed whole surfaces, no row fills in app CSS, no `cursor: pointer` but links) and `scripts/smoke/rows.ts` in CI (every lit row in the parts list, the Issues panel and Validate has no dead strip, nothing else lights up, one Tab stop per list, the tree keys, the ×N click, the issue menu and hover). Review: https://claude.ai/artifact/YWa9jDuHM1LVZfNBQktDJU
 
+## Row anatomy
+
+How a one-line row is laid out, in every list and menu (issue rows, the parts list, menus, the palette, preview items, headers with a title and a count). Rows decide *what* is clickable; this decides *where things sit*.
+
+1. **Three zones, left to right.** Lead columns (tree chevron, then the status icon or mark), the text run (title, then its muted meta: part, detail, count), trailing pieces (×N, lock, eye, the one fix) pushed to the right edge. Nothing else goes between them.
+2. **The text run is text only.** A title, a name or a meta is never a box that also holds an icon: an `inline-flex` title with a leading chevron takes its baseline from the chevron's bottom edge, so the title rides above its meta (the "Too close · 17 copies" row was 2.4 px off). Icons, chevrons and marks are columns of their own (`flex: none`), decorative ones `aria-hidden`; the main button holds only its words.
+3. **One baseline, one middle.** Inside the text run every piece sits on one baseline (`align-items: baseline`), whatever its weight or colour. The row centres everything else on its middle (`align-items: center`): icons, chevrons, marks, buttons and the text run itself, so the text's optical middle (baseline minus half the cap height) is the row's middle too. Meta in a row has the title's size (13 px) and differs only by colour and weight; a smaller meta size needs a baseline run, never a nudge with padding or `top`.
+4. **One column per kind.** A list that holds a group (or any row that opens) reserves the chevron column on every top-level row, so status icons stand in one column whether a row opens or not, and a group's rows start under its title (Issues panel: `.issue-list:has(> .issue-group)`). The parts list reserves its chevron column the same way. Chevrons point right when closed and turn down when open, 12 px in their 16 px column, muted.
+5. **Counts say what they count, once each.** A summary or ×N counts distinct things in its own word: copies or parts, never issues called copies (a "Too close" pair names two copies, and one copy in two pairs is one copy). A fix may name fewer copies than its group when some are locked (they stay put).
+6. **Heights:** a row is `--size-row` (28 px) unless its list says otherwise; buttons in a row are `xs` (24 px) and sit on the middle.
+
+Guard: `scripts/smoke/row-align.ts` (CI) measures every one-line flex row on screen with `ALIGN_PROBE` (`scripts/smoke/align-probe.ts`) in the parts list, the Issues panel with a group open, the part inspector, Export's checks, the row menu, the history and the palette: text runs on one baseline, lead and trailing pieces and the text's optical middle on the row's middle (1 px), status icons in one column, and the "Too close" group counting copies (`test/issue-group.test.ts`). The probe runs on any other screen too (`ALIGN_PROBE` with `'flex-lines'`).
+
 ## Issue rows and copy
 
 Every list of issues (the Issues panel, the part inspector, anything new) uses `IssueRow` / `IssueGroup` / `IssueList` from `src/ui/components/issue-row.tsx` and groups with `groupIssues` (`src/core/issues/group.ts`). Never lay out an issue by hand.
