@@ -1,0 +1,15 @@
+import type { CSSProperties } from 'react';
+
+/**
+ * A one-line chip next to the pointer that says what a click does here (docs/design-system.md "Picking in the
+ * view"): a verb of at most a few words, then one fact (a size, an area). `tone="warn"` when the click would
+ * work but give a poor result (a face that may tip, a label over an edge). Never takes the pointer.
+ * `x`, `y`: the pointer in the positioned parent's pixels.
+ */
+export function PointerChip({ x, y, text, detail, tone }: { x: number; y: number; text: string; detail?: string; tone?: 'warn' }) {
+  return (
+    <output className="pointer-chip" data-tone={tone} aria-live="polite" style={{ '--x': `${x}px`, '--y': `${y}px` } as CSSProperties}>
+      <b>{text}</b>{detail && <span>{detail}</span>}
+    </output>
+  );
+}

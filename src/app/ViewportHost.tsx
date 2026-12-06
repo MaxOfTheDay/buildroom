@@ -12,6 +12,8 @@ import { useFileDragging, useWindowFileDrop } from './drop';
 import { drawerStore } from './drawer';
 import { BuildMetrics } from './BuildMetrics';
 import { HiddenChip } from './HiddenChip';
+import { PointerChip } from '../ui/components/pointer-chip';
+import { usePickChip } from './pick-chip';
 import { SectionHandles, SectionStrip, SectionToggle, useSectionBinding } from './SectionView';
 import { StatusLine } from './StatusLine';
 import { LockBadges } from './LockBadges';
@@ -100,7 +102,7 @@ export function ViewportHost() {
       const gizmoMode = (d: ReturnType<typeof drawerStore.getState>) => (d.tool ? 'select' : d.mode);
       inter.setMode(gizmoMode(drawerStore.getState()));
       cleanup.push(drawerStore.subscribe((d) => { if (gizmoMode(d) !== inter.mode) inter.setMode(gizmoMode(d)); }));
-      cleanup.push(bindFacePick(inter, vp.container), bindLabelSpot(inter, vp.container), () => inter.dispose(), installViewportShortcuts());
+      cleanup.push(bindFacePick(inter, vp), bindLabelSpot(inter, vp), () => inter.dispose(), installViewportShortcuts());
       // app settings the viewport follows (Settings menu)
       let quality: AppSettings['viewportQuality'] | undefined;
       const applySettings = (a: AppSettings) => { vp.navigation = a.navigation; if (a.viewportQuality !== quality) vp.setQuality(quality = a.viewportQuality); };
@@ -137,6 +139,7 @@ export function ViewportHost() {
           <ColourLegend />
         </div>
         <HiddenChip />
+        <PickChip />
         {vpReady && interReady && <SectionHandles vp={vpReady} inter={interReady} />}
         <Toolbar surface="viewport" label="Camera" className="vp-camera">
           <ActionButton action={getAction('view.frame')} c={actions} surface="viewport" tooltipSide="top" />
@@ -176,3 +179,8 @@ export function ViewportHost() {
   );
 }
 
+/** The pick tools' pointer chip (pick-chip.ts): what a click does where the pointer is. */
+function PickChip() {
+  const chip = usePickChip();
+  return chip ? <PointerChip {...chip} /> : null;
+}
