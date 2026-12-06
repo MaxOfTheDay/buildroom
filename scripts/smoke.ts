@@ -24,7 +24,9 @@ const server = createServer(async (req, res) => {
   } catch { res.writeHead(404); res.end(); }
 }).listen(4318);
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  // headless Chrome hides scrollbars; SMOKE_SCROLLBARS=1 shows them (screenshots of scrolling panes)
+  ignoreDefaultArgs: process.env.SMOKE_SCROLLBARS ? ['--hide-scrollbars'] : undefined });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(e.message));

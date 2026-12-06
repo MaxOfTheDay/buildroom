@@ -2,6 +2,7 @@
  * Job summary: a printable HTML job sheet and a CSV part list for the shop floor.
  * Pure: everything it shows comes from the build, the machine profile, metrics and issues.
  */
+import { issueText } from '../../core/issues/copy';
 import type { Build, ExportContext, OutputAdapter } from '../../core/model/types';
 import { effectiveVolume } from '../../machines';
 import { safeFileName } from './names';
@@ -63,7 +64,7 @@ th{font-size:12px;color:#5b6372;font-weight:600}td.n,th.n{text-align:right}
 ${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.file)}</td><td class="n">${r.quantity}</td><td class="n">${esc(r.size)}</td><td class="n">${fmt(r.volumeCm3, 2)}</td><td class="n">${r.issues}</td></tr>`).join('\n')}
 <tr><th>Total</th><th></th><th class="n">${rows.reduce((s, r) => s + r.quantity, 0)}</th><th></th><th class="n">${fmt(rows.reduce((s, r) => s + r.volumeCm3 * r.quantity, 0), 1)}</th><th class="n">${ctx.issues.length}</th></tr>
 </tbody></table>
-${errors.length || warnings.length ? `<h2>Open issues</h2><ul>${[...errors, ...warnings].map((i) => `<li class="${i.severity === 'error' ? 'err' : 'warn'}">${i.severity === 'error' ? 'Error' : 'Warning'}: ${esc(names(i.partId))}: ${esc(i.message)}</li>`).join('')}</ul>` : ''}
+${errors.length || warnings.length ? `<h2>Open issues</h2><ul>${[...errors, ...warnings].map((i) => `<li class="${i.severity === 'error' ? 'err' : 'warn'}">${i.severity === 'error' ? 'Error' : 'Warning'}: ${esc(names(i.partId))}: ${esc(issueText(i))}</li>`).join('')}</ul>` : ''}
 </body></html>
 `;
 }

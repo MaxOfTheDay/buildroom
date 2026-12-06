@@ -38,6 +38,8 @@ const VIEWS: Record<CameraView, THREE.Vector3> = {
 };
 /** Free space around a framed box, as a fraction of the view (each side). */
 const FRAME_MARGIN = 0.06;
+/** Render order of the plate; its lines draw right after it, both before every part (they are background). */
+const PLATE_ORDER = -2;
 
 export class Viewport {
   readonly renderer: THREE.WebGPURenderer;
@@ -306,14 +308,24 @@ export class Viewport {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
       return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity }));
     };
-    this.volumeGroup.add(lines(minor, C.gridMinor, known ? 1 : 0.6), lines(major, C.gridMajor, known ? 1 : 0.6));
+    // Everything drawn on the plate (grid, outline, front marker) is background: drawn first, before every part,
+    // opaque (a faint line is its colour mixed into the plate's, not a transparent line drawn after the parts) and
+    // with no depth, so parts and the selection outline always cover it. The outline's hull reaches below a part
+    // resting on the plate; a grid line that wrote depth at z = 0 cut it into dashes wherever it ran along the line.
+    const plateLines = (pts: number[], color: string, opacity = 1) => {
+      const l = lines(pts, new THREE.Color(C.plate).lerp(new THREE.Color(color), opacity).getStyle(), 1);
+      l.material.depthWrite = false;
+      l.material.depthTest = false;
+      l.renderOrder = PLATE_ORDER + 1;
+      return l;
+    };
+    this.volumeGroup.add(plateLines(minor, C.gridMinor, known ? 1 : 0.6), plateLines(major, C.gridMajor, known ? 1 : 0.6));
     // the plate's outline: the strongest line of the plate, so its extent reads at any zoom
     const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2;
-    if (!(known && v.shape === 'cylinder')) this.volumeGroup.add(lines([x0, y0, 0.05, x1, y0, 0.05, x1, y0, 0.05, x1, y1, 0.05, x1, y1, 0.05, x0, y1, 0.05, x0, y1, 0.05, x0, y0, 0.05], C.plateEdge, known ? 1 : 0.6));
-    // drawn first and writes no depth: the selection outline's hull reaches a hair below a part resting on the
-    // plate, and the plate must not cut the outline off along the bottom edge (or hide it under a flat part)
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy), new THREE.MeshBasicMaterial({ color: C.plate, side: THREE.DoubleSide, depthWrite: false }));
-    plate.renderOrder = -1;
+    if (!(known && v.shape === 'cylinder')) this.volumeGroup.add(plateLines([x0, y0, 0.05, x1, y0, 0.05, x1, y0, 0.05, x1, y1, 0.05, x1, y1, 0.05, x0, y1, 0.05, x0, y1, 0.05, x0, y0, 0.05], C.plateEdge, known ? 1 : 0.6));
+    // the plate itself: first of all, no depth (same reason as the plate lines)
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy), new THREE.MeshBasicMaterial({ color: C.plate, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
+    plate.renderOrder = PLATE_ORDER;
     plate.position.set(cx, cy, -0.05);
     this.volumeGroup.add(plate);
     if (known && v.shape === 'cylinder') {
@@ -324,7 +336,7 @@ export class Viewport {
         ring.push(cx + r * Math.cos(a0), cy + r * Math.sin(a0), z, cx + r * Math.cos(a1), cy + r * Math.sin(a1), z);
       } return ring; };
       for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; pts.push(cx + r * Math.cos(a), cy + r * Math.sin(a), 0, cx + r * Math.cos(a), cy + r * Math.sin(a), v.size.z); }
-      this.volumeGroup.add(lines(circle(0.05), C.plateEdge), lines([...circle(v.size.z), ...pts], C.edges, C.volumeOpacity));
+      this.volumeGroup.add(plateLines(circle(0.05), C.plateEdge), lines([...circle(v.size.z), ...pts], C.edges, C.volumeOpacity));
     } else if (known) {
       // walls and top fainter than the plate outline: the plate is where parts sit, the walls only bound them
       const z1 = v.size.z;
@@ -334,7 +346,7 @@ export class Viewport {
     this.volumeBox.set(new THREE.Vector3(cx - sx / 2, cy - sy / 2, 0), new THREE.Vector3(cx + sx / 2, cy + sy / 2, known ? v.size.z : 200));
     // the front edge (−Y): a brighter line with a small arrow pointing out, so the plate reads like the machine
     const fy = cy - sy / 2, a = Math.min(sx, sy) * 0.04;
-    this.volumeGroup.add(lines([cx - sx / 2, fy, 0.1, cx + sx / 2, fy, 0.1, cx - a, fy - a * 0.4, 0.1, cx, fy - a * 1.4, 0.1, cx, fy - a * 1.4, 0.1, cx + a, fy - a * 0.4, 0.1], C.front));
+    this.volumeGroup.add(plateLines([cx - sx / 2, fy, 0.1, cx + sx / 2, fy, 0.1, cx - a, fy - a * 0.4, 0.1, cx, fy - a * 1.4, 0.1, cx, fy - a * 1.4, 0.1, cx + a, fy - a * 0.4, 0.1], C.front));
   }
 
   private frameVolume(size: { x: number; y: number; z: number }, c: [number, number]) {

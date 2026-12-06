@@ -6,6 +6,7 @@ import type { Build, Id, Issue, MachineProfile, MeshInfo } from '../model/types'
 import { instanceBounds } from '../model/bounds';
 import { extentBox, type Extent } from '../../geometry/extent';
 import { keepOutHits } from '../../machines';
+import { ISSUE_HINTS } from './copy';
 
 export function keepOutIssues(build: Readonly<Build>, machine: MachineProfile, info: (meshId: Id) => MeshInfo | undefined, fixCommandId?: string, extent?: (meshId: Id, m: ArrayLike<number>) => Extent | undefined): Issue[] {
   if (!machine.keepOut.length) return [];
@@ -21,7 +22,7 @@ export function keepOutIssues(build: Readonly<Build>, machine: MachineProfile, i
     if (!keepOutHits(b, machine).length) continue;
     out.push({ id: `${i.id}:keep-out`, severity: 'error', kind: 'keep-out', instanceId: i.id, partId: i.partId,
       location: { point: [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2] },
-      message: 'Sits in a zone the machine keeps free. Move it out.', fixCommandId });
+      title: 'In keep-out zone', hint: ISSUE_HINTS['keep-out'], fixCommandId });
   }
   return out;
 }
