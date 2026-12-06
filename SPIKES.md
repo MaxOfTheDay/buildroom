@@ -44,6 +44,8 @@ Test data: 10 generated polymer parts (`spikes/geometry/parts.ts`, built with ma
 
 In M1 mode at 10M the viewport draws ~0.6M triangles while orbiting (LOD), against 10.1M in plain mode. The software-GPU row only shows that the benchmark runs; it is CPU-bound and says nothing about real GPUs.
 
+**Interaction (Dec 2026):** the live site's `?bench` also times what a user feels (`src/app/bench-interaction.ts`), from the input event to the finished frame (WebGPU: queue done; WebGL 2: next animation frame), against the "Calm" latency budgets: hover a copy → outline and drag → frame within one frame (17 ms), click → selected within 100 ms, orbit with a tenth of the copies selected ≥ 55 fps, on the 300-part scene; then one generated 1M-triangle part (orbit at rest and selected, hover, click, Scale part preview ≤ 200 ms), and the first switch to Wireframe and X-ray (shader pipelines made on first use). *Interaction only* runs these in about a minute. Results are one card meant for a screenshot, with *Copy results* as text. Add `#webgl` to compare the WebGL 2 backend.
+
 ## 2. Geometry off the main thread — confirmed
 
 **Question:** are mesh repair, analysis and booleans fast enough, and can they run without freezing the UI?
