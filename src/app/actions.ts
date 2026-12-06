@@ -159,7 +159,9 @@ const ACTIONS: Action[] = [
   { id: 'tool.scale', group: 'tool', label: 'Scale part', icon: Scaling, keys: 'R', keywords: ['size', 'resize', 'shrinkage', 'percent'],
     visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'scale', run: toggleTool('scale') },
   { id: 'tool.cut', group: 'tool', label: 'Cut', icon: Scissors, keys: 'C', keywords: ['split', 'plane'],
-    visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'cut', run: toggleTool('cut') },
+    visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'cut',
+    // one plane through one shape: with several parts selected Cut stays in place, disabled, and says why
+    disabled: (c) => (c.partIds.length > 1 && c.tool !== 'cut' ? 'Select copies of one part to cut it' : undefined), run: toggleTool('cut') },
   { id: 'tool.label', group: 'tool', label: 'Label', icon: Tag, keys: 'T', keywords: ['text', 'engrave', 'serial'],
     visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'label', run: toggleTool('label') },
 

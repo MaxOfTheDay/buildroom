@@ -42,7 +42,9 @@ const scaled = (meshId: Id, f: [number, number, number]) => {
   return p;
 };
 
-const valid = (f: number[]) => f.length === 3 && f.every((v) => Number.isFinite(v) && v > 0.001 && v < 1000);
+/** One limit for the Scale part fields and the command: 1 % to 10 000 % per axis. */
+export const SCALE_PCT = { min: 1, max: 10000 } as const;
+const valid = (f: number[]) => f.length === 3 && f.every((v) => Number.isFinite(v) && v >= SCALE_PCT.min / 100 - 1e-9 && v <= SCALE_PCT.max / 100 + 1e-9);
 
 export const scaleParts: Command<ScaleParams> = registerCommand<ScaleParams>({
   id: 'parts.scale',
@@ -54,7 +56,7 @@ export const scaleParts: Command<ScaleParams> = registerCommand<ScaleParams>({
   isAvailable: (ctx) => ctx.selection.some((i) => ctx.build.instances[i]),
   defaultParams: (ctx) => ({ partIds: [...new Set(ctx.selection.map((i) => ctx.build.instances[i]?.partId).filter(Boolean))] as Id[], factors: [1, 1, 1] }),
   async preview(ctx, { partIds, factors }) {
-    if (!valid(factors)) throw new Error('Scale factors must be positive');
+    if (!valid(factors)) throw new Error(`Use ${SCALE_PCT.min} % to ${SCALE_PCT.max.toLocaleString('en')} % per axis`);
     const swaps = new Map<Id, MeshSwap>();
     for (const pid of partIds) {
       const part = ctx.build.parts[pid];
@@ -68,7 +70,7 @@ export const scaleParts: Command<ScaleParams> = registerCommand<ScaleParams>({
     return { dispose: previewHost().swapMeshes(swaps) };
   },
   async apply(ctx, { partIds, factors }) {
-    if (!valid(factors)) throw new Error('Scale factors must be positive');
+    if (!valid(factors)) throw new Error(`Use ${SCALE_PCT.min} % to ${SCALE_PCT.max.toLocaleString('en')} % per axis`);
     if (factors.every((v) => v === 1)) return [];
     const out: [Id, Scaled][] = [];
     for (const pid of partIds) {

@@ -11,6 +11,7 @@ import { fmtLengths } from '../core/units';
 import { ToolPanel } from '../ui/components/tool-panel';
 import { applyTool, cancelTool, useToolPreview } from './tool-preview';
 import { axisPermutation } from '../core/model/axes';
+import { SCALE_PCT } from '../core/commands/ops/scale';
 
 type F = [number, number, number];
 
@@ -52,7 +53,8 @@ export function ScaleSection() {
   const setSize = (k: number, v: number) => {
     const j0 = perm[k];
     if (!size || size[j0] <= 0) return;
-    const p = +((v / size[j0]) * 100).toFixed(4);
+    // a size beyond the percentage limits is held at the limit (the field then shows the size that is used)
+    const p = Math.min(SCALE_PCT.max, Math.max(SCALE_PCT.min, +((v / size[j0]) * 100).toFixed(4)));
     show(uniform ? [p, p, p] : (pct.map((x, j) => (j === j0 ? p : x)) as F));
   };
   // fits in some axis-aligned orientation: compare sorted sizes (a copy can be turned to fit)
@@ -67,7 +69,7 @@ export function ScaleSection() {
           {[0, 1, 2].map((k) => <LengthField key={k} showUnit={false} prefix={'XYZ'[k]} label={`Size ${'XYZ'[k]}`} value={after[perm[k]]} digits={2} step={1} min={0.01} max={100000} onCommit={(v) => setSize(k, v)} />)}
         </AxisFields>}
         <AxisFields label="Scale" unit="%">
-          {[0, 1, 2].map((k) => <NumberField key={k} prefix={'XYZ'[k]} label={`Scale ${'XYZ'[k]} in percent`} value={pct[perm[k]]} digits={2} step={0.1} min={0.1} max={100000} onCommit={(v) => setAxis(k, v)} />)}
+          {[0, 1, 2].map((k) => <NumberField key={k} prefix={'XYZ'[k]} label={`Scale ${'XYZ'[k]} in percent`} value={pct[perm[k]]} digits={2} step={0.1} min={SCALE_PCT.min} max={SCALE_PCT.max} onCommit={(v) => setAxis(k, v)} />)}
         </AxisFields>
         <CheckField id="scale-uniform" label="Keep proportions" checked={uniform} onCheckedChange={setUniform} />
         {preview && <Actions><Button size="sm" variant="ghost" onClick={() => show([100, 100, 100])}>Reset</Button></Actions>}

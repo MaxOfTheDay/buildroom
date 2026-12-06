@@ -14,11 +14,11 @@ export default async function (page: Page) {
   await canvas.focus();
   await page.keyboard.press('1'); // front view: the face under the pointer faces −Y
   await page.keyboard.press('t');
-  await page.waitForFunction(() => /Labelling/.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 30000 });
+  await page.waitForFunction(() => /Engraves /.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 30000 });
   const pressedBefore = await page.locator('[aria-labelledby="label-side"] [data-state="on"]').count();
   await page.mouse.click(...(await onPart()));
   await page.waitForFunction(() => /clicked/.test(document.querySelector('.tool-panel')?.textContent ?? ''), null, { timeout: 10000 });
-  await page.waitForFunction(() => /Labelling/.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 30000 });
+  await page.waitForFunction(() => /Engraves /.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 30000 });
   const pressedAfter = await page.locator('[aria-labelledby="label-side"] [data-state="on"]').count();
   const selected = await q<number>(`window.__buildroom.scene.getState().selection.length`);
   await page.screenshot({ path: '/tmp/label-spot.png' });
