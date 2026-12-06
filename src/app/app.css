@@ -399,3 +399,7 @@ section.ui-section { display: flex; flex-direction: column; gap: var(--space-2);
 .ui-check { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; font-size: var(--type-sm); color: var(--muted); }
 .ui-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .ui-note { margin: 0; font-size: var(--type-sm); color: var(--muted); }
+/* the preview's place against the view (OffscreenShow): a muted fact and its Show, in the preview bar or a tool panel */
+.preview-offscreen { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--muted); font-size: var(--type-sm); white-space: nowrap; }
+.preview-bar { max-width: calc(100% - 32px); }
+.preview-bar > span:first-child { white-space: normal; }

@@ -15,6 +15,7 @@ import { orbitButtons, leftOrbits } from './navigation';
 import type { Navigation } from '../core/settings';
 import { VP_SCENE, type VpScheme } from './colors';
 import { PickMarks } from './pick-marks';
+import { ToolMarks } from './tool-marks';
 import { SelectionMarks } from './selection-marks';
 import { anchorLens, followResize, viewOffset, type Lens, type Rect } from './lens';
 
@@ -53,6 +54,8 @@ export class Viewport {
   readonly marks = new SelectionMarks();
   /** What a pick tool (Lay flat, Label) would use under the pointer (pick-marks.ts). */
   readonly pickMarks: PickMarks;
+  /** What a part tool is defining (Cut plane and ghost, Scale's size before): outside the clipping group. */
+  readonly toolMarks: ToolMarks;
   private volumeGroup = new THREE.Group();
   private hemi = new THREE.HemisphereLight();
   private key = new THREE.DirectionalLight();
@@ -116,6 +119,9 @@ export class Viewport {
     this.pickMarks = new PickMarks(() => this.invalidate());
     this.parts.root.add(this.pickMarks.root); // clipped by the section view like the parts
     this.pickMarks.setScheme(this.scheme);
+    this.toolMarks = new ToolMarks(() => this.invalidate());
+    this.scene.add(this.toolMarks.root);
+    this.toolMarks.setScheme(this.scheme);
     this.scene.add(this.overlay);
     this.scene.add(this.marks.root);
 
@@ -185,6 +191,7 @@ export class Viewport {
     this.unwatchPixelRatio();
     this.controls.dispose();
     this.parts.dispose();
+    this.toolMarks.dispose();
     this.marks.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
@@ -308,6 +315,7 @@ export class Viewport {
     setPartScheme(this.scheme);
     this.marks.setScheme(this.scheme);
     this.pickMarks?.setScheme(this.scheme);
+    this.toolMarks?.setScheme(this.scheme);
   }
 
   /** The build volume as drawn (a stand-in while unknown). */

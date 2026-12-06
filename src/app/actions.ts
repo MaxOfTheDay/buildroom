@@ -8,6 +8,7 @@
  * - `run`: does it. Actions with parameters open their tool (preview before commit), never apply defaults.
  * - `commandId`: the scene command it wraps, so the palette does not list it twice.
  */
+import { previewNeedsShow, showPreview } from './preview-view';
 import * as React from 'react';
 import { ArrowDownToDot, ArrowDownToLine, Copy, CopyCheck, Info, RefreshCw, MonitorDown, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, RotateCw, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, LayoutGrid, Eye, EyeOff, Focus, HardDrive, type LucideIcon } from 'lucide-react';
 import { announce, run, scene, select, setStage } from '../core/model/store';
@@ -132,7 +133,8 @@ async function runOnUnlocked(c: ActionContext, id: string, params?: unknown) {
   if (r && r.entry > 0) scene.setState({ result: { ...r, text: `${r.text} · ${note}` } });
   else announce(note, { tone: 'info' });
 }
-const frameSelection = () => { if (activeInteraction) activeViewport?.frameBox(activeInteraction.selectionBox()); };
+// F while a preview runs partly or wholly out of view shows the preview (the bar says so); otherwise the selection
+const frameSelection = () => { if (previewNeedsShow()) { showPreview(); return; } if (activeInteraction) activeViewport?.frameBox(activeInteraction.selectionBox()); };
 const goView = (v: CameraView) => () => {
   const i = activeInteraction;
   activeViewport?.view(v, i && scene.getState().selection.length ? i.selectionBox() : undefined);
