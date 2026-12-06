@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, FileCheck, FileClock, FilePlus, FolderOpen, History, MonitorCheck, Redo2, Save, SaveAll, Search, TriangleAlert, Undo2 } from 'lucide-react';
+import { ChevronDown, FileCheck, FileClock, FilePlus, FolderOpen, HardDrive, History, MonitorCheck, Redo2, Save, SaveAll, Search, TriangleAlert, Undo2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
 import { Icon } from '../ui/icons';
 import { startBuildRename, stopRename, useRename } from './drawer';
@@ -14,6 +14,7 @@ import { Kbd } from '../ui/components/kbd';
 import { useRelease } from './ValidateSection';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { useAutosave } from './autosave';
+import { storageNote, useStorage } from './storage';
 import { pickProject, saveBuild, useFileState } from './project';
 
 const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -129,16 +130,18 @@ export function useSaveState() {
   const inFile = !file.build ? 'Not saved to a file yet'
     : file.build === build ? `Saved to ${file.name}`
     : `Changed since ${file.name}${file.at ? ` (${time(file.at)})` : ''}`;
-  const problem = auto.status === 'error' || auto.status === 'other-tab' || auto.status === 'off';
-  return { browser, inFile, problem, fileCurrent: !!file.build && file.build === build };
+  const storage = storageNote(useStorage((s) => s));
+  const problem = auto.status === 'error' || auto.status === 'other-tab' || auto.status === 'off' || !!storage?.warn;
+  return { browser: storage?.warn && auto.status === 'saved' ? storage.text : browser, storage, inFile, problem, fileCurrent: !!file.build && file.build === build };
 }
 
 /**
  * The build's file menu, next to its name: New, Open, Save, Save as, and where the build is kept.
- * A warning dot shows only when the browser is not keeping the build (autosave failed or is in another tab).
+ * A warning dot shows only when the browser is not keeping the build (autosave failed or is in another window)
+ * or its storage is nearly full; from 80% full the menu says how full.
  */
 function BuildMenu() {
-  const { browser, inFile, problem, fileCurrent } = useSaveState();
+  const { browser, storage, inFile, problem, fileCurrent } = useSaveState();
   const [open, setOpen] = useState(false);
   const act = (f: () => unknown) => () => { setOpen(false); void f(); };
   const canNew = useScene((s) => Object.keys(s.build.parts).length > 0);
@@ -163,6 +166,7 @@ function BuildMenu() {
         <DropdownMenuSeparator />
         <div className="save-state" role="status">
           <p className={problem ? 'warn' : ''}>{problem ? <TriangleAlert /> : <MonitorCheck />}{browser}</p>
+          {storage && !storage.warn && <p><HardDrive />{storage.text}</p>}
           <p>{fileCurrent ? <FileCheck /> : <FileClock />}{inFile}</p>
         </div>
       </DropdownMenuContent>

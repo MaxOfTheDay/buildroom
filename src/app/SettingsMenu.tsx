@@ -15,6 +15,7 @@ import { Separator } from '../ui/components/separator';
 import { actionContext, actionIcon, actionsIn, labelOf } from './actions';
 import { installWay, useInstall } from './install';
 import { useUpdate } from './updates';
+import { offerPersist, useStorage } from './storage';
 
 /** One row: label (with an optional hint) left, control right. */
 function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
@@ -44,7 +45,7 @@ export function SettingsMenu() {
   const [theme, setTheme] = useThemeChoice();
   const s = useSettings((a) => a);
   const cadQuality = useCadQuality();
-  useInstall(installWay); useUpdate((u) => u.available); // the app actions below follow these while the menu is open
+  useInstall(installWay); useUpdate((u) => u.available); useStorage(offerPersist); // the app actions below follow these while the menu is open
   return (
     <Popover>
       <Tooltip>
