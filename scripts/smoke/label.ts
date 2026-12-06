@@ -8,14 +8,13 @@ export default async function (page: Page) {
     const pid = Object.keys(b.scene.getState().build.parts)[0]; await b.run('parts.setQuantity', { partId: pid, quantity: 3 }); b.select([]); await b.run('instances.arrange');
     b.setStage('place'); b.select(Object.keys(b.scene.getState().build.instances)); })()`);
   await page.locator('.vp-tools').getByRole('radio', { name: 'Label', exact: true }).click();
-  await page.getByRole('button', { name: 'Preview labels' }).click();
-  await page.waitForFunction(() => /Labelling/.test(document.querySelector('.preview-bar')?.textContent ?? ''), null, { timeout: 30000 });
+  await page.waitForFunction(() => /Labelling/.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 30000 });
   await page.waitForTimeout(1500);
-  const bar = await page.locator('.preview-bar').textContent();
+  const bar = await page.locator('.tool-panel-status').textContent();
   await br(`(() => { const v = window.__buildroom.viewport(); v.frameBox(window.__buildroom.interaction().selectionBox()); })()`);
   await page.waitForTimeout(800);
   await page.screenshot({ path: '/tmp/m4-label-preview.png' });
-  await page.locator('.preview-bar').getByRole('button', { name: 'Apply' }).click();
+  await page.locator('.tool-panel').getByRole('button', { name: 'Apply' }).click();
   await page.waitForTimeout(800);
   const labels = await br(`Object.values(window.__buildroom.scene.getState().build.instances).map((i) => i.label?.text)`);
   await br(`(() => { window.__buildroom.select([]); window.__buildroom.setStage('export'); })()`);

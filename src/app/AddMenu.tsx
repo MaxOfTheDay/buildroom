@@ -78,8 +78,7 @@ function SampleGallery({ onBack, onDone }: { onBack: () => void; onDone: () => v
             {samples.filter((s) => s.group === g).map((s) => (
               <Tooltip key={s.id}>
                 <TooltipTrigger asChild>
-                  <Toggle className="sample-card" pressed={picked.includes(s.id)} onPressedChange={() => toggle(s.id)} aria-label={s.name}
-                    onDoubleClick={() => { onDone(); void addSamples([s.id]); }}>
+                  <Toggle className="sample-card" pressed={picked.includes(s.id)} onPressedChange={() => toggle(s.id)} aria-label={s.name}>
                     <span className="thumb"><img src={sampleUrl(s.thumb)} alt="" loading="lazy" />{s.severity && <SeverityIcon severity={s.severity} className="badge" />}</span>
                     <span className="name text-xs">{s.name}</span>
                     <span className="meta text-xs text-muted-foreground">{s.format} · {fmtLength(Math.max(...s.size), 0)}</span>

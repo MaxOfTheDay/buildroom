@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { RenameField } from './RenameField';
+import { EditableName } from '../ui/components/editable-name';
 import { ActionMenu, isMenuKey } from './PartMenu';
-import { startRename, useRename } from './drawer';
+import { startRename, stopRename, useRename } from './drawer';
 import { useFileDragging } from './drop';
 import { Lock, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useScene, run, select } from '../core/model/store';
@@ -15,7 +15,7 @@ import { Button } from '../ui/components/button';
 import { SeverityMark } from '../ui/components/severity';
 import { showIssue } from './IssuesTray';
 import type { Issue } from '../core/model/types';
-import { Tooltip, TooltipContent, TooltipTrigger, TruncatedTooltip } from '../ui/components/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { ACCEPT } from '../io/formats';
 import { PaneHandle, usePane, type PaneSpec } from './Pane';
 import { setHover, useHover } from '../core/model/hover';
@@ -123,12 +123,9 @@ export function PartsColumn() {
                 setMenuAt({ x: r.left + 24, y: r.bottom });
               }}>
               <span className="sev">{sev && <SeverityMark severity={sev.severity} label={markLabel(sev)} onShow={() => { select(own.map((i) => i.id)); showIssue(sev); }} />}</span>
-              {rename.partId === p.id && rename.where === 'list' ? <RenameField partId={p.id} className="flex-1" /> : (
-                <TruncatedTooltip content={label}>
-                  <button className="name" aria-pressed={picked} aria-label={label} onClick={pick} onDoubleClick={() => startRename(p.id, 'list')}
-                    onKeyDown={(e) => { if (e.key === 'F2') { e.preventDefault(); e.stopPropagation(); startRename(p.id, 'list'); } }}><MiddleName name={label} /></button>
-                </TruncatedTooltip>
-              )}
+              <EditableName className="name" value={p.name} display={<MiddleName name={label} />} tooltip={label} label="Part name" aria-label={label} aria-pressed={picked}
+                editing={rename.partId === p.id && rename.where === 'list'} onEditingChange={(on) => (on ? startRename(p.id, 'list') : stopRename())}
+                onRename={(name) => void run('parts.rename', { partId: p.id, name })} onClick={pick} fieldClassName="flex-1" />
               {locked > 0 && (
                 <Tooltip>
                   <TooltipTrigger asChild><span className="lk" aria-label={`${locked} locked`}><Lock className="size-3" aria-hidden /></span></TooltipTrigger>
