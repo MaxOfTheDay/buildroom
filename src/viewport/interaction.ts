@@ -107,7 +107,8 @@ export class Interaction {
   /** World box of every copy in the build. */
   allBox(): THREE.Box3 { return this.boxOf([]); }
 
-  private boxOf(sel: Id[]): THREE.Box3 {
+  /** World box of these copies; every visible copy when the list is empty. */
+  boxOf(sel: Id[]): THREE.Box3 {
     const s = scene.getState();
     // nothing selected: every copy you can see (hidden copies don't count for framing)
     const ids = sel.length ? sel : Object.keys(s.build.instances).filter((id) => !isHidden(id));
@@ -120,20 +121,31 @@ export class Interaction {
   private placePivot() {
     const s = scene.getState();
     // review stages show the selection but offer no gizmo
-    const ids = isEditStage(s.stage) && this.mode !== 'select' ? s.selection.filter((id) => s.build.instances[id] && !s.build.instances[id].locked) : [];
+    const ids = isEditStage(s.stage) && this.mode !== 'select' ? this.movable() : [];
     if (!ids.length) { this.gizmo.detach(); this.vp.invalidate(); return; }
+    this.setPivot(ids);
+    this.gizmo.attach(this.pivot);
+    this.vp.invalidate();
+  }
+
+  /** The selected copies a drag may move (not locked). */
+  private movable(): Id[] {
+    const s = scene.getState();
+    return s.selection.filter((id) => s.build.instances[id] && !s.build.instances[id].locked);
+  }
+
+  private setPivot(ids: Id[]) {
+    const s = scene.getState();
     if (ids.length === 1) {
       new THREE.Matrix4().fromArray(Array.from(s.build.instances[ids[0]].transform)).decompose(this.pivot.position, this.pivot.quaternion, this.pivot.scale);
     } else {
-      const b = this.selectionBox();
+      const b = this.boxOf(ids);
       const c = b.getCenter(new THREE.Vector3());
       this.pivot.position.set(c.x, c.y, b.min.z);
       this.pivot.quaternion.identity();
       this.pivot.scale.set(1, 1, 1);
     }
     this.pivot.updateMatrixWorld(true);
-    this.gizmo.attach(this.pivot);
-    this.vp.invalidate();
   }
 
   private beginDrag() {
@@ -196,7 +208,7 @@ export class Interaction {
     if (moved) {
       const transforms: Record<Id, number[]> = {};
       for (const [id, m] of next) transforms[id] = m.elements.slice();
-      if (this.mode !== 'select') await run(COMMAND[this.mode], { transforms });
+      await run(this.mode === 'select' ? COMMAND.translate : COMMAND[this.mode], { transforms }); // Select mode moves only by sliding
     }
     this.binding.setPreview(undefined);
     for (const fn of this.dragListeners) fn(undefined);
@@ -214,7 +226,7 @@ export class Interaction {
     if (this.gizmo.dragging) { startDrag(e, { end: (d) => { if (d.cancelled) this.cancelGizmo(); } }); return; }
     const { clientX: x0, clientY: y0, button } = e;
     const shift = e.shiftKey, alt = e.altKey, macCtrl = IS_MAC && e.ctrlKey && !e.metaKey;
-    // Move mode: a press on a selected, unlocked copy slides the selection on the plate (orbiting starts anywhere else)
+    // Select and Move: a press on a selected, unlocked copy slides the selection on the plate (orbiting starts anywhere else)
     if (button === 0 && !shift && !alt && !macCtrl && !this.clickOverrides.length && this.slideOnPlate(e)) return; // a pick mode wants the click
     // Shift+drag draws a selection box that adds; with a CAD mouse preset a plain left drag draws one too
     const box = button === 0 && (shift || !this.vp.leftOrbits);
@@ -248,16 +260,18 @@ export class Interaction {
   };
 
   /**
-   * Move by dragging the part itself: in Move mode, a press on a copy of the selection that the gizmo would move
+   * Move by dragging the part itself: in Select or Move mode (edit stages), a press on a selected, unlocked copy
    * drags the whole selection in XY on the horizontal plane through the grabbed point, so the part follows the
    * pointer; height stays. Ctrl snaps the offset to whole 10 mm steps, Shift to 1 mm (`SNAP`). Same preview and one command on release as a
    * gizmo drag; Esc, blur or a cancelled pointer put everything back.
    */
   private slideOnPlate(e: PointerEvent): boolean {
-    if (this.mode !== 'translate' || !this.gizmo.object) return false;
     const s = scene.getState();
+    if (!isEditStage(s.stage) || (this.mode !== 'translate' && this.mode !== 'select')) return false;
+    if (this.mode === 'translate' && !this.gizmo.object) return false;
     const hit = this.pickAll(e.clientX, e.clientY)[0];
     if (!hit || !s.selection.includes(hit) || s.build.instances[hit]?.locked) return false;
+    if (this.mode === 'select') this.setPivot(this.movable()); // no gizmo in Select: place the pivot the gizmo would have
     const at = this.raycaster.intersectObjects(this.vp.parts.root.children, false)
       .find((h) => h.instanceId !== undefined && h.object.visible && this.vp.parts.idFor(h.object, h.instanceId) === hit)?.point;
     if (!at) return false;

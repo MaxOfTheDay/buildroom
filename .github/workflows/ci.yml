@@ -59,6 +59,9 @@ jobs:
           echo "::group::cross-section (graph steps, hover, click cuts, whole volume; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/cross-section.ts npx tsx scripts/smoke.ts /tmp/smoke-cross-section.png
           echo "::endgroup::"
+          echo "::group::journey (rail marks, Set units at the button, one Auto-nest, tools across stages, slide in Select, Export checks; on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/journey.ts npx tsx scripts/smoke.ts /tmp/smoke-journey.png
+          echo "::endgroup::"
           echo "::group::rows (a lit row is one target; one Tab stop per list)"
           SMOKE_STEPS=$PWD/scripts/smoke/rows.ts npx tsx scripts/smoke.ts /tmp/smoke-rows.png
           echo "::endgroup::"
