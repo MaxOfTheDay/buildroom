@@ -16,6 +16,8 @@ import { actionContext, actionIcon, actionsIn, labelOf } from './actions';
 import { installWay, useInstall } from './install';
 import { useUpdate } from './updates';
 import { offerPersist, useStorage } from './storage';
+import { GPU_ADVICE, gpuStore } from '../viewport/gpu-check';
+import { Note } from '../ui/components/panel';
 
 /** One row: label (with an optional hint) left, control right. */
 function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
@@ -24,6 +26,20 @@ function Row({ label, hint, children }: { label: string; hint?: React.ReactNode;
       <span className="inline-flex items-center gap-1 whitespace-nowrap">{label}{hint && <Hint>{hint}</Hint>}</span>
       {children}
     </div>
+  );
+}
+
+/** What the browser gives the 3D view, and how to fix what holds it back (src/viewport/gpu-check.ts). */
+function GraphicsRow() {
+  const r = gpuStore((g) => g.report);
+  if (!r) return null;
+  return (
+    <>
+      <Row label="Graphics" hint="What the browser and system give the 3D view. Browser and system settings decide most of its speed.">
+        <span className="max-w-72 text-right text-muted-foreground selectable [overflow-wrap:anywhere]">{r.summary}</span>
+      </Row>
+      {r.problems.map((p) => <Note key={p} className="settings-note max-w-sm"><b>{GPU_ADVICE[p].title}.</b> {GPU_ADVICE[p].fix}</Note>)}
+    </>
   );
 }
 
@@ -94,6 +110,7 @@ export function SettingsMenu() {
         <Row label="Viewport quality" hint={QUALITY_HELP}>
           <Choice label="Viewport quality" value={s.viewportQuality} options={[{ id: 'auto', label: 'Auto' }, { id: 'high', label: 'High' }, { id: 'battery', label: 'Battery' }]} onChange={(v) => setSetting('viewportQuality', v)} />
         </Row>
+        <GraphicsRow />
         <Separator />
         {/* app-level actions (New version, Install, About) from the registry, quiet at the foot of the menu */}
         <div className="settings-foot">

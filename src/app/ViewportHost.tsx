@@ -1,3 +1,5 @@
+import { checkGpu, gpuActs, gpuStore } from '../viewport/gpu-check';
+import { noticeGpu } from './gpu-notice';
 import { bindFacePick } from './lay-flat';
 import { bindLabelSpot } from './label-spot';
 import { bindToolMarks } from './tool-marks';
@@ -138,9 +140,15 @@ export function ViewportHost() {
       cleanup.push(bindFacePick(inter, vp), bindLabelSpot(inter, vp), bindToolMarks(vp), bindDragReadout(inter), () => inter.dispose(), installViewportShortcuts());
       // app settings the viewport follows (Settings menu)
       let quality: AppSettings['viewportQuality'] | undefined;
-      const applySettings = (a: AppSettings) => { vp.navigation = a.navigation; if (a.viewportQuality !== quality) vp.setQuality(quality = a.viewportQuality); };
+      const applySettings = (a: AppSettings) => {
+        vp.navigation = a.navigation;
+        // Auto on software rendering draws like Battery: the CPU draws every pixel (gpu-check.ts)
+        const q = a.viewportQuality === 'auto' && gpuStore.getState().report?.software && gpuActs() ? 'battery' : a.viewportQuality;
+        if (q !== quality) vp.setQuality(quality = q);
+      };
       applySettings(settings.getState());
-      cleanup.push(settings.subscribe(applySettings));
+      cleanup.push(settings.subscribe(applySettings), gpuStore.subscribe(() => applySettings(settings.getState())));
+      void checkGpu(vp.renderer.backend as Parameters<typeof checkGpu>[0]).then((r) => { if (alive && gpuActs()) noticeGpu(r); });
       cleanup.push(vp.onLost(() => { keptCamera.current = vp.cameraState; setLost(true); }));
       if (keptCamera.current) { vp.cameraState = keptCamera.current; keptCamera.current = undefined; restarted.current = Object.keys(scene.getState().build.instances).length > 0; }
       vp.invalidate();
