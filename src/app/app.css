@@ -229,6 +229,8 @@
 @media (prefers-reduced-motion: reduce) { .vp-toast { animation: none; } }
 .vp-lock { position: absolute; transform: translate(-50%, -130%); display: grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; background: var(--vp-panel); border: 1px solid var(--vp-line); color: var(--vp-ink); pointer-events: none; }
 .vp-lock svg { width: 11px; height: 11px; }
+/* Label: the text each copy gets, over the copy while the tool is open (LabelTags.tsx) */
+.vp-label-tag { position: absolute; transform: translate(-50%, -140%); padding: 0 5px; border-radius: var(--corner-sm); background: var(--vp-panel); border: 1px solid var(--vp-line); color: var(--vp-ink); font-size: var(--type-xs); line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 /* Colour by Issues: a status mark above a part with a problem (IssueMarkers.tsx); right of a lock badge, never on it */
 .vp-issue-mark { position: absolute; transform: translate(-2px, -135%); }
 .vp-issue-mark [data-slot='icon-button'] { background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: 999px; width: 24px; height: 24px; }

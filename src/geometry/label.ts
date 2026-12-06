@@ -49,14 +49,22 @@ export function findLabelPoint(mesh: Mesh, face: LabelFace): { point: Vec3; norm
   const n: Vec3 = [0, 0, 0]; n[axis] = sign;
   const c = bb.getCenter(new Vector3()).toArray() as Vec3, size = bb.getSize(new Vector3()).toArray() as Vec3;
   const others = [0, 1, 2].filter((k) => k !== axis);
-  for (const [fa, fb] of [[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2], [0.3, 0.3], [-0.3, -0.3]]) {
+  // rays from that side, nearest the middle first; the first that meets a face turned that way wins, else any hit
+  // (a hook or a ring seen from above has a hole where the middle ray goes)
+  const N = 9, rays: [number, number][] = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) rays.push([(i / (N - 1) - 0.5) * 0.9, (j / (N - 1) - 0.5) * 0.9]);
+  rays.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
+  let any: Vec3 | undefined;
+  for (const [fa, fb] of rays) {
     const o = [...c] as Vec3;
     o[others[0]] += fa * size[others[0]]; o[others[1]] += fb * size[others[1]];
     o[axis] = (sign > 0 ? bb.max : bb.min).getComponent(axis) + sign * 1;
     const hit = bvh.raycastFirst(new Ray(new Vector3(...o), new Vector3(...n).multiplyScalar(-1)), DoubleSide);
-    if (hit) return { point: hit.point.toArray() as Vec3, normal: n };
+    if (!hit) continue;
+    if (hit.face && hit.face.normal.getComponent(axis) * sign > 0.7) return { point: hit.point.toArray() as Vec3, normal: n };
+    any ??= hit.point.toArray() as Vec3;
   }
-  return undefined;
+  return any && { point: any, normal: n };
 }
 
 /**
@@ -117,7 +125,8 @@ export function suggestLabelSpot(mesh: Mesh, view: Vec3, text: string, height: n
     if (facing <= 0.2) continue;
     const point = hit.point.toArray() as Vec3;
     const s = labelSurface(probe, text, height, point, normal, { spacing: height / 2, maxColumns: 24 });
-    if (s.fit === 'edge') continue;
+    // a label that crosses an edge only wins where nothing fits (a thin hook, a wire): somewhere beats nothing
+    if (s.fit === 'edge') { const score = -3 + 0.5 * facing - 0.3 * Math.hypot(a, b); if (!best || score > best.score) best = { point, normal, score }; continue; }
     // room around it: a spot where the label would also fit at twice the size is a broad face, not a stub or a rim
     const room = s.fit === 'ok' && labelSurface(probe, `${text}${text}`, height * 2, point, normal, { spacing: height, maxColumns: 24 }).fit === 'ok';
     const score = (s.fit === 'ok' ? 2 : 0) + (room ? 1 : 0) + 0.5 * facing - 0.3 * Math.hypot(a, b);
