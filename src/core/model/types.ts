@@ -104,7 +104,7 @@ export interface MeshInspection {
   /** triangles whose winding disagrees with their shell */
   flipped: Uint32Array;
   /** per-triangle wall thickness (mm, Infinity = none found); filled in progressively */
-  thickness?: { minWall: number; perTriangle: Float32Array; done: number; thin: Uint32Array };
+  thickness?: { minWall: number; perTriangle: Float32Array; done: number; thin: Uint32Array; /** smallest value measured so far (kept while streaming, so issues never rescan perTriangle) */ min?: number };
 }
 
 /** Local-space facts about a mesh, known on the main thread without the mesh itself. */

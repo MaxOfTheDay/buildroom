@@ -12,6 +12,7 @@ import { placeOnPlate } from '../../model/arrange';
 import { TINY_MM } from '../../issues/mesh-issues';
 import { count } from '../../model/diff';
 import { importOptions } from '../../../io/import-settings';
+import type { ImportStep } from '../../../io/import';
 
 export interface ImportParams {
   files: File[];
@@ -42,6 +43,18 @@ export function freeName(name: string, taken: ReadonlySet<string>): string {
   for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
 }
 
+/** The job strip's line for an import step. */
+export function stepMessage(st: ImportStep, fileName: string): string {
+  const name = st.entry ?? fileName;
+  switch (st.kind) {
+    case 'archive': return `Opening ${fileName}`;
+    case 'cad-reader': return 'Getting the CAD reader (7.6 MB, first time only)';
+    case 'shape': return `Checking the shape of ${name}`;
+    case 'view': return `Preparing the view of ${name}`;
+    default: return `Reading ${name}`;
+  }
+}
+
 export const importParts: Command<ImportParams> = registerCommand({
   id: 'parts.import',
   palette: 'hidden', // the palette offers "Add parts…", which opens the file dialog
@@ -69,7 +82,8 @@ export const importParts: Command<ImportParams> = registerCommand({
       if (ctx.signal.aborted) return [];
       ctx.progress(done / files.length, `Reading ${file.name}`);
       try {
-        const r = await abortable(importFile(file, importOptions()), ctx.signal);
+        const at = done;
+        const r = await abortable(importFile(file, importOptions(), { signal: ctx.signal, onStep: (st) => ctx.progress((at + st.fraction) / files.length, stepMessage(st, file.name)) }), ctx.signal);
         if (!r) return [];
         for (const p of r.parts) {
           // a file without units is read in the units chosen in Settings (the model stays in millimetres)

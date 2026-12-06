@@ -10,7 +10,7 @@ import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { Build, Id } from '../core/model/types';
 import { scene, loadBuild, announce, run, commandsRunning } from '../core/model/store';
-import { geometryWorker, ensureInWorker, meshes } from '../geometry/client';
+import { geometryWorker, ensureInWorker, addWorkerMesh } from '../geometry/client';
 import { toManifest, fromManifest, type ProjectManifest } from '../io/project';
 import type { SavedBuild } from '../io/autosave-db';
 import type { ProjectMesh } from '../geometry/worker';
@@ -53,7 +53,7 @@ export async function restore(backend: AutosaveBackend): Promise<boolean> {
     if (r && r.saved.manifest.build.machineId) await loadBuild(restoredBuild(r.saved, new Set()).build);
     return false;
   }
-  for (const m of r.meshes) meshes.add(m.meshId, m.positions, m.lods, m.bounds);
+  for (const m of r.meshes) addWorkerMesh(m);
   const { build, lost } = restoredBuild(r.saved, new Set(r.meshes.map((m) => m.meshId)));
   await loadBuild(build);
   announce(`Restored ${build.name}, saved ${timeOf(r.saved.savedAt)}${lost ? `. ${lost} part${lost === 1 ? '' : 's'} could not be restored` : ''}`,
@@ -120,6 +120,14 @@ export function startAutosave({ backend = workerBackend, delayMs = 800, lock = t
   } else void begin();
 
   return () => { stopped = true; unsub(); clearTimeout(timer); releaseLock(); };
+}
+
+/** Resolves once autosave has restored the last build or decided there is none (at once when this window does not autosave). */
+export function whenRestored(): Promise<void> {
+  return new Promise((resolve) => {
+    if (autosaveStore.getState().status !== 'starting') { resolve(); return; }
+    const stop = autosaveStore.subscribe((s) => { if (s.status !== 'starting') { stop(); resolve(); } });
+  });
 }
 
 /** Autosave has the latest build (nothing pending): leaving the page loses nothing. */

@@ -15,6 +15,7 @@ import { CommandPalette } from './CommandPalette';
 import { AboutDialog } from './AboutDialog';
 import { InstallDialog } from './InstallDialog';
 import { startInstall } from './install';
+import { startFileLaunch } from './launch';
 import { startUpdateChecks } from './updates';
 import { startAutosave, autosaveCurrent, autosaveStore } from './autosave';
 
@@ -39,6 +40,7 @@ export function App() {
   useEffect(startIssues, []);
   useEffect(startUpdateChecks, []);
   useEffect(startInstall, []);
+  useEffect(startFileLaunch, []);
   const buildName = useScene((s) => s.build.name);
   useEffect(() => { document.title = buildName ? `${buildName} · Buildroom` : 'Buildroom'; }, [buildName]); // window and taskbar title of the installed app
   useEffect(() => startMeshGc(), []);
