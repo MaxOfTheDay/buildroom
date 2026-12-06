@@ -7,10 +7,11 @@
 import { fmtLength } from '../../units';
 import type { Command, CommandContext, Id, PreviewHandle } from '../../model/types';
 import { edit } from '../../model/build';
+import { scene } from '../../model/store';
 import { registerCommand } from '../registry';
 import { effectiveVolume } from '../../../machines';
 import { effectiveSpacing } from '../../place/settings';
-import { previewHost, setPreviewMessage } from '../preview';
+import { previewHost, setPreviewItems, setPreviewMessage } from '../preview';
 import type { AutoNestRequest } from '../../../geometry/worker';
 import type { AutoNestResult } from '../../../nesting/auto-nest';
 import { diffBuilds, whatCopies } from '../../model/diff';
@@ -117,6 +118,26 @@ export function describeNest(r: Pick<AutoNestResult, 'unplaced' | 'buildHeight' 
 }
 const describe = (r: AutoNestResult) => describeNest(r);
 
+/**
+ * A nest of named copies lists them part by part in the preview bar (fix buttons rule 4): how many copies of each move
+ * and how many still don't fit. Unticking a part leaves its copies where they are.
+ */
+function listNested(ctx: CommandContext, ids: Id[], r: Pick<AutoNestResult, 'unplaced'>) {
+  const byPart = new Map<Id, Id[]>();
+  for (const id of ids) {
+    const i = ctx.build.instances[id];
+    if (!i || i.locked) continue;
+    byPart.set(i.partId, [...(byPart.get(i.partId) ?? []), id]);
+  }
+  if (byPart.size < 2 && !scene.getState().preview?.items) return;
+  const unplaced = new Set(r.unplaced);
+  const copies = (k: number) => `${k} ${k === 1 ? 'copy' : 'copies'}`;
+  setPreviewItems([...byPart].map(([pid, list]) => {
+    const out = list.filter((id) => unplaced.has(id)).length;
+    return { id: pid, name: ctx.build.parts[pid]?.name ?? 'Part', copies: list, change: `moves ${copies(list.length)}${out ? `, ${out} ${out === 1 ? 'does' : 'do'} not fit` : ''}` };
+  }), (on) => ({ ids: on.flatMap((i) => i.copies) }));
+}
+
 /** Best result per build, from the preview: Apply commits exactly what is on screen. */
 let shown: { build: unknown; key: string; result: AutoNestResult } | undefined;
 const settingsKey = (ctx: CommandContext, p: NestParams) => JSON.stringify([ctx.build.settings, effectiveSpacing(ctx.machine, ctx.build.settings), partial(ctx, p) ? nestChosen(ctx, p) : null]);
@@ -159,6 +180,7 @@ export const autoNest: Command<NestParams> = registerCommand<NestParams>({
       undraw = previewHost().moveInstances(new Map(Object.entries(r.transforms)));
       first?.();
       setPreviewMessage(describeNest(r, now));
+      if (params.ids) listNested(ctx, params.ids, r);
     }, abort.signal).then((r) => { if (r && !abort.signal.aborted) setPreviewMessage(describeNest({ ...r, pass: r.passes }, now)); first?.(); });
     await Promise.race([firstResult, done]);
     if (!shown || shown.build !== ctx.build) throw new Error('Nothing could be placed. Check the build volume and the spacing.');
