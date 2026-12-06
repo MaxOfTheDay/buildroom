@@ -13,7 +13,7 @@ describe('label words', () => {
     expect(engravedText('Knob #1')).toBe('KNOB ·1');
     expect(missingChars('Knob #1é')).toEqual(['#', 'É']);
     const m = labelMessage(['Knob #1'], 0.5);
-    expect(m).toMatch(/^Engraves KNOB ·1 on 1 copy, 0\.5 mm deep/);
+    expect(m).toMatch(/^Engraves KNOB ·1 on 1 copy, 0\.5 mm deep in the exported file/);
     expect(m).toMatch(/no #: it is left out/);
     expect(labelMessage([], 0.5)).toBe('Removing labels.');
   });

@@ -22,7 +22,7 @@ export interface LabelSpot { partId: Id; point: Vec3; normal: Vec3 }
  * `spots` (or the older single `at`): a spot per part (clicked or suggested); copies of a part with a spot get it,
  * the rest go on `face`. `rotation` turns the text about the normal (degrees); `flat` keeps it off the surface's curve.
  */
-export interface LabelParams { ids: Id[]; text: string; face: LabelFace; faceSpace?: 'build' | 'part'; height: number; depth: number; start?: number; at?: LabelSpot; spots?: LabelSpot[]; rotation?: number; flat?: boolean; order?: LabelOrder }
+export interface LabelParams { ids: Id[]; text: string; face: LabelFace; faceSpace?: 'build' | 'part'; height: number; depth: number; start?: number; at?: LabelSpot; spots?: LabelSpot[]; rotation?: number; flat?: boolean; order?: LabelOrder; raised?: boolean }
 
 type Placer = (meshId: Id, face: LabelFace) => Promise<{ point: Vec3; normal: Vec3 } | undefined>;
 let placer: Placer = async (meshId, face) => {
@@ -79,7 +79,7 @@ async function resolve(ctx: Parameters<Command['isAvailable']>[0], p: LabelParam
       if (width > room) tooWide.push({ text, width, room, part: part.name });
     }
     const turn = ((((p.rotation ?? 0) % 360) + 540) % 360) - 180; // -180…180, 0 left out so old labels stay equal
-    out.set(id, { text, placement: { ...at, height: p.height, depth: p.depth, ...(turn ? { rotation: turn } : {}), ...(p.flat ? { flat: true } : {}) }, template: p.text, start: p.start ?? 1, ...(own ? {} : { side: p.face }), ...(p.order === 'selection' ? { order: 'selection' as const } : {}) });
+    out.set(id, { text, placement: { ...at, height: p.height, depth: p.depth, ...(turn ? { rotation: turn } : {}), ...(p.flat ? { flat: true } : {}), ...(p.raised ? { raised: true } : {}) }, template: p.text, start: p.start ?? 1, ...(own ? {} : { side: p.face }), ...(p.order === 'selection' ? { order: 'selection' as const } : {}) });
     n++;
   }
   return out;
@@ -96,7 +96,7 @@ export const labelInstances: Command<LabelParams> = registerCommand<LabelParams>
   async preview(ctx, params) {
     const wide: { text: string; width: number; room: number; part: string }[] = [];
     const labels = await resolve(ctx, params, wide);
-    setPreviewMessage(labelMessage([...labels.values()].filter((l): l is Resolved => !!l).map((l) => l.text), params.depth, wide));
+    setPreviewMessage(labelMessage([...labels.values()].filter((l): l is Resolved => !!l).map((l) => l.text), params.depth, wide, params.raised));
     return { dispose: previewHost().showLabels(labels) };
   },
   async apply(ctx, params) {
@@ -114,10 +114,10 @@ export const labelInstances: Command<LabelParams> = registerCommand<LabelParams>
  * The Label preview's line: the text exactly as engraved (upper case, `·` for characters the font can't draw), and
  * what would not fit, so a label never runs off its side or loses letters unseen.
  */
-export function labelMessage(texts: string[], depth: number, tooWide: { text: string; width: number; room: number; part: string }[] = []): string {
+export function labelMessage(texts: string[], depth: number, tooWide: { text: string; width: number; room: number; part: string }[] = [], raised = false): string {
   if (!texts.length) return 'Removing labels.';
   const first = engravedText(texts[0]), last = engravedText(texts.at(-1)!);
-  let msg = `Engraves ${texts.length === 1 ? first : `${first} … ${last}`} on ${texts.length} ${texts.length === 1 ? 'copy' : 'copies'}, ${fmtLength(depth, 2)} deep when exported.`;
+  let msg = `${raised ? 'Raises' : 'Engraves'} ${texts.length === 1 ? first : `${first} … ${last}`} on ${texts.length} ${texts.length === 1 ? 'copy' : 'copies'}, ${fmtLength(depth, 2)} ${raised ? 'high' : 'deep'} in the exported file.`;
   const missing = [...new Set(texts.flatMap(missingChars))];
   if (missing.length) msg += ` The font has no ${missing.join(' ')}: ${missing.length === 1 ? 'it is' : 'they are'} left out.`;
   if (tooWide.length) {

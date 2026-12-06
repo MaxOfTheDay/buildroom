@@ -48,3 +48,15 @@ export const missingChars = (text: string) => [...new Set([...text.toUpperCase()
 
 /** Width of a stroke for text of this height, mm: thick enough to sinter (≥ 0.5 mm). */
 export const strokeWidth = (height: number) => Math.max(0.15 * height, 0.5);
+
+/**
+ * Will the label read once printed in powder? Starting points from common SLS/MJF design guides, not material data:
+ * text at least 2 mm high, at least 0.3 mm deep (or raised), and engraved grooves no deeper than twice their width,
+ * since loose powder stays in deep narrow grooves. Undefined when nothing stands out.
+ */
+export function readability(height: number, depth: number, raised = false): string | undefined {
+  if (height < 2) return 'Text under 2 mm high may not read in powder.';
+  if (depth < 0.3) return raised ? 'Raised under 0.3 mm may not read.' : 'Under 0.3 mm deep may fill with powder.';
+  if (!raised && depth > 2 * strokeWidth(height)) return 'Deep, narrow grooves may keep powder in them.';
+  return undefined;
+}
