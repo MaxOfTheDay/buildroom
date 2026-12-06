@@ -12,13 +12,16 @@ import { VOLUME_TOL } from '../machines';
 import { raycastInstances, requestBvh, requestBvhIdle, dropBvh } from './pick';
 
 import { VP, VP_SCENE, VP_STATE, type VpScheme } from './colors';
-import { outlineMaterial, outlineNormals, setOutlineLook, setOutlineScale } from './outline';
+import { outlineMaterial, outlineNormals, setOutlineLook, setOutlineScale, warmOutlineNormals } from './outline';
 
 // part shades and the selection colour follow the viewport background (setPartScheme)
 let PALETTE: THREE.Color[] = VP_SCENE.dark.parts.map((c) => new THREE.Color(c));
 /** Outline colours per state (docs/design-system.md, "States on parts"): selected, the active copy of several, hovered. */
 const OUTLINE = { selected: new THREE.Color(), active: new THREE.Color(), hover: new THREE.Color(), sibling: new THREE.Color() };
+/** Bumped whenever every part's shade changes (scheme, colour by height): instance colours must be written again. */
+let shadeEpoch = 0;
 export function setPartScheme(s: VpScheme) {
+  shadeEpoch++;
   PALETTE = VP_SCENE[s].parts.map((c) => new THREE.Color(c));
   const sel = new THREE.Color(VP_SCENE[s].selected);
   OUTLINE.selected.copy(sel);
@@ -165,6 +168,13 @@ class PartDraw {
   private tints: (THREE.Color | undefined)[] = [];
   /** Outline twins per level: same index and positions plus smooth normals, only the outlined copies. */
   private outlines: THREE.InstancedMesh[] = [];
+  /**
+   * What the level meshes' instance buffers hold now: the detail level of each copy (255 = hidden), and whether the
+   * matrices, tints or shades changed since. Unchanged buffers are not uploaded again: writing them every frame cost
+   * half of a frame's script with 150 parts, on every hover and camera move.
+   */
+  private written?: { levels: Uint8Array; epoch: number };
+  private dirty = true;
 
   constructor(readonly root: THREE.Group, readonly gpu: PartGpu, colorIndex: number, readonly meshId: Id) {
     this.colorIndex = colorIndex;
@@ -176,12 +186,14 @@ class PartDraw {
       g.boundingSphere = new THREE.Sphere(gpu.center.clone(), gpu.radius);
       this.geoms.push(g);
     }
+    warmOutlineNormals(meshId); // ready before the first hover or click on this part
   }
 
   setInstances(list: InstanceDraw[]) {
     this.instances = list;
     this.scales = list.map((i) => i.matrix.getMaxScaleOnAxis());
     this.tints = list.map((i) => (i.tint ? new THREE.Color(i.tint) : undefined));
+    this.dirty = true;
     if (list.length > this.capacity) this.grow(Math.max(list.length, this.capacity * 2, 4));
   }
 
@@ -199,6 +211,7 @@ class PartDraw {
       this.levels.push(m);
       this.ids.push([]);
     }
+    this.dirty = true;
   }
 
   /** Show or drop the cap twins; they share each level's geometry and instance matrices. */
@@ -260,7 +273,8 @@ class PartDraw {
     const thresholds = interacting ? MOVE_PX : REST_PX;
     const c = new THREE.Vector3();
     const tmp = new THREE.Color();
-    for (const ids of this.ids) ids.length = 0;
+    // each copy's detail level for this camera (255 = hidden)
+    const levelOf = new Uint8Array(this.instances.length).fill(255);
     this.instances.forEach((inst, k) => {
       if (inst.hidden) return;
       let level = nLevels - 1;
@@ -273,15 +287,26 @@ class PartDraw {
         if (level < 0 || level >= nLevels) level = nLevels - 1;
         if (inst.selected && fullDetailSelected) level = 0; // selected parts at full detail, within the budget
       }
-      const m = this.levels[level];
+      levelOf[k] = level;
+    });
+    const w = this.written;
+    const write = this.dirty || !w || w.epoch !== shadeEpoch || w.levels.length !== levelOf.length || levelOf.some((l, k) => l !== w.levels[k]);
+    for (const ids of this.ids) ids.length = 0;
+    this.instances.forEach((inst, k) => {
+      const level = levelOf[k];
+      if (level === 255) return;
       const i = counts[level]++;
-      m.setMatrixAt(i, inst.matrix);
-      tmp.copy(this.tints[k] ?? (heightTop.value > 0 ? WHITE : this.color));
-      // selection and hover never change the shade (it carries the colour mode): they are an outline around the copy
-      m.setColorAt(i, tmp);
+      if (write) {
+        const m = this.levels[level];
+        m.setMatrixAt(i, inst.matrix);
+        tmp.copy(this.tints[k] ?? (heightTop.value > 0 ? WHITE : this.color));
+        // selection and hover never change the shade (it carries the colour mode): they are an outline around the copy
+        m.setColorAt(i, tmp);
+      }
       mark(inst, k, level);
       this.ids[level].push(inst.id);
     });
+    if (write) { this.written = { levels: levelOf, epoch: shadeEpoch }; this.dirty = false; }
     if (this.highlight) {
       const h = this.highlight;
       let n = 0;
@@ -293,10 +318,12 @@ class PartDraw {
     this.levels.forEach((m, l) => {
       m.count = counts[l];
       if (counts[l]) requestBvhIdle(m.geometry); // ready before the first hover over it
-      m.instanceMatrix.needsUpdate = true;
-      m.boundingSphere = null; // recomputed on demand for picking
-      m.boundingBox = null;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      if (write) {
+        m.instanceMatrix.needsUpdate = true;
+        m.boundingSphere = null; // recomputed on demand for picking
+        m.boundingBox = null;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
       if (this.caps[l]) this.caps[l].count = counts[l];
       tris += counts[l] * this.gpu.lods[l].length / 3;
     });
@@ -557,7 +584,7 @@ export class PartLayer {
   /** Colour by height up to `top` mm (undefined turns it off). */
   setHeightColour(top: number | undefined) {
     const v = top ?? 0;
-    if (heightTop.value !== v) { heightTop.value = v; this.invalidate(); }
+    if (heightTop.value !== v) { heightTop.value = v; shadeEpoch++; this.invalidate(); }
   }
 
   /** Section view: clip every part by these planes and fill the cuts (undefined turns it off). */
