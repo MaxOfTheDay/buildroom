@@ -27,7 +27,7 @@ export default async function (page: Page) {
   if (row[0] !== '01' || row.some((t, k) => k && t! <= row[k - 1]!)) throw new Error(`front row reads ${row.join(' ')}`);
   // Emboss: the preview says it raises the text, and the depth field becomes Raised by
   await page.locator('.tool-panel').getByRole('radio', { name: 'Emboss' }).click();
-  await page.waitForFunction(() => /^Raises /.test(document.querySelector('.tool-panel-status')?.textContent ?? ''), null, { timeout: 30000 });
+  await page.waitForFunction(() => (document.querySelector('.tool-panel-status')?.textContent ?? '').startsWith('Raises '), null, { timeout: 30000 });
   if (!(await page.locator('.tool-panel').getByText('Raised by').count())) throw new Error('no Raised by field');
   await page.screenshot({ path: process.env.LABEL_SHOT2 ?? '/tmp/label-emboss.png' });
   return { copies: n, frontRow: row, emboss: true };
