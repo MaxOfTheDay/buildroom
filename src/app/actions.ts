@@ -9,7 +9,7 @@
  * - `commandId`: the scene command it wraps, so the palette does not list it twice.
  */
 import * as React from 'react';
-import { ArrowDownToDot, ArrowDownToLine, Copy, Info, RefreshCw, MonitorDown, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, RotateCw, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, LayoutGrid, Eye, EyeOff, Focus, type LucideIcon } from 'lucide-react';
+import { ArrowDownToDot, ArrowDownToLine, Copy, CopyCheck, Info, RefreshCw, MonitorDown, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, RotateCw, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, LayoutGrid, Eye, EyeOff, Focus, type LucideIcon } from 'lucide-react';
 import { run, scene, select, setStage } from '../core/model/store';
 import { useScene } from '../core/model/store';
 import { issuesStore, useIssues } from '../core/issues/store';
@@ -17,6 +17,7 @@ import { hiddenIds, hide, isolate, showAll, useVisibility } from '../core/model/
 import { isEditStage } from '../core/stages/stages';
 import { startPreview } from '../core/commands/preview';
 import type { Build, Id, StageId } from '../core/model/types';
+import { copiesOf, isPartial, selectionScope } from '../core/model/scope';
 import type { CameraView } from '../viewport/viewport';
 import { Icon, type IconName } from '../ui/icons';
 import { closeTool, drawerStore, openTool, setEditMode, startRename, useDrawerRequest, type Tool } from './drawer';
@@ -166,10 +167,14 @@ const ACTIONS: Action[] = [
     id: `part.turn${axis.toUpperCase()}`, group: 'part', label: `Turn 90° about ${axis.toUpperCase()}`, icon: RotateCw, commandId: 'instances.turn',
     keywords: ['rotate', 'quarter', 'orient', axis], visible: editsSelection, run: () => void run('instances.turn', { axis, degrees: 90 }),
   })),
-  { id: 'part.lock', group: 'part', label: (c) => (c.allLocked ? 'Unlock' : 'Lock'), icon: (c: ActionContext) => (c.allLocked ? Lock : LockOpen), keys: 'L', commandId: 'instances.setLocked', keywords: ['pin', 'fix in place'],
+  { id: 'part.lock', group: 'part', label: (c) => `${c.allLocked ? 'Unlock' : 'Lock'}${copyScope(c)}`, icon: (c: ActionContext) => (c.allLocked ? Lock : LockOpen), keys: 'L', commandId: 'instances.setLocked', keywords: ['pin', 'fix in place'],
     visible: editsSelection, pressed: (c) => c.allLocked, run: (c) => void run('instances.setLocked', { ids: c.ids, locked: !c.allLocked }) },
-  { id: 'part.remove', group: 'part', label: 'Remove', icon: Trash2, keys: 'Delete', commandId: 'instances.delete', keywords: ['delete'],
+  { id: 'part.remove', group: 'part', label: (c) => (allOfOnePart(c) ? 'Remove part' : `Remove${copyScope(c)}`), icon: Trash2, keys: 'Delete', commandId: 'instances.delete', keywords: ['delete'],
     visible: editsSelection, run: () => void run('instances.delete') },
+
+  // a copy belongs to its part: step up from some copies to all of them (also Esc, src/app/shortcuts.ts)
+  { id: 'select.allCopies', group: 'part', label: 'Select all copies', icon: CopyCheck, keywords: ['instances', 'part', 'select'],
+    visible: (c) => isPartial(selectionScope(c.build, c.ids)), run: (c) => selectAllCopies(c.partIds) },
 
   // looking
   // showing and hiding copies is a view state (no undo, no effect on checks or export), as in Blender's outliner
@@ -286,6 +291,17 @@ export function actionForKey(e: KeyboardEvent, c: ActionContext = actionContext(
 export const MENU_ACTIONS = ['view.frame', 'view.hide', 'view.isolate', 'view.showAll', 'part.rename', 'part.duplicate', 'part.dropToPlate', 'part.layFlat', 'part.lock', 'tool.scale', 'tool.cut', 'tool.label', 'part.repair', 'part.remove'];
 /** Ids for the part card's action row. */
 export const CARD_ACTIONS = ['part.repair', 'part.duplicate', 'part.lock', 'part.remove'];
+
+/** " copy", " 3 copies" when the selection is some of one part's copies or spans parts; "" for a whole part. */
+function copyScope(c: ActionContext): string {
+  const sc = selectionScope(c.build, c.ids);
+  if (sc.kind === 'part' && (sc.selected === sc.total)) return '';
+  return c.ids.length === 1 ? ' copy' : ` ${c.ids.length} copies`;
+}
+/** Every copy of one part with more than one copy is selected: removing them removes the part. */
+const allOfOnePart = (c: ActionContext) => { const sc = selectionScope(c.build, c.ids); return sc.kind === 'part' && sc.total > 1 && sc.selected === sc.total; };
+/** Select every copy of these parts. */
+export const selectAllCopies = (partIds: Id[]) => { const b = scene.getState().build; select(partIds.flatMap((p) => copiesOf(b, p))); };
 
 /** Select every copy (Mod+A) and clear (Esc) stay in shortcuts.ts: they have no button. */
 export const selectAll = () => select(Object.keys(scene.getState().build.instances));

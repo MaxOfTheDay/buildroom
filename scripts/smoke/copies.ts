@@ -1,0 +1,72 @@
+/**
+ * A part is the shape, a copy is where one sits (src/core/model/scope.ts). With the sample build: a row click shows
+ * "All 12 copies" and one hook's size (not the box around all twelve); one copy shows "Copy n of 12" with Select all
+ * copies; Esc steps up copy → part → nothing; the card, status line and history say which copies a change touched.
+ * Run without --drop (it adds the sample build). SMOKE_SHOT_DIR saves screenshots.
+ */
+import type { Page } from 'playwright-core';
+export default async function (page: Page) {
+  const q = <T>(fn: string) => page.evaluate(fn) as Promise<T>;
+  const dir = process.env.SMOKE_SHOT_DIR;
+  const shot = async (n: string) => { if (dir) await page.screenshot({ path: `${dir}/${n}.png` }); };
+  const card = () => q<{ title: string; scope: string; size: string }>(`({ title: document.querySelector('.part-card-head')?.textContent ?? '', scope: document.querySelector('.part-scope')?.textContent ?? '', size: [...document.querySelectorAll('.part-card [data-slot=field], .part-card .field')].map((f) => f.textContent).find((t) => t.startsWith('Size')) ?? '' })`);
+  const status = () => q<string>(`document.querySelector('.vp-hint')?.textContent ?? ''`);
+  const sel = () => q<number>(`window.__buildroom.scene.getState().selection.length`);
+  const out: Record<string, unknown> = {};
+  await page.getByRole('button', { name: /sample build/i }).first().click();
+  await page.waitForFunction(() => Object.keys((window as any).__buildroom.scene.getState().build.instances).length > 0, null, { timeout: 30000 });
+  await page.waitForTimeout(3000);
+
+  // the whole part from its row
+  await page.locator('.parts-col-list li').filter({ hasText: 'Ornament hook' }).locator('button.name').click();
+  await page.waitForTimeout(400);
+  const whole = await card();
+  out.whole = whole;
+  out.wholeTitleIsTheName = whole.title.trim() === 'Ornament hook';
+  out.wholeScope = whole.scope === 'All 12 copies';
+  out.wholeStatus = (await status()).startsWith('Ornament hook (12 copies) selected');
+  out.removeSaysPart = await q<boolean>(`[...document.querySelectorAll('.part-card button')].some((b) => b.getAttribute('aria-label') === 'Remove part')`);
+  await shot('whole-part');
+
+  // one copy (the third), as a viewport click gives
+  await q(`(() => { const b = window.__buildroom; b.select([b.scene.getState().selection[2]]); })()`);
+  await page.waitForTimeout(400);
+  const one = await card();
+  out.one = one;
+  out.oneScope = one.scope.startsWith('Copy 3 of 12') && one.scope.includes('Select all copies');
+  out.sizeIsOneCopy = one.size === whole.size;
+  out.oneStatus = (await status()).startsWith('Copy 3 of Ornament hook selected');
+  out.removeSaysCopy = await q<boolean>(`[...document.querySelectorAll('.part-card button')].some((b) => b.getAttribute('aria-label') === 'Remove copy')`);
+  await shot('one-copy');
+
+  // Esc steps up: copy → all copies → nothing
+  await page.locator('canvas').first().focus();
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  out.escToPart = await sel() === 12;
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  out.escToNothing = await sel() === 0;
+
+  // Select all copies from the card's line
+  await q(`(() => { const b = window.__buildroom, s = b.scene.getState(); const hook = Object.values(s.build.parts).find((p) => p.name === 'Ornament hook'); b.select([Object.values(s.build.instances).find((i) => i.partId === hook.id).id]); })()`);
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Select all copies' }).click();
+  await page.waitForTimeout(200);
+  out.linkSelectsAll = await sel() === 12;
+
+  // history says which copies: lock one copy
+  await q(`(() => { const b = window.__buildroom; b.select([b.scene.getState().selection[1]]); })()`);
+  await page.waitForTimeout(200);
+  await page.keyboard.press('l'); await page.waitForTimeout(400);
+  const hist = await q<string[]>(`window.__buildroom.scene.getState().historyLabels.map((h) => h.label)`);
+  out.history = hist.at(-1);
+  out.historyNamesTheCopy = hist.at(-1) === 'Lock copy 2 of Ornament hook';
+
+  // a shape tool says it reaches every copy
+  await page.keyboard.press('r'); await page.waitForTimeout(400);
+  const head = await q<string>(`document.querySelector('.inspector-head h2')?.textContent ?? ''`);
+  out.toolHead = head;
+  out.toolSaysAllCopies = /all 12 copies/.test(head);
+  await shot('scale-one-copy');
+  await page.keyboard.press('Escape');
+  return out;
+}

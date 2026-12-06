@@ -19,6 +19,8 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
         link: "text-primary underline-offset-4 hover:underline",
+        /** A link inside a line of panel text: neutral (UI rule 7, links stay neutral), underlined so it reads as one. */
+        quiet: "text-foreground underline decoration-muted-foreground underline-offset-2 hover:decoration-foreground",
       },
       size: {
         default: "h-8 px-3 has-[>svg]:px-2.5",
@@ -29,6 +31,8 @@ const buttonVariants = cva(
         "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-7",
         "icon-lg": "size-9",
+        // a link inside a line of text: no box of its own
+        inline: "h-auto p-0 align-baseline",
       },
     },
     defaultVariants: {
