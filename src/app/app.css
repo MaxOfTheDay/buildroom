@@ -20,6 +20,23 @@
 .save-state p { display: flex; align-items: center; gap: 8px; margin: 0; }
 .save-state p.warn { color: var(--warn); }
 .save-state svg { width: 14px; height: 14px; flex: none; }
+.sample-popover { width: 380px; }
+.sample-gallery { display: flex; flex-direction: column; max-height: min(560px, 75vh); }
+.sample-gallery header { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line-soft); }
+.sample-gallery h3, .sample-gallery h4 { margin: 0; }
+.sample-gallery h4 { margin-bottom: 6px; font-weight: 500; }
+.sample-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.sample-gallery section { padding: 8px 10px 4px; }
+.sample-gallery > p { padding: 8px 10px; margin: 0; }
+.sample-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sample-gallery .sample-card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 1px; height: auto; padding: 4px; border: 1px solid transparent; font-weight: 400; text-align: left; white-space: normal; }
+/* aria-pressed, not data-state: the tooltip trigger around the card sets its own data-state */
+.sample-gallery .sample-card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.sample-card .thumb { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--radius); background: var(--vp-bg); }
+.sample-card .thumb img { width: 88%; height: 88%; object-fit: contain; }
+.sample-card .badge { position: absolute; top: 4px; right: 4px; }
+.sample-card .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sample-gallery footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line-soft); }
 .menu-anchor { width: 1px; height: 1px; pointer-events: none; }
 .spacer { flex: 1; }
 .topbar > * { flex-shrink: 0; }
@@ -54,6 +71,12 @@
 .parts-col-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; padding: 0; text-align: left; color: inherit; height: 100%; }
 .parts-col-list .lk, .parts-col-list .q { color: var(--muted); font-size: var(--type-sm); display: inline-flex; }
 .parts-col-list li.picked .q, .parts-col-list li.picked .lk { color: inherit; }
+/* Visibility: the eye's column is always there; only its opacity changes (hover, selection, keyboard focus, hidden) */
+.parts-col-list .eye { flex: none; width: 22px; height: 22px; opacity: 0; }
+.parts-col-list .eye svg { width: 14px; height: 14px; }
+.parts-col-list li:hover .eye, .parts-col-list li.picked .eye, .parts-col-list .eye:focus-visible, .parts-col-list li.off .eye { opacity: 1; }
+.parts-col-list li.all-off .name { color: var(--muted); }
+.vp-hidden { top: 16px; left: 50%; transform: translateX(-50%); gap: 6px; padding: 2px 2px 2px 10px; font-size: var(--type-sm); color: var(--vp-ink); }
 /* long names keep both ends: the start shrinks with an ellipsis, the last characters stay */
 .parts-col-list .name { display: flex; align-items: center; }
 .parts-col-list .nm-start { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -70,9 +93,22 @@
 .viewport canvas { outline: none; }
 .viewport canvas[data-kbd-focus]:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
 .vp-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-.vp-empty div { text-align: center; color: var(--vp-ink); max-width: 360px; }
-.vp-empty b { display: block; font-size: var(--type-lg); color: var(--vp-strong); margin-bottom: 4px; }
-.vp-empty-actions { display: flex; gap: 8px; justify-content: center; margin-top: 14px; pointer-events: auto; }
+.vp-empty > div { text-align: center; color: var(--vp-ink); max-width: 360px; }
+.vp-empty > div b { display: block; font-size: var(--type-lg); color: var(--vp-strong); margin-bottom: 4px; }
+/* the empty workspace's one card: two ways in, the workflow named once */
+.welcome { pointer-events: auto; width: min(480px, calc(100% - 32px)); padding: calc(var(--space) * 5); background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: var(--corner-lg); box-shadow: var(--elevation-overlay); color: var(--vp-ink); }
+.welcome h2 { margin: 0; font-size: var(--type-lg); font-weight: 600; color: var(--vp-strong); }
+.welcome > p { margin: var(--space) 0 calc(var(--space) * 4); font-size: var(--type-sm); }
+.welcome-paths { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(var(--space) * 2.5); }
+.welcome-tile { height: auto; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: var(--space); padding: calc(var(--space) * 3); white-space: normal; text-align: left; }
+.welcome-tile svg { width: 20px; height: 20px; margin-bottom: var(--space); }
+.welcome-tile b { font-size: var(--type-md); font-weight: 600; }
+.welcome-tile span { font-size: var(--type-xs); font-weight: 400; opacity: 0.85; }
+.welcome-flow { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--space) * 1.5); list-style: none; margin: calc(var(--space) * 4) 0 0; padding: 0; font-size: var(--type-xs); color: var(--vp-muted); }
+.welcome-flow li { display: inline-flex; align-items: center; gap: var(--space); }
+.welcome-flow svg { width: 14px; height: 14px; }
+.welcome-more { display: flex; align-items: center; gap: calc(var(--space) * 2); margin-top: calc(var(--space) * 2); margin-left: calc(var(--space) * -2); }
+@media (max-width: 720px) { .welcome-paths { grid-template-columns: minmax(0, 1fr); } }
 .vp-drop { position: absolute; inset: 12px; border: 2px dashed var(--accent); border-radius: var(--corner-lg); background: color-mix(in srgb, var(--accent) 12%, transparent); display: grid; place-items: center; color: var(--vp-strong); font-weight: 600; pointer-events: none; }
 .vp-cluster { position: absolute; display: flex; align-items: center; background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: var(--corner-md); padding: 3px; gap: 2px; }
 /* three jobs, three places: edit tools on the left edge, view modes top right, camera next to the triad */
@@ -89,6 +125,9 @@
 .tray.open { display: flex; flex-direction: column; min-height: 0; }
 .tray.open > [data-state] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tray-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+/* the folded header is a status bar, not a pane title: status-line size, muted; ink while hovered or open (docs/design-system.md, "Issues panel") */
+.tray-head h2 { font-size: var(--type-sm); font-weight: 500; color: var(--muted); }
+.tray-head:hover h2, .tray.open .tray-head h2 { color: var(--ink); }
 .tray-head button.toggle { border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 8px; }
 .tray p { margin: 8px 0 0; font-size: var(--type-md); color: var(--muted); }
 
@@ -163,7 +202,7 @@
 .vp-issue-mark[data-count]::after { content: attr(data-count); position: absolute; top: -6px; right: -8px; min-width: 14px; padding: 0 3px; border-radius: 999px; background: var(--vp-panel); border: 1px solid var(--vp-line); color: var(--vp-ink); font-size: var(--type-xs); line-height: 12px; text-align: center; pointer-events: none; }
 .vp-cube { position: absolute; right: 26px; bottom: 54px; }
 /* Lay flat waits for a click on a face (src/app/lay-flat.ts) */
-[data-face-pick] canvas { cursor: crosshair; }
+[data-face-pick] canvas, [data-label-spot] canvas { cursor: crosshair; }
 .vp-dims { position: absolute; right: 16px; bottom: 14px; font-size: var(--type-sm); color: var(--vp-muted); pointer-events: none; }
 .vp-metrics { pointer-events: auto; display: flex; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; }
 .vp-metrics:hover { color: var(--vp-ink); }

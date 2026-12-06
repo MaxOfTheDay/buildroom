@@ -8,6 +8,7 @@ import type { Id } from '../core/model/types';
 import { scene, select, run } from '../core/model/store';
 import { meshes } from '../geometry/client';
 import { instanceBounds, unionBox } from '../core/model/bounds';
+import { isHidden } from '../core/model/visibility';
 import type { Viewport } from './viewport';
 import type { bindViewport } from './bind';
 import { VP } from './colors';
@@ -88,7 +89,8 @@ export class Interaction {
 
   private boxOf(sel: Id[]): THREE.Box3 {
     const s = scene.getState();
-    const ids = sel.length ? sel : Object.keys(s.build.instances);
+    // nothing selected: every copy you can see (hidden copies don't count for framing)
+    const ids = sel.length ? sel : Object.keys(s.build.instances).filter((id) => !isHidden(id));
     const boxes = ids.map((id) => { const i = s.build.instances[id]; return i && instanceBounds(meshes.info(s.build.parts[i.partId]?.meshId), i.transform); }).filter((b) => !!b);
     const u = unionBox(boxes);
     return u ? new THREE.Box3(new THREE.Vector3(...u.min), new THREE.Vector3(...u.max)) : new THREE.Box3();
@@ -162,7 +164,7 @@ export class Interaction {
     const { clientX: x0, clientY: y0, button } = e;
     const shift = e.shiftKey, alt = e.altKey, macCtrl = IS_MAC && e.ctrlKey && !e.metaKey;
     // Move mode: a press on a selected, unlocked copy slides the selection on the plate (orbiting starts anywhere else)
-    if (button === 0 && !shift && !alt && !macCtrl && !this.clickOverride && this.slideOnPlate(e)) return; // a pick mode wants the click
+    if (button === 0 && !shift && !alt && !macCtrl && !this.clickOverrides.length && this.slideOnPlate(e)) return; // a pick mode wants the click
     // Shift+drag draws a selection box that adds; with a CAD mouse preset a plain left drag draws one too
     const box = button === 0 && (shift || !this.vp.leftOrbits);
     if (box) this.vp.controls.enabled = false;
@@ -181,7 +183,7 @@ export class Interaction {
         if (button === 2) { for (const fn of this.contextListeners) fn(x0, y0); return; } // a right-click reopens a menu elsewhere
         if (button !== 0 || dismissed) return;
         if (macCtrl) return; // Ctrl+click on a Mac is a right-click: the part menu opens from its contextmenu event
-        if (!shift && !alt && this.clickOverride?.(x0, y0)) return;
+        if (!shift && !alt && this.clickOverride(x0, y0)) return;
         const hits = this.pickAll(x0, y0);
         const sel = scene.getState().selection;
         // Alt+click picks the next copy behind the selected one under the pointer (and wraps), to reach parts
@@ -246,11 +248,18 @@ export class Interaction {
     (this.gizmo as unknown as { pointerUp(p: null): void }).pointerUp(null); // fires mouseUp → commit()
   }
 
-  /** While set, a plain left click goes to this first (a pick mode such as Lay flat); true = handled, no selection. */
-  setClickOverride(fn: ((x: number, y: number) => boolean) | undefined) { this.clickOverride = fn; }
-  private clickOverride?: (x: number, y: number) => boolean;
+  /**
+   * A plain left click goes to these first, newest first (pick modes such as Lay flat, the Label tool's spot);
+   * true = handled, no selection. Returns the remover.
+   */
+  addClickOverride(fn: (x: number, y: number) => boolean): () => void {
+    this.clickOverrides.unshift(fn);
+    return () => { const i = this.clickOverrides.indexOf(fn); if (i >= 0) this.clickOverrides.splice(i, 1); };
+  }
+  private clickOverrides: ((x: number, y: number) => boolean)[] = [];
+  private clickOverride = (x: number, y: number) => this.clickOverrides.some((fn) => fn(x, y));
 
-  /** The nearest face under a point: its copy and its normal in part space. */
+  /** The nearest face under a point: its copy, its normal and the hit point in part space. */
   pickFace(clientX: number, clientY: number) {
     const r = this.vp.renderer.domElement.getBoundingClientRect();
     this.raycaster.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.vp.camera);
@@ -282,6 +291,7 @@ export class Interaction {
     const s = scene.getState();
     const v = new THREE.Vector3();
     const ids = Object.values(s.build.instances).filter((i) => {
+      if (isHidden(i.id)) return false; // a box takes only what you can see
       const b = instanceBounds(meshes.info(s.build.parts[i.partId]?.meshId), i.transform);
       if (!b) return false;
       v.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2).project(this.vp.camera);

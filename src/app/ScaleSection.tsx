@@ -3,7 +3,11 @@ import { scene, useScene } from '../core/model/store';
 import { startPreview, cancelPreview } from '../core/commands/preview';
 import { Button } from '../ui/components/button';
 import { NumberField } from '../ui/components/number-field';
-import { Actions, AxisFields, CheckField, Section } from '../ui/components/panel';
+import { Actions, AxisFields, CheckField, Note, Section } from '../ui/components/panel';
+import { LengthField, useLengthUnit } from './LengthField';
+import { useVolume } from './MachinePicker';
+import { meshes } from '../geometry/client';
+import { fmtLengths } from '../core/units';
 import { ToolPanel } from '../ui/components/tool-panel';
 import { applyTool, cancelTool, useToolPreview } from './tool-preview';
 
@@ -22,6 +26,8 @@ export function ScaleSection() {
   const partIds = [...new Set(selection.map((i) => instances[i]?.partId).filter(Boolean))] as string[];
   const [pct, setPct] = useState<F>([100, 100, 100]);
   const [uniform, setUniform] = useState(true);
+  const unit = useLengthUnit();
+  const { vol } = useVolume();
   const key = partIds.map((p) => `${p}:${parts[p]?.meshId}`).join(','); // applying a scale makes a new mesh: start again from 100 %
   // a new selection starts from 100 %; leaving it drops a running scale preview
   useEffect(() => { setPct([100, 100, 100]); return () => { if (scenePreviewIsScale()) cancelPreview(); }; }, [key]);
@@ -35,19 +41,37 @@ export function ScaleSection() {
   const setAxis = (k: number, v: number) => show(uniform ? [v, v, v] : (pct.map((x, j) => (j === k ? v : x)) as F));
 
   const copies = Object.values(instances).filter((i) => partIds.includes(i.partId)).length;
+  // one part: show its size too, and let a target size set the percentage (the usual ask: "make it 120 mm long")
+  const b = partIds.length === 1 ? meshes.info(parts[partIds[0]]!.meshId)?.bounds : undefined;
+  const size = b ? b.max.map((v, k) => v - b.min[k]) : undefined;
+  const after = size?.map((v, k) => (v * pct[k]) / 100);
+  const setSize = (k: number, v: number) => {
+    if (!size || size[k] <= 0) return;
+    const p = +((v / size[k]) * 100).toFixed(4);
+    show(uniform ? [p, p, p] : (pct.map((x, j) => (j === k ? p : x)) as F));
+  };
+  // fits in some axis-aligned orientation: compare sorted sizes (a copy can be turned to fit)
+  const fits = !after || !vol.known || fitsSorted(after, [vol.size.x, vol.size.y, vol.size.z]);
   const status = preview ? preview.message : 'Enter a percentage to see the result.';
 
   return (
     <ToolPanel status={status} busy={!!preview?.loading} applyDisabled={!preview} onApply={() => void applyTool()} onCancel={cancelTool}>
       <Section title="Scale part" titleHidden hint={`Changes the part itself, so all ${copies} ${copies === 1 ? 'copy' : 'copies'} follow. Use it for shrinkage compensation; a file without units is fixed with File units on the part card.`}>
+        {!fits && after && <Note>At {fmtLengths(after)} the part no longer fits the build volume in any orientation.</Note>}
+        {after && <AxisFields label="Size" unit={unit}>
+          {[0, 1, 2].map((k) => <LengthField key={k} showUnit={false} prefix={'XYZ'[k]} label={`Size ${'XYZ'[k]}`} value={after[k]} digits={2} step={1} min={0.01} max={100000} onCommit={(v) => setSize(k, v)} />)}
+        </AxisFields>}
         <AxisFields label="Scale" unit="%">
           {[0, 1, 2].map((k) => <NumberField key={k} prefix={'XYZ'[k]} label={`Scale ${'XYZ'[k]} in percent`} value={pct[k]} digits={2} step={0.1} min={0.1} max={100000} onCommit={(v) => setAxis(k, v)} />)}
         </AxisFields>
-        <CheckField id="scale-uniform" label="Same on every axis" checked={uniform} onCheckedChange={setUniform} />
+        <CheckField id="scale-uniform" label="Keep proportions" checked={uniform} onCheckedChange={setUniform} />
         {preview && <Actions><Button size="sm" variant="ghost" onClick={() => show([100, 100, 100])}>Reset</Button></Actions>}
       </Section>
     </ToolPanel>
   );
 }
+
+/** True when sizes `a` fit in box `v` turned to any axis-aligned orientation. */
+const fitsSorted = (a: number[], v: number[]) => { const s = [...a].sort((x, y) => x - y), t = [...v].sort((x, y) => x - y); return s.every((x, k) => x <= t[k] + 1e-6); };
 
 const scenePreviewIsScale = () => scene.getState().preview?.commandId === 'parts.scale';

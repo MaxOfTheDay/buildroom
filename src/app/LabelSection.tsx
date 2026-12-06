@@ -10,6 +10,7 @@ import { NumberField } from '../ui/components/number-field';
 import { Actions, Field, Section } from '../ui/components/panel';
 import { ToolPanel } from '../ui/components/tool-panel';
 import { applyTool, cancelTool, useToolPreview } from './tool-preview';
+import { clearLabelSpot, useLabelSpot } from './label-spot';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 
 const FACES: [LabelFace, string][] = [['+z', 'Top'], ['-z', 'Bottom'], ['-y', 'Front'], ['+y', 'Back'], ['-x', 'Left'], ['+x', 'Right']];
@@ -23,29 +24,33 @@ export function LabelSection() {
   const selection = useScene((s) => s.selection);
   const instances = useScene((s) => s.build.instances);
   const ids = selection.filter((i) => instances[i]);
+  const parts = useScene((s) => s.build.parts);
+  const nameOf = (k: number) => parts[instances[ids[k]]?.partId ?? '']?.name;
   const [p, setP] = useState<Omit<LabelParams, 'ids'>>({ text: '{nn}', face: '+z', height: 5, depth: 0.5, start: 1 });
   const preview = useToolPreview('label');
+  const spot = useLabelSpot(); // a click on a selected copy places the label there (label-spot.ts)
   const key = ids.join(',');
   // live: the preview starts with the tool (and with each new selection); leaving drops it
   useEffect(() => {
-    if (ids.length) void startPreview('instances.label', { ids, ...p });
+    if (ids.length) void startPreview('instances.label', { ids, ...p, at: spot });
     return () => { if (labelPreviewOn()) cancelPreview(); };
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, spot]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ids.length) return null;
   const labelled = ids.filter((i) => instances[i].label).length;
   const update = (next: Partial<Omit<LabelParams, 'ids'>>) => {
     const all = { ...p, ...next };
     setP(all);
-    void startPreview('instances.label', { ids, ...all });
+    void startPreview('instances.label', { ids, ...all, at: spot });
   };
   return (
     <ToolPanel status={preview?.message} busy={!!preview?.loading} applyDisabled={!preview} onApply={() => void applyTool()} onCancel={cancelTool}>
-      <Section title="Label" titleHidden hint={<>Engraves text into each selected copy, for serial numbers or job ids. {'{n}'} counts up ({'{nn}'} → 01, 02 …). Letters, digits and - _ / + = only.</>}>
-        <Field label="Text" htmlFor="label-text" note={ids.length > 1 ? `${labelText(p.text, p.start ?? 1)} … ${labelText(p.text, (p.start ?? 1) + ids.length - 1)}` : labelText(p.text, p.start ?? 1)}>
+      <Section title="Label" titleHidden hint={<>Engraves text into each selected copy, for serial numbers or job ids. {'{n}'} counts up ({'{nn}'} → 01, 02 …), {'{part}'} is the part's name, {'{date}'} today as YYMMDD. Letters, digits and - _ / + = only.</>}>
+        <Field label="Text" htmlFor="label-text" note={ids.length > 1 ? `${labelText(p.text, p.start ?? 1, nameOf(0))} … ${labelText(p.text, (p.start ?? 1) + ids.length - 1, nameOf(ids.length - 1))}` : labelText(p.text, p.start ?? 1, nameOf(0))}>
           <Input id="label-text" value={p.text} onChange={(e) => update({ text: e.target.value })} />
         </Field>
-        <Field label="Side" labelId="label-side" stacked>
-          <ToggleGroup type="single" variant="outline" size="sm" spacing={1} aria-labelledby="label-side" value={p.face} className="flex-wrap" onValueChange={(v) => { if (v) update({ face: v as LabelFace }); }}>
+        <Field label="Side" labelId="label-side" stacked note={spot ? 'At the spot you clicked. Pick a side to go back.' : 'Or click on the part to place it there.'}>
+          <ToggleGroup type="single" variant="outline" size="sm" spacing={1} aria-labelledby="label-side" value={spot ? '' : p.face} className="flex-wrap"
+            onValueChange={(v) => { if (!v) return; if (spot) { setP({ ...p, face: v as LabelFace }); clearLabelSpot(); } else update({ face: v as LabelFace }); }}>
             {FACES.map(([f, l]) => <ToggleGroupItem key={f} value={f}>{l}</ToggleGroupItem>)}
           </ToggleGroup>
         </Field>
