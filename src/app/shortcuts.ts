@@ -1,4 +1,5 @@
 import { layFlatStore, stopFacePick } from './lay-flat';
+import { copiesOf, isPartial, selectionScope } from '../core/model/scope';
 import { redo, undo, select, scene } from '../core/model/store';
 import { cancelPreview } from '../core/commands/preview';
 import { drawerStore } from './drawer';
@@ -19,6 +20,9 @@ const FIELD_SAFE = new Set(['s', 'o']);
 export function installShortcuts() {
   const onKey = (e: KeyboardEvent) => {
     const mod = e.ctrlKey || e.metaKey;
+    // Esc that a popup already used to close itself (Radix prevents it) closes only that: it must not also step the
+    // selection up or clear it (the right-click menu's Esc used to deselect the part it was opened on)
+    if (e.key === 'Escape' && e.defaultPrevented) return;
     // in a field the keys are text editing, except the app's file keys (Save, Open), which a field never uses:
     // without this, Ctrl+S in the build name opened the browser's own Save dialog
     if (typing(e.target)) {
@@ -42,13 +46,20 @@ export function installShortcuts() {
   return () => window.removeEventListener('keydown', onKey);
 }
 
-/** Viewport keys with no button: Mod+A selects every copy, Esc cancels the tool (or a preview) or clears the selection, Enter applies the tool. */
+/** Esc on a selection steps up a level: some copies of a part → all its copies → nothing (Figma's Esc to the parent). */
+function stepUp() {
+  const { build, selection } = scene.getState();
+  const sc = selectionScope(build, selection);
+  if (isPartial(sc) && sc.kind === 'part') select(copiesOf(build, sc.partId)); else select([]);
+}
+
+/** Viewport keys with no button: Mod+A selects every copy, Esc cancels the tool (or a preview) or steps the selection up (copy → part → nothing), Enter applies the tool. */
 export function installViewportShortcuts() {
   return addShortcut((e) => {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'a') { select(Object.keys(scene.getState().build.instances)); return true; }
     // a tool owns its preview: Esc cancels both and goes back to the part; another preview (nest, repair) cancels alone
-    if (e.key === 'Escape' && !mod && !e.altKey) { if (layFlatStore.getState().picking) stopFacePick(); else if (drawerStore.getState().tool) cancelTool(); else if (scene.getState().preview) cancelPreview(); else select([]); return true; }
+    if (e.key === 'Escape' && !mod && !e.altKey) { if (layFlatStore.getState().picking) stopFacePick(); else if (drawerStore.getState().tool) cancelTool(); else if (scene.getState().preview) cancelPreview(); else stepUp(); return true; }
     // Enter applies the open tool's preview (a focused button keeps its own Enter; fields never get here)
     if (e.key === 'Enter' && !mod && !e.altKey && !e.shiftKey && toolPreview() && !toolPreview()?.loading && !(e.target instanceof HTMLElement && e.target.closest('button, [role="radio"]'))) { void applyTool(); return true; }
     return false;

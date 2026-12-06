@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
+import { selectionScope, shapeReach } from '../core/model/scope';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
 import { scene, select } from '../core/model/store';
 import { formatShortcut } from './palette-format';
 import { IS_MAC } from '../ui/shortcut';
-import { MENU_ACTIONS, actionContext, actionIcon, actionState, getAction, labelOf, runAction } from './actions';
+import { MENU_COPY_ACTIONS, MENU_PART_ACTIONS, actionContext, actionIcon, actionState, getAction, labelOf, runAction } from './actions';
 import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
 import { setMenuFace } from './lay-flat';
@@ -69,26 +70,37 @@ export const isMenuKey = (e: { key: string; shiftKey: boolean; ctrlKey: boolean;
  * or on a row of the parts list (fixed, in the window). One list of items, so both menus stay the same.
  */
 export function ActionMenu({ at, onClose, fixed }: { at?: { x: number; y: number }; onClose(): void; fixed?: boolean }) {
-  const items = at ? menuItems() : [];
+  const items = at ? menuItems() : { copy: [], part: [], heading: '' };
+  const item = (it: Item) => (
+    <DropdownMenuItem key={it.label} onSelect={() => { onClose(); it.run(); }}>
+      {it.icon}{it.label}{it.keys && <DropdownMenuShortcut>{formatShortcut(it.keys)}</DropdownMenuShortcut>}
+    </DropdownMenuItem>
+  );
   return (
     <DropdownMenu open={!!at} onOpenChange={(o) => { if (!o) onClose(); }} modal={false}>
       {/* A 1×1 anchor at the pointer: the menu opens where you clicked. */}
       <DropdownMenuTrigger asChild><span className="menu-anchor" style={{ position: fixed ? 'fixed' : 'absolute', left: at?.x ?? 0, top: at?.y ?? 0 }} /></DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="right" sideOffset={4} className="w-56" aria-label="Actions for the selection"
         onContextMenu={(e) => e.preventDefault()} onCloseAutoFocus={(e) => e.preventDefault()}>
-        {items.map((it) => (
-          <DropdownMenuItem key={it.label} onSelect={() => { onClose(); it.run(); }}>
-            {it.icon}{it.label}{it.keys && <DropdownMenuShortcut>{formatShortcut(it.keys)}</DropdownMenuShortcut>}
-          </DropdownMenuItem>
-        ))}
+        {items.copy.map(item)}
+        {items.part.length > 0 && <>
+          {items.copy.length > 0 && <DropdownMenuSeparator />}
+          {/* the shape: these change every copy of the part, and the heading says how many */}
+          <DropdownMenuLabel className="truncate">{items.heading}</DropdownMenuLabel>
+          {items.part.map(item)}
+        </>}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-/** The right-click menu's items: the registry's menu actions that apply to the selection now. */
-function menuItems(): Item[] {
+/** The right-click menu's items: the registry's menu actions that apply to the selection now, copy actions then part actions. */
+function menuItems(): { copy: Item[]; part: Item[]; heading: string } {
   const c = actionContext();
-  return MENU_ACTIONS.map(getAction).filter((a) => actionState(a.id, c).ok)
+  const pick = (ids: string[]) => ids.map(getAction).filter((a) => actionState(a.id, c).ok)
     .map((a) => ({ label: labelOf(a, c), keys: a.keys, icon: actionIcon(a, c), run: () => runAction(a.id, c) }));
+  const sc = selectionScope(c.build, c.ids);
+  const reach = shapeReach(c.build, c.partIds);
+  const heading = sc.kind === 'part' ? `${sc.name}${reach ? ` · ${reach}` : ''}` : `${c.partIds.length} parts${reach ? ` · ${reach}` : ''}`;
+  return { copy: pick(MENU_COPY_ACTIONS), part: pick(MENU_PART_ACTIONS), heading };
 }

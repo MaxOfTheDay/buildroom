@@ -5,6 +5,7 @@ import type { Id, Vec3 } from '../core/model/types';
 import { useScene, run, scene } from '../core/model/store';
 import { meshes } from '../geometry/client';
 import { instanceBounds, unionBox } from '../core/model/bounds';
+import { scopeLine, selectionScope } from '../core/model/scope';
 import { compose, decompose, translate } from '../core/model/mat4';
 import { NumberField } from '../ui/components/number-field';
 import { LengthField, useLengthUnit } from './LengthField';
@@ -13,7 +14,6 @@ import { AxisFields, Actions, CheckField, Disclosure, Field, Note, Section } fro
 import { actionState, runAction, useActionContext } from './actions';
 import { useDrawerRequest } from './drawer';
 import { Action } from './Action';
-import { partLabel } from '../core/model/diff';
 
 const AX = ['X', 'Y', 'Z'] as const;
 
@@ -125,25 +125,26 @@ function Row({ label, unit, values, onSet, step = 1, min }: { label: string; uni
 
 /** What is selected: one part's name, file and key numbers, or the size of a multi-selection. */
 /** Name, size and mesh facts of the selection, for tool headers, tooltips and the status line. */
-export function useSelectionSummary(): { title: string; size: string; facts: string[] } | undefined {
+export function useSelectionSummary(): { title: string; scope: string; size: string; facts: string[] } | undefined {
   const selection = useScene((s) => s.selection);
   useSettings((s) => s.displayUnits);
   const build = useScene((s) => s.build);
   const ids = selection.filter((id) => build.instances[id]);
   if (!ids.length) return undefined;
-  const boxes = ids.map((id) => { const i = build.instances[id]; return instanceBounds(meshes.info(build.parts[i.partId]?.meshId), i.transform); }).filter((b) => !!b);
+  const sc = selectionScope(build, ids);
+  // one part: the size of one copy as it sits (never the box around copies spread over the plate); several parts: the box around them
+  const sized = sc.kind === 'part' ? ids.slice(0, 1) : ids;
+  const boxes = sized.map((id) => { const i = build.instances[id]; return instanceBounds(meshes.info(build.parts[i.partId]?.meshId), i.transform); }).filter((b) => !!b);
   const box = unionBox(boxes);
   const size = box ? box.max.map((v, k) => v - box.min[k]) : [0, 0, 0];
-  const partIds = new Set(ids.map((id) => build.instances[id].partId));
-  const part = partIds.size === 1 ? build.parts[[...partIds][0]] : undefined;
+  const part = sc.kind === 'part' ? build.parts[sc.partId] : undefined;
   const a = part?.analysis;
-  const title = part ? `${partLabel(part.name)}${ids.length > 1 ? ` × ${ids.length}` : ''}` : `${ids.length} copies`;
+  const title = sc.kind === 'part' ? sc.name : sc.kind === 'parts' ? `${sc.parts} parts` : '';
   const facts = [
     part?.source.fileName,
     a && fmtVolume(a.volume),
     a && `${a.triangles.toLocaleString()} triangles`,
     a && (a.watertight ? 'closed' : `${a.openEdges} open edges`),
   ].filter((f): f is string => !!f);
-  return { title, size: fmtLengths(size), facts };
+  return { title, scope: scopeLine(sc), size: fmtLengths(size), facts };
 }
-
