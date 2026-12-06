@@ -18,7 +18,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | `--bg` | App background, gaps between panels | `bg-background` |
 | `--panel` | Top bar, rail, context panel, tray, cards, popovers | `bg-card` |
 | `--hover` | Hover fill for rows, ghost/outline controls | `bg-accent` |
-| `--field` / `--field-border` | Input fill (sunken) and border (≥ 3:1) | `bg-field` / `border-input` |
+| `--field-rest` / `--field` / `--field-border` | Input fill at rest (quiet, raised), while editing (sunken), and the hover/invalid border (≥ 3:1 on panel, field and field-rest) | `.ui-control` (see Inputs) |
 | `--line` / `--line-soft` / `--line-strong` | Panel borders / dividers inside a panel / emphasis | `border-border` |
 | `--ink` / `--muted` | Primary / secondary text (labels, units, hints) | `text-foreground` / `text-muted-foreground` |
 | `--accent` / `--on-accent` | Primary action fill and its text | `bg-primary text-primary-foreground` |
@@ -37,7 +37,7 @@ All values live in `src/ui/tokens.css`. `src/ui/theme.css` only maps them onto s
 | Component | File | Use |
 |---|---|---|
 | Button | `button.tsx` | `outline` is the default; `primary` is opt-in for the one action in view (the stage's next step, Apply in a preview, an empty state's action). Other actions stay outline, `ghost` in toolbars, `destructive` only where nothing can be undone. `aria-pressed` for on/off buttons. |
-| NumberField | `number-field.tsx` | Every numeric parameter. Commits on Enter/blur (one command per edit), Esc reverts, ↑/↓ steps (Shift ×10, Alt ×0.1), accepts `12,5` and `120/3`. Unit inside the field. `NaN` + `placeholder="Mixed"` for multi-selections. |
+| NumberField | `number-field.tsx` | Every numeric parameter. Commits on Enter/blur (one command per edit), Esc reverts, ↑/↓ steps (Shift ×10, Alt ×0.1), accepts `12,5` and `120/3`. Unit inside the field. `NaN` + `placeholder="Mixed"` for multi-selections. `readOnly` shows a bare value. Dragging sideways on the `prefix` scrubs. |
 | Input, Label | `input.tsx`, `label.tsx` | Text entry. Always labelled (visible label or `aria-label`). |
 | Select | `select.tsx` | Choosing one of a short list (machine, material). |
 | ToggleGroup | `toggle-group.tsx` | Mutually exclusive modes (gizmo W/E, viewport overlays). Pressed = selected fill, not primary fill. Joined (default `spacing={0}`): items overlap by 1px and the pressed one is raised, so its frame is whole; never style item borders per use. A group that may wrap uses `spacing={1}` (a joined row cannot wrap cleanly). |
@@ -115,12 +115,30 @@ Every pane (context panel, part inspector, part tools, settings) is built from t
 | `Actions` | The section's buttons, after its fields: left aligned, 8 px apart, wrapping. `size="sm"` (28 px). |
 | `Note` | A short muted line (a state, a reason). Explanations go in a Hint. |
 
-- **Rhythm:** 4 px grid (`--space-1…5`: 4, 8, 12, 16, 24). 8 px between rows in a section, 12 px and a rule between sections, `--inset-pane` (12 px) from a pane's edges. Rows are `--size-row` (28 px): fields and buttons in panels use `size="sm"`.
+- **Rhythm:** 4 px grid (`--space-1…5`: 4, 8, 12, 16, 24). 8 px between rows in a section, 12 px and a rule between sections, `--inset-pane` (12 px) from a pane's edges. Rows are `--size-row` (28 px): fields are that high by default, buttons in panels use `size="sm"`.
 - **Type:** pane title and the part's name 15 px semibold · section title 13 px semibold · field label 12 px muted · values and body 13 px · notes 12 px muted. Nothing else.
 - **Icons:** 16 px in buttons and toolbars, 14 px inline in text rows and status lines, 12 px only in `xs` buttons.
 - **Order in a pane: attention first.** Title → what needs attention (each problem as an `IssueNote` with its one fix, only while there is one; no heading, no "all clear" block) → properties (`Field` rows) → the subject's actions → sections for the current mode (Transform while Move/Rotate) → `Disclosure` for advanced. A clean subject shows no attention block at all, so the properties never move for it.
 - **Problems on a part:** the note is the link (`IssueNote onShow`: shows the problem on the part); the one button is its fix (`Repair…` opens the preview). The fix is not repeated among the card's actions.
 - A new panel needs no CSS: compose these. If one doesn't fit, change the primitive (UI rule 11), not the panel.
+
+## Inputs
+
+One look for every field (`.ui-control` in `src/ui/theme.css`), used by `Input`, `NumberField`, `LengthField` and `SelectTrigger`. Never style a field in app code; a new kind of field uses `.ui-control` too. Checkbox and toggles are not fields and keep their own border.
+
+| State | Look | Why |
+|---|---|---|
+| Rest | `--field-rest` fill (a step above the panel), no border | Ten fields in an inspector read as aligned values, not a grid of boxes. The fill marks them as fields (contrast test keeps it ≥ 1.1:1 on the panel and quiet, < 1.5:1). |
+| Hover | `--field-border` (≥ 3:1) | Says "you can edit this" where the pointer is. |
+| Editing (focus, open select) | `--field` (sunken) fill, accent border + 1 px ring, text selected | One field is clearly the one taking keys. |
+| Invalid | Red border at all times; message on hover; Enter keeps the text, Esc or blur reverts | Visible without hovering, never committed. |
+| Read-only | No fill, no border: just the value (focusable, selectable) | Not mistaken for an input. |
+| Disabled | No fill, `--line` border, muted text | Present but out of reach; the reason goes in a Hint. |
+
+- **Numbers:** right-aligned tabular figures; unit as a muted 12 px suffix, or the axis letter as a muted prefix with the unit once on the row (`AxisFields`).
+- **Size:** `--size-row` (28 px) everywhere; `size="lg"` (32 px) only in dialogs. No other sizes, no per-field colours.
+- **Keyboard:** Tab to focus (the text is selected), Enter commits, Esc reverts, ↑/↓ step (Shift ×10, Alt ×0.1).
+- **Scrubbing:** a sideways drag on a field's prefix (the axis letter) changes the value by one step per 4 px (Shift ×10, Alt ×0.1) through `startDrag`, shows it live and commits one command on release; Esc puts it back. A click on the prefix just focuses the field. Guard: `scripts/smoke/inputs.ts` (in CI).
 
 ## Status line
 
@@ -144,18 +162,37 @@ What the 3D view draws follows one rule per meaning, so a look never has to be l
 
    | Hue | Means | Where |
    |---|---|---|
-   | Red (`error`, `affected`) | Error, or the triangles a problem affects | Issue tints and highlights, out-of-volume hatch, thin walls |
+   | Red (`error`, `affected`) | Error, or the triangles a problem affects | Issue marks and highlights, the out-of-volume hatch and wall line, thin walls. Never a whole-part fill outside Colour by Issues |
    | Yellow (`warning`) | Warning | Issue tints |
-   | Blue (`selected`) | Selected | Selected copies, box select |
+   | Blue (`selected`) | Selected (hover = a lighter step of it: what a click would select) | Selection brackets and footprint, the selected copies' shade, box select |
    | Green (`added`) | Changed by a preview or the last command | Repair preview, result flash |
    | Axis red/green/blue | X/Y/Z | Lines and small marks only: triad, gizmo, section plane outlines and knobs. Never a fill, so the Z blue can't read as selected |
 
    Labels, cut faces and measurements carry no hue: they are geometry, not state (labels are dark neutral, they read as engraved).
 3. **Data ramps replace part colour, they don't mix with it.** Wall thickness and height colour the whole surface and come with a legend; the legend lists only colours on screen. Their low end avoids the selection blue's meaning where it can; red in a ramp means the same as red elsewhere (too thin).
-4. **Hatching means you are looking into material.** Fine neutral hatch (the part's own grey, darker) = a section cut face. Red hatch = material outside the build volume. Nothing else is hatched.
+4. **Hatching means you are looking into material.** Fine neutral hatch (the part's own grey, darker) = a section cut face. Fine red hatch on the part's own shade, a step darker = material outside the build volume, with a thin red line where the surface crosses the wall. Both hatches are in screen pixels, so they keep their density at any zoom. Nothing else is hatched.
 5. **Overlays are lines, not sheets.** Planes, the build volume, box select and measure are thin lines (box select may have a faint fill while dragging). A filled translucent sheet over the build hides the parts and is not used.
 6. **Handles sit on something.** A handle lives on the geometry it moves (a section knob on the build-volume outline, the gizmo on the part), never floating in empty space. Its tag is neutral (`--vp-panel`) with the axis letter in the axis colour.
 7. **Draw styles change geometry, not meaning.** Solid, Wireframe and X-ray keep the same colours. Section caps show only in Solid (Wireframe and X-ray already show the inside). X-ray is one uniform opacity; no extra fills are layered under it.
 8. **Layering (back to front):** plate and grid → build volume lines → parts (with caps, out-of-volume hatch) → issue highlights and preview geometry (drawn on top) → plane outlines and handles → HTML overlays (tags, legend, status line).
 9. **Handles stay reachable.** Every handle drawn over the viewport (section knobs, gizmo, measure points, label placement and whatever comes next) places itself through `reachableSpot` (`src/viewport/handles.ts`): the first candidate spot on its geometry that is on screen and clear of the toolbars (`HANDLE_INSET`), else the preferred spot pinned to the nearest edge (dashed knob: the geometry is off screen, dragging still works). And every handle has a fixed equivalent that never depends on the camera: keyboard nudging from its toolbar or panel counts (the section strip: ↑/↓ on a plane's chip move that plane 1 mm, Shift 10 mm), as do arrow keys on the focused handle; a visible field is only added where typing an exact value is the job (Transform), not to every handle. `test/viewport-handles.test.ts` guards the placement.
 10. **Section planes combine.** Every active plane cuts: it hides its side (the flip arrow picks which), so two or three planes keep the box they enclose, like a section box in CAD. A corner cut-away (remove only where all planes' sides meet) is an explicit mode in the strip, and Slice keeps a thin band around one plane. A plane that is on always visibly cuts. `test/section-clip.test.ts` guards the combination.
+
+### States on parts
+
+How selection, hover and problems show on a part, in every colour mode. Values: `VP_STATE` and `VP_SCENE` in `src/viewport/colors.ts`; brackets `src/viewport/selection-marks.ts`; marks `src/app/IssueMarkers.tsx`.
+
+- **Selection is marked, not only tinted.** A selected copy gets corner brackets on its own box (they turn with it), drawn on top at low opacity where other geometry hides them, so a selected copy behind another still shows. The primary (last picked) copy's brackets are full strength, the rest of a multi-selection a step dimmer. The whole selection's footprint is outlined on the plate. The shade is pulled towards the selection blue, never replaced, so the form still reads; in a data mode (wall thickness, height) the data keeps the surface and the brackets alone carry the selection.
+- **Hover is one step lighter than selection** (a light pull towards the same blue) and is shared with the parts list: a copy under the pointer lights its row, a row under the pointer lights the part's copies. Nothing else changes on hover.
+- **Mark the region, not the part.** A problem shows where it is, not by painting the whole copy:
+
+  | Problem | Plain (and every mode) | Colour by Issues |
+  |---|---|---|
+  | Out of volume | Material outside: darker shade, fine red hatch, red wall line | + muted error tint on the copy, mark |
+  | Open edges, flipped, non-manifold | Nothing (the parts list and tray carry it) | Affected triangles in `affected` red, muted tint, mark |
+  | Thin walls | Nothing | Affected area, muted tint, mark; Wall thickness shows the measured walls |
+  | Overlap, spacing | Nothing | Muted tint on the part's copies, mark at the copy that has it |
+
+  Out of volume is the one problem drawn in every mode: it changes while you move a part, so it has to show while you move it.
+- **Severity comes from a mark, not from fill.** With Colour by Issues, each part with a problem gets one mark above it: the severity icon of its worst issue, the same as its row in the parts list. Hover names the issue, click selects the part and shows the issue (as the row mark). Errors before warnings; past 24 parts only errors get marks; marks closer than ~26 px merge into one with a count. Marks are status, not handles: a part off screen gets none (the rail and the tray count it).
+- **Scene look lives in one table.** Backdrop (a CSS gradient behind a transparent canvas, no draw call), plate, grid (minor < major < plate outline), volume walls (fainter than the plate outline), part shades and lights (sky along +Z, a key light that follows the camera; no shadows, no post-processing) come from `VP_SCENE`. Restyling the scene is an edit there; `test/ui/vp-colors.test.ts` keeps it neutral and the line hierarchy in order.
