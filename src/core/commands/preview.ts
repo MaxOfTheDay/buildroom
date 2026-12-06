@@ -25,7 +25,7 @@ export function setPreviewMessage(message: string) {
   if (p) scene.setState({ preview: { ...p, message } });
 }
 
-let active: { commandId: string; params: unknown; handle?: PreviewHandle } | undefined;
+let active: { commandId: string; params: unknown; handle?: PreviewHandle; build: unknown } | undefined;
 /** True while a preview is on screen or loading: its meshes are in use but not in the build. */
 export const previewActive = () => !!active;
 
@@ -33,7 +33,7 @@ export async function startPreview(commandId: string, params: unknown) {
   cancelPreview();
   const cmd = getCommand(commandId);
   if (!cmd?.preview) return;
-  const me = { commandId, params, handle: undefined as PreviewHandle | undefined };
+  const me = { commandId, params, handle: undefined as PreviewHandle | undefined, build: scene.getState().build as unknown };
   active = me;
   scene.setState({ preview: { commandId, label: cmd.label, loading: true } });
   try {
@@ -63,3 +63,6 @@ export function cancelPreview() {
 }
 // a new session (restore) drops a preview of the old build
 onNewSession(cancelPreview);
+// Any other change to the build (undo, delete, a drag, a setting) ends the preview too: it was computed for the build
+// it started on, and Apply would commit that result onto a different one. Apply itself clears `active` first.
+scene.subscribe((s) => { if (active && s.build !== active.build) cancelPreview(); });
