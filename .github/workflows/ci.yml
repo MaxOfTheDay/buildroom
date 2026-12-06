@@ -37,13 +37,15 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npx vite build
+      - name: Precache budget (offline copy under 6 MB)
+        run: npx tsx scripts/check-precache.ts
       - name: Smoke (select, gizmo drag, undo, duplicate, delete; validate; export; heatmap; tooltips; inputs; overflow)
         env:
           SMOKE_HASH: '?debug'
           SMOKE_STRICT: '1'
         run: |
           F=$(ls test/fixtures/*.stl | grep -v broken | head -8)
-          for s in transform validate export heatmap tooltips status-marks issues-panel status-line about inputs viewport-states out-of-volume visibility update overflow install offline sw-update launch storage whats-new gpu; do
+          for s in transform validate export heatmap tooltips status-marks issues-panel status-line about inputs viewport-states out-of-volume visibility update overflow install offline sw-update launch storage whats-new gpu kill-switch; do
             echo "::group::$s"
             SMOKE_STEPS=$PWD/scripts/smoke/$s.ts npx tsx scripts/smoke.ts /tmp/smoke-$s.png --drop $F
             echo "::endgroup::"
