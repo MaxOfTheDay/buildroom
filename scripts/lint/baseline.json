@@ -15,9 +15,6 @@
   "src/app/ContextPanel.tsx": {
     "jsx-a11y(prefer-tag-over-role)": 1
   },
-  "src/app/CrossSectionChart.tsx": {
-    "jsx-a11y(no-noninteractive-element-interactions)": 1
-  },
   "src/app/CutSection.tsx": {
     "react(set-state-in-effect)": 1
   },

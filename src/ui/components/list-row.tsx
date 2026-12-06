@@ -22,7 +22,7 @@ export function fromOwnControl(e: React.MouseEvent): boolean {
   return !!own && own !== e.currentTarget && e.currentTarget.contains(own) && !own.hasAttribute('data-row-main');
 }
 
-type RowProps = {
+export type RowProps = {
   /** The row's one job (show, select, open). Left out = a row that only states a fact. */
   onActivate?(e: React.MouseEvent): void;
   selected?: boolean;
