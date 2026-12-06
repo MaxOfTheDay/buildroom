@@ -10,6 +10,7 @@ import { meshes } from '../geometry/client';
 import { fmtLengths } from '../core/units';
 import { ToolPanel } from '../ui/components/tool-panel';
 import { applyTool, cancelTool, useToolPreview } from './tool-preview';
+import { axisPermutation } from '../core/model/axes';
 
 type F = [number, number, number];
 
@@ -38,7 +39,10 @@ export function ScaleSection() {
     if (next.every((v) => v === 100)) { if (scenePreviewIsScale()) cancelPreview(); return; }
     void startPreview('parts.scale', { partIds, factors: next.map((v) => v / 100) as F });
   };
-  const setAxis = (k: number, v: number) => show(uniform ? [v, v, v] : (pct.map((x, j) => (j === k ? v : x)) as F));
+  // fields are in build axes as the first selected copy sits; percentages are kept per part axis
+  const first = selection.map((i) => instances[i]).find(Boolean);
+  const perm = partIds.length === 1 && first ? axisPermutation(first.transform) : [0, 1, 2];
+  const setAxis = (k: number, v: number) => show(uniform ? [v, v, v] : (pct.map((x, j) => (j === perm[k] ? v : x)) as F));
 
   const copies = Object.values(instances).filter((i) => partIds.includes(i.partId)).length;
   // one part: show its size too, and let a target size set the percentage (the usual ask: "make it 120 mm long")
@@ -46,9 +50,10 @@ export function ScaleSection() {
   const size = b ? b.max.map((v, k) => v - b.min[k]) : undefined;
   const after = size?.map((v, k) => (v * pct[k]) / 100);
   const setSize = (k: number, v: number) => {
-    if (!size || size[k] <= 0) return;
-    const p = +((v / size[k]) * 100).toFixed(4);
-    show(uniform ? [p, p, p] : (pct.map((x, j) => (j === k ? p : x)) as F));
+    const j0 = perm[k];
+    if (!size || size[j0] <= 0) return;
+    const p = +((v / size[j0]) * 100).toFixed(4);
+    show(uniform ? [p, p, p] : (pct.map((x, j) => (j === j0 ? p : x)) as F));
   };
   // fits in some axis-aligned orientation: compare sorted sizes (a copy can be turned to fit)
   const fits = !after || !vol.known || fitsSorted(after, [vol.size.x, vol.size.y, vol.size.z]);
@@ -59,10 +64,10 @@ export function ScaleSection() {
       <Section title="Scale part" titleHidden hint={`Changes the part itself, so all ${copies} ${copies === 1 ? 'copy' : 'copies'} follow. Use it for shrinkage compensation; a file without units is fixed with File units on the part card.`}>
         {!fits && after && <Note>At {fmtLengths(after)} the part no longer fits the build volume in any orientation.</Note>}
         {after && <AxisFields label="Size" unit={unit}>
-          {[0, 1, 2].map((k) => <LengthField key={k} showUnit={false} prefix={'XYZ'[k]} label={`Size ${'XYZ'[k]}`} value={after[k]} digits={2} step={1} min={0.01} max={100000} onCommit={(v) => setSize(k, v)} />)}
+          {[0, 1, 2].map((k) => <LengthField key={k} showUnit={false} prefix={'XYZ'[k]} label={`Size ${'XYZ'[k]}`} value={after[perm[k]]} digits={2} step={1} min={0.01} max={100000} onCommit={(v) => setSize(k, v)} />)}
         </AxisFields>}
         <AxisFields label="Scale" unit="%">
-          {[0, 1, 2].map((k) => <NumberField key={k} prefix={'XYZ'[k]} label={`Scale ${'XYZ'[k]} in percent`} value={pct[k]} digits={2} step={0.1} min={0.1} max={100000} onCommit={(v) => setAxis(k, v)} />)}
+          {[0, 1, 2].map((k) => <NumberField key={k} prefix={'XYZ'[k]} label={`Scale ${'XYZ'[k]} in percent`} value={pct[perm[k]]} digits={2} step={0.1} min={0.1} max={100000} onCommit={(v) => setAxis(k, v)} />)}
         </AxisFields>
         <CheckField id="scale-uniform" label="Keep proportions" checked={uniform} onCheckedChange={setUniform} />
         {preview && <Actions><Button size="sm" variant="ghost" onClick={() => show([100, 100, 100])}>Reset</Button></Actions>}

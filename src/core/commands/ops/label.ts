@@ -10,11 +10,13 @@ import { registerCommand } from '../registry';
 import { previewHost, setPreviewMessage } from '../preview';
 import { whatCopies } from '../../model/diff';
 import { meshes } from '../../../geometry/client';
+import { partFaceFor } from '../../model/axes';
 
 export type LabelFace = '+z' | '-z' | '+x' | '-x' | '+y' | '-y';
 /** A spot clicked on a part, in part space: copies of that part put their label there instead of on `face`. */
 export interface LabelSpot { partId: Id; point: Vec3; normal: Vec3 }
-export interface LabelParams { ids: Id[]; text: string; face: LabelFace; height: number; depth: number; start?: number; at?: LabelSpot }
+/** `faceSpace: 'build'`: `face` is a side as each copy sits ('+z' = the side facing up), else a side of the part itself. */
+export interface LabelParams { ids: Id[]; text: string; face: LabelFace; faceSpace?: 'build' | 'part'; height: number; depth: number; start?: number; at?: LabelSpot }
 
 type Placer = (meshId: Id, face: LabelFace) => Promise<{ point: Vec3; normal: Vec3 } | undefined>;
 let placer: Placer = async (meshId, face) => {
@@ -52,7 +54,8 @@ async function resolve(ctx: Parameters<Command['isAvailable']>[0], p: LabelParam
     const part = inst && ctx.build.parts[inst.partId];
     if (!part) continue;
     if (!p.text.trim()) { out.set(id, undefined); continue; }
-    const at = p.at?.partId === part.id ? { point: p.at.point, normal: p.at.normal } : await spot(part.meshId, p.face);
+    const face = p.faceSpace === 'build' ? partFaceFor(inst.transform, p.face) : p.face;
+    const at = p.at?.partId === part.id ? { point: p.at.point, normal: p.at.normal } : await spot(part.meshId, face);
     if (!at) throw new Error(`No surface found on that side of ${part.name}`);
     out.set(id, { text: labelText(p.text, n++, part.name), placement: { ...at, height: p.height, depth: p.depth } });
   }

@@ -47,6 +47,9 @@ export function fixAll(issues: Issue[]) {
   if (!id) return;
   if (id === 'parts.repair') return run('parts.repair', { partIds: [...new Set(issues.map((i) => i.partId!))] });
   if (getCommand(id)?.preview) return startPreview(id, {});
+  // copy fixes (Drop to plate) act on the selection: select the copies the issues name
+  const copies = issues.map((i) => i.instanceId).filter((x): x is string => !!x);
+  if (copies.length) select(copies);
   return run(id);
 }
 

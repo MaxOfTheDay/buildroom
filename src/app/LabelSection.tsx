@@ -26,7 +26,7 @@ export function LabelSection() {
   const ids = selection.filter((i) => instances[i]);
   const parts = useScene((s) => s.build.parts);
   const nameOf = (k: number) => parts[instances[ids[k]]?.partId ?? '']?.name;
-  const [p, setP] = useState<Omit<LabelParams, 'ids'>>({ text: '{nn}', face: '+z', height: 5, depth: 0.5, start: 1 });
+  const [p, setP] = useState<Omit<LabelParams, 'ids'>>({ text: '{nn}', face: '+z', faceSpace: 'build', height: 5, depth: 0.5, start: 1 });
   const preview = useToolPreview('label');
   const spot = useLabelSpot(); // a click on a selected copy places the label there (label-spot.ts)
   const key = ids.join(',');
