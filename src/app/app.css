@@ -106,6 +106,9 @@
 .tray.open { display: flex; flex-direction: column; min-height: 0; }
 .tray.open > [data-state] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tray-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+/* the folded header is a status bar, not a pane title: status-line size, muted; ink while hovered or open (docs/design-system.md, "Issues panel") */
+.tray-head h2 { font-size: var(--type-sm); font-weight: 500; color: var(--muted); }
+.tray-head:hover h2, .tray.open .tray-head h2 { color: var(--ink); }
 .tray-head button.toggle { border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 8px; }
 .tray p { margin: 8px 0 0; font-size: var(--type-md); color: var(--muted); }
 
