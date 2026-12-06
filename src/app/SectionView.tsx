@@ -8,15 +8,25 @@ import { Kbd } from '../ui/components/kbd';
 import { Icon } from '../ui/icons';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { AXIS_COLOR, SECTION_AXES, SectionPlanes, sectionClip, sectionFrame, sectionHandleCandidates, type SectionAxis } from '../viewport/section';
-import { reachableSpot } from '../viewport/handles';
+import { HANDLE_INSET, reachableSpot, type Rect } from '../viewport/handles';
+import { useStats } from '../core/place/stats';
+import { effectiveVolume } from '../machines';
 import type { Viewport } from '../viewport/viewport';
 import type { Interaction } from '../viewport/interaction';
 import { startDrag } from '../ui/pointer-drag';
 import { PlaneHandle } from '../ui/components/plane-handle';
-import { probeStore, sectionStore, setPlane, setSectionMode, toggleSection, useSection } from './section';
+import { cutReadout, probeStore, sectionStore, setPlane, setSectionMode, toggleSection, useSection } from './section';
 import { addShortcut } from './shortcuts';
 
 const K = { x: 0, y: 1, z: 2 } as const;
+/** Viewport controls a plane handle must not sit under (its tag would hide behind them). */
+const KEEP_CLEAR = '.vp-cube, .vp-camera, .vp-top-right, .vp-dims, .vp-metrics';
+/** The tag's reach to the right of the knob, and half its height, in pixels. */
+const TAG_REACH = { plain: 80, detail: 220, half: 14 };
+function keepClear(container: HTMLElement): Rect[] {
+  const o = container.getBoundingClientRect();
+  return [...container.querySelectorAll(KEEP_CLEAR)].map((el) => { const r = el.getBoundingClientRect(); return { left: r.left - o.left, top: r.top - o.top, right: r.right - o.left, bottom: r.bottom - o.top }; });
+}
 const fmt = (v: number) => v.toFixed(1);
 
 /**
@@ -122,7 +132,12 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
   const s = useSection((st) => st);
   const build = useScene((st) => st.build);
   const machine = useScene((st) => st.machine);
-  const [spots, setSpots] = useState<{ a: SectionAxis; x: number; y: number; pinned: boolean; dir: [number, number] }[]>([]);
+  const cs = useStats((st) => st.crossSection);
+  const vol = effectiveVolume(machine, build.machineOverrides.buildVolume);
+  const plate = vol.known ? (vol.shape === 'cylinder' ? Math.PI * (vol.size.x / 2) ** 2 : vol.size.x * vol.size.y) : 0;
+  const cut = s.open && s.axes.z.on ? cutReadout(cs, build, plate, s.axes.z.pos) : undefined;
+  const cutDetail = cut && `${cut.area}${cut.parts.length ? ` · ${cut.parts.length === 1 ? '1 part' : `${cut.parts.length} parts`}` : ''}`;
+  const [spots, setSpots] = useState<{ a: SectionAxis; x: number; y: number; pinned: boolean; flip: boolean; dir: [number, number] }[]>([]);
 
   useEffect(() => {
     if (!s.open) { setSpots([]); return; }
@@ -135,18 +150,19 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
       setSpots(SECTION_AXES.filter((a) => s.axes[a].on).flatMap((a) => {
         // the handle stays on screen: the first plane corner that is visible, else pinned to the nearest edge
         const cands = sectionHandleCandidates(a, frame, s.axes[a].pos);
-        const spot = reachableSpot(cands.map(toScreen), w, h);
+        const reach = a === 'z' && cutDetail ? TAG_REACH.detail : TAG_REACH.plain;
+        const spot = reachableSpot(cands.map(toScreen), w, h, HANDLE_INSET, { right: reach, half: TAG_REACH.half, avoid: keepClear(vp.container) });
         if (!spot) return [];
         const p = cands[spot.index];
         const p1 = toScreen(p), q = p.clone(); q.setComponent(K[a], s.axes[a].pos + 10);
         const p2 = toScreen(q);
-        return [{ a, x: spot.x, y: spot.y, pinned: spot.pinned, dir: [(p2.x - p1.x) / 10, (p2.y - p1.y) / 10] as [number, number] }]; // screen pixels per mm
+        return [{ a, x: spot.x, y: spot.y, pinned: spot.pinned, flip: !!spot.flip, dir: [(p2.x - p1.x) / 10, (p2.y - p1.y) / 10] as [number, number] }]; // screen pixels per mm
       }));
     };
     update();
     const off = vp.onCamera(update);
     return () => { off(); };
-  }, [s, build, machine, vp, inter]);
+  }, [s, build, machine, vp, inter, cutDetail]);
 
   const onDown = (e: React.PointerEvent, spot: (typeof spots)[number]) => {
     if (e.button !== 0) return;
@@ -162,7 +178,8 @@ export function SectionHandles({ vp, inter }: { vp: Viewport; inter: Interaction
   };
 
   return <>{spots.map((sp) => (
-    <PlaneHandle key={sp.a} x={sp.x} y={sp.y} pinned={sp.pinned} color={AXIS_COLOR[sp.a]} axis={sp.a.toUpperCase()} value={fmt(s.axes[sp.a].pos)}
+    <PlaneHandle key={sp.a} x={sp.x} y={sp.y} pinned={sp.pinned} flip={sp.flip} color={AXIS_COLOR[sp.a]} axis={sp.a.toUpperCase()} value={fmt(s.axes[sp.a].pos)}
+      detail={sp.a === 'z' ? cutDetail : undefined} tip={sp.a === 'z' && cut?.parts.length ? `Cuts ${cut.parts.join(', ')}` : undefined}
       label={`${sp.a.toUpperCase()} plane position`} now={s.axes[sp.a].pos} onPress={(e) => onDown(e, sp)}
       onKey={(e) => { if (nudgePlane(sp.a, e, true)) { e.preventDefault(); e.stopPropagation(); } }}
       editor={(done) => <PlaneTagField label={`${sp.a.toUpperCase()} plane position`} value={s.axes[sp.a].pos} onCommit={(v) => setPlane(sp.a, { pos: v })} done={done} />} />

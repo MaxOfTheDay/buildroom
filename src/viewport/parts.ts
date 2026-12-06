@@ -12,6 +12,7 @@ import { VOLUME_TOL } from '../machines';
 import { raycastInstances, requestBvh, requestBvhIdle, dropBvh } from './pick';
 
 import { VP, VP_SCENE, VP_STATE, type VpScheme } from './colors';
+import { cutLineActive, cutLineMaterial, setCutLineColor, setCutLinePlanes } from './section-line';
 import { outlineMaterial, outlineNormals, setOutlineScale, warmOutlineNormals } from './outline';
 
 // part shades and the selection colour follow the viewport background (setPartScheme)
@@ -29,6 +30,7 @@ export function setPartScheme(s: VpScheme) {
   OUTLINE.hover.copy(sel).lerp(new THREE.Color(VP_SCENE[s].bg), VP_STATE.hoverFade);
   OUTLINE.sibling.copy(sel).lerp(new THREE.Color(VP_SCENE[s].bg), VP_STATE.siblingFade);
   DIM_TO.set(VP_SCENE[s].bg);
+  setCutLineColor(VP_SCENE[s].cutLine);
 }
 /** Where a copy a preview leaves alone fades to (the scene background), and which copies those are now. */
 const DIM_TO = new THREE.Color();
@@ -154,6 +156,10 @@ export function partMaterial(look: PartLook = 'solid') {
   return (PART_MATERIALS[look] = m);
 }
 
+/** What a pickable mesh under the layer's root draws: its part and detail level (caps share their level's tag). */
+interface PickTag { draw: PartDraw; level: number; heat?: boolean }
+const pickTag = (o: THREE.Object3D) => o.userData.pick as PickTag | undefined;
+
 class PartDraw {
   readonly levels: THREE.InstancedMesh[] = [];
   /** The look its meshes are drawn with (their material). */
@@ -213,11 +219,57 @@ class PartDraw {
       m.count = 0;
       m.frustumCulled = false; // bounds change with instances; the whole build is usually in view
       m.setColorAt(0, this.color);
+      m.userData.pick = { draw: this, level: this.levels.length } satisfies PickTag;
       this.root.add(m);
       this.levels.push(m);
       this.ids.push([]);
     }
     this.dirty = true;
+  }
+
+  private capsOn = false;
+  /** The heatmap's cap: the part's grey hatch where a plane cuts it, as in every other colour mode. */
+  private heatCap?: THREE.InstancedMesh;
+  private syncHeatCap() {
+    const h = this.heat;
+    const want = this.capsOn && !!h?.visible && h.count > 0;
+    if (!want) { if (this.heatCap) this.heatCap.visible = false; return; }
+    if (!this.heatCap || this.heatCap.instanceMatrix !== h!.instanceMatrix) {
+      if (this.heatCap) { this.root.remove(this.heatCap); this.heatCap.dispose(); }
+      const c = new THREE.InstancedMesh(this.geoms[0], CAP_MATERIAL ??= capMaterial(), h!.instanceMatrix.count);
+      c.instanceMatrix = h!.instanceMatrix;
+      for (let i = 0; i < c.count; i++) c.setColorAt(i, this.color); // every copy of a part has its shade
+      c.frustumCulled = false;
+      c.raycast = () => {}; // the heatmap mesh picks for this part
+      this.root.add(c);
+      this.heatCap = c;
+      this.heatCapEpoch = -1;
+    }
+    const c = this.heatCap;
+    if (this.heatCapEpoch !== shadeEpoch) { for (let i = 0; i < c.instanceMatrix.count; i++) c.setColorAt(i, this.color); c.instanceColor!.needsUpdate = true; this.heatCapEpoch = shadeEpoch; }
+    c.count = h!.count;
+    c.visible = true;
+  }
+  private heatCapEpoch = -1;
+
+  /** Cut line twins (src/viewport/section-line.ts): one per drawn mesh, sharing its geometry and matrices. */
+  private cutLines: THREE.InstancedMesh[] = [];
+  private syncCutLines() {
+    const heat = !!this.heat?.visible;
+    const srcs = !cutLineActive() ? [] : heat ? [this.heat!] : this.levels;
+    if (this.cutLines.length !== srcs.length || this.cutLines.some((t, k) => t.instanceMatrix !== srcs[k].instanceMatrix)) {
+      for (const t of this.cutLines) { this.root.remove(t); t.dispose(); }
+      this.cutLines = srcs.map((m, k) => {
+        const t = new THREE.InstancedMesh(heat ? this.geoms[0] : this.geoms[k], cutLineMaterial(), m.instanceMatrix.count);
+        t.instanceMatrix = m.instanceMatrix;
+        t.frustumCulled = false;
+        t.raycast = () => {};
+        t.renderOrder = 1;
+        this.root.add(t);
+        return t;
+      });
+    }
+    this.cutLines.forEach((t, k) => { t.count = srcs[k].count; });
   }
 
   /** Show or drop the cap twins; they share each level's geometry and instance matrices. */
@@ -228,6 +280,7 @@ class PartDraw {
         c.instanceMatrix = m.instanceMatrix;
         c.instanceColor = m.instanceColor; // the part's shade (or selection), darkened by the cap material
         c.frustumCulled = false;
+        c.userData.pick = (m.userData.pick as PickTag);
         // pickable: where the section cuts a part, its cap is what you see and click (back faces only)
         this.root.add(c);
         return c;
@@ -294,10 +347,19 @@ class PartDraw {
     return n;
   }
 
-  update(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false, look: PartLook = 'solid', caps = false, hovered: ReadonlySet<Id> = new Set(), fullDetailSelected = true, ready: () => void = () => {}, siblings: ReadonlySet<Id> = new Set(), coarser = 0): number {
+  /** Draw this frame (`draw`), then the section's heatmap cap and cut lines over whatever it drew. */
+  update(...args: Parameters<PartDraw['draw']>): number {
+    const tris = this.draw(...args);
+    this.syncHeatCap();
+    this.syncCutLines();
+    return tris;
+  }
+
+  private draw(camera: THREE.PerspectiveCamera, pxPerUnitAtDist1: number, interacting: boolean, forceLevel?: number, heatmap = false, look: PartLook = 'solid', caps = false, hovered: ReadonlySet<Id> = new Set(), fullDetailSelected = true, ready: () => void = () => {}, siblings: ReadonlySet<Id> = new Set(), coarser = 0): number {
     // caps only where the cut would otherwise look hollow: in Solid. Wireframe and X-ray show the inside anyway
-    // (caps there fill every part with its back faces), and the heatmap draws its own mesh.
-    this.setCaps(caps && look === 'solid' && !heatmap && this.levels.length > 0);
+    // (caps there fill every part with its back faces). The heatmap draws its own mesh, with its own cap (heatCap).
+    this.setCaps(caps && look === 'solid' && this.levels.length > 0);
+    this.capsOn = caps && look === 'solid';
     if (look !== this.look) {
       this.look = look;
       const pm = partMaterial(look), om = outlineMaterial(look);
@@ -389,13 +451,12 @@ class PartDraw {
     return tris;
   }
 
-  isHeat(o: THREE.Object3D) { return o === this.heat; }
   /** The full-detail geometry (part space). */
   get full() { return this.geoms[0]; }
   /** The coarsest detail level's geometry (hover picks against it until a level's BVH is ready). */
   get coarsest() { return this.geoms[this.geoms.length - 1]; }
-  /** Detail level a level mesh or its section cap draws, or -1. */
-  levelOf(o: THREE.Object3D) { const l = this.levels.indexOf(o as THREE.InstancedMesh); return l >= 0 ? l : this.caps.indexOf(o as THREE.InstancedMesh); }
+  /** The geometry a level mesh, cap or heatmap is picked against (the heatmap: the full-detail level). */
+  pickGeometry(o: THREE.InstancedMesh, tag: PickTag) { return tag.heat ? this.full : o.geometry; }
 
   /**
    * Thickness heatmap: full detail, drawn by vertex pulling (heatmap.ts), no LOD in this mode. Picking uses the
@@ -409,16 +470,9 @@ class PartDraw {
       if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); }
       const heat = new THREE.InstancedMesh(hd.geometry, hd.material, Math.max(4, this.instances.length));
       heat.frustumCulled = false;
-      const picker = new THREE.InstancedMesh(this.geoms[0], partMaterial(), 1);
-      picker.instanceMatrix = heat.instanceMatrix;
-      heat.raycast = (rc, hits) => {
-        picker.count = heat.count;
-        picker.matrixWorld.copy(heat.matrixWorld);
-        picker.boundingSphere = null;
-        const own: THREE.Intersection[] = [];
-        picker.raycast(rc, own);
-        for (const h of own) hits.push({ ...h, object: heat });
-      };
+      // picked through the full-detail geometry and its BVH (PartLayer.rayHits), never three's own raycast: the
+      // heatmap mesh has no vertex buffer, and testing every triangle cost ~70 ms per hover on a 1M part
+      heat.userData.pick = { draw: this, level: 0, heat: true } satisfies PickTag;
       this.heat = heat;
       this.root.add(heat);
     }
@@ -459,6 +513,8 @@ class PartDraw {
     this.setHighlight(undefined);
     if (this.heat) { this.root.remove(this.heat); this.heat.dispose(); } // geometry and material belong to heatmap.ts
     this.setCaps(false);
+    if (this.heatCap) { this.root.remove(this.heatCap); this.heatCap.dispose(); }
+    for (const t of this.cutLines) { this.root.remove(t); t.dispose(); }
     for (const o of this.outlines) if (o) { this.root.remove(o); o.geometry.dispose(); o.dispose(); }
     for (const m of this.levels) { this.root.remove(m); m.dispose(); }
     for (const g of this.geoms) { dropBvh(g); g.dispose(); } // the material is shared by every part (partMaterial)
@@ -521,8 +577,50 @@ export class PartLayer {
     return out;
   }
 
+  /** Bumped by every sync, so the viewport knows when drawn parts may need warming again. */
+  syncCount = 0;
+  /** Level meshes already drawn once per look by `warmLook` (their render objects exist). */
+  private warmed: Partial<Record<PartLook, WeakSet<THREE.Object3D>>> = {};
+
+  /**
+   * Prepare a look's per-object render setup a few meshes at a time (viewport.ts `warmParts`). Render objects are
+   * made per mesh and material the first time one is drawn: the first switch to X-ray made ~830 at once on Max's
+   * laptop (300 parts, transparent both-sided = two passes per mesh; 87 ms of CPU plus GPU setup), and Wireframe's
+   * line budget draws coarser levels that Solid never drew (~410). Every detail level is warmed, so zooming to a
+   * level not drawn yet costs nothing either. Shows only up to `n` not-yet-warmed level meshes (at least one copy
+   * each, wherever its matrix puts it) with the look's material and returns the call that puts everything back; the
+   * caller draws in between and draws the scene as it is again before the browser paints, so the warm frame is
+   * never seen. Undefined when every mesh is warm for that look.
+   */
+  needsWarm(look: PartLook): boolean {
+    const done = this.warmed[look];
+    for (const d of this.draws.values()) for (const m of d.levels) if (!done?.has(m)) return true;
+    return false;
+  }
+
+  warmLook(look: PartLook, n: number): (() => void) | undefined {
+    const done = (this.warmed[look] ??= new WeakSet());
+    const pick: THREE.InstancedMesh[] = [];
+    for (const d of this.draws.values()) {
+      for (const m of d.levels) if (!done.has(m)) pick.push(m);
+      if (pick.length >= n) break;
+    }
+    if (!pick.length) return undefined;
+    const shown = new Set<THREE.Object3D>(pick);
+    const vis = this.root.children.map((o) => o.visible);
+    const saved = pick.map((m) => ({ material: m.material, count: m.count }));
+    for (const o of this.root.children) o.visible = shown.has(o);
+    const pm = partMaterial(look);
+    for (const m of pick) { m.material = pm; m.count = Math.max(1, m.count); done.add(m); }
+    return () => {
+      this.root.children.forEach((o, i) => { o.visible = vis[i]; });
+      pick.forEach((m, i) => { m.material = saved[i].material; m.count = saved[i].count; });
+    };
+  }
+
   /** Replace the set of drawn parts. `gpu(meshId)` returns buffers once the mesh has arrived. */
   sync(parts: { key: Id; meshId: Id; instances: InstanceDraw[] }[], gpu: (meshId: Id) => PartGpu | undefined) {
+    this.syncCount++;
     const seen = new Set<Id>();
     let n = 0;
     for (const p of parts) {
@@ -572,12 +670,31 @@ export class PartLayer {
 
   /** Instance id for a hit on a level mesh, its section cap or the heatmap. */
   idFor(mesh: THREE.Object3D, instanceId: number): Id | undefined {
-    for (const d of this.draws.values()) {
-      if (d.isHeat(mesh)) return d.instances.filter((i) => !i.hidden)[instanceId]?.id;
-      const l = d.levelOf(mesh);
-      if (l >= 0) return d.ids[l][instanceId];
+    const t = pickTag(mesh);
+    if (!t) return undefined;
+    return t.heat ? t.draw.instances.filter((i) => !i.hidden)[instanceId]?.id : t.draw.ids[t.level]?.[instanceId];
+  }
+
+  /**
+   * Every hit of a ray on what is drawn, through one BVH per geometry (src/viewport/pick.ts), built off the main
+   * thread on first use. `fast` (hover): until a geometry's BVH is ready its part's coarsest level stands in, so no
+   * pointer move ever tests every triangle of a big part; those hits are listed in `rough` (their triangle ids are
+   * the coarse level's). Objects that are not part meshes use their own raycast.
+   */
+  private rayHits(ray: THREE.Raycaster, fast: boolean, rough?: Set<THREE.Object3D>): THREE.Intersection[] {
+    const hits: THREE.Intersection[] = [];
+    for (const o of this.root.children) {
+      if (!o.visible || !ray.layers.test(o.layers)) continue;
+      const t = pickTag(o);
+      if (!t) { o.raycast(ray, hits); continue; }
+      const mesh = o as THREE.InstancedMesh, g = t.draw.pickGeometry(mesh, t);
+      requestBvh(g);
+      const coarse = fast && !(g as { boundsTree?: unknown }).boundsTree && t.draw.coarsest !== g;
+      if (coarse) rough?.add(mesh);
+      raycastInstances(mesh, coarse ? t.draw.coarsest : g, ray, hits);
     }
-    return undefined;
+    hits.sort((a, b) => a.distance - b.distance);
+    return hits;
   }
 
   /**
@@ -586,18 +703,7 @@ export class PartLayer {
    * too, e.g. the heatmap after leaving that mode) and never a point the section cut away.
    */
   pick(ray: THREE.Raycaster, fast = false): Id[] {
-    // what intersectObjects(children) did, but level meshes and caps go through a per-geometry BVH (src/viewport/pick.ts)
-    const hits: THREE.Intersection[] = [];
-    for (const o of this.root.children) {
-      if (!o.visible || !ray.layers.test(o.layers)) continue;
-      const d = o instanceof THREE.InstancedMesh ? [...this.draws.values()].find((x) => x.levelOf(o) >= 0) : undefined;
-      if (!d) { o.raycast(ray, hits); continue; }
-      const mesh = o as THREE.InstancedMesh;
-      requestBvh(mesh.geometry);
-      const ready = !!(mesh.geometry as { boundsTree?: unknown }).boundsTree;
-      raycastInstances(mesh, fast && !ready ? d.coarsest : mesh.geometry, ray, hits);
-    }
-    hits.sort((a, b) => a.distance - b.distance);
+    const hits = this.rayHits(ray, fast);
     const out: Id[] = [];
     for (const h of hits) {
       if (h.instanceId === undefined || !h.object.visible || this.isClipped(h.point)) continue;
@@ -612,17 +718,9 @@ export class PartLayer {
    * coordinates), and its triangle index when the hit is on the full-detail level (the mesh's own triangle order).
    * Same path as `pick` (a BVH per drawn geometry), so it is cheap enough for hover.
    */
-  pickFace(ray: THREE.Raycaster): { id: Id; normal: [number, number, number]; point: [number, number, number]; triangle?: number } | undefined {
-    const hits: THREE.Intersection[] = [];
-    for (const o of this.root.children) {
-      if (!o.visible || !ray.layers.test(o.layers)) continue;
-      const d = o instanceof THREE.InstancedMesh ? [...this.draws.values()].find((x) => x.levelOf(o) >= 0) : undefined;
-      if (!d) { o.raycast(ray, hits); continue; }
-      const mesh = o as THREE.InstancedMesh;
-      requestBvh(mesh.geometry);
-      raycastInstances(mesh, mesh.geometry, ray, hits);
-    }
-    hits.sort((a, b) => a.distance - b.distance);
+  pickFace(ray: THREE.Raycaster, fast = false): { id: Id; normal: [number, number, number]; point: [number, number, number]; triangle?: number } | undefined {
+    const rough = new Set<THREE.Object3D>(); // tested on the coarsest level: its triangle ids are not the part's
+    const hits = this.rayHits(ray, fast, rough);
     for (const h of hits) {
       if (h.instanceId === undefined || !h.object.visible || !h.face || this.isClipped(h.point)) continue;
       const id = this.idFor(h.object, h.instanceId);
@@ -630,7 +728,7 @@ export class PartLayer {
       const m = new THREE.Matrix4();
       (h.object as THREE.InstancedMesh).getMatrixAt(h.instanceId, m);
       const p = h.point.clone().applyMatrix4(m.premultiply(h.object.matrixWorld).invert());
-      const full = [...this.draws.values()].some((x) => x.levelOf(h.object) === 0) && typeof h.faceIndex === 'number';
+      const full = !rough.has(h.object) && pickTag(h.object)?.level === 0 && typeof h.faceIndex === 'number';
       return { id, normal: [h.face.normal.x, h.face.normal.y, h.face.normal.z], point: [p.x, p.y, p.z], ...(full ? { triangle: h.faceIndex! } : {}) };
     }
     return undefined;
@@ -697,6 +795,7 @@ export class PartLayer {
     this.root.clippingPlanes = clip?.planes ?? [];
     this.root.clipIntersection = !!clip?.intersect;
     this.root.enabled = !!clip;
+    setCutLinePlanes(clip);
     this.invalidate();
   }
 

@@ -19,7 +19,7 @@ export default async function (page: Page) {
   const svg = page.locator('.xsection svg');
   const ticks = () => page.evaluate(() => [...document.querySelectorAll('.xsection .tick')].map((t) => t.textContent));
   const caption = () => page.evaluate(() => document.querySelector('.xsection figcaption')?.textContent ?? '');
-  const cutTag = () => page.evaluate(() => [...document.querySelectorAll('button.tag')].map((t) => t.textContent).find((t) => t?.startsWith('Z')) ?? '');
+  const cutTag = () => page.evaluate(() => [...document.querySelectorAll('button.tag')].map((t) => t.textContent).find((t) => t?.startsWith('Z'))?.split('·')[0].trim() ?? '');
   const t0 = await ticks();
   out.percentAxis = t0.some((t) => t?.endsWith('%'));
   out.stepsDrawn = await page.evaluate(() => (document.querySelector('.xsection .line')?.getAttribute('d')?.split('L').length ?? 0) > 100);

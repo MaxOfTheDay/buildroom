@@ -123,7 +123,7 @@ export function bindFacePick(inter: Interaction, vp: Viewport): () => void {
     });
     let last: { key: string; words?: ReturnType<typeof contactWords> } | undefined;
     const offAim = onAim(el, (cx, cy, x, y) => {
-      const hit = inter.pickFace(cx, cy);
+      const hit = inter.pickFace(cx, cy, true);
       if (!hit) { last = undefined; aim++; vp.pickMarks.showRegion(undefined, undefined); setPickChip(undefined); return; }
       const key = `${hit.id}|${faceKey(hit.normal)}`;
       // the same face: only the chip follows the pointer

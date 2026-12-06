@@ -45,7 +45,7 @@ jobs:
           SMOKE_STRICT: '1'
         run: |
           F=$(ls test/fixtures/*.stl | grep -v broken | head -8)
-          for s in transform validate export heatmap tooltips status-marks issues-panel status-line about inputs viewport-states out-of-volume pick-feedback tool-feedback visibility update overflow install offline sw-update launch storage whats-new gpu kill-switch hover-latency; do
+          for s in transform validate export heatmap tooltips status-marks issues-panel status-line about inputs viewport-states out-of-volume pick-feedback tool-feedback visibility update overflow install offline sw-update sw-first-visit launch storage whats-new gpu kill-switch hover-latency; do
             echo "::group::$s"
             SMOKE_STEPS=$PWD/scripts/smoke/$s.ts npx tsx scripts/smoke.ts /tmp/smoke-$s.png --drop $F
             echo "::endgroup::"
@@ -58,6 +58,9 @@ jobs:
           echo "::endgroup::"
           echo "::group::cross-section (graph steps, hover, click cuts, whole volume; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/cross-section.ts npx tsx scripts/smoke.ts /tmp/smoke-cross-section.png
+          echo "::endgroup::"
+          echo "::group::section-look (cut filled in Wall thickness, cut lines, Z tag readout, tag clear of the view cube; on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/section-look.ts npx tsx scripts/smoke.ts /tmp/smoke-section-look.png
           echo "::endgroup::"
           echo "::group::journey (rail marks, Set units at the button, one Auto-nest, tools across stages, slide in Select, Export checks; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/journey.ts npx tsx scripts/smoke.ts /tmp/smoke-journey.png
@@ -80,11 +83,17 @@ jobs:
           echo "::group::rows (a lit row is one target; one Tab stop per list)"
           SMOKE_STEPS=$PWD/scripts/smoke/rows.ts npx tsx scripts/smoke.ts /tmp/smoke-rows.png
           echo "::endgroup::"
+          echo "::group::row-align (one baseline and one middle per row; counts are copies)"
+          SMOKE_STEPS=$PWD/scripts/smoke/row-align.ts npx tsx scripts/smoke.ts /tmp/smoke-row-align.png
+          echo "::endgroup::"
           echo "::group::fix-buttons (a fix names, lights and reports its target; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/fix-buttons.ts npx tsx scripts/smoke.ts /tmp/smoke-fix-buttons.png
           echo "::endgroup::"
           echo "::group::label-tags (labels number copies left to right, tags show it, a second label; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/label-tags.ts npx tsx scripts/smoke.ts /tmp/smoke-label-tags.png
+          echo "::endgroup::"
+          echo "::group::big-part-picks (1M-triangle part: Label hover while its BVH builds, slide press, heatmap hover stay quick)"
+          SMOKE_STEPS=$PWD/scripts/smoke/big-part-picks.ts npx tsx scripts/smoke.ts /tmp/smoke-big-part-picks.png
           echo "::endgroup::"
           echo "::group::fix-scope (placement fixes move only the copies they name; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/fix-scope.ts npx tsx scripts/smoke.ts /tmp/smoke-fix-scope.png
