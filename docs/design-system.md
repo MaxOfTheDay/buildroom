@@ -181,6 +181,7 @@ A part is the shape; a copy is where one sits. Every surface uses `selectionScop
 - Words: the status line, history and toasts say "copy 3 of Hook", "Hook (12 copies)" or "5 copies". Remove and Lock say whether they mean a copy or the part. Scale part and Cut say "· all 12 copies" in their header.
 - Viewport: with some copies selected, the part's other copies get the faintest outline (`VP_STATE.siblingFade`, fainter than hover): they are what a shape tool also changes.
 - Right-click menu: copy actions first (Frame, Hide, Duplicate, Lock copy, Label, Remove copy…), then a heading "Hook · all 12 copies" over the part's actions (Rename, Select all copies, Scale part, Cut, Repair): `MENU_COPY_ACTIONS` / `MENU_PART_ACTIONS` in actions.ts.
+- Names on add: a part identical to one already in the build (same name, same mesh bit for bit, same units) joins it as more copies, and the toast offers "Add as new parts". A different shape under a taken name gets a number ("Bauble 2"). No two rows read the same.
 - Esc steps up: from some copies to all copies of the part, then to nothing. An Esc that closed a menu or popover does nothing else.
 
 ## Space and scrolling
