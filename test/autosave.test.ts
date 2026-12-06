@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import '../src/core/commands';
-import { scene, run, resetScene, undo } from '../src/core/model/store';
+import { scene, run, resetScene, undo, cancelJob } from '../src/core/model/store';
 import { meshes } from '../src/geometry/client';
 import { AutosaveDb } from '../src/io/autosave-db';
 import { startAutosave, autosaveStore, type AutosaveBackend } from '../src/app/autosave';
@@ -103,6 +103,26 @@ describe('autosave and restore', () => {
     await run('build.rename', { name: 'Mine' });
     await wait(60);
     expect(st().build.name).toBe('Mine');
+    stop();
+  });
+
+  it('restores as a job: the job strip names it, and Cancel starts with an empty build', async () => {
+    const db = new AutosaveDb(new IDBFactory());
+    await run('debug.addTestBox', { at: [0, 0, 0] });
+    const { manifest, meshIds } = toManifest(st().build);
+    await db.save({ manifest, meshIds, savedAt: 1 }, meshOf);
+    resetScene();
+    autosaveStore.setState({ status: 'starting' }, true);
+    const slow = backendOn(db);
+    const load = slow.load;
+    slow.load = async () => { await wait(30); return load(); };
+    const stop = startAutosave({ backend: slow, delayMs: 10, lock: false });
+    await until(() => st().jobs.length === 1);
+    expect(st().jobs[0].label).toBe('Restoring the last build');
+    cancelJob(st().jobs[0].id);
+    await until(() => autosaveStore.getState().status === 'saved');
+    expect(st().jobs).toHaveLength(0);
+    expect(Object.keys(st().build.parts)).toHaveLength(0);
     stop();
   });
 });

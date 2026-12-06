@@ -29,6 +29,7 @@ import { ViewMenus, ColourLegend } from './ViewMenus';
 import { isEditStage } from '../core/stages/stages';
 import { Toolbar } from '../ui/components/icon-button';
 import { Welcome } from './Welcome';
+import { useAutosave } from './autosave';
 
 export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
@@ -41,6 +42,14 @@ export function ViewportHost() {
   const [stats, setStats] = useState<ViewportStats>();
   const [error, setError] = useState<string>();
   const empty = useScene((s) => Object.keys(s.build.instances).length === 0);
+  // parts are on their way (an import, the sample build, a restore): no invitation to add them while they come; the job strip says what is happening
+  const arriving = useScene((s) => s.jobs.length > 0);
+  // on load, wait for autosave to say whether a build comes back (usually a few ms), so the welcome card never flashes before a restored build;
+  // at most a second: a slow restore is a job by then, and a stuck storage must not hide the card
+  const starting = useAutosave((s) => s.status === 'starting');
+  const [graceOver, setGraceOver] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setGraceOver(true), 1000); return () => clearTimeout(t); }, []);
+  const welcome = empty && !arriving && !(starting && !graceOver);
   const { vol } = useVolume();
   useWindowFileDrop();
   const dragging = useFileDragging();
@@ -119,7 +128,7 @@ export function ViewportHost() {
       {!empty && (stage === 'place' || !editing ? <BuildMetrics suffix={vol.known ? volumeLabel(vol.size, vol.shape) : undefined} />
         : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}
       {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
-      {!error && empty && <div className="vp-empty"><Welcome /></div>}
+      {!error && welcome && <div className="vp-empty"><Welcome /></div>}
       {!vol.known && <div className="vp-warning">Build volume unknown: set it under Machine.</div>}
       {stats && showStats() && (
         <div className="vp-stats" aria-live="off">
