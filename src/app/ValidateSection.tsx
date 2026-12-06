@@ -1,9 +1,12 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { Circle, CircleCheck, LoaderCircle } from 'lucide-react';
 import { useScene } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
 import { releaseStatus, type ReleaseCheck, type ReleaseStatus } from '../core/stages/release';
 import { SeverityIcon } from '../ui/components/severity';
+import { IssueList, IssueRow } from '../ui/components/issue-row';
+import { Section } from '../ui/components/panel';
+import { IssueGroups } from './IssuesTray';
 
 export function useRelease(): ReleaseStatus {
   const build = useScene((s) => s.build);
@@ -22,25 +25,23 @@ function StateIcon({ state }: { state: ReleaseCheck['state'] }) {
   return <SeverityIcon severity={state} />;
 }
 
-/** Validate stage: the pre-flight checklist, one row per check with its count. The issues themselves are listed once, in the Issues tray below. */
+/**
+ * Validate stage: the release checks, one compact row each (state, label, the counted fact, the why behind ⓘ).
+ * A check with issues lists them under it, grouped by kind with their one fix (the same rows as the Issues
+ * panel), so what blocks export and how to fix it are on this screen. The stage header says whether it is ready.
+ */
 export function ValidateSection() {
   const r = useRelease();
-  const hasParts = useScene((s) => Object.keys(s.build.instances).length > 0);
   return (
-    <section>
-      <h2>Checks</h2>
-      <p className="muted">{r.ready ? (r.warnings ? 'Ready, with warnings.' : 'Ready to export.') : r.running ? 'Checking…' : !hasParts ? 'Add parts to start the checks.' : 'Fix the errors in Issues to export.'}</p>
-      <ul className="preflight">
+    <Section title="Checks" titleHidden>
+      <IssueList aria-label="Checks" className="checks">
         {r.checks.map((c) => (
-          <li key={c.id}>
-            <StateIcon state={c.state} />
-            <div className="min-w-0 flex-1">
-              <div className="font-semibold">{c.label}</div>
-              <div className="muted">{c.detail}</div>
-            </div>
-          </li>
+          <Fragment key={c.id}>
+            <IssueRow icon={<StateIcon state={c.state} />} title={c.label} detail={c.detail} hint={c.hint} />
+            {c.issues.length > 0 && <li><IssueGroups issues={c.issues} label={`${c.label} issues`} className="issue-list-sub" /></li>}
+          </Fragment>
         ))}
-      </ul>
-    </section>
+      </IssueList>
+    </Section>
   );
 }

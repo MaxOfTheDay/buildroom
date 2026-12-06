@@ -14,8 +14,10 @@ import { SeverityIcon, type Severity } from './severity';
  * leave `title` out inside an IssueGroup, whose header says it (the part leads there). `severity` omitted = a row
  * inside an IssueGroup (the group carries the icon).
  */
-export function IssueRow({ severity, title, part, count, detail, hint, action, focused, onShow, className }: {
+export function IssueRow({ severity, icon, title, part, count, detail, hint, action, focused, onShow, className }: {
   severity?: Severity;
+  /** Replaces the severity icon (a check row's passed / running / not-yet state). */
+  icon?: React.ReactNode;
   title?: React.ReactNode;
   part?: React.ReactNode;
   /** More than one copy with this same issue (shown "×3" after the part). */
@@ -24,20 +26,22 @@ export function IssueRow({ severity, title, part, count, detail, hint, action, f
   hint?: React.ReactNode;
   action?: React.ReactNode;
   focused?: boolean;
-  onShow(): void;
+  /** Left out for a row that only states something (a passed check): no link, no hover. */
+  onShow?(): void;
   className?: string;
 }) {
   const head = title ?? part;
+  const label = <>{head}{count && count > 1 ? <span className="issue-row-muted"> ×{count}</span> : null}</>;
   return (
     // the whole row is a pointer target; its title button is the keyboard path
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-    <li data-slot="issue-row" data-severity={severity} data-focused={focused || undefined} className={cn('issue-row', !severity && 'nested', className)}
-      onClick={(e) => { if (!(e.target as Element).closest('button:not([data-slot=issue-row-show]), a, input')) onShow(); }}>
-      {severity ? <SeverityIcon severity={severity} /> : <span aria-hidden className="issue-row-indent" />}
+    <li data-slot="issue-row" data-severity={severity} data-focused={focused || undefined} className={cn('issue-row', !severity && !icon && 'nested', !onShow && 'static', className)}
+      onClick={onShow && ((e) => { if (!(e.target as Element).closest('button:not([data-slot=issue-row-show]), a, input')) onShow(); })}>
+      {icon ?? (severity ? <SeverityIcon severity={severity} /> : <span aria-hidden className="issue-row-indent" />)}
       <span className="issue-row-text">
-        <button type="button" data-slot="issue-row-show" className="issue-row-title" onClick={(e) => { e.stopPropagation(); onShow(); }}>
-          {head}{count && count > 1 ? <span className="issue-row-muted"> ×{count}</span> : null}
-        </button>
+        {onShow
+          ? <button type="button" data-slot="issue-row-show" className="issue-row-title" onClick={(e) => { e.stopPropagation(); onShow(); }}>{label}</button>
+          : <span className="issue-row-title">{label}</span>}
         {part && title && <span className="issue-row-sub">{part}</span>}
         {detail && <span className="issue-row-muted selectable">{detail}</span>}
       </span>
