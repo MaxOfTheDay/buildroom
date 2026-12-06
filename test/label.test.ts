@@ -47,6 +47,7 @@ describe('label command', () => {
     const { meshes } = await import('../src/geometry/client');
     const { threeMfRequest } = await import('../src/io/adapters');
     expect(labelText('A-{nnn}', 7)).toBe('A-007');
+    expect(labelText('{part}-{n}-{date}', 3, 'Knob v2.1', '261206')).toBe('KNOB-V21-3-261206');
     setLabelPlacer(async (meshId, face) => { const b = meshes.buffers(meshId)!; return findLabelPoint({ positions: b.positions, indices: b.lods[0] }, face); });
     resetScene();
     const st = () => scene.getState();
@@ -61,5 +62,21 @@ describe('label command', () => {
     expect(req.items.every((i) => i.label && i.label.depth === 0.5)).toBe(true);
     undo();
     expect(Object.values(st().build.instances).every((i) => !i.label)).toBe(true);
+  });
+
+  it('puts the label at a clicked spot on copies of that part', async () => {
+    const { scene, run, select } = await import('../src/core/model/store');
+    const st = () => scene.getState();
+    const pid = Object.keys(st().build.parts)[0];
+    select(Object.keys(st().build.instances));
+    const at = { partId: pid, point: [3, -5, 2] as [number, number, number], normal: [0, -1, 0] as [number, number, number] };
+    expect(await run('instances.label', { ids: st().selection, text: 'S', face: '+z', height: 4, depth: 0.5, at })).toBe(true);
+    for (const i of Object.values(st().build.instances)) {
+      expect(i.label?.placement.point).toEqual([3, -5, 2]);
+      expect(i.label?.placement.normal).toEqual([0, -1, 0]);
+    }
+    // a spot on another part is ignored: the side is used
+    expect(await run('instances.label', { ids: st().selection, text: 'S', face: '+z', height: 4, depth: 0.5, at: { ...at, partId: 'other' } })).toBe(true);
+    expect(Object.values(st().build.instances).every((i) => i.label!.placement.normal[2] > 0.9)).toBe(true);
   });
 });

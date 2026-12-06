@@ -108,6 +108,12 @@ export interface MeshInspection {
 }
 
 /** Local-space facts about a mesh, known on the main thread without the mesh itself. */
+/** What validators may ask about geometry. `extent`: a copy's exact extent (geometry/extent.ts), undefined while it is measured. */
+export interface ValidatorContext {
+  info(meshId: Id): MeshInfo | undefined;
+  extent?(meshId: Id, transform: ArrayLike<number>): import('../../geometry/extent').Extent | undefined;
+}
+
 export interface MeshInfo {
   id: Id;
   triangles: number;
@@ -224,7 +230,7 @@ export interface TechnologyModule {
     spacingReason?: string;
   };
   /** Placement and release checks, run on the main thread: keep them cheap. */
-  validators: ((build: Readonly<Build>, machine: MachineProfile, ctx: { info(meshId: Id): MeshInfo | undefined }) => Issue[])[];
+  validators: ((build: Readonly<Build>, machine: MachineProfile, ctx: ValidatorContext) => Issue[])[];
   metrics(build: Readonly<Build>, machine: MachineProfile, ctx: MetricsContext): BuildMetric[];
   supportGeneratorCommandId?: string; // metal / VPP only
 }

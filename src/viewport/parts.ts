@@ -8,6 +8,7 @@ import { uniform, positionWorld, vec3, float, mix, step, max, fract, length, sel
 import { HEIGHT_RAMP } from './view-modes';
 import type { Id } from '../core/model/types';
 import { heatDraw } from './heatmap';
+import { VOLUME_TOL } from '../machines';
 import { raycastInstances, requestBvh, dropBvh } from './pick';
 
 import { VP, VP_SCENE, VP_STATE, type VpScheme } from './colors';
@@ -40,7 +41,7 @@ const vol = {
   max: uniform(new THREE.Vector3()),
   cylinder: uniform(0),
 };
-const EPS = 0.01; // mm: a face lying on the wall is inside
+const EPS = VOLUME_TOL; // the check's tolerance: a face lying on the wall (or the plate) is inside, here and in the issue
 /** Out-of-volume look: shade factor for the material outside, hatch period and line share in screen pixels. */
 export const OUTSIDE_LOOK = { shade: 0.62, period: 7, line: 0.24, wall: 1.4 } as const;
 function outsideNodes() {
@@ -103,7 +104,7 @@ const REST_PX = [90, 25];
 const MOVE_PX = [600, 140];
 
 export interface PartGpu { positions: Float32Array; lods: Uint32Array[]; center: THREE.Vector3; radius: number }
-export interface InstanceDraw { id: Id; matrix: THREE.Matrix4; selected: boolean; active?: boolean; outside: boolean; hidden?: boolean; tint?: string }
+export interface InstanceDraw { id: Id; matrix: THREE.Matrix4; selected: boolean; active?: boolean; hidden?: boolean; tint?: string }
 const HIGHLIGHT: string = VP.affected;
 
 /** How the parts are drawn outside the heatmap. */
@@ -487,12 +488,16 @@ export class PartLayer {
     return out;
   }
 
-  /** The nearest drawn face under a ray: its copy and its normal in part space (the mesh's own coordinates). */
-  pickFace(ray: THREE.Raycaster): { id: Id; normal: [number, number, number] } | undefined {
+  /** The nearest drawn face under a ray: its copy, its normal and the hit point in part space (the mesh's own coordinates). */
+  pickFace(ray: THREE.Raycaster): { id: Id; normal: [number, number, number]; point: [number, number, number] } | undefined {
     for (const h of ray.intersectObjects(this.root.children, false)) {
       if (h.instanceId === undefined || !h.object.visible || !h.face || this.isClipped(h.point)) continue;
       const id = this.idFor(h.object, h.instanceId);
-      if (id) return { id, normal: [h.face.normal.x, h.face.normal.y, h.face.normal.z] };
+      if (!id) continue;
+      const m = new THREE.Matrix4();
+      (h.object as THREE.InstancedMesh).getMatrixAt(h.instanceId, m);
+      const p = h.point.clone().applyMatrix4(m.premultiply(h.object.matrixWorld).invert());
+      return { id, normal: [h.face.normal.x, h.face.normal.y, h.face.normal.z], point: [p.x, p.y, p.z] };
     }
     return undefined;
   }
