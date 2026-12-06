@@ -9,7 +9,7 @@
  * - `commandId`: the scene command it wraps, so the palette does not list it twice.
  */
 import * as React from 'react';
-import { ArrowDownToDot, ArrowDownToLine, Copy, Info, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, RotateCw, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, type LucideIcon } from 'lucide-react';
+import { ArrowDownToDot, ArrowDownToLine, Copy, Info, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, RotateCw, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, LayoutGrid, type LucideIcon } from 'lucide-react';
 import { run, scene, select, setStage } from '../core/model/store';
 import { useScene } from '../core/model/store';
 import { issuesStore, useIssues } from '../core/issues/store';
@@ -22,7 +22,8 @@ import { closeTool, drawerStore, openTool, setEditMode, startRename, useDrawerRe
 import type { GizmoMode } from '../viewport/interaction';
 import { activeInteraction, activeViewport } from './ViewportHost';
 import { pickProject, saveBuild } from './project';
-import { loadSamples } from './samples';
+import { addSampleBuild } from './samples';
+import { openAddMenu } from './AddMenu';
 import { openFiles } from './PartsColumn';
 import { layFlatOn, layFlatStore, startFacePick, stopFacePick, useLayFlat, type FaceHit } from './lay-flat';
 import { setAboutOpen } from './about';
@@ -177,9 +178,9 @@ const ACTIONS: Action[] = [
   // the build file
   { id: 'files.add', group: 'add', label: 'Import files…', icon: FileUp, keys: 'Mod+O', keywords: ['add', 'open', 'import', 'stl', '3mf', 'step', 'zip'], run: () => openFiles(),
     explore: { group: 'inspect', hint: 'Add your own parts' } },
-  { id: 'samples.addBuild', group: 'add', label: 'Add sample build', icon: Gift, keywords: ['example', 'demo'], run: () => void loadSamples('starter'),
+  { id: 'samples.addBuild', group: 'add', label: 'Add sample build', icon: Gift, keywords: ['example', 'demo', 'christmas', 'start'], run: () => void addSampleBuild(),
     explore: { group: 'inspect', hint: 'Try the whole flow on ready parts' } },
-  { id: 'samples.addIssues', group: 'add', label: 'Add samples with issues', icon: Gift, keywords: ['example', 'broken', 'repair'], run: () => void loadSamples('issues', 'inspect') },
+  { id: 'samples.browse', group: 'add', label: 'Browse sample parts…', icon: LayoutGrid, keywords: ['example', 'gallery', 'broken', 'repair', 'issues'], run: () => openAddMenu('samples') },
   { id: 'build.new', group: 'file', label: 'New build', icon: FilePlus, commandId: 'build.new', disabled: (c) => (Object.keys(c.build.parts).length ? undefined : 'the build is already empty'), run: () => void run('build.new') },
   { id: 'build.open', group: 'file', label: 'Open build…', icon: FolderOpen, keywords: ['load', 'project'], run: () => void pickProject() },
   { id: 'build.save', group: 'file', label: 'Save', icon: Save, keys: 'Mod+S', keywords: ['project', 'download', 'keep'], run: () => void saveBuild() },

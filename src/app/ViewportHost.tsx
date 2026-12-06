@@ -7,7 +7,7 @@ import { Viewport, type ViewportStats } from '../viewport/viewport';
 import { ViewCube } from './ViewCube';
 import { PartMenu } from './PartMenu';
 import { PartStrip, ActionButton } from './PartStrip';
-import { getAction, useActionContext } from './actions';
+import { actionState, getAction, runAction, useActionContext } from './actions';
 import { useFileDragging, useWindowFileDrop } from './drop';
 import { drawerStore } from './drawer';
 import { BuildMetrics } from './BuildMetrics';
@@ -27,7 +27,6 @@ import { volumeLabel } from '../machines';
 import { ViewMenus, ColourLegend } from './ViewMenus';
 import { Button } from '../ui/components/button';
 import { isEditStage } from '../core/stages/stages';
-import { loadSamples } from './samples';
 import { Hint } from '../ui/components/hint';
 import { Toolbar } from '../ui/components/icon-button';
 import { FORMAT_LIST } from '../io/formats';
@@ -122,8 +121,8 @@ export function ViewportHost() {
           <div>
             <b>Drop 3D or CAD files here<Hint label="Supported files">{FORMAT_LIST}</Hint></b>or start with a sample
             <div className="vp-empty-actions">
-              <Button size="sm" variant="primary" onClick={() => void loadSamples('starter')}>Load sample build</Button>
-              <Button size="sm" variant="outline" onClick={() => void loadSamples('issues', 'inspect')}>Samples with issues</Button>
+              <Button size="sm" variant="primary" onClick={() => runAction('samples.addBuild')}>{actionState('samples.addBuild').label}</Button>
+              <Button size="sm" variant="outline" onClick={() => runAction('samples.browse')}>{actionState('samples.browse').label}</Button>
             </div>
           </div>
         </div>
