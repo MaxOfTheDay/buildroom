@@ -225,6 +225,8 @@
 .vp-toast { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: var(--corner-md); background: var(--vp-panel); border: 1px solid var(--vp-line); color: var(--vp-ink); font-size: var(--type-md); box-shadow: var(--elevation-overlay); animation: toast-in 160ms ease-out; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
 .vp-toast.error { border-color: var(--bad); }
+/* a preview bar holds the bottom of the view: an earlier result's toast would sit half under it, so it steps aside */
+.viewport:has(.preview-bar) .vp-toast:not(.error) { display: none; }
 .vp-toast.error span { overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .vp-toast { animation: none; } }
 .vp-lock { position: absolute; transform: translate(-50%, -130%); display: grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; background: var(--vp-panel); border: 1px solid var(--vp-line); color: var(--vp-ink); pointer-events: none; }
@@ -250,8 +252,20 @@
 .job-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 /* centred in the room left of the camera cluster and view cube (right 184 px), so it never covers Frame / Iso; a long message wraps */
 .preview-bar { position: absolute; left: 16px; right: 184px; margin-inline: auto; width: fit-content; max-width: calc(100% - 200px); bottom: 48px; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: var(--corner-lg); background: var(--panel); box-shadow: var(--elevation-overlay); font-size: var(--type-md); }
-.preview-bar > span { min-width: 0; }
-.preview-bar > button { flex: none; white-space: nowrap; }
+.preview-bar { flex-wrap: wrap; }
+.preview-bar > .preview-message { flex: 1 1 18em; min-width: 0; white-space: normal; }
+.preview-actions { display: flex; align-items: center; gap: 10px; flex: none; margin-left: auto; }
+.preview-actions > button { flex: none; white-space: nowrap; }
+/* a fix of several parts: one row per part, ticked = in the fix; the list scrolls past a few rows */
+.preview-items { flex-basis: 100%; order: 1; margin: 0; padding: var(--space-1) 0 0; max-height: 9.5rem; overflow-y: auto; border-top: 1px solid var(--line); }
+.preview-items .list-row { display: flex; align-items: baseline; gap: var(--space-2); padding: 2px 6px; }
+.preview-items .tick { display: inline-grid; place-content: center; width: 16px; height: 16px; flex: none; align-self: center; margin-right: var(--space-1); border: 1px solid var(--line-strong); border-radius: var(--corner-sm); }
+.preview-items [aria-pressed='true'] .tick { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.preview-items .tick svg { width: 12px; height: 12px; }
+.preview-items .name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14em; }
+.preview-items .change { color: var(--muted); font-size: var(--type-sm); }
+.preview-items [data-on='false'] .name { color: var(--muted); }
+.preview-bar.has-items > .preview-actions { order: 2; }
 
 /* Place: build metrics + cross-section chart */
 .xsection { margin: 0; }
@@ -418,4 +432,3 @@ section.ui-section { display: flex; flex-direction: column; gap: var(--space-2);
 /* the preview's place against the view (OffscreenShow): a muted fact and its Show, in the preview bar or a tool panel */
 .preview-offscreen { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--muted); font-size: var(--type-sm); white-space: nowrap; }
 .preview-bar { max-width: calc(100% - 32px); }
-.preview-bar > span:first-child { white-space: normal; }
