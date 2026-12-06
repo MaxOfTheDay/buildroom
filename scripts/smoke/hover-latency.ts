@@ -6,7 +6,9 @@
  */
 import type { Page } from 'playwright-core';
 
-/** Frames allowed between an input and its outline (one to pick, one to draw, one spare). */
+/** Frames allowed between a pointer move and its outline: the pick runs in the frame that draws it, plus one spare. */
+const HOVER_FRAMES = 2;
+/** Frames allowed between a click and its outline (selection goes through the scene store first, one spare). */
 const MAX_FRAMES = 3;
 
 export default async function (page: Page) {
@@ -61,6 +63,6 @@ export default async function (page: Page) {
     `window.__buildroom.scene.getState().selection.includes('${a.id}') && ${outlined} > 0`, 'pointerup');
   return {
     firstHover, moveOnto, leave, click,
-    firstHoverQuick: firstHover <= MAX_FRAMES, moveOntoQuick: moveOnto <= MAX_FRAMES, leaveQuick: leave <= MAX_FRAMES, clickQuick: click <= MAX_FRAMES,
+    firstHoverQuick: firstHover <= HOVER_FRAMES, moveOntoQuick: moveOnto <= HOVER_FRAMES, leaveQuick: leave <= HOVER_FRAMES, clickQuick: click <= MAX_FRAMES,
   };
 }

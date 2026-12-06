@@ -31,6 +31,7 @@ export interface ViewportStats {
 }
 
 const REST_DELAY_MS = 120;           // idle time after the last camera change before full quality
+const IDLE_GAP_MS = 100;            // a gap between interactive frames longer than this is a pause, not a frame
 
 export type CameraView = 'iso' | 'top' | 'front' | 'right' | 'bottom' | 'back' | 'left';
 // top and bottom are a hair off vertical: OrbitControls cannot look exactly along its up axis (Z)
@@ -264,10 +265,25 @@ export class Viewport {
     }
     return d;
   }
-  addBeforeRender(fn: () => void) { this.beforeRender.push(fn); }
+  /** Run `fn` at the start of every frame, before parts are updated; returns the unregister call.
+   *  Calls to invalidate() from inside `fn` join the frame being drawn instead of scheduling another. */
+  addBeforeRender(fn: () => void) {
+    this.beforeRender.push(fn);
+    return () => { this.beforeRender = this.beforeRender.filter(f => f !== fn); };
+  }
 
   /** Request one frame. Cheap to call many times per event. */
   invalidate() {
+    this.dirty = true;
+    this.schedule();
+  }
+
+  /** Run the beforeRender hooks next frame without drawing it, unless one of them (or anything else) invalidates.
+   *  Hover uses it: the pick and the draw it causes land in the same frame, and a pick that changes nothing draws nothing. */
+  nextFrame() { this.schedule(); }
+
+  private dirty = false;
+  private schedule() {
     if (!this.ready || this.lost) return;
     if (!this.scheduled) this.scheduled = requestAnimationFrame(this.frame);
   }
@@ -463,6 +479,7 @@ export class Viewport {
     // viewport flashes black while a pane is dragged.
     if (!this.ready) return;
     cancelAnimationFrame(this.scheduled);
+    this.dirty = true;
     this.frame();
   }
 
@@ -485,9 +502,11 @@ export class Viewport {
   get viewHeight() { return this.lens?.h ?? this.container.clientHeight; }
 
   private frame = () => {
-    this.scheduled = 0;
     const t0 = performance.now();
-    for (const fn of this.beforeRender) fn();
+    for (const fn of this.beforeRender) fn(); // still scheduled: their invalidate() calls join this frame
+    this.scheduled = 0;
+    if (!this.dirty && !this.continuous) return;
+    this.dirty = false;
     this.parts.update(this.camera, this.viewHeight, this.stats.interacting && this.adaptive && this.quality.lowDetail);
     this.renderer.render(this.scene, this.camera);
     const now = performance.now();
@@ -499,8 +518,9 @@ export class Viewport {
     s.pixelRatio = this.renderer.getPixelRatio();
     if (s.interacting || this.continuous) {
       // frame-to-frame time while interacting includes GPU time (rAF waits on it)
-      if (this.lastFrameAt) {
-        const dt = now - this.lastFrameAt;
+      // frames follow the pointer, so a pause in the gesture is not a slow frame
+      const dt = this.lastFrameAt ? now - this.lastFrameAt : 0;
+      if (dt > 0 && dt < IDLE_GAP_MS) {
         this.recent.push(dt);
         if (this.recent.length > 30) this.recent.shift();
         s.interactiveFps = QualityGovernor.fps(this.recent);
@@ -510,7 +530,9 @@ export class Viewport {
     this.lastFrameAt = now;
     for (const fn of this.statsListeners) fn(s);
     for (const fn of this.cameraListeners) fn();
-    if (s.interacting || this.continuous) this.invalidate(); // keep measuring while the gesture lasts
+    // Only the benchmark redraws without a cause. A gesture draws on each change event: redrawing
+    // regardless queued 2–3 GPU frames behind the pointer on integrated GPUs (?bench drag 64/121 ms).
+    if (this.continuous) this.invalidate();
     if (!this.looksWarm && s.instances > 0) this.warmLooks();
   };
 

@@ -24,7 +24,7 @@ async function environment(backend: string) {
 }
 
 const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}k` : String(n));
-const passes = (r: InteractionRow) => (r.unit === 'fps' ? r.median >= r.target : r.median <= r.target);
+const passes = (r: InteractionRow) => (r.unit === 'fps' ? r.median >= r.target && (r.p95Max === undefined || r.p95 <= r.p95Max) : r.median <= r.target);
 const val = (v: number, unit: 'ms' | 'fps') => (Number.isFinite(v) ? `${v.toFixed(unit === 'fps' ? 0 : v < 10 ? 1 : 0)}${unit === 'fps' ? ' fps' : ' ms'}` : '–');
 const mark = (ok: boolean) => <span className={ok ? 'bench-pass' : 'bench-fail'}>{ok ? '✓' : '✕'}</span>;
 
@@ -56,7 +56,7 @@ export function BenchSection() {
   const head = `Buildroom ${BUILD_INFO.version}${BUILD_INFO.commit ? ` (${BUILD_INFO.commit})` : ''} benchmark · ${when}\n${env}`;
   const text = () => [head,
     ...rows.map((r) => `Orbit ${r.step} ${r.mode === 'M1' ? 'as in the app' : 'full detail'}: ${r.triangles} triangles (${r.drawn} drawn, ${r.drawCalls} draw calls), ${r.fps.toFixed(1)} fps, p95 ${r.p95.toFixed(1)} ms, pixel ratio ${r.pixelRatio.toFixed(2)}`),
-    ...irows.map((r) => `${r.step} (${r.scene}): median ${val(r.median, r.unit)}, p95 ${r.unit === 'fps' ? r.note ?? '' : val(r.p95, r.unit)}, target ${r.unit === 'fps' ? '≥' : '≤'} ${r.target} ${r.unit}, ${passes(r) ? 'pass' : 'FAIL'}${r.note && r.unit === 'ms' ? ` (${r.note})` : ''}`)].join('\n');
+    ...irows.map((r) => `${r.step} (${r.scene}): median ${val(r.median, r.unit)}, p95 ${r.unit === 'fps' ? r.note ?? '' : val(r.p95, r.unit)}, target ${r.unit === 'fps' ? '≥' : '≤'} ${r.target} ${r.unit}${r.p95Max !== undefined ? ` and p95 ≤ ${r.p95Max} ms` : ''}, ${passes(r) ? 'pass' : 'FAIL'}${r.note && r.unit === 'ms' ? ` (${r.note})` : ''}`)].join('\n');
   const passed = irows.filter(passes).length + rows.filter((r) => r.mode === 'M1' && r.fps >= 55).length;
   const total = irows.length + rows.filter((r) => r.mode === 'M1').length;
   return (
@@ -97,8 +97,8 @@ export function BenchSection() {
                   <tr key={i}>
                     <td className="bench-what">{r.step}<span className="muted"> · {r.scene}{r.note ? ` · ${r.note}` : ''}</span></td>
                     <td className="bench-value">{val(r.median, r.unit)}</td>
-                    <td>{r.unit === 'fps' ? '' : val(r.p95, r.unit)}</td>
-                    <td>{r.unit === 'fps' ? '≥' : '≤'} {r.target}</td>
+                    <td>{r.unit === 'fps' ? (r.p95Max !== undefined ? val(r.p95, 'ms') : '') : val(r.p95, r.unit)}</td>
+                    <td>{r.unit === 'fps' ? '≥' : '≤'} {r.target}{r.p95Max !== undefined && <span className="muted"> · p95 ≤ {r.p95Max} ms</span>}</td>
                     <td>{mark(passes(r))}</td>
                   </tr>
                 ))}</tbody>
