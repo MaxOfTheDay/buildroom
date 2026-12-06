@@ -19,7 +19,7 @@ export const projectFileName = (name: string) => `${safeFileName(name)}${PROJECT
 // ---------------------------------------------------------------- File System Access (Chrome, Edge)
 
 interface WritableFile { write(data: Blob): Promise<void>; close(): Promise<void> }
-interface FileHandle { name: string; getFile(): Promise<File>; createWritable(): Promise<WritableFile> }
+export interface FileHandle { name: string; getFile(): Promise<File>; createWritable(): Promise<WritableFile> }
 type PickerTypes = { description: string; accept: Record<string, string[]> }[];
 interface FsWindow {
   showSaveFilePicker?(o: { suggestedName?: string; types?: PickerTypes }): Promise<FileHandle>;
@@ -87,6 +87,12 @@ export async function saveBuild({ as = false }: { as?: boolean } = {}): Promise<
     fileStore.setState({ build, at: Date.now(), name: handle?.name ?? suggested, handle });
     return true;
   } catch (e) {
+    // the user refused write access to a file the system opened in Buildroom: forget it, so the next save asks where
+    if (handle && e instanceof DOMException && e.name === 'NotAllowedError') {
+      if (fileStore.getState().handle === handle) fileStore.setState({ handle: undefined });
+      scene.setState({ error: `Buildroom may not write to ${handle.name}. Save again to choose where.` });
+      return false;
+    }
     if (!job.signal.aborted) scene.setState({ error: `Saving failed: ${e instanceof Error ? e.message : String(e)}` });
     return false;
   } finally { job.end(); }
@@ -98,8 +104,8 @@ export async function saveBuild({ as = false }: { as?: boolean } = {}): Promise<
  * Add files from Add, Ctrl+O or a drop. One saved build on its own opens as the build (undoable); when it
  * replaced parts, its toast also offers to add its parts to the previous build instead.
  */
-export async function addFiles(files: File[]): Promise<boolean> {
-  if (files.length === 1 && await isProjectFile(files[0]).catch(() => false)) return openProject(files[0]);
+export async function addFiles(files: File[], handles?: FileHandle[]): Promise<boolean> {
+  if (files.length === 1 && await isProjectFile(files[0]).catch(() => false)) return openProject(files[0], handles?.[0]);
   return run('parts.import', { files });
 }
 
