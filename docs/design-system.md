@@ -114,6 +114,7 @@ Every pane (context panel, part inspector, part tools, settings) is built from t
 | `Disclosure` | Advanced or rare settings, closed by default (one level down; it never opens by itself). |
 | `Actions` | The section's buttons, after its fields: left aligned, 8 px apart, wrapping. `size="sm"` (28 px). |
 | `Note` | A short muted line (a state, a reason). Explanations go in a Hint. |
+| `ToolPanel` | An operation with parameters (Cut, Scale part, Label; `src/ui/components/tool-panel.tsx`): its sections scroll, and one status line (what the live preview shows, or why Apply is off) with Cancel and Apply (the pane's one primary) stays pinned at the bottom. The preview starts when the tool opens and follows every change: no "Preview" button. Enter applies, Esc cancels and goes back to the part. While a tool owns the preview the floating preview bar stays away. |
 
 - **Rhythm:** 4 px grid (`--space-1…5`: 4, 8, 12, 16, 24). 8 px between rows in a section, 12 px and a rule between sections, `--inset-pane` (12 px) from a pane's edges. Rows are `--size-row` (28 px): fields are that high by default, buttons in panels use `size="sm"`.
 - **Type:** pane title and the part's name 15 px semibold · section title 13 px semibold · field label 12 px muted · values and body 13 px · notes 12 px muted. Nothing else.
