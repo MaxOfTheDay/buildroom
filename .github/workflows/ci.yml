@@ -53,6 +53,9 @@ jobs:
           echo "::group::copies (part vs copy scope, on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/copies.ts npx tsx scripts/smoke.ts /tmp/smoke-copies.png
           echo "::endgroup::"
+          echo "::group::preview-marks (repair and cut previews draw their green marks, on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/preview-marks.ts npx tsx scripts/smoke.ts /tmp/smoke-preview-marks.png
+          echo "::endgroup::"
           echo "::group::steady (layout shift and input-to-paint per action, report only)"
           SMOKE_STEPS=$PWD/scripts/smoke/steady.ts npx tsx scripts/smoke.ts /tmp/smoke-steady.png
           echo "::endgroup::"
