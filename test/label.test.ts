@@ -9,9 +9,14 @@ const vol = (m: { positions: Float32Array; indices: Uint32Array }) => analyzeMes
 
 describe('labels', () => {
   it('draws known characters and skips unknown ones', () => {
-    expect(textStrokes('A1').length).toBe(8 + 2);
-    expect(textStrokes('a?').length).toBe(8);
-    expect(textWidth('AB', 5)).toBeCloseTo((2 * 0.85 - 0.25) * 5, 6);
+    // Hershey Simplex: A is three straight strokes; lower case and signs are drawn, accented letters are not
+    expect(textStrokes('A').length).toBe(3);
+    expect(textStrokes('aé').length).toBe(textStrokes('a').length);
+    expect(textStrokes('a?').length).toBeGreaterThan(textStrokes('a').length);
+    expect(textWidth('AB', 5)).toBeCloseTo((18 + 21) / 21 * 5, 6);
+    // capitals span exactly the text height, centred
+    const ys = textStrokes('H').flatMap(([, y0, , y1]) => [y0, y1]);
+    expect(Math.min(...ys)).toBeCloseTo(-0.5, 9); expect(Math.max(...ys)).toBeCloseTo(0.5, 9);
   });
 
   it('finds the top face and engraves into it, staying closed', async () => {
@@ -28,6 +33,28 @@ describe('labels', () => {
     const sb = bounds(shown);
     expect(sb.min[2]).toBeGreaterThan(9.3);
     expect(sb.max[2]).toBeLessThan(10.2);
+  });
+
+  it('raises an embossed label on top of the face, staying one closed solid', async () => {
+    const box = boxMesh(60, 30, 10);
+    const at = findLabelPoint(box, '+z')!;
+    const spec = { text: 'A12', ...at, height: 6, depth: 0.6, raised: true };
+    const out = await engrave(box, spec);
+    const a = analyzeMesh(out);
+    expect(a.watertight).toBe(true);
+    expect(a.volume - vol(box)).toBeGreaterThan(5);           // material added
+    expect(bounds(out).max[2]).toBeCloseTo(10.6, 3);         // as high as asked
+    expect((await labelMesh(box, spec)) && bounds((await labelMesh(box, spec))!).max[2]).toBeCloseTo(10.6, 3);
+  });
+
+  it('says when a label may not read in powder', async () => {
+    const { readability } = await import('../src/geometry/label-font');
+    expect(readability(5, 0.5)).toBeUndefined();
+    expect(readability(1.5, 0.5)).toMatch(/2 mm/);
+    expect(readability(5, 0.2)).toMatch(/fill with powder/);
+    expect(readability(5, 0.2, true)).toMatch(/Raised/);
+    expect(readability(4, 2)).toMatch(/grooves/);
+    expect(readability(4, 2, true)).toBeUndefined();
   });
 
   it('labels side faces upright', async () => {
@@ -93,7 +120,7 @@ describe('label command', () => {
     const { meshes } = await import('../src/geometry/client');
     const { threeMfRequest } = await import('../src/io/adapters');
     expect(labelText('A-{nnn}', 7)).toBe('A-007');
-    expect(labelText('{part}-{n}-{date}', 3, 'Knob v2.1', '261206')).toBe('KNOB-V21-3-261206');
+    expect(labelText('{part}-{n}-{date}', 3, 'Knob v2.1', '261206')).toBe('Knob-v2.1-3-261206');
     setLabelPlacer(async (meshId, face) => { const b = meshes.buffers(meshId)!; return findLabelPoint({ positions: b.positions, indices: b.lods[0] }, face); });
     resetScene();
     const st = () => scene.getState();
@@ -102,8 +129,9 @@ describe('label command', () => {
     await run('parts.setQuantity', { partId: pid, quantity: 3 });
     select(Object.keys(st().build.instances));
     expect(await run('instances.label', { ids: st().selection, text: 'J{nn}', face: '+z', height: 4, depth: 0.5 })).toBe(true);
-    const texts = Object.values(st().build.instances).map((i) => i.label?.text);
-    expect(texts).toEqual(['J01', 'J02', 'J03']);
+    // numbered as the plate reads: front row first, left to right
+    const byPlace = Object.values(st().build.instances).sort((a, b) => a.transform[13] - b.transform[13] || a.transform[12] - b.transform[12]);
+    expect(byPlace.map((i) => i.label?.text)).toEqual(['J01', 'J02', 'J03']);
     const req = threeMfRequest(st().build, { machine: st().machine }, 't');
     expect(req.items.every((i) => i.label && i.label.depth === 0.5)).toBe(true);
     undo();

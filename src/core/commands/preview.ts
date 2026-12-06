@@ -2,7 +2,7 @@
  * Preview before commit (CLAUDE.md §1.3): a command's preview() draws ghost results through
  * the preview host (the viewport registers itself); Apply runs the command, Cancel disposes.
  */
-import type { Id, LabelPlacement, PreviewHandle } from '../model/types';
+import type { Id, LabelPlacement, PreviewHandle, PreviewItem } from '../model/types';
 import { scene, context, run, onNewSession } from '../model/store';
 import { getCommand } from './registry';
 import { createStore } from 'zustand/vanilla';
@@ -59,27 +59,68 @@ let active: { commandId: string; params: unknown; handle?: PreviewHandle; build:
 /** True while a preview is on screen or loading: its meshes are in use but not in the build. */
 export const previewActive = () => !!active;
 
-export async function startPreview(commandId: string, params: unknown) {
+/**
+ * The parts the preview on screen changes, ticked or not (fix buttons rule 4). Unticked parts stay listed so they can
+ * be ticked again; `paramsFor` turns the ticked ids back into the command's params.
+ */
+let items: PreviewItem[] = [];
+let paramsFor: ((on: PreviewItem[]) => unknown) | undefined;
+const publishItems = () => {
+  const p = scene.getState().preview;
+  if (p) scene.setState({ preview: { ...p, items: items.length ? items : undefined } });
+};
+
+/**
+ * A preview lists what it changes, part by part. Parts listed before but not now (unticked) stay, unticked, in their
+ * place, so the list never reshuffles under the pointer.
+ */
+export function setPreviewItems(list: Omit<PreviewItem, 'on'>[], params: (on: PreviewItem[]) => unknown) {
+  const shown = new Set(list.map((x) => x.id));
+  const byId = new Map(items.map((i) => [i.id, { ...i, on: shown.has(i.id) }]));
+  for (const x of list) byId.set(x.id, { ...x, on: true });
+  items = [...byId.values()];
+  paramsFor = params;
+  publishItems();
+}
+
+/** Tick or untick one part of the preview: the preview runs again without (or with) it. */
+export function togglePreviewItem(id: Id) {
+  const a = active;
+  if (!a || !paramsFor || !items.some((i) => i.id === id)) return;
+  items = items.map((i) => (i.id === id ? { ...i, on: !i.on } : i));
+  void startPreview(a.commandId, paramsFor(items.filter((i) => i.on)), { keepItems: true });
+}
+
+/** True when the preview lists parts and none is ticked: Apply would change nothing. */
+export const previewNothingTicked = (p: { items?: PreviewItem[] } | undefined) => !!p?.items?.length && !p.items.some((i) => i.on);
+
+export async function startPreview(commandId: string, params: unknown, opts: { keepItems?: boolean } = {}) {
+  const keep = opts.keepItems ? { items, paramsFor } : undefined;
   cancelPreview();
+  if (keep) ({ items, paramsFor } = keep);
   const cmd = getCommand(commandId);
   if (!cmd?.preview) return;
   const me = { commandId, params, handle: undefined as PreviewHandle | undefined, build: scene.getState().build as unknown };
   active = me;
-  scene.setState({ preview: { commandId, label: cmd.label, loading: true } });
+  const listed = () => (items.length ? items : undefined);
+  scene.setState({ preview: { commandId, label: cmd.label, loading: true, items: listed() } });
+  // nothing ticked: no preview to draw, the bar keeps the list so a part can be ticked again
+  if (keep && !items.some((i) => i.on)) { scene.setState({ preview: { commandId, label: cmd.label, loading: false, message: 'Nothing ticked: tick a part to preview its fix.', items: listed() } }); return; }
   try {
     const h = await cmd.preview(context(), params);
     if (active !== me) { h.dispose(); return; }
     me.handle = h;
-    scene.setState({ preview: { commandId, label: cmd.label, loading: false, message: scene.getState().preview?.message } });
+    scene.setState({ preview: { commandId, label: cmd.label, loading: false, message: scene.getState().preview?.message, items: listed() } });
   } catch (e) {
-    if (active === me) { active = undefined; scene.setState({ preview: undefined, error: `${cmd.label} preview failed: ${e instanceof Error ? e.message : String(e)}` }); }
+    if (active === me) { active = undefined; items = []; paramsFor = undefined; scene.setState({ preview: undefined, error: `${cmd.label} preview failed: ${e instanceof Error ? e.message : String(e)}` }); }
   }
 }
 
 export async function applyPreview() {
   const a = active;
-  if (!a) return;
+  if (!a || previewNothingTicked(scene.getState().preview)) return;
   active = undefined;
+  items = []; paramsFor = undefined;
   await run(a.commandId, a.params);
   a.handle?.dispose();
   scene.setState({ preview: undefined });
@@ -88,6 +129,7 @@ export async function applyPreview() {
 export function cancelPreview() {
   const a = active;
   active = undefined;
+  items = []; paramsFor = undefined;
   a?.handle?.dispose();
   if (scene.getState().preview) scene.setState({ preview: undefined });
 }
