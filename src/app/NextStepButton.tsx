@@ -14,7 +14,7 @@ import { showIssue } from './IssuesTray';
 import { askFileUnits } from './drawer';
 import { partLabel } from '../core/model/diff';
 import { repairIssues, repairTarget, unitsTarget, type FixTarget } from '../core/issues/fix-target';
-import { FixButton } from './FixButton';
+import { FixButton, runFix } from './FixButton';
 
 /** The build's next step (src/core/guide/next-step.ts), shown as the stage header's one primary button. */
 export function useNextStep(stage: StageId): NextStep {
@@ -31,7 +31,8 @@ export function useNextStep(stage: StageId): NextStep {
       build, stage, stages, issues, release,
       stageLabel: (s) => STAGES.find((x) => x.id === s)?.label ?? s,
       partName: (id) => partLabel(build.parts[id]?.name ?? 'part'),
-      autoPlace: autoId && autoCmd && tech?.placement.mode === 'volume-3d' ? { commandId: autoId, label: `${autoCmd.label} build`, done: autoPlaceDone(history, autoId) } : undefined,
+      // says its reach: every unlocked copy ("Nest all 10"), as the Place panel does
+      autoPlace: autoId && autoCmd && tech?.placement.mode === 'volume-3d' ? { commandId: autoId, label: `Nest all ${Object.values(build.instances).filter((x) => !x.locked).length}`, done: autoPlaceDone(history, autoId) } : undefined,
     });
   }, [build, stage, issues, release, history]);
 }
@@ -42,6 +43,7 @@ export function doNextStep(step: NextStep) {
     case 'stage': return setStage(step.stage);
     case 'issue': { const i = issuesStore.getState().issues.find((x) => x.id === step.issueId); if (i) showIssue(i); return; }
     case 'command': {
+      if (step.target && step.commandId !== 'parts.repair') return runFix(step.target);
       if (step.commandId === 'parts.repair') return void startPreview('parts.repair', { partIds: step.partIds });
       if (step.commandId === 'parts.setUnits') {
         const b = scene.getState().build;
@@ -64,6 +66,7 @@ export function useStepTarget(step: NextStep): FixTarget | undefined {
   const issues = useIssues((s) => s.issues);
   return useMemo(() => {
     if (step.kind !== 'command') return undefined;
+    if (step.target) return step.target;
     if (step.commandId === 'parts.repair') return repairTarget(build, repairIssues(issues, true).filter((i) => step.partIds.includes(i.partId!)));
     if (step.commandId === 'parts.setUnits' && step.partIds[0]) return unitsTarget(build, step.partIds[0], issues.find((i) => i.kind === 'units' && i.partId === step.partIds[0])?.detail);
     return undefined;

@@ -6,12 +6,13 @@
  */
 import type { Build, Issue, StageId } from '../model/types';
 import type { ReleaseStatus } from '../stages/release';
+import { placementTarget, type FixTarget } from '../issues/fix-target';
 
 export type NextStep =
   | { kind: 'none' }
   | { kind: 'wait'; label: string }
   | { kind: 'stage'; stage: StageId; label: string }
-  | { kind: 'command'; commandId: string; label: string; partIds: string[] }
+  | { kind: 'command'; commandId: string; label: string; partIds: string[]; target?: FixTarget }
   | { kind: 'issue'; issueId: string; label: string };
 
 export interface NextStepInput {
@@ -53,12 +54,18 @@ export function nextStep(i: NextStepInput): NextStep {
   // 3. a part that looks like it was modelled in other units: the most likely mistake, fixed per part
   const units = issues.find((x) => x.kind === 'units' && x.fixCommandId && x.partId);
   if (units) return { kind: 'command', commandId: units.fixCommandId!, label: `Set units of "${i.partName(units.partId!)}"`, partIds: [units.partId!] };
+  // 5 first in Place: the stage's own fixes go before a mesh error only the source can fix
+  const placementFix = (): NextStep | undefined => {
+    const t = placementTarget(build, issues.filter((x) => x.severity === 'error'));
+    return t ? { kind: 'command', commandId: t.commandId, label: t.label, partIds: [], target: t } : undefined;
+  };
+  if (stage === 'place') { const p = placementFix(); if (p) return p; }
   // 4. errors only the source can fix: show the first one
   const meshError = issues.filter((x) => x.severity === 'error' && MESH_FIRST.includes(x.kind)).sort((a, b) => MESH_FIRST.indexOf(a.kind) - MESH_FIRST.indexOf(b.kind))[0];
   if (meshError) return { kind: 'issue', issueId: meshError.id, label: 'Show issue' };
-  // 5. placement errors with a fix (overlap, out of volume, keep-out): run it
-  const placement = issues.find((x) => x.severity === 'error' && x.fixCommandId);
-  if (placement) return { kind: 'command', commandId: placement.fixCommandId!, label: i.autoPlace && i.autoPlace.commandId === placement.fixCommandId ? i.autoPlace.label : 'Fix placement', partIds: [] };
+  // 5. placement errors with a fix (overlap, out of volume, keep-out): move only the copies they name
+  const placement = placementFix();
+  if (placement) return placement;
   const other = issues.find((x) => x.severity === 'error');
   if (other) return { kind: 'issue', issueId: other.id, label: 'Show issue' };
 

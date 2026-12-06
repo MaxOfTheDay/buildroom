@@ -33,6 +33,7 @@ const cases: Record<string, (() => unknown) | { covered: string }> = {
   'instances.delete': () => undefined,
   'instances.duplicate': () => undefined,
   'instances.dropToFloor': () => undefined,
+  'instances.dropCopies': () => ({ ids: ids() }),
   'instances.arrange': () => undefined,
   'instances.move': () => ({ transforms: Object.fromEntries(ids().map((id, k) => [id, Array.from(translation([k * 40, 20, 0]))])) }),
   'instances.rotate': () => ({ transforms: Object.fromEntries(ids().map((id) => [id, [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]])) }),

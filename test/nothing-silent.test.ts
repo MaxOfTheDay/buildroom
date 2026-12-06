@@ -49,6 +49,12 @@ describe('auto-nest compares with the build as it is', () => {
     expect(describeNest({ ...r, unplaced: ['x', 'y'] }, { height: 100, outside: 1 })).toMatch(/^2 copies do not fit \(1 now\)/);
     expect(describeNest(r, { height: 100, outside: 3 })).toMatch(/^Everything fits \(3 copies outside now\)/);
   });
+  it('a nest of some copies says what moves and what stays outside, with no density of the moved copies only', () => {
+    const some = describeNest(r, { height: 100, outside: 1, moving: 2, staysOutside: 2 });
+    expect(some).toMatch(/^Moves 2 copies, all inside\. 2 other copies stay outside\. Build height 120 mm/);
+    expect(some).not.toMatch(/density|Everything fits/);
+    expect(describeNest({ ...r, unplaced: ['x'] }, { height: 100, outside: 0, moving: 3, staysOutside: 0 })).toMatch(/^1 copy of 3 copies does not fit\./);
+  });
 });
 
 describe('import names the files it skipped', () => {

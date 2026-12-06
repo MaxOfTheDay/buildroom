@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PanelBottomClose, PanelBottomOpen, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { PanelBottom, PanelLeft, PanelRight } from 'lucide-react';
 import { IconButton } from '../ui/components/icon-button';
 import { startDrag } from '../ui/pointer-drag';
 
@@ -85,15 +85,15 @@ export function PaneHandle({ spec, edge, state, set, measure }: {
 
 /** Where the pane sits; its toggle lives in the corner on that outer side, which stays put when it folds. */
 export type PaneSide = 'left' | 'right' | 'bottom';
-const ICONS = { left: [PanelLeftClose, PanelLeftOpen], right: [PanelRightClose, PanelRightOpen], bottom: [PanelBottomClose, PanelBottomOpen] } as const;
+// one bare panel glyph per side, open and folded alike: the pane on screen shows the state, the tooltip says Hide or Show
+const ICONS = { left: PanelLeft, right: PanelRight, bottom: PanelBottom } as const;
 
 /**
  * The one fold/unfold control of a pane: the same 28 px ghost IconButton, the same hover, at the same screen spot
  * open and folded (`.pane-toggle`, pinned to the pane's outer top corner; in the folded rail it sits there too).
  */
 export function PaneToggle({ spec, side, state, set, disabledReason }: { spec: PaneSpec; side: PaneSide; state: PaneState; set(s: PaneState): void; disabledReason?: string }) {
-  const [Close, Open] = ICONS[side];
-  const Icon = state.hidden ? Open : Close;
+  const Icon = ICONS[side];
   return (
     <IconButton surface="ghost" className="pane-toggle" data-side={side} label={`${state.hidden ? 'Show' : 'Hide'} the ${spec.label}`}
       tooltipSide={side === 'right' ? 'left' : side === 'left' ? 'right' : 'top'} aria-expanded={!state.hidden} disabledReason={disabledReason}

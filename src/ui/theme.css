@@ -175,6 +175,13 @@ input[data-slot="editable-name"] {
   min-width: 0; max-width: 100%; height: 24px; padding: 0 6px; font: inherit; color: var(--ink); background: var(--field);
   border: 1px solid var(--accent); border-radius: var(--corner-sm); outline: none; box-shadow: 0 0 0 2px var(--accent-soft);
 }
+
+/* Buildroom's own line icons (src/ui/icons.tsx) keep a 4/3 px line at any rendered size, like lucide's under LucideProvider. */
+svg[data-icon] * { vector-effect: non-scaling-stroke; }
+/* The ✎ after an editable name shows on demand (calm rule 2): with the pointer over its row, on keyboard focus, always on touch screens. */
+.name-pencil { opacity: 0; transition: opacity var(--motion-fast); }
+:hover > .name-pencil, .name-pencil:focus-visible, :focus-within > .name-pencil { opacity: 1; }
+@media (hover: none) { .name-pencil { opacity: 1; } }
 /* Pointer chip (pointer-chip.tsx): what a click does under the pointer, offset below-right of it like a cursor label */
 .pointer-chip {
   position: absolute; left: var(--x); top: var(--y); transform: translate(14px, 18px); z-index: var(--z-overlay); pointer-events: none;

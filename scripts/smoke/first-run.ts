@@ -77,7 +77,7 @@ export default async function (page: Page) {
   const metric = () => page.locator('.vp-metrics').first().textContent().catch(() => '');
   r.metricsBefore = await metric();
   await note('place');
-  await page.getByRole('button', { name: /^Auto-nest/ }).first().click();
+  await page.getByRole('button', { name: /^Nest all \d+$/ }).first().click();
   await page.waitForFunction(() => /fits|not fit/.test(document.querySelector('.preview-bar')?.textContent ?? ''), null, { timeout: 60000 });
   await page.waitForTimeout(3000);
   await page.locator('.preview-bar').getByRole('button', { name: 'Apply' }).click();
