@@ -184,5 +184,6 @@ input[data-slot="editable-name"] {
 }
 .pointer-chip b { font-weight: 600; color: var(--vp-strong); }
 .pointer-chip span { color: var(--vp-muted); overflow: hidden; text-overflow: ellipsis; }
+.pointer-chip[data-flip="true"] { transform: translate(calc(-100% - 14px), 18px); }
 .pointer-chip[data-tone="warn"] { border-color: var(--warn-soft); }
 .pointer-chip[data-tone="warn"] b { color: var(--warn); }

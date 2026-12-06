@@ -1,3 +1,4 @@
+import { OffscreenShow } from './OffscreenShow';
 import { useEffect, useRef, useState } from 'react';
 import { LengthField } from './LengthField';
 import { scene, useScene } from '../core/model/store';
@@ -62,7 +63,7 @@ export function LabelSection() {
     void startPreview('instances.label', { ids, ...all, at: spot });
   };
   return (
-    <ToolPanel status={preview?.message} busy={!!preview?.loading} applyDisabled={!preview} onApply={() => void applyTool()} onCancel={cancelTool}>
+    <ToolPanel notice={<OffscreenShow />} status={preview?.message} busy={!!preview?.loading} applyDisabled={!preview} onApply={() => void applyTool()} onCancel={cancelTool}>
       <Section title="Label" titleHidden hint={<>Engraves text into each selected copy, for serial numbers or job ids. {'{n}'} counts up ({'{nn}'} → 01, 02 …), {'{part}'} is the part's name, {'{date}'} today as YYMMDD. Letters, digits and - _ / + = only.</>}>
         <Field label="Text" htmlFor="label-text" note={ids.length > 1 ? `${engravedText(labelText(p.text, p.start ?? 1, nameOf(0)))} … ${engravedText(labelText(p.text, (p.start ?? 1) + ids.length - 1, nameOf(ids.length - 1)))}` : engravedText(labelText(p.text, p.start ?? 1, nameOf(0)))}>
           <Input id="label-text" value={p.text} onChange={(e) => update({ text: e.target.value })} />
