@@ -9,10 +9,11 @@
  * - `commandId`: the scene command it wraps, so the palette does not list it twice.
  */
 import * as React from 'react';
-import { ArrowDownToDot, ArrowDownToLine, Copy, Info, RefreshCw, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, RotateCw, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, LayoutGrid, type LucideIcon } from 'lucide-react';
+import { ArrowDownToDot, ArrowDownToLine, Copy, Info, RefreshCw, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, RotateCw, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, LayoutGrid, Eye, EyeOff, Focus, type LucideIcon } from 'lucide-react';
 import { run, scene, select, setStage } from '../core/model/store';
 import { useScene } from '../core/model/store';
 import { issuesStore, useIssues } from '../core/issues/store';
+import { hiddenIds, hide, isolate, showAll, useVisibility } from '../core/model/visibility';
 import { isEditStage } from '../core/stages/stages';
 import { startPreview } from '../core/commands/preview';
 import type { Build, Id, StageId } from '../core/model/types';
@@ -43,6 +44,8 @@ export interface ActionContext {
   repairable: boolean;
   allLocked: boolean;
   hasParts: boolean;
+  /** copies hidden in the viewport (view state, src/core/model/visibility.ts) */
+  hidden: number;
   /** Lay flat is waiting for a click on a face */
   facePick: boolean;
   /** the face under the right-click that opened the menu */
@@ -92,6 +95,7 @@ export function actionContext(): ActionContext {
     repairable: issuesStore.getState().issues.some((i) => i.fixCommandId === 'parts.repair' && !!i.partId && parts.has(i.partId)),
     allLocked: ids.length > 0 && ids.every((id) => s.build.instances[id].locked),
     hasParts: Object.keys(s.build.instances).length > 0,
+    hidden: hiddenIds().length,
     facePick: layFlatStore.getState().picking,
     menuFace: layFlatStore.getState().menuFace,
   };
@@ -104,6 +108,7 @@ export function useActionContext(): ActionContext {
   useScene((s) => s.stage);
   useDrawerRequest();
   useIssues((s) => s.issues);
+  useVisibility((s) => s.hidden);
   useLayFlat((s) => s.picking);
   return actionContext();
 }
@@ -166,6 +171,13 @@ const ACTIONS: Action[] = [
     visible: editsSelection, run: () => void run('instances.delete') },
 
   // looking
+  // showing and hiding copies is a view state (no undo, no effect on checks or export), as in Blender's outliner
+  { id: 'view.hide', group: 'view', label: 'Hide', icon: EyeOff, keys: 'H', keywords: ['visibility', 'invisible'],
+    visible: needsSelection, run: (c) => hide(c.ids) },
+  { id: 'view.isolate', group: 'view', label: 'Isolate', icon: Focus, keys: 'Shift+H', keywords: ['hide others', 'show only', 'solo', 'focus'],
+    visible: (c) => needsSelection(c) && Object.keys(c.build.instances).length - c.hidden > c.ids.length, run: (c) => isolate(c.ids) },
+  { id: 'view.showAll', group: 'view', label: 'Show all', icon: Eye, keys: 'Alt+H', keywords: ['unhide', 'reveal', 'visibility'],
+    visible: (c) => c.hidden > 0, run: () => showAll() },
   { id: 'view.frame', group: 'view', label: 'Frame', detail: (c) => (c.ids.length ? 'selection' : 'all parts'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
     visible: (c) => c.hasParts, run: frameSelection },
   { id: 'view.iso', group: 'view', label: 'Iso view', icon: 'viewIso', keys: '0', keywords: ['camera', 'home', 'reset'], visible: (c) => c.hasParts, run: goView('iso') },
@@ -254,6 +266,8 @@ export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKe
   // Shift only matters when named or for letters (Shift+1 types '!', so digits are matched by key alone)
   if (shift !== e.shiftKey && /^[a-z]$/.test(key)) return false;
   const k = e.key.toLowerCase();
+  // Alt+letter types another character on a Mac (Alt+H = '˙'): match letters by their physical key there
+  if (alt && /^[a-z]$/.test(key) && e.code === `Key${key.toUpperCase()}`) return true;
   // digits by physical key too: on AZERTY the digit row types & é " ' … without Shift (the rail's Alt+n does the same)
   if (/^[0-9]$/.test(key) && (e.code === `Digit${key}` || e.code === `Numpad${key}`)) return true;
   return k === key || (key === 'delete' && k === 'backspace');
@@ -266,7 +280,7 @@ export function actionForKey(e: KeyboardEvent, c: ActionContext = actionContext(
 }
 
 /** Ids for the right-click menu, in order. */
-export const MENU_ACTIONS = ['view.frame', 'part.rename', 'part.duplicate', 'part.dropToPlate', 'part.layFlat', 'part.lock', 'tool.scale', 'tool.cut', 'tool.label', 'part.repair', 'part.remove'];
+export const MENU_ACTIONS = ['view.frame', 'view.hide', 'view.isolate', 'view.showAll', 'part.rename', 'part.duplicate', 'part.dropToPlate', 'part.layFlat', 'part.lock', 'tool.scale', 'tool.cut', 'tool.label', 'part.repair', 'part.remove'];
 /** Ids for the part card's action row. */
 export const CARD_ACTIONS = ['part.repair', 'part.duplicate', 'part.lock', 'part.remove'];
 

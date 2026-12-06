@@ -7,10 +7,11 @@ import { Viewport, type ViewportStats } from '../viewport/viewport';
 import { ViewCube } from './ViewCube';
 import { PartMenu } from './PartMenu';
 import { PartStrip, ActionButton } from './PartStrip';
-import { actionState, getAction, runAction, useActionContext } from './actions';
+import { getAction, useActionContext } from './actions';
 import { useFileDragging, useWindowFileDrop } from './drop';
 import { drawerStore } from './drawer';
 import { BuildMetrics } from './BuildMetrics';
+import { HiddenChip } from './HiddenChip';
 import { SectionHandles, SectionStrip, SectionToggle, useSectionBinding } from './SectionView';
 import { StatusLine } from './StatusLine';
 import { LockBadges } from './LockBadges';
@@ -25,11 +26,9 @@ import { useScene } from '../core/model/store';
 import { useVolume } from './MachinePicker';
 import { volumeLabel } from '../machines';
 import { ViewMenus, ColourLegend } from './ViewMenus';
-import { Button } from '../ui/components/button';
 import { isEditStage } from '../core/stages/stages';
-import { Hint } from '../ui/components/hint';
 import { Toolbar } from '../ui/components/icon-button';
-import { FORMAT_LIST } from '../io/formats';
+import { Welcome } from './Welcome';
 
 export let activeViewport: Viewport | undefined;
 export let activeInteraction: Interaction | undefined;
@@ -102,6 +101,7 @@ export function ViewportHost() {
           <SectionToggle inter={interReady} />
         </Toolbar>
         <SectionStrip />
+        <HiddenChip />
         {vpReady && interReady && <SectionHandles vp={vpReady} inter={interReady} />}
         <Toolbar surface="viewport" label="Camera" className="vp-camera">
           <ActionButton action={getAction('view.frame')} c={actions} surface="viewport" tooltipSide="top" />
@@ -116,17 +116,7 @@ export function ViewportHost() {
         : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}
       <ColourLegend />
       {error && <div className="vp-empty"><div><b>The viewport could not start</b>{error}</div></div>}
-      {!error && empty && (
-        <div className="vp-empty">
-          <div>
-            <b>Drop 3D or CAD files here<Hint label="Supported files">{FORMAT_LIST}</Hint></b>or start with a sample
-            <div className="vp-empty-actions">
-              <Button size="sm" variant="primary" onClick={() => runAction('samples.addBuild')}>{actionState('samples.addBuild').label}</Button>
-              <Button size="sm" variant="outline" onClick={() => runAction('samples.browse')}>{actionState('samples.browse').label}</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {!error && empty && <div className="vp-empty"><Welcome /></div>}
       {!vol.known && <div className="vp-warning">Build volume unknown: set it under Machine.</div>}
       {stats && showStats() && (
         <div className="vp-stats" aria-live="off">
