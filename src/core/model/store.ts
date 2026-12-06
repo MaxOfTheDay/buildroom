@@ -144,7 +144,23 @@ export function undoResult(id: number) {
   scene.setState({ result: undefined });
 }
 
-const undoNow = () => { const b = history.undo(scene.getState().build); if (b) setBuild(b); };
+/**
+ * Undo: a toast about the step it took back goes (its Undo would act on something else), and when the step took the
+ * selected copies away (a cut, a remove) the copies it brings back are selected again.
+ */
+const undoNow = () => {
+  const entry = history.entries[history.index - 1];
+  const b = history.undo(scene.getState().build);
+  if (!b) return;
+  const r = scene.getState().result;
+  const extra: Partial<SceneState> = r && r.entry > history.index ? { result: undefined } : {};
+  const kept = scene.getState().selection.filter((id) => b.instances[id]);
+  if (!kept.length && entry) {
+    const back = entry.inverse.filter((p) => p.path[0] === 'instances' && p.path.length === 2 && (p.op === 'add' || p.op === 'replace')).map((p) => String(p.path[1])).filter((id) => b.instances[id]);
+    if (back.length && back.length <= 500) extra.selection = back;
+  }
+  setBuild(b, extra);
+};
 const redoNow = () => { const b = history.redo(scene.getState().build); if (b) setBuild(b); };
 /**
  * Undo and redo take their turn behind queued commands, so a command never applies patches

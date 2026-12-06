@@ -35,7 +35,9 @@ const INSPECTOR: PaneSpec = { id: 'partSplit', min: 120, max: 900, initial: 0, l
 function MiddleName({ name }: { name: string }) {
   if (name.length <= 14) return <span className="nm-start">{name}</span>;
   const cut = Math.max(name.length - 7, 7);
-  return <><span className="nm-start">{name.slice(0, cut)}</span><span className="nm-end">{name.slice(cut)}</span></>;
+  // each half is a flex item, which drops a space at its edge: keep one at the split as a no-break space
+  const edge = (t: string) => t.replace(/^ | $/g, '\u00a0');
+  return <><span className="nm-start">{edge(name.slice(0, cut))}</span><span className="nm-end">{edge(name.slice(cut))}</span></>;
 }
 
 /** Open the file dialog and add the chosen files as parts (Add, Ctrl+O, the palette); a saved build opens as the build. */
