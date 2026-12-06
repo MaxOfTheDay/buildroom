@@ -18,6 +18,8 @@ const NM = `${sep}node_modules${sep}`;
 
 /** Packages that reach the bundle without a module id: CSS pulled in by `@import` in src/ui/theme.css. */
 const CSS_PACKAGES = ['tailwindcss', 'tw-animate-css'];
+/** The service worker's runtime (dist/workbox-*.js), bundled by workbox-build outside Vite (vite.config.ts `offline()`). */
+const SW_PACKAGES = ['workbox-core', 'workbox-precaching', 'workbox-routing', 'workbox-strategies', 'workbox-expiration'];
 
 /** The package directory a module id or file path sits in, or undefined for our own code. */
 function packageDir(id: string): string | undefined {
@@ -133,6 +135,7 @@ export function licences(): Plugin[] {
     generateBundle() {
       const root = process.cwd();
       for (const name of CSS_PACKAGES) record(dirname(join(root, 'node_modules', name, 'package.json')));
+      for (const name of SW_PACKAGES) if (existsSync(join(root, 'node_modules', name))) record(join(root, 'node_modules', name));
       const pkgs = [...shipped.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
       const bad = pkgs.map((p) => ({ p, v: judge(p.name, p.licence, true) })).filter((x) => !x.v.ok);
       if (bad.length) this.error(`Licence check failed for shipped packages:\n${bad.map(({ p, v }) => `  ${p.name}@${p.version}: ${v.reason}`).join('\n')}`);

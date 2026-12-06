@@ -14,6 +14,7 @@ import { useStore } from 'zustand';
 import { BUILD_INFO } from './about';
 import { scene, commandsRunning } from '../core/model/store';
 import { autosaveStore, type AutosaveStatus } from './autosave';
+import { fetchNewWorker, reloadOntoNewVersion, startServiceWorker } from './sw';
 
 export interface DeployStamp { commit: string; built: string }
 
@@ -51,6 +52,7 @@ export async function checkForUpdate(fetchFn: typeof fetch = fetch): Promise<boo
     const live = parseStamp(await r.json());
     if (!live || !isNewer(BUILD_INFO, live)) return false;
     updateStore.setState({ available: true });
+    fetchNewWorker(); // let the offline copy download the new version in the background
     return true;
   } catch {
     return false;
@@ -99,7 +101,7 @@ export async function reloadNow({ anyway = false } = {}): Promise<boolean> {
     if (b.kind === 'save' || Date.now() > until) { updateStore.setState({ reloading: false }); return false; }
     await new Promise((r) => setTimeout(r, 100));
   }
-  location.reload();
+  await reloadOntoNewVersion();
   return true;
 }
 
@@ -110,6 +112,8 @@ const FIRST_CHECK_MS = 10_000;
 /** Start watching for new versions; returns a stop function. Off under `npm run dev` (no version.json there). */
 export function startUpdateChecks(): () => void {
   if (import.meta.env.DEV || !BUILD_INFO.commit) return () => {};
+  // the offline copy found and installed a new version by itself (browsers check on start and every day)
+  startServiceWorker(() => updateStore.setState({ available: true }));
   let last = 0;
   const check = (force = false) => {
     if (updateStore.getState().available) return;
