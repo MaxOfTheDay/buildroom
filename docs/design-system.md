@@ -89,6 +89,17 @@ Review: https://claude.ai/artifact/SPKbLhEb9nGPpCkG9NhTMk. These hold for every 
 5. **Motion only for things that pass over the layout.** Menus, tooltips and toasts may fade or slide in ≤ 160 ms. Pane sizes, the tray, panel sections and the camera never animate; the camera moves only on an explicit framing (F, a view, load). `prefers-reduced-motion` turns motion off (tokens.css).
 6. **Measured.** `scripts/smoke/steady.ts` replays everyday actions and reports layout shift and input-to-paint per action. Run it before and after a layout change.
 
+## Issues panel
+
+The build's issue list, docked under the viewport (`src/app/IssuesTray.tsx`). Users call it **Issues**; never "tray", "problems" or "pane" in the UI.
+
+- **Where:** every stage but Machine, always the same place. Its header line has one height whether the build is empty, clean or broken.
+- **Header, always visible:** chevron, "Issues", then either the counts with their status icons ("3 errors", "1 warning", "2 notes"; words neutral, colour only on the icon) or what holds instead: "No parts yet", "Not checked yet", "No issues". Nothing else at rest: no buttons, no filter chips.
+- **Opening:** closed on a first visit. Opens only when asked: a click on the header, or on a count (which also filters to that severity; a second click shows all). It then stays as the user left it, across stages and reloads. New issues change the counts, never the panel: no auto-open, no flash, no colour pulse.
+- **Open:** a resizable list (`Pane` handle on its top edge); list-wide actions (Repair N parts, Preview) appear in the header only while open. A row shows the part and the issue; a click shows it on the part. Pre-flight and the part inspector link to the same issues; they never open the panel for you.
+- **Words:** an *issue* is anything a check found; an *error* blocks export, a *warning* doesn't, a *note* is information. Counts are "N errors", never "Errors N". "Checking…" is never shown here: running checks are in the status line.
+- Guard: `scripts/smoke/issues-panel.ts` (CI) checks the header is in every stage at the same place and height, closed by default, still closed after a new error, and that a count opens the list filtered.
+
 ## Lint
 
 `npm run lint` (also in CI) enforces the parts of these rules a machine can check: no raw colours outside `tokens.css` and `src/viewport/colors.ts`; font size, radius, shadow and z-index from tokens in CSS; no raw `<button>`, `<input>`, `<select>` or `title=` in `src/app`; no Tailwind arbitrary values (`text-[13px]`) in `src/app`; inline `style` only for positions, sizes and CSS variables; no hand-written `pointerup`/`pointercancel`/`mouseup` listeners, `setPointerCapture` or `onPointerUp`/`onMouseDown` props outside `startDrag`. Our rules live in `scripts/lint/plugin.mjs` and `stylelint.config.mjs`. Problems that existed when the rules arrived are baselined (`scripts/lint/baseline.json`) and shown as a count; new code must pass.
