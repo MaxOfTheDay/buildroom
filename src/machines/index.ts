@@ -21,6 +21,12 @@ export function startMachineId(preferred?: string | null): string {
   return preferred && MACHINES.some((m) => m.id === preferred) ? preferred : DEFAULT_MACHINE_ID;
 }
 
+/** The machine of a saved or opened build: its own if this app knows it, else the generic profile (volume unknown, never a guess). */
+export const GENERIC_MACHINE_ID = 'generic-sls';
+export function knownMachineId(id: string): string {
+  return MACHINES.some((m) => m.id === id) ? id : GENERIC_MACHINE_ID;
+}
+
 export function getMachine(id: string): MachineProfile {
   const m = MACHINES.find((p) => p.id === id);
   if (!m) throw new Error(`Unknown machine ${id}`);
