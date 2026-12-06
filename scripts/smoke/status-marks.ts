@@ -32,7 +32,7 @@ export default async function (page: Page) {
   out.part = partName;
   // the part's checks are links too: no separate Show button, clicking the note shows that issue
   out.noShowButtons = await page.getByRole('button', { name: /^Show( on part)?$/ }).count() === 0;
-  const note = page.locator('.part-attention [data-slot=issue-row]').first();
+  const note = page.locator('.part-attention .issue-row').first();
   out.checksAreLinks = await note.count() === 1;
   await page.evaluate(() => (window as any).__buildroom.issues.setState({ focused: undefined }));
   await note.click({ position: { x: 40, y: 10 } });
