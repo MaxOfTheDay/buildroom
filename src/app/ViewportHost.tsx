@@ -11,6 +11,7 @@ import { actionState, getAction, runAction, useActionContext } from './actions';
 import { useFileDragging, useWindowFileDrop } from './drop';
 import { drawerStore } from './drawer';
 import { BuildMetrics } from './BuildMetrics';
+import { HiddenChip } from './HiddenChip';
 import { SectionHandles, SectionStrip, SectionToggle, useSectionBinding } from './SectionView';
 import { StatusLine } from './StatusLine';
 import { LockBadges } from './LockBadges';
@@ -102,6 +103,7 @@ export function ViewportHost() {
           <SectionToggle inter={interReady} />
         </Toolbar>
         <SectionStrip />
+        <HiddenChip />
         {vpReady && interReady && <SectionHandles vp={vpReady} inter={interReady} />}
         <Toolbar surface="viewport" label="Camera" className="vp-camera">
           <ActionButton action={getAction('view.frame')} c={actions} surface="viewport" tooltipSide="top" />
