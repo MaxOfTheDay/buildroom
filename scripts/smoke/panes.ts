@@ -30,7 +30,7 @@ export default async function (page: Page) {
   }
   await drag('.panel .pane-handle', -120, 0);
   out.panelDragKeeps = await where() === start;
-  await drag('.parts-col .pane-handle', 80, 0);
+  await drag('.parts-col > .pane-handle', 80, 0);
   out.partsDragKeeps = await where() === start;
   await page.evaluate(() => (window as unknown as { __buildroom: { viewport(): { view(n: string): void } } }).__buildroom.viewport().view('iso'));
   await page.waitForTimeout(250);

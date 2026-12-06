@@ -8,7 +8,7 @@ export default async function (page: Page) {
   const st = () => page.evaluate(() => { const s = (window as any).__buildroom.scene.getState(); return { stage: s.stage, parts: Object.values(s.build.parts).map((p: any) => p.name), instances: Object.keys(s.build.instances).length, history: s.historyLabels }; });
   const after = await st();
   await openIssues(page);
-  const rows = await page.evaluate(() => [...document.querySelectorAll('.tray-list tr')].map((tr) => tr.textContent));
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.tray-list [data-slot=issue-list] > li')].map((tr) => tr.textContent));
   const shot = process.env.SMOKE_SHOT; if (shot) await page.screenshot({ path: shot });
   if (process.env.SMOKE_UNDO) { await page.evaluate(() => (window as any).__buildroom.undo()); await page.waitForTimeout(500); }
   return { after, rows, afterUndo: process.env.SMOKE_UNDO ? await st() : undefined };

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { RenameField } from './RenameField';
+import { EditableName } from '../ui/components/editable-name';
 import { ActionMenu, isMenuKey } from './PartMenu';
-import { startRename, useRename } from './drawer';
+import { startRename, stopRename, useRename } from './drawer';
 import { useFileDragging } from './drop';
-import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, PanelLeftClose, PanelLeftOpen, Plus, Snowflake, Star, TreePine, type LucideIcon } from 'lucide-react';
+import { Bell, CandyCane, CircleDot, Cookie, FileUp, Gift, Lock, Plus, Snowflake, Star, TreePine, type LucideIcon } from 'lucide-react';
 import { useScene, run, select } from '../core/model/store';
 import { PartInspector } from './PartInspector';
 import { drawerStore } from './drawer';
@@ -17,10 +17,11 @@ import { SeverityMark } from '../ui/components/severity';
 import { showIssue } from './IssuesTray';
 import type { Issue } from '../core/model/types';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger, TruncatedTooltip } from '../ui/components/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/tooltip';
 import { formatShortcut } from './palette-format';
 import { ACCEPT } from '../io/formats';
-import { PaneHandle, usePane, type PaneSpec } from './Pane';
+import { PaneHandle, PaneRail, PaneToggle, usePane, type PaneSpec } from './Pane';
+import { setHover, useHover } from '../core/model/hover';
 import { issueText } from '../core/issues/copy';
 
 const PANE: PaneSpec = { id: 'parts', min: 200, max: 420, initial: 240, label: 'parts list' };
@@ -52,8 +53,6 @@ export function openFiles() {
  */
 export function PartsColumn() {
   const [pane, setPane] = usePane(PANE);
-  const hidden = pane.hidden;
-  const setHidden = (h: boolean) => setPane({ ...pane, hidden: h });
   const [insp, setInsp] = usePane(INSPECTOR);
   // the selected part's tools and numbers live here: picking a tool or Move/Rotate brings a hidden column back
   useEffect(() => drawerStore.subscribe((s, p) => { if ((s.tool && s.nonce !== p.nonce) || (s.mode !== p.mode && s.mode !== 'select') || s.unitsAsk !== p.unitsAsk) setPane((v) => ({ ...v, hidden: false })); }), [setPane]);
@@ -65,18 +64,17 @@ export function PartsColumn() {
   const parts = useScene((s) => s.build.parts);
   const instances = useScene((s) => s.build.instances);
   const selection = useScene((s) => s.selection);
+  // the copy under the pointer in the viewport lights its part's row
+  const hoverInstance = useHover((h) => h.instance);
+  const hoveredPart = useScene((s) => (hoverInstance ? s.build.instances[hoverInstance]?.partId : undefined));
   const issues = useIssues((s) => s.issues);
   const list = Object.values(parts);
 
-  if (hidden) {
+  if (pane.hidden) {
     return (
-      <div className="parts-col collapsed">
-        <Tooltip>
-          <TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="Show parts" onClick={() => setHidden(false)}><PanelLeftOpen /></Button></TooltipTrigger>
-          <TooltipContent side="right">Show parts</TooltipContent>
-        </Tooltip>
+      <PaneRail spec={PANE} side="left" state={pane} set={setPane}>
         {list.length > 0 && <span className="parts-col-count" aria-hidden="true">{list.length}</span>}
-      </div>
+      </PaneRail>
     );
   }
 
@@ -90,10 +88,10 @@ export function PartsColumn() {
   return (
     <aside className={`parts-col${dragging ? ' dropping' : ''}`} aria-label="Parts" style={{ flexBasis: pane.size }}>
       <PaneHandle spec={PANE} edge="right" state={pane} set={setPane} />
+      <PaneToggle spec={PANE} side="left" state={pane} set={setPane} />
       <header>
         <h2>Parts{list.length > 0 && <span className="muted"> {list.length}</span>}</h2>
         <AddMenu />
-        <Button variant="ghost" size="icon-xs" aria-label="Hide parts" title="Hide parts" onClick={() => setHidden(true)}><PanelLeftClose /></Button>
       </header>
       {list.length === 0 ? <p className="empty">Drop STL or 3MF files on the plate.</p> : (
         <ul className="parts-col-list">{list.map((p) => {
@@ -109,7 +107,8 @@ export function PartsColumn() {
             else select(ids);
           };
           return (
-            <li key={p.id} className={`${picked ? 'picked' : ''}${own.length > 1 ? ' multi' : ''}`}
+            <li key={p.id} className={`${picked ? 'picked' : ''}${own.length > 1 ? ' multi' : ''}${hoveredPart === p.id ? ' hovered' : ''}`}
+              onPointerEnter={() => setHover({ part: p.id })} onPointerLeave={() => setHover({})}
               onContextMenu={(e) => { e.preventDefault(); if (!picked) select(own.map((i) => i.id));
                 // from the keyboard there is no pointer: open below the row
                 const r = e.currentTarget.getBoundingClientRect(), key = e.button === 0 && !e.clientX && !e.clientY;
@@ -122,12 +121,9 @@ export function PartsColumn() {
                 setMenuAt({ x: r.left + 24, y: r.bottom });
               }}>
               <span className="sev">{sev && <SeverityMark severity={sev.severity} label={markLabel(sev)} onShow={() => { select(own.map((i) => i.id)); showIssue(sev); }} />}</span>
-              {rename.partId === p.id && rename.where === 'list' ? <RenameField partId={p.id} className="flex-1" /> : (
-                <TruncatedTooltip content={label}>
-                  <button className="name" aria-pressed={picked} aria-label={label} onClick={pick} onDoubleClick={() => startRename(p.id, 'list')}
-                    onKeyDown={(e) => { if (e.key === 'F2') { e.preventDefault(); e.stopPropagation(); startRename(p.id, 'list'); } }}><MiddleName name={label} /></button>
-                </TruncatedTooltip>
-              )}
+              <EditableName className="name" value={p.name} display={<MiddleName name={label} />} tooltip={label} label="Part name" aria-label={label} aria-pressed={picked}
+                editing={rename.partId === p.id && rename.where === 'list'} onEditingChange={(on) => (on ? startRename(p.id, 'list') : stopRename())}
+                onRename={(name) => void run('parts.rename', { partId: p.id, name })} onClick={pick} fieldClassName="flex-1" />
               {locked > 0 && (
                 <Tooltip>
                   <TooltipTrigger asChild><span className="lk" aria-label={`${locked} locked`}><Lock className="size-3" aria-hidden /></span></TooltipTrigger>

@@ -12,6 +12,6 @@ export default async function (page: Page) {
   await page.waitForFunction(() => (window as any).__buildroom.issues.getState().issues.some((i: { kind: string }) => i.kind === 'collision'), null, { timeout: 15000 });
   await openIssues(page);
   await page.screenshot({ path: '/tmp/m3-overlap.png' });
-  const issues = await page.evaluate(() => [...document.querySelectorAll('.tray-list tr, [data-issue]')].map((e) => e.textContent).slice(0, 5));
+  const issues = await page.evaluate(() => [...document.querySelectorAll('.tray-list [data-slot=issue-list] > li, [data-issue]')].map((e) => e.textContent).slice(0, 5));
   return { issues };
 }
