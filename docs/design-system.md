@@ -94,7 +94,7 @@ Review: https://claude.ai/artifact/SPKbLhEb9nGPpCkG9NhTMk. These hold for every 
 The build's issue list, docked under the viewport (`src/app/IssuesTray.tsx`). Users call it **Issues**; never "tray", "problems" or "pane" in the UI.
 
 - **Where:** every stage but Machine, always the same place. Its header line has one height whether the build is empty, clean or broken.
-- **Header, always visible:** chevron, "Issues", then either the counts with their status icons ("3 errors", "1 warning", "2 notes"; words neutral, colour only on the icon) or what holds instead: "No parts yet", "Not checked yet", "No issues". Nothing else at rest: no buttons, no filter chips.
+- **Header, always visible:** chevron, "Issues", then one count per severity: status icon + number ("✕ 0  ⚠ 1"), the way an editor's status bar does it. A zero stays, greyed, so the line never changes shape and a clean build reads as zeros, not as a sentence. Notes appear only when there are any. The words ("1 warning", "0 errors", "2 warnings so far" while checks run) are in each count's tooltip and accessible name. No "No issues" / "No parts yet" text; with nothing to list the header is not a button. Nothing else at rest: no buttons, no filter chips.
 - **Opening:** closed on a first visit. Opens only when asked: a click on the header, or on a count (which also filters to that severity; a second click shows all). It then stays as the user left it, across stages and reloads. New issues change the counts, never the panel: no auto-open, no flash, no colour pulse.
 - **Open:** a resizable list (`Pane` handle on its top edge); list-wide actions (Repair N parts, Preview) appear in the header only while open. A row shows the part and the issue; a click shows it on the part. Pre-flight and the part inspector link to the same issues; they never open the panel for you.
 - **Words:** an *issue* is anything a check found; an *error* blocks export, a *warning* doesn't, a *note* is information. Counts are "N errors", never "Errors N". "Checking…" is never shown here: running checks are in the status line.
@@ -120,6 +120,15 @@ Every pane (context panel, part inspector, part tools, settings) is built from t
 - **Order in a pane: attention first.** Title → what needs attention (each problem as an `IssueNote` with its one fix, only while there is one; no heading, no "all clear" block) → properties (`Field` rows) → the subject's actions → sections for the current mode (Transform while Move/Rotate) → `Disclosure` for advanced. A clean subject shows no attention block at all, so the properties never move for it.
 - **Problems on a part:** the note is the link (`IssueNote onShow`: shows the problem on the part); the one button is its fix (`Repair…` opens the preview). The fix is not repeated among the card's actions.
 - A new panel needs no CSS: compose these. If one doesn't fit, change the primitive (UI rule 11), not the panel.
+
+## Status line
+
+The line at the bottom of the viewport (`src/app/StatusLine.tsx`) holds **state, not a manual**.
+
+- What it shows: what is hovered, else what is selected ("Bauble selected", "3 copies selected"), and the one running background check (`useActivity`). Nothing when nothing is hovered or selected.
+- At most one hint, only for the gesture that is not visible on screen (Move: "Drag to slide · Ctrl snaps 10 mm"; Rotate: "Drag a ring to turn"). No key lists.
+- Keys live where the command is: the button's tooltip, the menu item, the palette. The status line never lists them.
+- Guard: `scripts/smoke/status-line.ts` (CI).
 
 ## Lint
 

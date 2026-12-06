@@ -49,7 +49,7 @@ export function PartIssues() {
   const report = lastRepairReports.get(selPart.id);
   return (
     <section aria-label="Checks" className="part-attention">
-      {selIssues.length === 0 ? <Note>{report ? `Repaired: ${describe(report)}.` : 'No mesh problems found.'}</Note> : selIssues.map((i) => (
+      {selIssues.length === 0 ? <Note>{report ? `Repaired: ${describe(report)}.` : 'No mesh issues found.'}</Note> : selIssues.map((i) => (
         <IssueNote key={i.id} severity={i.severity} title={i.message} onShow={() => { showIssue(i); focusIssue(i.id); }}
           action={i.fixCommandId && (i.fixCommandId === 'parts.repair'
             ? <Button size="xs" onClick={() => startPreview('parts.repair', { partIds: [selPart.id] })}>{getCommand(i.fixCommandId)?.label}…</Button>

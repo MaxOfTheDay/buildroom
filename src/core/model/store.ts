@@ -28,9 +28,7 @@ export interface SceneState {
 
 const history = new History();
 import { meshes } from '../../geometry/client';
-let geometry: GeometryClient = meshes;
-export const setGeometryClient = (g: GeometryClient) => { geometry = g; };
-export const getGeometryClient = () => geometry;
+const geometry: GeometryClient = meshes;
 
 const initial = (): SceneState => {
   const machine = getMachine(startMachineId(settings.getState().defaultMachineId));

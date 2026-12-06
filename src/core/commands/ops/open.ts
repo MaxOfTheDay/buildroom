@@ -4,7 +4,7 @@ import { abortable } from '../abortable';
 import { registerCommand } from '../registry';
 import { openProjectFile } from '../../../geometry/client';
 import { fromManifest } from '../../../io/project';
-import { MACHINES } from '../../../machines';
+import { knownMachineId } from '../../../machines';
 import { count } from '../../model/diff';
 
 export interface OpenParams { file: File }
@@ -38,7 +38,7 @@ export const openBuild: Command<OpenParams> = registerCommand({
       p.analysis ??= r.analyses[k];
     }
     // a profile this version no longer has: keep the build, on the generic profile with its own volume entry
-    if (!MACHINES.some((m) => m.id === next.machineId)) next.machineId = MACHINES.find((m) => m.id === 'generic-sls')?.id ?? ctx.build.machineId;
+    next.machineId = knownMachineId(next.machineId);
     return edit(ctx.build, (d) => {
       d.id = next.id; d.name = next.name; d.machineId = next.machineId; d.materialId = next.materialId; d.technology = next.technology;
       d.machineOverrides = next.machineOverrides; d.settings = next.settings; d.parts = next.parts; d.instances = next.instances; d.supports = next.supports;
