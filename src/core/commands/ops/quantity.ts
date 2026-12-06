@@ -21,6 +21,8 @@ export const setQuantity: Command<QuantityParams> = registerCommand<QuantityPara
   stages: ['import', 'inspect', 'place'],
   describe: ({ partId, quantity }, before) => `${partLabel(before.parts[partId]?.name ?? 'Part')} × ${Object.values(before.instances).filter((i) => i.partId === partId).length} → ${quantity}`,
   mergeKey: ({ partId }) => partId,
+  // the copies of one part are one setting: changes to it merge until another step comes ("Star topper × 2 → 4")
+  mergeWindowMs: Infinity,
   isAvailable: (ctx) => Object.keys(ctx.build.parts).length > 0,
   async apply(ctx, { partId, quantity }) {
     const part = ctx.build.parts[partId];

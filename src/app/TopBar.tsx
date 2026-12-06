@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { ChevronDown, FileCheck, FileClock, FilePlus, FolderOpen, HardDrive, History, MonitorCheck, Redo2, Save, SaveAll, Search, TriangleAlert, Undo2 } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
+import { ChevronDown, FileCheck, FileClock, FilePlus, FolderOpen, HardDrive, MonitorCheck, Redo2, Save, SaveAll, Search, TriangleAlert, Undo2 } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
 import { Icon } from '../ui/icons';
 import { startBuildRename, stopRename, useRename } from './drawer';
 import { EditableName } from '../ui/components/editable-name';
 import { historyStep } from './tool-preview';
-import { useScene, setStage, goToHistory, run } from '../core/model/store';
+import { useScene, setStage, run } from '../core/model/store';
 import { MachineButton } from './MachinePicker';
 import { SettingsMenu } from './SettingsMenu';
 import { UpdateNotice } from './UpdateNotice';
@@ -17,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/components/toolti
 import { useAutosave } from './autosave';
 import { storageNote, useStorage } from './storage';
 import { pickProject, saveBuild, useFileState } from './project';
+import { HistoryMenu } from './HistoryMenu';
 
 const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const MOD = mac ? '⌘' : 'Ctrl+';
@@ -67,40 +68,6 @@ export function TopBar() {
         Export
       </Button>
     </header>
-  );
-}
-
-/**
- * History lives behind the undo buttons, not in every panel: newest first, steps that were undone are struck
- * through, and choosing a step undoes or redoes to just after it.
- */
-function HistoryMenu() {
-  const labels = useScene((s) => s.historyLabels);
-  const done = labels.filter((l) => !l.undone).length;
-  const list = labels.map((l, i) => ({ ...l, i })).reverse().slice(0, 40);
-  const current = String(done);
-  return (
-    <DropdownMenu modal={false}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span tabIndex={labels.length ? -1 : 0} className="inline-flex rounded-md">
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="History" disabled={!labels.length}><History /></Button>
-            </DropdownMenuTrigger>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>{labels.length ? 'History: go back to a step' : 'No history yet'}</TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent align="end" className="history-menu w-64" aria-label="History, newest first">
-        {/* Each entry is the state just after that step; the current one is checked, undone steps are struck through. */}
-        <DropdownMenuRadioGroup value={current} onValueChange={(v) => goToHistory(Number(v))}>
-          {list.map((l) => (
-            <DropdownMenuRadioItem key={l.i} value={String(l.i + 1)} className={l.undone ? 'undone' : undefined}>{l.label}</DropdownMenuRadioItem>
-          ))}
-          <DropdownMenuRadioItem value="0">Start of the build</DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 

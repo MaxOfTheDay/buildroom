@@ -121,8 +121,12 @@ function DropdownMenuRadioGroup({
 function DropdownMenuRadioItem({
   className,
   children,
+  indicator = true,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem> & {
+  /** false: no check on the right; the item marks the current choice itself (the history list's Now row). */
+  indicator?: boolean
+}) {
   return (
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
@@ -134,11 +138,11 @@ function DropdownMenuRadioItem({
     >
       {children}
       {/* Buildroom: the current choice is a check on the right; the left holds the item's own icon or swatch. */}
-      <span className="pointer-events-none absolute right-2 flex size-3.5 items-center justify-center">
+      {indicator && <span className="pointer-events-none absolute right-2 flex size-3.5 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
           <CheckIcon className="size-3.5" />
         </DropdownMenuPrimitive.ItemIndicator>
-      </span>
+      </span>}
     </DropdownMenuPrimitive.RadioItem>
   )
 }

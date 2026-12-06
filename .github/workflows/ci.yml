@@ -71,6 +71,9 @@ jobs:
           echo "::group::fix-scope (placement fixes move only the copies they name; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/fix-scope.ts npx tsx scripts/smoke.ts /tmp/smoke-fix-scope.png
           echo "::endgroup::"
+          echo "::group::history (Now row, dimmed undone, hover lights, stays open, jump note; on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/history.ts npx tsx scripts/smoke.ts /tmp/smoke-history.png
+          echo "::endgroup::"
           echo "::group::steady (layout shift and input-to-paint per action, report only)"
           SMOKE_STEPS=$PWD/scripts/smoke/steady.ts npx tsx scripts/smoke.ts /tmp/smoke-steady.png
           echo "::endgroup::"
