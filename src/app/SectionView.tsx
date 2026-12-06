@@ -102,7 +102,7 @@ export function SectionStrip() {
         <IconButton surface="viewport" checked={s.mode === 'slice'} label="Slice" detail="(show a thin slab only)" onClick={() => setSectionMode('slice')}
           icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" strokeDasharray="2.5 2" /><rect x="4" y="10" width="16" height="4" fill="currentColor" fillOpacity=".6" /></svg>} />
       </div>
-      {s.mode === 'slice' && <LengthField label="Slice thickness" size="sm" className="w-20" value={s.thickness} digits={1} step={0.5} min={0.1} max={100} onCommit={(v) => sectionStore.setState({ thickness: v })} />}
+      {s.mode === 'slice' && <LengthField label="Slice thickness" className="w-20" value={s.thickness} digits={1} step={0.5} min={0.1} max={100} onCommit={(v) => sectionStore.setState({ thickness: v })} />}
       <span className="vp-sep" aria-hidden="true" />
       <IconButton surface="viewport" label="Section off" keys="S" icon={<X />} onClick={() => sectionStore.setState({ open: false })} />
     </Toolbar>
@@ -176,7 +176,7 @@ function EditPos({ a, value, done }: { a: SectionAxis; value: number; done(): vo
   return (
     <span ref={ref} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) done(); }}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); done(); } }}>
-      <LengthField label={`${a.toUpperCase()} plane position`} size="sm" className="w-24" value={value} digits={1}
+      <LengthField label={`${a.toUpperCase()} plane position`} className="w-24" value={value} digits={1}
         onCommit={(v) => { setPlane(a, { pos: v }); done(); }} />
     </span>
   );

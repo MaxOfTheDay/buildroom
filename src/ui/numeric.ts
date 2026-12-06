@@ -42,7 +42,7 @@ function evaluate(src: string): number | null {
 }
 
 /** Arrow-key step: Shift ×10, Alt ×0.1. */
-export function stepValue(value: number, step: number, dir: 1 | -1, mods: { shift?: boolean; alt?: boolean }): number {
+export function stepValue(value: number, step: number, dir: number, mods: { shift?: boolean; alt?: boolean }): number {
   const k = mods.shift ? 10 : mods.alt ? 0.1 : 1;
   return value + dir * step * k;
 }

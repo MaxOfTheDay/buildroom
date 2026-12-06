@@ -36,7 +36,7 @@ export function ScaleSection() {
   return (
     <Section title="Scale part" titleHidden hint={`Changes the part itself, so all ${copies} ${copies === 1 ? 'copy' : 'copies'} follow. Use it for shrinkage compensation; a file without units is fixed with File units on the part card.`}>
       <AxisFields label="Scale" unit="%">
-        {[0, 1, 2].map((k) => <NumberField key={k} size="sm" prefix={'XYZ'[k]} label={`Scale ${'XYZ'[k]} in percent`} value={pct[k]} digits={2} step={0.1} min={0.1} max={100000} onCommit={(v) => setAxis(k, v)} />)}
+        {[0, 1, 2].map((k) => <NumberField key={k} prefix={'XYZ'[k]} label={`Scale ${'XYZ'[k]} in percent`} value={pct[k]} digits={2} step={0.1} min={0.1} max={100000} onCommit={(v) => setAxis(k, v)} />)}
       </AxisFields>
       <CheckField id="scale-uniform" label="Same on every axis" checked={uniform} onCheckedChange={setUniform} />
       {preview?.commandId === 'parts.scale' && <Actions><Button size="sm" variant="ghost" onClick={() => show([100, 100, 100])}>Reset</Button></Actions>}
