@@ -22,16 +22,17 @@ let scaler: Scaler = async (meshId, f) => {
   const { scaledInspection } = await import('../../issues/scaled');
   const { scene } = await import('../../model/store');
   await ensureInWorker([meshId]);
-  // A scaled mesh keeps its source's triangles: reuse its detail levels, inspection and summary when they are all
-  // known (an import read as inches has none yet, and a part still getting its full levels would keep the quick one)
+  // A scaled mesh keeps its source's triangles: reuse its detail levels and inspection when both are known (an import
+  // read as inches has none yet, and a part still getting its full levels would keep the quick one). The summary is
+  // scaled when the part has one; a part without one (?bench's big part) still takes this path.
   const src = meshes.buffers(meshId), inspection = getInspection(meshId);
   const analysis = Object.values(scene.getState().build.parts).find((p) => p.meshId === meshId)?.analysis;
-  if (src && inspection && analysis && !levelsPending(meshId)) {
+  if (src && inspection && !levelsPending(meshId)) {
     const r = await geometryWorker().scaleOnly(meshId, f);
     if (!r) return undefined;
     addWorkerMesh({ meshId: r.meshId, positions: r.positions, lods: src.lods, bounds: r.bounds });
     setInspection(scaledInspection(inspection, r.meshId, f, issuesStore.getState().minWall));
-    return { meshId: r.meshId, analysis: { ...analysis, volume: analysis.volume * f[0] * f[1] * f[2] } };
+    return { meshId: r.meshId, analysis: analysis && { ...analysis, volume: analysis.volume * f[0] * f[1] * f[2] } };
   }
   const r = await geometryWorker().scale(meshId, f);
   if (!r) return undefined;
