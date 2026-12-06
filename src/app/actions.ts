@@ -147,10 +147,13 @@ const ACTIONS: Action[] = [
   // looking
   { id: 'view.frame', group: 'view', label: (c) => (c.ids.length ? 'Frame selection' : 'Frame all'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
     visible: (c) => c.hasParts, run: frameSelection },
-  { id: 'view.iso', group: 'view', label: 'Iso view', icon: 'viewIso', keys: '0', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('iso') },
+  { id: 'view.iso', group: 'view', label: 'Iso view', icon: 'viewIso', keys: '0', keywords: ['camera', 'home', 'reset'], visible: (c) => c.hasParts, run: goView('iso') },
   { id: 'view.top', group: 'view', label: 'Top view', icon: 'viewTop', keys: '7', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('top') },
   { id: 'view.front', group: 'view', label: 'Front view', icon: 'viewFront', keys: '1', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('front') },
   { id: 'view.right', group: 'view', label: 'Right view', icon: 'viewRight', keys: '3', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('right') },
+  { id: 'view.bottom', group: 'view', label: 'Bottom view', icon: 'viewTop', keywords: ['camera', 'underside'], visible: (c) => c.hasParts, run: goView('bottom') },
+  { id: 'view.back', group: 'view', label: 'Back view', icon: 'viewFront', keywords: ['camera', 'rear'], visible: (c) => c.hasParts, run: goView('back') },
+  { id: 'view.left', group: 'view', label: 'Left view', icon: 'viewRight', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('left') },
 
   // the build file
   { id: 'files.add', group: 'add', label: 'Import files…', icon: FileUp, keys: 'Mod+O', keywords: ['add', 'open', 'import', 'stl', '3mf', 'step', 'zip'], run: () => openFiles(),
@@ -217,7 +220,7 @@ export function actionIcon(a: Action, c: ActionContext): React.ReactNode {
 // ---------------------------------------------------------------- keys
 
 /** 'Mod+Shift+D' against a key event. */
-export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>): boolean {
+export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'> & { code?: string }): boolean {
   const parts = keys.split('+');
   const key = parts.pop()!.toLowerCase();
   const mod = parts.includes('Mod'), shift = parts.includes('Shift'), alt = parts.includes('Alt');
@@ -225,6 +228,8 @@ export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKe
   // Shift only matters when named or for letters (Shift+1 types '!', so digits are matched by key alone)
   if (shift !== e.shiftKey && /^[a-z]$/.test(key)) return false;
   const k = e.key.toLowerCase();
+  // digits by physical key too: on AZERTY the digit row types & é " ' … without Shift (the rail's Alt+n does the same)
+  if (/^[0-9]$/.test(key) && (e.code === `Digit${key}` || e.code === `Numpad${key}`)) return true;
   return k === key || (key === 'delete' && k === 'backspace');
 }
 
