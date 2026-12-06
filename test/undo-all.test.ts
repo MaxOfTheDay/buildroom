@@ -37,6 +37,8 @@ const cases: Record<string, (() => unknown) | { covered: string }> = {
   'instances.move': () => ({ transforms: Object.fromEntries(ids().map((id, k) => [id, Array.from(translation([k * 40, 20, 0]))])) }),
   'instances.rotate': () => ({ transforms: Object.fromEntries(ids().map((id) => [id, [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]])) }),
   'instances.scale': () => ({ transforms: Object.fromEntries(ids().map((id) => [id, Array.from(translation([0, 0, 0])).map((v, k) => (k === 0 ? 2 : v))])) }),
+  'instances.turn': () => ({ axis: 'x', degrees: 90 }),
+  'instances.layFlat': () => ({ ids: ids(), localNormal: [1, 0, 0] }),
   'parts.import': { covered: 'needs files read by the worker: test/import.test.ts, samples' },
   'parts.cut': { covered: 'test/cut.test.ts (apply + undo through its runner)' },
   'parts.scale': { covered: 'test/scale.test.ts' },
