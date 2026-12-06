@@ -110,13 +110,14 @@ export function IssuesTray() {
   const issues = useIssues((s) => s.issues);
   const counts = useIssues((s) => s.counts);
   const pending = useIssues((s) => s.pending);
+  const empty = useScene((s) => Object.keys(s.build.instances).length === 0);
   const open = !pane.hidden && issues.length > 0;
   const setOpen = (o: boolean) => setPane({ ...pane, hidden: !o });
   const shown = useMemo(() => issues.filter((i) => filter === 'all' || i.severity === filter), [issues, filter]);
   const fixable = [...new Set(issues.filter((i) => i.fixCommandId === 'parts.repair').map((i) => i.partId!))];
   const canRepair = fixable.length > 0 && !!getCommand('parts.repair');
   // nothing to report on an empty build: the welcome card is the only thing to read
-  if (stage === 'machine' || (Object.keys(build.instances).length === 0 && pending === 0)) return null;
+  if (stage === 'machine' || (empty && pending === 0)) return null;
   // VS Code's convention: the counts are always there, the same width and place; zero is a quiet grey
   const sevs = (['error', 'warning', 'info'] as const).filter((v) => v !== 'info' || counts.info > 0);
   const word = { error: 'error', warning: 'warning', info: 'note' } as const;
