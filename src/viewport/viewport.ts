@@ -32,6 +32,8 @@ export interface ViewportStats {
 
 const REST_DELAY_MS = 120;           // idle time after the last camera change before full quality
 const IDLE_GAP_MS = 100;
+/** Frame cost (CPU + GPU, while moving) above which edge smoothing pauses during gestures: headroom for 60 Hz. */
+const MOTION_AA_MS = 14;
 const WARM_CHUNK = 60;             // level meshes per idle slot for warmParts (~10 ms of setup on Max's laptop)
 const WARM_ORDER = ['xray', 'wireframe', 'solid'] as const; // slowest first switch first
 const idle = (fn: (left: () => number) => void) => ('requestIdleCallback' in window ? requestIdleCallback((d) => fn(() => d.timeRemaining()), { timeout: 3000 }) : setTimeout(() => fn(() => 0), 500));            // a gap between interactive frames longer than this is a pause, not a frame
@@ -82,6 +84,14 @@ export class Viewport {
   stats: ViewportStats = { backend: '', framesDrawn: 0, lastFrameMs: 0, interactiveFps: 0, pixelRatio: 1, triangles: 0, instances: 0, interacting: false };
   /** Benchmark hook: when set, renders continuously while true (camera driven by the caller). */
   continuous = false;
+  /**
+   * Edge smoothing (MSAA ×4) while moving. On Max's laptop (Intel Gen-9, 1920×1080) MSAA was a third of a frame:
+   * 300 parts 21 ms with it, 14 ms without; an empty frame 8.4 vs 5.8 ms. So it pauses during gestures where frames
+   * cost more than MOTION_AA_MS (measured, then kept for the session), always in Battery, never in High; the
+   * frame drawn at rest is smoothed again. WebGPU only: WebGL 2's canvas smoothing is fixed when the context is made.
+   */
+  private motionAA = true;
+  private motionCosts: number[] = [];
   /** Benchmark hook: false keeps the pixel ratio fixed (no adaptive resolution). */
   adaptive = true;
   private ready = false;
@@ -301,6 +311,7 @@ export class Viewport {
     this.recent = [];
     this.lastFrameAt = 0; // the first delta would otherwise include the idle time before the gesture
     this.quality.start();
+    if (this.adaptive && !this.motionAA) this.setSamples(0);
     this.invalidate();
   }
 
@@ -310,6 +321,7 @@ export class Viewport {
       this.stats.interacting = false;
       this.quality.start();
       this.setPixelRatio(this.basePixelRatio);
+      this.setSamples(4);
       this.invalidate();
     }, REST_DELAY_MS);
   }
@@ -454,8 +466,17 @@ export class Viewport {
     this.quality = new QualityGovernor(p.pixelRatio);
     this.adaptive = p.adaptive;
     this.parts.detail = p.detail;
+    this.motionAA = q !== 'battery';
+    this.motionCosts = [];
     this.setPixelRatio(p.pixelRatio);
     this.invalidate();
+  }
+
+  /** MSAA samples for the canvas (three has no public setter; the backend rebuilds its attachments on change). */
+  private setSamples(n: number) {
+    const r = this.renderer as unknown as { _samples: number; backend: { isWebGPUBackend?: boolean } };
+    if (!r.backend.isWebGPUBackend || r._samples === n) return;
+    r._samples = n;
   }
 
   setPixelRatio(r: number) {
@@ -512,6 +533,7 @@ export class Viewport {
     this.dirty = false;
     this.parts.update(this.camera, this.viewHeight, this.stats.interacting && this.adaptive && this.quality.lowDetail);
     this.renderer.render(this.scene, this.camera);
+    if (this.stats.interacting && this.adaptive && this.motionAA) this.measureMotionCost(t0);
     const now = performance.now();
     const s = this.stats;
     s.framesDrawn++;
@@ -539,6 +561,22 @@ export class Viewport {
     if (!this.looksWarm && s.instances > 0) this.warmLooks();
     else if (this.looksWarm && this.warmedAt !== this.parts.syncCount && !this.warmingParts) this.warmParts();
   };
+
+  /** Cost of a frame drawn while moving, up to GPU done; past MOTION_AA_MS (median of 8) smoothing pauses in gestures. */
+  private measureMotionCost(t0: number) {
+    const device = (this.renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device;
+    if (!device) return;
+    void device.queue.onSubmittedWorkDone().then(() => {
+      if (!this.motionAA) return;
+      this.motionCosts.push(performance.now() - t0);
+      if (this.motionCosts.length < 8) return;
+      const sorted = [...this.motionCosts].sort((a, b) => a - b);
+      this.motionCosts = [];
+      if (sorted[4] <= MOTION_AA_MS) return;
+      this.motionAA = false;
+      if (this.stats.interacting) { this.setSamples(0); this.invalidate(); }
+    });
+  }
 
   /** The other looks' programs are built (or being built), once per viewport. */
   private looksWarm = false;
