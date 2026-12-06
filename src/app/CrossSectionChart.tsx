@@ -8,6 +8,7 @@ import { useBuildMetrics } from './BuildMetrics';
 import { Field, Note, Section } from '../ui/components/panel';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 import { sectionAtHeight, sectionStore, setPlane, setProbe, useSection } from './section';
+import { startDrag } from '../ui/pointer-drag';
 
 const W = 280, H = 200, PAD_L = 34, PAD_B = 20, PAD_T = 8, PAD_R = 10;
 const NICE = [1, 2, 2.5, 5];
@@ -26,7 +27,8 @@ export type HeightRange = 'parts' | 'volume';
  * Part cross-section per layer, build direction up (height on the vertical axis, like the build). Each layer is
  * drawn as a flat step (its mean area over the slice), widths in % of the plate where the volume is known, so
  * the axis reads in the same unit as "Peak cross-section". Hovering a layer shows that height in the 3D view;
- * a click (or Enter) cuts the view there with the section view; ↑/↓ move a layer, Shift 10. With parts selected, their
+ * a press (or Enter) cuts the view there with the section view and a drag moves the cut (startDrag: Esc or a lost
+ * pointer puts the section back as it was); ↑/↓ move a layer, Shift 10. With parts selected, their
  * layers are drawn in the accent over the rest of the build in grey. Steps where the area changes by more than
  * JUMP_PCT of the plate from one layer to the next are drawn in the warning colour (sudden changes in sintered area).
  */
@@ -114,7 +116,21 @@ function CrossSectionChart() {
         onMouseLeave={() => setHover(undefined)}
         onBlur={() => setHover(undefined)}
         onMouseMove={(e) => setHover(layerAt(e.clientY, e.currentTarget))}
-        onClick={(e) => { const i = layerAt(e.clientY, e.currentTarget); if (i !== undefined) sectionAtHeight((i + 0.5) * geom.step); }}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          const el = e.currentTarget, before = sectionStore.getState();
+          let at: number | undefined;
+          const cutAt = (clientY: number) => {
+            const i = layerAt(clientY, el);
+            if (i !== undefined && i !== at) { at = i; sectionAtHeight((i + 0.5) * geom.step); }
+          };
+          cutAt(e.clientY);
+          startDrag(e, {
+            cursor: 'ns-resize',
+            move: ({ event }) => { cutAt(event.clientY); setHover(layerAt(event.clientY, el)); },
+            end: ({ cancelled }) => { if (cancelled) sectionStore.setState(before, true); },
+          });
+        }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); move((e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1)); }
           else if (e.key === 'Enter' && k !== undefined) { e.preventDefault(); sectionAtHeight((k + 0.5) * geom.step); }
