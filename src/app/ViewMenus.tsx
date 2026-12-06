@@ -9,6 +9,9 @@ import { HEAT_LEGEND } from '../viewport/heatmap';
 import { useSettings } from '../core/settings';
 import { useScene } from '../core/model/store';
 import { fmtLen, fmtLength } from '../core/units';
+import type { Build } from '../core/model/types';
+import { instanceBounds } from '../core/model/bounds';
+import { meshes } from '../geometry/client';
 
 const TRIGGER = 'h-7 gap-1.5 rounded-md px-2 text-xs font-medium text-vp-ink hover:bg-vp-line hover:text-white data-[state=open]:bg-vp-line';
 
@@ -55,33 +58,51 @@ function Menu({ label, value, icon, items, current, onPick }: {
   );
 }
 
-/** The legend for the current colour source, bottom left of the viewport. */
+/**
+ * The key for the current colour source, docked under the view menus (top right, under Colour by): it explains
+ * that choice, so it sits next to it, never over the parts at the bottom. It lists only colours on screen now,
+ * and scales carry their numbers. Selection is an outline in every mode, so it is not a legend colour.
+ */
 export function ColourLegend() {
   const colour = useIssues((s) => s.colour);
   const minWall = useIssues((s) => s.minWall);
-  const measuring = useIssues((s) => s.measuring);
+  const measuring = useIssues((s) => s.measuring > 0);
   const counts = useIssues((s) => s.counts);
   // highlighted triangles: every issue's while none is focused, else the focused one's (viewport/bind.ts)
   const focusedArea = useIssues((s) => s.issues.some((i) => !!i.location?.triangles?.length && (!s.focused || s.focused === i.id)));
-  const selected = useScene((s) => s.selection.length > 0);
+  const top = useScene((s) => buildTop(s.build));
   useSettings((s) => s.displayUnits); // lengths follow the mm/inch setting
+  let entries: React.ReactNode[] = [];
   if (colour === 'issues') {
-    // only the colours on screen now: a legend entry for a colour nobody can see is one more thing to read
-    const shown = [
-      counts.error > 0 && ['var(--vp-error-tint)', 'Error'],
-      counts.warning > 0 && ['var(--vp-warning-tint)', 'Warning'],
-      focusedArea && ['var(--vp-affected)', 'Affected area'],
-      selected && ['var(--vp-selected)', 'Selected'],
-    ].filter((e): e is [string, string] => !!e);
-    return shown.length ? <div className="vp-legend">{shown.map(([c, t]) => <span key={t}><i style={{ background: c }} />{t}</span>)}</div> : null;
+    entries = [
+      counts.error > 0 && <Key key="e" swatch="var(--vp-error-tint)">Error</Key>,
+      counts.warning > 0 && <Key key="w" swatch="var(--vp-warning-tint)">Warning</Key>,
+      focusedArea && <Key key="a" swatch="var(--vp-affected)">Affected area</Key>,
+    ].filter(Boolean);
+  } else if (colour === 'thickness') {
+    entries = [
+      <Key key="t" swatch={HEAT_LEGEND.thin}>Under {fmtLength(minWall, 2)}</Key>,
+      <Key key="r" ramp={`linear-gradient(90deg, ${HEAT_LEGEND.lo}, ${HEAT_LEGEND.hi})`}>{fmtLen(minWall, 2)}–{fmtLength(minWall * 3, 2)}</Key>,
+      <Key key="k" swatch={HEAT_LEGEND.hi}>Thicker</Key>,
+      measuring && <Key key="m" swatch={HEAT_LEGEND.unknown}>Measuring…</Key>,
+    ].filter(Boolean);
+  } else if (colour === 'height') {
+    entries = [<Key key="h" ramp={`linear-gradient(90deg, ${HEIGHT_RAMP.join(',')})`} before={fmtLen(0, 0)}>{fmtLength(top, 0)}</Key>];
   }
-  if (colour === 'thickness') return (
-    <div className="vp-legend">
-      <span><i style={{ background: HEAT_LEGEND.thin }} />Below {fmtLength(minWall, 2)}</span>
-      <span><i style={{ width: 60, background: `linear-gradient(90deg, ${HEAT_LEGEND.lo}, ${HEAT_LEGEND.hi})` }} />{fmtLen(minWall, 2)} to {fmtLength(minWall * 3, 2)} and thicker</span>
-      <span><i style={{ background: HEAT_LEGEND.unknown }} />{measuring ? 'Measuring…' : 'Not measured'}</span>
-    </div>
-  );
-  if (colour === 'height') return <div className="vp-legend"><span>Plate<i style={{ width: 80, background: `linear-gradient(90deg, ${HEIGHT_RAMP.join(',')})` }} />Top of the build</span></div>;
-  return null;
+  if (!entries.length) return null;
+  return <div className="vp-legend" role="note" aria-label={`${colourSource(colour).label} key`}>{entries}</div>;
+}
+
+function Key({ swatch, ramp, before, children }: { swatch?: string; ramp?: string; before?: React.ReactNode; children: React.ReactNode }) {
+  return <span>{before}<i className={ramp ? 'ramp' : undefined} style={{ background: ramp ?? swatch }} />{children}</span>;
+}
+
+/** Top of the build (highest copy), as the height colouring uses it (viewport/bind.ts). */
+function buildTop(build: Readonly<Build>): number {
+  let top = 0;
+  for (const i of Object.values(build.instances)) {
+    const b = instanceBounds(meshes.info(build.parts[i.partId]?.meshId ?? ''), i.transform);
+    if (b) top = Math.max(top, b.max[2]);
+  }
+  return Math.max(top, 1);
 }
