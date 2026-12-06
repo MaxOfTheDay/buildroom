@@ -152,7 +152,12 @@ export interface Issue {
   instanceId?: Id;
   partId?: Id;
   location?: { triangles?: Uint32Array; point?: Vec3 };
-  message: string;
+  /** What it is: a glossary noun phrase, at most 3 words, no part name, no full stop ("Open edges", "Too close"). */
+  title: string;
+  /** The measured fact, short, no advice ("12 edges · 2 holes", "2.1 mm from Star (min 3 mm)"). */
+  detail?: string;
+  /** Why it matters and what helps, one or two sentences; the same for every issue of a kind (shown in a hint). */
+  hint?: string;
   fixCommandId?: string;
 }
 

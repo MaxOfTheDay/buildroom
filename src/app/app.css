@@ -41,6 +41,11 @@
 .spacer { flex: 1; }
 .topbar > * { flex-shrink: 0; }
 
+/* Scroll regions (docs/design-system.md "Space and scrolling"): one per area, never one inside another. Each owns a
+   stable scrollbar lane taken from the pane's right inset, so nothing shifts when a scrollbar appears or goes; the
+   scrollbar's look is global (tokens.css). Menus and popovers scroll on their own, as overlays. */
+:is(.panel-body, .inspector-body, .parts-col-list, .tray-list) { overflow-y: auto; scrollbar-gutter: stable; }
+
 /* body */
 .body { flex: 1; display: flex; min-height: 0; }
 .rail { flex: 0 0 96px; background: var(--panel); border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 4px; font-size: var(--type-sm); font-weight: 500; }
@@ -63,14 +68,27 @@
 .parts-col h2 { margin: 0; font-size: var(--type-md); font-weight: 600; }
 .parts-col .empty { font-size: var(--type-sm); color: var(--muted); margin: 4px 2px; }
 .parts-col-count { font-size: var(--type-xs); color: var(--muted); }
-.parts-col-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1 1 auto; min-height: 124px; display: flex; flex-direction: column; gap: 1px; font-size: var(--type-md); }
-.parts-col-list li { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 6px; border-radius: var(--corner-md); }
+.parts-col-list { list-style: none; margin: 0 -8px 0 0; padding: 0 0 var(--space-1); min-height: 0; display: flex; flex-direction: column; gap: 1px; font-size: var(--type-md); }
+/* Parts column split, list over the selected part (docs/design-system.md "Space and scrolling"): sized by content.
+   Each row takes what it needs and the rest of the column stays empty below; only when both need more than there is
+   is the free height shared evenly, and each scrolls on its own. The list keeps up to four rows (--list-rows); a
+   dragged split (--inspector-h) gives the inspector at least that height, never more than leaves the list its rows. */
+.parts-col-split { --list-min: calc(var(--list-rows) * 31px - 1px); flex: 1; min-height: 0; display: grid; align-content: start;
+  grid-template-rows: minmax(var(--list-min), max-content) minmax(min(var(--inspector-h, 120px), calc(100% - var(--list-min))), max-content); }
+.parts-col-split:not(:has(> .parts-col-inspector)) { grid-template-rows: minmax(0, max-content); }
+.parts-col-list li { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 6px; border-radius: var(--corner-md); }
 .parts-col-list li:hover, .parts-col-list li.hovered { background: var(--line-soft); }
 .parts-col-list li.picked { background: var(--accent-soft); color: var(--accent-ink); }
 .parts-col-list .sev { flex: none; width: 14px; display: inline-flex; }
 .parts-col-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; padding: 0; text-align: left; color: inherit; height: 100%; }
 .parts-col-list .lk, .parts-col-list .q { color: var(--muted); font-size: var(--type-sm); display: inline-flex; }
 .parts-col-list li.picked .q, .parts-col-list li.picked .lk { color: inherit; }
+/* Visibility: the eye's column is always there; only its opacity changes (hover, selection, keyboard focus, hidden) */
+.parts-col-list .eye { flex: none; width: 22px; height: 22px; opacity: 0; }
+.parts-col-list .eye svg { width: 14px; height: 14px; }
+.parts-col-list li:hover .eye, .parts-col-list li.picked .eye, .parts-col-list .eye:focus-visible, .parts-col-list li.off .eye { opacity: 1; }
+.parts-col-list li.all-off .name { color: var(--muted); }
+.vp-hidden { top: 16px; left: 50%; transform: translateX(-50%); gap: 6px; padding: 2px 2px 2px 10px; font-size: var(--type-sm); color: var(--vp-ink); }
 /* long names keep both ends: the start shrinks with an ellipsis, the last characters stay */
 .parts-col-list .name { display: flex; align-items: center; }
 .parts-col-list .nm-start { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -87,14 +105,29 @@
 .viewport canvas { outline: none; }
 .viewport canvas[data-kbd-focus]:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
 .vp-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-.vp-empty div { text-align: center; color: var(--vp-ink); max-width: 360px; }
-.vp-empty b { display: block; font-size: var(--type-lg); color: var(--vp-strong); margin-bottom: 4px; }
-.vp-empty-actions { display: flex; gap: 8px; justify-content: center; margin-top: 14px; pointer-events: auto; }
+.vp-empty > div { text-align: center; color: var(--vp-ink); max-width: 360px; }
+.vp-empty > div b { display: block; font-size: var(--type-lg); color: var(--vp-strong); margin-bottom: 4px; }
+/* the empty workspace's one card: two ways in, the workflow named once */
+.welcome { pointer-events: auto; width: min(480px, calc(100% - 32px)); padding: calc(var(--space) * 5); background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: var(--corner-lg); box-shadow: var(--elevation-overlay); color: var(--vp-ink); }
+.welcome h2 { margin: 0; font-size: var(--type-lg); font-weight: 600; color: var(--vp-strong); }
+.welcome > p { margin: var(--space) 0 calc(var(--space) * 4); font-size: var(--type-sm); }
+.welcome-paths { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(var(--space) * 2.5); }
+.welcome-tile { height: auto; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: var(--space); padding: calc(var(--space) * 3); white-space: normal; text-align: left; }
+.welcome-tile svg { width: 20px; height: 20px; margin-bottom: var(--space); }
+.welcome-tile b { font-size: var(--type-md); font-weight: 600; }
+.welcome-tile span { font-size: var(--type-xs); font-weight: 400; opacity: 0.85; }
+.welcome-flow { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--space) * 1.5); list-style: none; margin: calc(var(--space) * 4) 0 0; padding: 0; font-size: var(--type-xs); color: var(--vp-muted); }
+.welcome-flow li { display: inline-flex; align-items: center; gap: var(--space); }
+.welcome-flow svg { width: 14px; height: 14px; }
+.welcome-more { display: flex; align-items: center; gap: calc(var(--space) * 2); margin-top: calc(var(--space) * 2); margin-left: calc(var(--space) * -2); }
+@media (max-width: 720px) { .welcome-paths { grid-template-columns: minmax(0, 1fr); } }
 .vp-drop { position: absolute; inset: 12px; border: 2px dashed var(--accent); border-radius: var(--corner-lg); background: color-mix(in srgb, var(--accent) 12%, transparent); display: grid; place-items: center; color: var(--vp-strong); font-weight: 600; pointer-events: none; }
 .vp-cluster { position: absolute; display: flex; align-items: center; background: var(--vp-panel); border: 1px solid var(--vp-line); border-radius: var(--corner-md); padding: 3px; gap: 2px; }
 /* three jobs, three places: edit tools on the left edge, view modes top right, camera next to the triad */
 .vp-tools { top: 16px; left: 16px; flex-direction: column; }
-.vp-views { top: 16px; right: 16px; }
+.vp-top-right { position: absolute; top: 16px; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.vp-top-right > * { pointer-events: auto; }
+.vp-top-right > .vp-cluster { position: static; }
 .vp-camera { right: 104px; bottom: 64px; }
 .vp-sep { width: 1px; align-self: stretch; margin: 3px 2px; background: var(--vp-line); }
 .vp-sep-h { height: 1px; align-self: stretch; margin: 3px 4px; background: var(--vp-line); }
@@ -105,7 +138,22 @@
 .tray { position: relative; flex: none; background: var(--panel); border-top: 1px solid var(--line); padding: 6px 20px; }
 .tray.open { display: flex; flex-direction: column; min-height: 0; }
 .tray.open > [data-state] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.tray-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.tray-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 28px; }
+/* the folded header is a status bar, not a pane title: status-line size, muted; ink while hovered or open (docs/design-system.md, "Issues panel") */
+.tray-head h2 { font-size: var(--type-sm); font-weight: 500; color: var(--muted); }
+.tray-head:hover h2, .tray.open .tray-head h2 { color: var(--ink); }
+/* a narrow tray stacks each issue: severity, part and fix on one line, the message under them at full width */
+.tray { container: tray / inline-size; }
+@container tray (width < 640px) {
+  .tray .tray-list table, .tray-list tbody { display: block; }
+  .tray .tray-list tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 4px; padding: 4px 0 6px; border-top: 1px solid var(--line-soft); }
+  .tray .tray-list tbody tr:first-child { border-top: 0; }
+  .tray .tray-list td { padding: 0 4px; border-top: 0; }
+  .tray .tray-list .sev { width: auto; }
+  .tray .tray-list .name { overflow: hidden; text-overflow: ellipsis; }
+  .tray .tray-list td.act { grid-column: 3; grid-row: 1; }
+  .tray .tray-list td.selectable { grid-column: 1 / -1; grid-row: 2; padding-top: 2px; }
+}
 .tray-head button.toggle { border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 8px; }
 .tray p { margin: 8px 0 0; font-size: var(--type-md); color: var(--muted); }
 
@@ -113,8 +161,15 @@
 .panel { position: relative; flex: 0 1 360px; min-width: 300px; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .panel-head { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) 44px var(--space-3) var(--inset-pane); border-bottom: 1px solid var(--line-soft); }
 .panel-head h2 { margin: 0; font-size: var(--type-lg); }
+/* name and next step share the first line; the status has the whole second line, so it never wraps into a column
+   beside the button */
+.panel-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; row-gap: 0; }
+.panel-head > :first-child { display: contents; }
+.panel-head h2 { grid-row: 1; grid-column: 1; }
+.panel-head > :not(:first-child) { grid-row: 1; }
+.panel-head .status { grid-row: 2; grid-column: 1 / -1; }
 .panel-head .status { margin: 2px 0 0; display: flex; align-items: center; gap: 6px; font-size: var(--type-sm); color: var(--muted); }
-.panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-3) var(--inset-pane) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.panel-body { flex: 1; min-height: 0; padding: var(--space-3) max(0px, var(--inset-pane) - var(--scrollbar-size)) var(--space-4) var(--inset-pane); display: flex; flex-direction: column; gap: var(--space-3); }
 /* tool sections keep their headings for screen readers; the tab already names them on screen */
 .tool-body > section > h2:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tool-body section + section { padding-top: 14px; border-top: 1px solid var(--line-soft); }
@@ -152,7 +207,7 @@
 .progress div { height: 100%; background: var(--accent); }
 
 /* issues tray */
-.tray-list { flex: 1; min-height: 0; overflow-y: auto; margin-top: 10px; }
+.tray-list { flex: 1; min-height: 0; margin: 10px -12px 0 0; }
 .tray-list table { width: 100%; border-collapse: collapse; font-size: var(--type-md); }
 .tray-list td { padding: 7px 8px; border-top: 1px solid var(--line-soft); vertical-align: top; }
 .tray-list tr:first-child td { border-top: 0; }
@@ -185,9 +240,10 @@
 .vp-metrics { pointer-events: auto; display: flex; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; }
 .vp-metrics:hover { color: var(--vp-ink); }
 .vp-metrics b { color: var(--vp-ink); font-weight: 600; }
-.vp-legend { position: absolute; bottom: 40px; left: 16px; display: flex; gap: 16px; font-size: var(--type-sm); color: var(--vp-ink); pointer-events: none; }
-.vp-legend span { display: flex; align-items: center; gap: 6px; }
-.vp-legend i { min-width: 10px; width: 10px; height: 10px; border-radius: var(--corner-sm); display: inline-block; }
+.vp-legend { display: flex; align-items: center; gap: 12px; padding: 3px 8px; border-radius: var(--corner-md); background: color-mix(in srgb, var(--vp-panel) 80%, transparent); font-size: var(--type-xs); color: var(--vp-ink); pointer-events: none; font-variant-numeric: tabular-nums; }
+.vp-legend span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.vp-legend i { width: 8px; height: 8px; border-radius: var(--corner-sm); display: inline-block; flex: none; }
+.vp-legend i.ramp { width: 40px; }
 .job-strip { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100% - 24px)); padding: 10px 12px; border-radius: var(--corner-lg); background: var(--panel); box-shadow: var(--elevation-overlay); font-size: var(--type-sm); z-index: var(--z-handle); }
 .job { display: flex; flex-direction: column; gap: 4px; }
 .job-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -205,9 +261,6 @@
 .xsection figcaption { font-size: var(--type-sm); margin-top: 4px; }
 
 /* Validate: pre-flight checklist */
-.preflight { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: var(--type-md); }
-.preflight > li { display: flex; gap: 10px; align-items: flex-start; }
-.preflight > li > svg { margin-top: 2px; }
 .export-list { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: var(--type-md); }
 .export-list > li { display: flex; gap: 10px; align-items: center; }
 
@@ -233,6 +286,16 @@
 .pane-rail[data-side='bottom'] { cursor: pointer; }
 .pane-rail .parts-col-count { position: absolute; top: 44px; left: 0; right: 0; text-align: center; }
 .viewport:has(.vp-metrics) .vp-hint { right: 430px; }
+/* Corner overlays in a narrow viewport (wide panes, small window): a metric never breaks inside itself and the line
+   wraps upward instead of under the view cube; below 600 px the status line gives way (what it says is in the parts
+   list and the tooltips) and the legend stacks in the bottom-left corner, clear of the camera controls. */
+.viewport { container: viewport / inline-size; }
+.vp-metrics { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; max-width: calc(100% - 32px); }
+.vp-dims > span { white-space: nowrap; }
+@container viewport (width < 600px) {
+  .vp-hint { display: none; }
+  .vp-legend { bottom: 56px; flex-direction: column; align-items: flex-start; gap: 2px; }
+}
 /* Hint: the why behind a control, in a tooltip (src/ui/components/hint.tsx) */
 :is(.panel-body, .inspector-body) section { position: relative; }
 .hint { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: help; flex: none; }
@@ -240,7 +303,7 @@
 .hint:hover, .hint:focus-visible { color: var(--ink); outline: none; background: var(--line-soft); }
 .hint-corner { position: absolute; top: 0; right: 0; }
 /* section view: strip under the view cluster, plane handles in the scene */
-.vp-section { top: 58px; right: 16px; gap: 3px; box-shadow: var(--elevation-overlay); }
+.vp-section { gap: 3px; box-shadow: var(--elevation-overlay); }
 .vp-section button { display: inline-grid; place-items: center; border: 0; background: none; color: var(--vp-ink); cursor: pointer; }
 .vp-axis-chip { display: inline-flex; align-items: center; height: 28px; border-radius: 999px; border: 1px solid var(--vp-line); color: var(--vp-muted); padding: 0 2px; }
 .vp-axis-chip button { height: 24px; min-width: 24px; padding: 0 6px; border-radius: 999px; font-weight: 700; font-size: var(--type-sm); color: inherit; }
@@ -258,11 +321,11 @@
 .vp-plane-handle.pinned .knob { background: var(--vp-panel); border: 2px dashed var(--axis); }
 
 /* parts column, lower part: the selected part (card, checks, transform) or its open tool; its top edge (Pane handle) shares the height */
-.parts-col-inspector { position: relative; flex: 0 1 var(--inspector-h); min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 0 -10px; padding: 12px 8px 0 10px; border-top: 1px solid var(--line); }
+.parts-col-inspector { position: relative; min-height: 0; display: flex; flex-direction: column; margin: 0 -8px 0 -10px; padding: 12px 8px 0 10px; border-top: 1px solid var(--line); }
 .inspector { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .inspector-head { flex: none; display: flex; align-items: center; gap: var(--space-1); min-height: var(--size-row); padding: 0 0 var(--space-2); }
 .inspector-head h2 { margin: 0; flex: 1; min-width: 0; }
-.inspector-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: 2px 2px var(--space-3); }
+.inspector-body { flex: 1; min-height: 0; margin-right: -8px; display: flex; flex-direction: column; gap: var(--space-3); padding: 2px 2px var(--space-3); }
 .inspector-head .hint-slot { display: inline-flex; }
 .tool-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* ToolPanel (src/ui/components/tool-panel.tsx): settings scroll, Cancel / Apply pinned under them */
@@ -284,6 +347,8 @@
 
 /* Settings menu: label left, control right */
 .settings-menu { display: flex; flex-direction: column; gap: 10px; font-size: var(--type-md); }
+.update-slot { display: inline-flex; width: var(--size-control); } /* reserved even when empty: the bar never shifts */
+.update-notice { display: flex; flex-direction: column; gap: 10px; font-size: var(--type-md); }
 .settings-foot { display: flex; justify-content: flex-start; margin: -4px 0 -6px -8px; }
 .about-dialog { gap: 12px; padding: 20px; font-size: var(--type-md); }
 .about-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }

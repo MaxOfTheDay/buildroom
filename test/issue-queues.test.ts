@@ -61,7 +61,7 @@ describe('issue queues', () => {
     expect(Array.from(t.thin)).toEqual([0, 4]);
     expect(t.min).toBeCloseTo(0.2);
     const thin = issuesStore.getState().issues.find((i) => i.kind === 'thin-wall' && i.partId === 'p0');
-    expect(thin?.message).not.toContain('still measuring');
+    expect(thin?.detail).not.toContain('measuring');
   });
 
   it('does not measure a preview mesh that is not in the build', async () => {

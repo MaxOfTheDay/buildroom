@@ -34,7 +34,8 @@ describe('mesh issues', () => {
     const holes = issues.find((i) => i.kind === 'open-edges')!;
     expect(holes.instanceId).toBe('i0');
     expect(holes.location?.triangles?.length).toBeGreaterThan(0);
-    expect(holes.message).toMatch(/2 holes/);
+    expect(holes.title).toBe('Open edges');
+    expect(holes.detail).toMatch(/2 holes/);
     expect(issues.find((i) => i.kind === 'flipped-normals')!.location?.triangles?.length).toBe(10);
     for (const i of issues) expect(i.fixCommandId).toBe('parts.repair');
   });

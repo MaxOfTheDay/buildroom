@@ -12,6 +12,7 @@ import { getCommand } from '../commands/registry';
 import { effectiveSpacing } from '../place/settings';
 import type { PlacementPair } from '../../geometry/placement';
 import { statsStore } from '../place/stats';
+import { ISSUE_HINTS } from './copy';
 
 const SLICE_MM = 1;
 
@@ -26,14 +27,14 @@ export function placementIssues(build: Readonly<Build>, pairs: PlacementPair[], 
   const name = (iid: Id) => build.parts[build.instances[iid]?.partId]?.name ?? 'another part';
   const placement = getTechnology(build.technology)?.placement;
   const fixCommandId = placement?.autoPlaceCommandId;
-  const fixLabel = fixCommandId ? getCommand(fixCommandId)?.label.toLowerCase() : undefined;
-  const move = fixLabel ? `Move one of them or run ${fixLabel}.` : 'Move one of them.';
-  const reason = placement?.spacingReason ? ` ${placement.spacingReason}` : '';
+  const fixLabel = fixCommandId ? getCommand(fixCommandId)?.label : undefined;
+  const move = fixLabel ? `Move one of them, or use ${fixLabel}.` : 'Move one of them.';
+  const spacingHint = `${placement?.spacingReason ?? ISSUE_HINTS.spacing} ${move}`;
   return pairs.filter((p) => build.instances[p.a] && build.instances[p.b]).map((p) => p.kind === 'collision'
     ? { id: `${p.a}:${p.b}:collision`, severity: 'error' as const, kind: 'collision', instanceId: p.a, partId: build.instances[p.a].partId,
-        location: { point: p.point }, message: `Overlaps ${name(p.b)}. ${move}`, fixCommandId }
+        location: { point: p.point }, title: 'Overlap', detail: `with ${name(p.b)}`, hint: `${ISSUE_HINTS.collision} ${move}`, fixCommandId }
     : { id: `${p.a}:${p.b}:spacing`, severity: 'warning' as const, kind: 'spacing', instanceId: p.a, partId: build.instances[p.a].partId,
-        location: { point: p.point }, message: `${fmtLength(p.distance)} from ${name(p.b)}, closer than the ${fmtLength(spacing)} minimum spacing.${reason}`, fixCommandId });
+        location: { point: p.point }, title: 'Too close', detail: `${fmtLength(p.distance)} from ${name(p.b)} (min ${fmtLength(spacing)})`, hint: spacingHint, fixCommandId });
 }
 
 /** Check overlap, spacing and cross-sections a moment after each build change. Returns a stop function. */
@@ -41,7 +42,7 @@ export function placementIssues(build: Readonly<Build>, pairs: PlacementPair[], 
 export function placementFailed(e: unknown): Issue {
   const why = e instanceof Error ? e.message : String(e);
   return { id: 'placement:check-failed', severity: 'error', kind: 'placement-check-failed', location: {},
-    message: `The overlap and spacing check could not run (${why}). It runs again after the next change, or reload.` };
+    title: 'Check failed', detail: `Overlap and spacing: ${why}`, hint: ISSUE_HINTS['placement-check-failed'] };
 }
 
 export function startPlacementChecks(onResult: PlacementListener): () => void {

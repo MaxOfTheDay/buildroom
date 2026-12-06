@@ -6,7 +6,7 @@ export default async function (page: Page) {
     const ids = Object.keys(b.scene.getState().build.instances); b.select(ids); const m = Array.from(b.scene.getState().build.instances[ids[0]].transform); m[12] += 3; await b.run('instances.move', { transforms: { [ids[1]]: m } }); })()`);
   const settle = () => page.waitForFunction(() => !(window as any).__buildroom.issues.getState().checkingPlacement, null, { timeout: 30000 });
   await page.waitForTimeout(600); await settle(); await page.waitForTimeout(300);
-  const blocked = await page.locator('.preflight').textContent();
+  const blocked = await page.locator('[data-slot=issue-list][aria-label=Checks]').textContent();
   const head = () => page.locator('.panel-head').evaluate((h) => ({ status: h.querySelector('.status')?.textContent, primary: h.querySelector('button')?.getAttribute('data-variant') }));
   const blockedHead = await head();
   await page.screenshot({ path: '/tmp/m4-validate-blocked.png' });

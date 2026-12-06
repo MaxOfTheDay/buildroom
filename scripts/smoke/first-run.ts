@@ -32,7 +32,7 @@ export default async function (page: Page) {
   const t0 = Date.now();
   if (r.path === 'sample') {
     let clicked = '';
-    for (const name of START) { const b = page.getByRole('button', { name, exact: true }); if (await b.count()) { await b.first().click(); clicked = name; break; } }
+    for (const name of START) { const b = page.getByRole('button', { name: new RegExp(`^${name}`) }); if (await b.count()) { await b.first().click(); clicked = name; break; } }
     r.start = clicked || false;
     await page.waitForFunction(() => Object.keys((window as any).__buildroom.scene.getState().build.instances).length > 0, null, { timeout: 30000 });
   }
@@ -57,7 +57,7 @@ export default async function (page: Page) {
   // 3. parts in the wrong units: the tray's fix focuses the part card's File units; choose inch
   for (const u of (await issues()).filter((i) => i.kind === 'units')) {
     await openIssues(page);
-    await page.locator('.tray-list tr', { hasText: 'set its file units' }).first().getByRole('button').last().click();
+    await page.locator('.tray-list [data-slot=issue-list] > li', { hasText: 'Possibly wrong units' }).first().getByRole('button').last().click();
     await page.waitForTimeout(400);
     const units = page.getByRole('combobox', { name: 'File units' });
     r.unitsFocusedByFix = await units.evaluate((e) => e === document.activeElement).catch(() => false);
