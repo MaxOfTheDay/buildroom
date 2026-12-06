@@ -9,7 +9,7 @@
  * - `commandId`: the scene command it wraps, so the palette does not list it twice.
  */
 import * as React from 'react';
-import { ArrowDownToLine, Copy, FilePlus, FileUp, FolderOpen, Gift, LayoutGrid, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, type LucideIcon } from 'lucide-react';
+import { ArrowDownToLine, Copy, Info, FilePlus, FileUp, FolderOpen, Gift, LayoutGrid, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, type LucideIcon } from 'lucide-react';
 import { run, scene, select, setStage } from '../core/model/store';
 import { useScene } from '../core/model/store';
 import { issuesStore, useIssues } from '../core/issues/store';
@@ -25,6 +25,7 @@ import { pickProject, saveBuild } from './project';
 import { addSampleBuild } from './samples';
 import { openAddMenu } from './AddMenu';
 import { openFiles } from './PartsColumn';
+import { setAboutOpen } from './about';
 
 /** What every action reads to decide whether it applies. Built from the stores in one place. */
 export interface ActionContext {
@@ -42,12 +43,14 @@ export interface ActionContext {
   hasParts: boolean;
 }
 
-export type ActionGroup = 'mode' | 'tool' | 'part' | 'view' | 'file' | 'add';
+export type ActionGroup = 'mode' | 'tool' | 'part' | 'view' | 'file' | 'add' | 'app';
 
 export interface Action {
   id: string;
   group: ActionGroup;
   label: string | ((c: ActionContext) => string);
+  /** what it acts on, after the label in tooltips and the palette ("Frame selection") */
+  detail?(c: ActionContext): string;
   icon: LucideIcon | IconName | ((c: ActionContext) => LucideIcon);
   /** 'V', 'Mod+D', 'Delete', 'F2' … one key or chord, shown in tooltips, menus and the palette and bound globally. */
   keys?: string;
@@ -106,15 +109,25 @@ const goView = (v: CameraView) => () => {
   activeViewport?.view(v, i && scene.getState().selection.length ? i.selectionBox() : undefined);
 };
 const toggleTool = (t: Tool) => (c: ActionContext) => (c.tool === t ? closeTool() : openTool(t));
+/** Picking a mode ends the open part tool: the strip has one active tool. */
+const pickMode = (m: GizmoMode) => () => { closeTool(); setEditMode(m); };
+
+/**
+ * The one active tool of the part strip: an open part tool (Scale, Cut, Label) wins over the edit mode, which
+ * comes back when the tool closes. Modes and part tools (`EXCLUSIVE_GROUPS`) are one radio group: exactly one
+ * shows as checked. View toggles (Section, …) are independent on/off states and use `pressed`.
+ */
+export const activeTool = (c: Pick<ActionContext, 'tool' | 'mode'>): Tool | GizmoMode => c.tool ?? c.mode;
+export const EXCLUSIVE_GROUPS: readonly ActionGroup[] = ['mode', 'tool'];
 
 const ACTIONS: Action[] = [
   // modes: what a drag does
-  { id: 'mode.select', group: 'mode', label: 'Select', icon: MousePointer2, keys: 'V', keywords: ['pointer'], pressed: (c) => c.mode === 'select', run: () => setEditMode('select') },
-  { id: 'mode.move', group: 'mode', label: 'Move', icon: Move, keys: 'W', keywords: ['translate', 'gizmo'], pressed: (c) => c.mode === 'translate', run: () => setEditMode('translate') },
-  { id: 'mode.rotate', group: 'mode', label: 'Rotate', icon: Rotate3d, keys: 'E', keywords: ['turn', 'gizmo'], pressed: (c) => c.mode === 'rotate', run: () => setEditMode('rotate') },
+  { id: 'mode.select', group: 'mode', label: 'Select', icon: MousePointer2, keys: 'V', keywords: ['pointer'], pressed: (c) => activeTool(c) === 'select', run: pickMode('select') },
+  { id: 'mode.move', group: 'mode', label: 'Move', icon: Move, keys: 'W', keywords: ['translate', 'gizmo'], pressed: (c) => activeTool(c) === 'translate', run: pickMode('translate') },
+  { id: 'mode.rotate', group: 'mode', label: 'Rotate', icon: Rotate3d, keys: 'E', keywords: ['turn', 'gizmo'], pressed: (c) => activeTool(c) === 'rotate', run: pickMode('rotate') },
 
   // part tools: open in the panel with a live preview
-  { id: 'tool.scale', group: 'tool', label: 'Scale part', icon: Scaling, keys: 'R', keywords: ['size', 'resize', 'units', 'inches'],
+  { id: 'tool.scale', group: 'tool', label: 'Scale part', icon: Scaling, keys: 'R', keywords: ['size', 'resize', 'shrinkage', 'percent'],
     visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'scale', run: toggleTool('scale') },
   { id: 'tool.cut', group: 'tool', label: 'Cut', icon: Scissors, keys: 'C', keywords: ['split', 'plane'],
     visible: (c) => PART_TOOL_STAGES.includes(c.stage) && needsSelection(c), pressed: (c) => c.tool === 'cut', run: toggleTool('cut') },
@@ -136,12 +149,15 @@ const ACTIONS: Action[] = [
     visible: editsSelection, run: () => void run('instances.delete') },
 
   // looking
-  { id: 'view.frame', group: 'view', label: (c) => (c.ids.length ? 'Frame selection' : 'Frame all'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
+  { id: 'view.frame', group: 'view', label: 'Frame', detail: (c) => (c.ids.length ? 'selection' : 'all parts'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
     visible: (c) => c.hasParts, run: frameSelection },
-  { id: 'view.iso', group: 'view', label: 'Iso view', icon: 'viewIso', keys: '0', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('iso') },
+  { id: 'view.iso', group: 'view', label: 'Iso view', icon: 'viewIso', keys: '0', keywords: ['camera', 'home', 'reset'], visible: (c) => c.hasParts, run: goView('iso') },
   { id: 'view.top', group: 'view', label: 'Top view', icon: 'viewTop', keys: '7', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('top') },
   { id: 'view.front', group: 'view', label: 'Front view', icon: 'viewFront', keys: '1', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('front') },
   { id: 'view.right', group: 'view', label: 'Right view', icon: 'viewRight', keys: '3', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('right') },
+  { id: 'view.bottom', group: 'view', label: 'Bottom view', icon: 'viewTop', keywords: ['camera', 'underside'], visible: (c) => c.hasParts, run: goView('bottom') },
+  { id: 'view.back', group: 'view', label: 'Back view', icon: 'viewFront', keywords: ['camera', 'rear'], visible: (c) => c.hasParts, run: goView('back') },
+  { id: 'view.left', group: 'view', label: 'Left view', icon: 'viewRight', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('left') },
 
   // the build file
   { id: 'files.add', group: 'add', label: 'Import files…', icon: FileUp, keys: 'Mod+O', keywords: ['add', 'open', 'import', 'stl', '3mf', 'step', 'zip'], run: () => openFiles(),
@@ -153,6 +169,8 @@ const ACTIONS: Action[] = [
   { id: 'build.open', group: 'file', label: 'Open build…', icon: FolderOpen, keywords: ['load', 'project'], run: () => void pickProject() },
   { id: 'build.save', group: 'file', label: 'Save', icon: Save, keys: 'Mod+S', keywords: ['project', 'download', 'keep'], run: () => void saveBuild() },
   { id: 'build.saveAs', group: 'file', label: 'Save as…', icon: SaveAll, keywords: ['copy', 'project'], run: () => void saveBuild({ as: true }) },
+  // the app itself (Settings menu footer, palette)
+  { id: 'app.about', group: 'app', label: 'About Buildroom', icon: Info, keywords: ['version', 'licence', 'license', 'credits', 'open source'], run: () => setAboutOpen(true) },
   { id: 'build.export', group: 'file', label: 'Export build', icon: 'export', keywords: ['download', '3mf', 'job summary'], visible: (c) => c.hasParts, run: () => setStage('export') },
 ];
 
@@ -172,6 +190,7 @@ export const wrappedCommandIds = (): Set<string> => new Set(ACTIONS.flatMap((a) 
 export interface ActionState {
   id: string;
   label: string;
+  detail?: string;
   keys?: string;
   visible: boolean;
   /** visible and not disabled */
@@ -184,7 +203,7 @@ export function actionState(id: string, c: ActionContext = actionContext()): Act
   const a = getAction(id);
   const visible = a.visible ? a.visible(c) : true;
   const reason = visible ? a.disabled?.(c) : 'not available here';
-  return { id, label: labelOf(a, c), keys: a.keys, visible, ok: visible && !reason, reason, pressed: a.pressed?.(c) };
+  return { id, label: labelOf(a, c), detail: a.detail?.(c), keys: a.keys, visible, ok: visible && !reason, reason, pressed: a.pressed?.(c) };
 }
 
 /** Runs an action if it applies now; returns whether it ran. */
@@ -208,7 +227,7 @@ export function actionIcon(a: Action, c: ActionContext): React.ReactNode {
 // ---------------------------------------------------------------- keys
 
 /** 'Mod+Shift+D' against a key event. */
-export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>): boolean {
+export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'> & { code?: string }): boolean {
   const parts = keys.split('+');
   const key = parts.pop()!.toLowerCase();
   const mod = parts.includes('Mod'), shift = parts.includes('Shift'), alt = parts.includes('Alt');
@@ -216,6 +235,8 @@ export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKe
   // Shift only matters when named or for letters (Shift+1 types '!', so digits are matched by key alone)
   if (shift !== e.shiftKey && /^[a-z]$/.test(key)) return false;
   const k = e.key.toLowerCase();
+  // digits by physical key too: on AZERTY the digit row types & é " ' … without Shift (the rail's Alt+n does the same)
+  if (/^[0-9]$/.test(key) && (e.code === `Digit${key}` || e.code === `Numpad${key}`)) return true;
   return k === key || (key === 'delete' && k === 'backspace');
 }
 

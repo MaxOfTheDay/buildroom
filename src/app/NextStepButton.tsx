@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowRight, Wrench, Scaling, LayoutGrid, Crosshair } from 'lucide-react';
+import { ArrowRight, Wrench, Ruler, LayoutGrid, Crosshair } from 'lucide-react';
 import { Button } from '../ui/components/button';
 import { useScene, run, select, setStage, scene } from '../core/model/store';
 import { useIssues, issuesStore } from '../core/issues/store';
@@ -11,7 +11,7 @@ import { autoPlaceDone, nextStep, type NextStep } from '../core/guide/next-step'
 import type { StageId } from '../core/model/types';
 import { useRelease } from './ValidateSection';
 import { showIssue } from './IssuesTray';
-import { openTool } from './drawer';
+import { askFileUnits } from './drawer';
 
 /** The build's next step (src/core/guide/next-step.ts), shown as the stage header's one primary button. */
 export function useNextStep(stage: StageId): NextStep {
@@ -33,17 +33,17 @@ export function useNextStep(stage: StageId): NextStep {
   }, [build, stage, issues, release, history]);
 }
 
-/** Do the step: stages switch, repair runs, scale opens its tool, previewed commands open their preview, issues are shown. */
+/** Do the step: stages switch, repair runs, file units are asked on the part card, previewed commands open their preview, issues are shown. */
 export function doNextStep(step: NextStep) {
   switch (step.kind) {
     case 'stage': return setStage(step.stage);
     case 'issue': { const i = issuesStore.getState().issues.find((x) => x.id === step.issueId); if (i) showIssue(i); return; }
     case 'command': {
       if (step.commandId === 'parts.repair') return void run('parts.repair', { partIds: step.partIds });
-      if (step.commandId === 'parts.scale') {
+      if (step.commandId === 'parts.setUnits') {
         const b = scene.getState().build;
         select(Object.values(b.instances).filter((x) => step.partIds.includes(x.partId)).map((x) => x.id));
-        setStage('inspect'); openTool('scale'); return;
+        askFileUnits(); return;
       }
       const cmd = getCommand(step.commandId);
       if (cmd?.stages[0] && !cmd.stages.includes(scene.getState().stage)) setStage(cmd.stages[0]);
@@ -53,7 +53,7 @@ export function doNextStep(step: NextStep) {
   }
 }
 
-const ICON = { 'parts.repair': Wrench, 'parts.scale': Scaling } as Record<string, typeof Wrench>;
+const ICON = { 'parts.repair': Wrench, 'parts.setUnits': Ruler } as Record<string, typeof Wrench>;
 
 export function NextStepButton({ stage }: { stage: StageId }) {
   const step = useNextStep(stage);
@@ -61,7 +61,7 @@ export function NextStepButton({ stage }: { stage: StageId }) {
   const Icon = step.kind === 'command' ? ICON[step.commandId] ?? LayoutGrid : step.kind === 'issue' ? Crosshair : undefined;
   const primary = step.kind !== 'stage' || step.stage === 'export';
   return (
-    <Button size="sm" variant={primary ? 'default' : 'outline'} data-next-step={step.kind} onClick={() => doNextStep(step)}>
+    <Button size="sm" variant={primary ? 'primary' : 'outline'} data-next-step={step.kind} onClick={() => doNextStep(step)}>
       {Icon && <Icon />}{step.label}{step.kind === 'stage' && <ArrowRight />}
     </Button>
   );

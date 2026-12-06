@@ -60,14 +60,14 @@ export function ExportSection() {
       <h2>Files</h2>
       {!hasParts && (
         <IssueNote severity="info" title="Nothing to export yet"
-          action={<Button size="xs" variant="outline" onClick={openFiles}>Add parts</Button>}>
+          action={<Button size="xs" variant="outline" onClick={openFiles}>Import files…</Button>}>
           Import parts and place them, then download the build here.
         </IssueNote>
       )}
       {hasParts && !release.ready && (
         <IssueNote severity={release.running ? 'info' : 'error'} title={release.running ? 'Checks are still running' : 'The build has errors'}
           action={<Button size="xs" variant="outline" onClick={() => setStage('validate')}>Go to Validate</Button>}>
-          {release.running ? 'Wait for the pre-flight checks to finish, or export anyway.' : `${release.errors} ${release.errors === 1 ? 'error blocks' : 'errors block'} release. Fix them first, or export anyway for a test.`}
+          {release.running ? 'Wait for the checks to finish, or export anyway.' : `${release.errors} ${release.errors === 1 ? 'error blocks' : 'errors block'} release. Fix them first, or export anyway for a test.`}
         </IssueNote>
       )}
       {hasParts && !release.ready && (
@@ -83,7 +83,7 @@ export function ExportSection() {
           ))}
         </ul>
       )}
-      {adapters.length > 1 && <div className="toolrow"><Button disabled={!allowed || !!busy} onClick={() => void run(adapters)}>Download all</Button></div>}
+      {adapters.length > 1 && <div className="toolrow"><Button variant={allowed ? "primary" : "outline"} disabled={!allowed || !!busy} onClick={() => void run(adapters)}>Download all</Button></div>}
       {error && <IssueNote severity="error" className="mt-3">{error}</IssueNote>}
       {done.length > 0 && <p className="muted mt-3">Downloaded {done.join(', ')}.</p>}
     </section>

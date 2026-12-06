@@ -37,6 +37,13 @@ export function placementIssues(build: Readonly<Build>, pairs: PlacementPair[], 
 }
 
 /** Check overlap, spacing and cross-sections a moment after each build change. Returns a stop function. */
+/** The issue that stands in for an overlap/spacing check that could not run. */
+export function placementFailed(e: unknown): Issue {
+  const why = e instanceof Error ? e.message : String(e);
+  return { id: 'placement:check-failed', severity: 'error', kind: 'placement-check-failed', location: {},
+    message: `The overlap and spacing check could not run (${why}). It runs again after the next change, or reload.` };
+}
+
 export function startPlacementChecks(onResult: PlacementListener): () => void {
   const schedule = () => {
     clearTimeout(timer);
@@ -62,7 +69,8 @@ export function startPlacementChecks(onResult: PlacementListener): () => void {
       const cs = await geometryWorker().crossSections(items, SLICE_MM);
       if (gen === generation) statsStore.setState({ crossSection: { ...cs, build } });
     } catch (e) {
-      if (gen === generation) { console.warn('placement check failed', e); onResult([], false); }
+      // never a silent pass: the build is not known to be free of overlaps, so release stays blocked
+      if (gen === generation) { console.warn('placement check failed', e); onResult([placementFailed(e)], false); }
     }
   };
   let prev: unknown, prevMachine: unknown;

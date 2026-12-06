@@ -14,7 +14,7 @@ import { geometryWorker, ensureInWorker, meshes } from '../geometry/client';
 import { toManifest, fromManifest, type ProjectManifest } from '../io/project';
 import type { SavedBuild } from '../io/autosave-db';
 import type { ProjectMesh } from '../geometry/worker';
-import { MACHINES } from '../machines';
+import { knownMachineId } from '../machines';
 
 export type AutosaveStatus = 'starting' | 'saving' | 'saved' | 'error' | 'other-tab' | 'off';
 export interface AutosaveState { status: AutosaveStatus; savedAt?: number; message?: string }
@@ -36,7 +36,7 @@ export function restoredBuild(saved: SavedBuild, available: Set<Id>): { build: B
   const ids = new Set(keep.map((p) => p.id));
   const manifest = { ...saved.manifest, meshes: [], build: { ...saved.manifest.build, parts: keep, instances: saved.manifest.build.instances.filter((i) => ids.has(i.partId)) } } as ProjectManifest;
   const build = fromManifest(manifest, saved.meshIds);
-  if (!MACHINES.some((m) => m.id === build.machineId)) build.machineId = 'generic-sls';
+  build.machineId = knownMachineId(build.machineId);
   return { build, lost: saved.manifest.build.parts.length - keep.length };
 }
 

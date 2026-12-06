@@ -10,11 +10,19 @@ export const addShortcut = (h: ShortcutHandler) => { handlers.push(h); return ()
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable
   || !!t.closest('[role=listbox], [role=menu], [role=dialog]')); // open Radix popups own their keys (typeahead)
 
-/** Global keyboard shortcuts (CLAUDE.md §8). Ignored while typing in a field. */
+/** Keys that act even while typing in a field (Mod+S save, Mod+O open). */
+const FIELD_SAFE = new Set(['s', 'o']);
+
+/** Global keyboard shortcuts (CLAUDE.md §8). Ignored while typing in a field, except FIELD_SAFE. */
 export function installShortcuts() {
   const onKey = (e: KeyboardEvent) => {
-    if (typing(e.target)) return;
     const mod = e.ctrlKey || e.metaKey;
+    // in a field the keys are text editing, except the app's file keys (Save, Open), which a field never uses:
+    // without this, Ctrl+S in the build name opened the browser's own Save dialog
+    if (typing(e.target)) {
+      if (!(mod && !e.altKey && FIELD_SAFE.has(e.key.toLowerCase()))) return;
+      (e.target as HTMLElement).blur(); // commit the field first (a rename), then save or open
+    }
     if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
     for (const h of handlers) if (h(e)) { e.preventDefault(); return; }
@@ -23,6 +31,8 @@ export function installShortcuts() {
     const hit = allActions().filter((a) => a.keys && matchesKeys(a.keys, e));
     if (!hit.length) return;
     e.preventDefault(); // a known key that does not apply here still must not reach the browser (Mod+D bookmarks)
+    // a held key repeats: undo and redo may (above), actions may not (holding Ctrl+D added a copy per repeat, L flickered)
+    if (e.repeat) return;
     const a = hit.find((x) => actionState(x.id, c).ok);
     if (a) runAction(a.id, c);
   };
