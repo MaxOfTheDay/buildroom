@@ -23,12 +23,14 @@ export interface UpdateState {
   available: boolean;
   /** found because a file of this version could not be loaded any more */
   stale: boolean;
-  /** waiting for the build to be safe before reloading */
-  reloading: boolean;
+  /** what Reload is doing now, in words for its button (waiting for the build to be safe, then fetching the version); undefined when idle */
+  reloading?: string;
+  /** why the last Reload stopped without reloading (still busy after the wait limit) */
+  stopped?: string;
   /** the notice's popover is open (also opened from the palette and the Settings menu) */
   open: boolean;
 }
-export const updateStore = createStore<UpdateState>(() => ({ available: false, stale: false, reloading: false, open: false }));
+export const updateStore = createStore<UpdateState>(() => ({ available: false, stale: false, open: false }));
 export const setUpdateOpen = (open: boolean) => updateStore.setState({ open });
 export const useUpdate = <T>(sel: (s: UpdateState) => T): T => useStore(updateStore, sel);
 
@@ -88,20 +90,27 @@ export const currentBlocker = () => reloadBlocker(reloadContext());
 
 const WAIT_LIMIT_MS = 15_000;
 
+/** The words on Reload's button for each step of the switch. */
+export const SWITCH_WORDS = { download: 'Getting the new version…', switch: 'Starting the new version…' } as const;
+
 /**
  * Reload onto the new version once nothing is running and autosave has the build. Returns false if it stopped
- * because the build would be lost (the notice then offers Save and "Reload anyway"), or waited too long.
+ * because the build would be lost (the notice then offers Save and "Reload anyway"), or because something was
+ * still busy after the wait limit (the notice says what, and Reload can be pressed again).
  */
 export async function reloadNow({ anyway = false } = {}): Promise<boolean> {
-  updateStore.setState({ reloading: true });
+  if (updateStore.getState().reloading) return false;
+  updateStore.setState({ stopped: undefined });
   const until = Date.now() + WAIT_LIMIT_MS;
   for (;;) {
     const b = currentBlocker();
     if (!b || (anyway && b.kind === 'save')) break;
-    if (b.kind === 'save' || Date.now() > until) { updateStore.setState({ reloading: false }); return false; }
+    if (b.kind === 'save') { updateStore.setState({ reloading: undefined }); return false; }
+    if (Date.now() > until) { updateStore.setState({ reloading: undefined, stopped: `${b.reason}. Try again in a moment.` }); return false; }
+    updateStore.setState({ reloading: `${b.reason}…` });
     await new Promise((r) => setTimeout(r, 100));
   }
-  await reloadOntoNewVersion();
+  await reloadOntoNewVersion((step) => updateStore.setState({ reloading: SWITCH_WORDS[step] }));
   return true;
 }
 

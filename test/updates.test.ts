@@ -6,7 +6,7 @@ const ctx = (o: Partial<ReloadContext> = {}): ReloadContext => ({ commandsRunnin
 const answer = (body: unknown, ok = true) => (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
 
 describe('new version check', () => {
-  beforeEach(() => updateStore.setState({ available: false, stale: false, reloading: false, open: false }));
+  beforeEach(() => updateStore.setState({ available: false, stale: false, reloading: undefined, stopped: undefined, open: false }));
 
   it('compares commits, and only falls back to the build time without them', () => {
     expect(isNewer({ commit: 'abc1234', built: '1' }, { commit: 'abc1234', built: '2' })).toBe(false); // rebuild of the same commit
