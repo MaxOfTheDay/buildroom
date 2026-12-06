@@ -4,6 +4,7 @@
  * commands with a preview open the preview (preview before commit), the rest run. Only commands
  * available now are listed (selection commands appear once something is selected), current stage first.
  */
+import { startBuildRename } from './drawer';
 import { useEffect, useMemo, useState } from 'react';
 import { createStore, useStore } from 'zustand';
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '../ui/components/command';
@@ -86,7 +87,7 @@ export function CommandPalette() {
               Export build<CommandShortcut>{release.ready ? 'Ready' : release.errors ? `${release.errors} ${release.errors === 1 ? 'error blocks' : 'errors block'}` : 'Open panel'}</CommandShortcut>
             </CommandItem>
           )}
-          <CommandItem value="Rename build" keywords={['name', 'title']} onSelect={choose(() => setTimeout(() => { const el = document.getElementById('build-name') as HTMLInputElement | null; el?.focus(); el?.select(); }, 50))}>Rename build</CommandItem>
+          <CommandItem value="Rename build" keywords={['name', 'title']} onSelect={choose(() => setTimeout(startBuildRename, 50))}>Rename build</CommandItem>
           {canUndo && <CommandItem value="Undo" onSelect={choose(undo)}>Undo<CommandShortcut>{formatShortcut('Mod+Z')}</CommandShortcut></CommandItem>}
           {canRedo && <CommandItem value="Redo" onSelect={choose(redo)}>Redo<CommandShortcut>{formatShortcut('Mod+Shift+Z')}</CommandShortcut></CommandItem>}
         </CommandGroup>
