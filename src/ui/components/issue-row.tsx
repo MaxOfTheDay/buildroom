@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/ui/cn';
-import { Hint } from './hint';
+import { HintOn, HintText } from './hint';
 import { SeverityIcon, type Severity } from './severity';
 import { ListRow, RowList } from './list-row';
 
@@ -45,12 +45,11 @@ export function IssueRow({ severity, icon, title, part, count, detail, hint, act
       {icon ?? (severity ? <SeverityIcon severity={severity} /> : <span aria-hidden className="issue-row-indent" />)}
       <span className="issue-row-text">
         {onShow
-          ? <button type="button" data-row-main data-slot="issue-row-show" className="issue-row-title">{label}</button>
-          : <span className="issue-row-title">{label}</span>}
+          ? <HintOn hint={hint}><button type="button" data-row-main data-slot="issue-row-show" className="issue-row-title">{label}</button></HintOn>
+          : hint ? <HintText hint={hint} data-row-main className="issue-row-title">{label}</HintText> : <span className="issue-row-title">{label}</span>}
         {part && title && <span className="issue-row-sub">{part}</span>}
         {detail && <span className="issue-row-muted selectable">{detail}</span>}
       </span>
-      {hint && <Hint label="Why this matters">{hint}</Hint>}
       {action && <span className="issue-row-action">{action}</span>}
     </ListRow>
   );
@@ -95,12 +94,11 @@ export function IssueGroup({ severity, title, summary, hint, action, focused, op
       <ListRow as="div" className="issue-row" current={focused && !open} onActivate={() => onOpenChange(!open)} {...rowMenu(onMenu)}>
         <SeverityIcon severity={severity} />
         <span className="issue-row-text">
-          <button type="button" data-row-main data-row-toggle data-slot="issue-group-toggle" className="issue-row-title" aria-expanded={open} aria-controls={id}>
+          <HintOn hint={hint}><button type="button" data-row-main data-row-toggle data-slot="issue-group-toggle" className="issue-row-title" aria-expanded={open} aria-controls={id}>
             <ChevronRight aria-hidden className={cn('issue-group-chevron', open && 'rotate-90')} />{title}
-          </button>
+          </button></HintOn>
           <span className="issue-row-muted">{summary}</span>
         </span>
-        {hint && <Hint label="Why this matters">{hint}</Hint>}
         {action && <span className="issue-row-action">{action}</span>}
       </ListRow>
       {open && <ul id={id} className="issue-list">{children}</ul>}

@@ -54,14 +54,8 @@
 .rail button[aria-current='page'] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .rail button[aria-current='page']:hover { background: var(--accent-soft-hover); }
 .rail .rail-mark { position: absolute; top: 3px; right: 4px; }
-/* a small count in the corner that never covers the stage icon; the same colours as the tray and the parts list */
-.rail .rail-mark.sev { height: 16px; min-width: 16px; padding: 0 4px; border-radius: 999px; display: grid; place-items: center; font-size: var(--type-xs); font-weight: 700; color: var(--on-status); box-shadow: 0 0 0 2px var(--panel); }
-.rail .rail-mark.sev.error { background: var(--bad); }
-.rail .rail-mark.sev.warning { background: var(--warn); }
-.rail .rail-mark.sev.info { background: var(--info); }
-.rail .rail-mark.ok, .rail .rail-mark.n { height: 16px; min-width: 16px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; font-size: var(--type-xs); font-weight: 600; }
-.rail .rail-mark.ok { background: var(--line-soft); color: var(--muted); padding: 0; }
-.rail .rail-mark.n { background: var(--line-soft); color: var(--muted); }
+/* the severity shape in the corner (no count: the Issues bar holds it), ringed so it reads over the icon */
+.rail .rail-mark { display: grid; place-items: center; border-radius: 999px; background: var(--panel); box-shadow: 0 0 0 2px var(--panel); }
 
 .center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* parts column: the build's parts in every stage, between the rail and the viewport */
@@ -347,6 +341,10 @@
 .external-link:hover { text-decoration: underline; }
 .external-link svg { display: inline; width: 12px; height: 12px; margin-left: 1px; vertical-align: -1px; }
 .hint-corner { position: absolute; top: 0; right: 0; }
+/* a hint on its own words (HintText): faint dotted underline, help cursor; the ⓘ is kept for jargon */
+.hint-text { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; text-decoration: underline dotted color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; cursor: help; border-radius: var(--corner-sm); }
+.hint-text:hover { text-decoration-color: currentColor; }
+.hint-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* section view: strip under the view cluster, plane handles in the scene */
 .vp-section { gap: 3px; box-shadow: var(--elevation-overlay); }
 .vp-section button { display: inline-grid; place-items: center; border: 0; background: none; color: var(--vp-ink); }

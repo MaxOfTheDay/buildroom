@@ -16,9 +16,9 @@ export interface TransformParams { transforms: Record<Id, number[] | Mat4>; keep
 
 const unlocked = (ctx: Parameters<Command['isAvailable']>[0]) => ctx.selection.filter((id) => ctx.build.instances[id] && !ctx.build.instances[id].locked);
 
-function setTransforms(id: string, label: string, shortcut?: string): Command<TransformParams> {
+function setTransforms(id: string, label: string, shortcut?: string, preview?: Command<TransformParams>['preview']): Command<TransformParams> {
   return registerCommand<TransformParams>({
-    id, label, shortcut, palette: 'hidden',
+    id, label, shortcut, palette: 'hidden', preview,
     describe: ({ transforms }, before) => `${label} ${whatCopies(before, Object.keys(transforms))}`,
     stages: ['place', 'inspect', 'import'],
     isAvailable: (ctx) => unlocked(ctx).length > 0,
@@ -46,7 +46,13 @@ function setTransforms(id: string, label: string, shortcut?: string): Command<Tr
 /** Gizmo drags and numeric edits commit through these (one history entry per gesture or edit). */
 export const moveInstances = setTransforms('instances.move', 'Move', 'W');
 export const rotateInstances = setTransforms('instances.rotate', 'Rotate', 'E');
-export const scaleInstances = setTransforms('instances.scale', 'Scale', 'R');
+/** One copy at its own scale (Scale part › This copy only): previewed, since it changes the size of what is printed. */
+export const scaleInstances = setTransforms('instances.scale', 'Scale', 'R', async (ctx, { transforms }) => {
+  const moves = new Map(Object.entries(transforms).filter(([iid]) => ctx.build.instances[iid] && !ctx.build.instances[iid].locked));
+  const n = Object.values(ctx.build.instances).filter((i) => [...moves.keys()].some((m) => ctx.build.instances[m].partId === i.partId)).length - moves.size;
+  setPreviewMessage(n > 0 ? `Only this copy changes size; the other ${n === 1 ? 'copy keeps' : `${n} copies keep`} the part's size.` : 'This copy changes size.');
+  return { dispose: previewHost().moveInstances(moves) };
+});
 
 export const deleteInstances: Command<void> = registerCommand<void>({
   id: 'instances.delete',
@@ -149,8 +155,8 @@ export const dropCopies: Command<DropCopiesParams> = registerCommand<DropCopiesP
 });
 
 /** New transforms for arranging the selected (or all) unlocked instances on the plate, keeping their orientation. */
-function arrangement(ctx: Parameters<Command['isAvailable']>[0]): Map<Id, Float32Array> {
-  const sel = unlocked(ctx);
+function arrangement(ctx: Parameters<Command['isAvailable']>[0], p?: ArrangeParams | void): Map<Id, Float32Array> {
+  const sel = p?.all ? [] : unlocked(ctx);
   const ids = sel.length ? sel : Object.keys(ctx.build.instances).filter((id) => !ctx.build.instances[id].locked);
   const boxes = boxesOf(ctx, ids);
   const stay = boxesOf(ctx, Object.keys(ctx.build.instances).filter((id) => !ids.includes(id))).filter((b): b is Box => !!b);
@@ -163,21 +169,24 @@ function arrangement(ctx: Parameters<Command['isAvailable']>[0]): Map<Id, Float3
   return out;
 }
 
+/** `all`: every unlocked copy whatever is selected (the Place panel says which it means). */
+export interface ArrangeParams { all?: boolean }
+
 /** Lays the selected (or all) unlocked instances out on the plate again. Previewed: it can move every copy. */
-export const arrangeOnPlate: Command<void> = registerCommand<void>({
+export const arrangeOnPlate: Command<ArrangeParams | void> = registerCommand<ArrangeParams | void>({
   id: 'instances.arrange',
   label: 'Arrange on plate',
   announce: true,
   describe: (_p, before, after) => `Arrange ${whatCopies(before, diffBuilds(before, after).changed)} on plate`,
   stages: ['place'],
   isAvailable: (ctx) => Object.values(ctx.build.instances).some((i) => !i.locked),
-  async preview(ctx) {
-    const moves = arrangement(ctx);
+  async preview(ctx, p) {
+    const moves = arrangement(ctx, p);
     setPreviewMessage(`${moves.size} ${moves.size === 1 ? 'copy moves' : 'copies move'} to free spots on the plate.`);
     return { dispose: previewHost().moveInstances(moves) };
   },
-  async apply(ctx) {
-    const moves = arrangement(ctx);
+  async apply(ctx, p) {
+    const moves = arrangement(ctx, p);
     return edit(ctx.build, (d) => { for (const [id, m] of moves) d.instances[id].transform = m; });
   },
 });

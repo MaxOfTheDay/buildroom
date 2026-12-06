@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla';
-import { settings } from '../settings';
+import { settings, setSetting } from '../settings';
 import { useStore } from 'zustand';
 import type { Id, Issue, MeshInspection } from '../model/types';
 import { scene, run, onNewSession } from '../model/store';
@@ -52,7 +52,7 @@ let placementFound: Issue[] = [];
 /** The overlap/spacing check is running (extents being measured also count as checking placement). */
 let placementRunning = false;
 
-export const issuesStore = createStore<IssuesState>()(() => ({ issues: [], counts: { error: 0, warning: 0, info: 0 }, pending: 0, measuring: 0, checkingPlacement: false, draw: 'solid', colour: 'plain', minWall: 0.8, version: 0 }));
+export const issuesStore = createStore<IssuesState>()(() => ({ issues: [], counts: { error: 0, warning: 0, info: 0 }, pending: 0, measuring: 0, checkingPlacement: false, draw: 'solid', colour: settings.getState().colourBy, minWall: 0.8, version: 0 }));
 export const useIssues = <T>(sel: (s: IssuesState) => T): T => useStore(issuesStore, sel);
 export const getInspection = (meshId: Id) => inspections.get(meshId);
 
@@ -185,9 +185,13 @@ export function startIssues(): () => void {
 onNewSession(() => { placementFound = []; issuesStore.setState({ focused: undefined }); });
 
 export const setDraw = (draw: DrawStyle) => issuesStore.setState({ draw });
-export const setColour = (colour: ColourId) => issuesStore.setState({ colour });
-/** Focusing an issue shows it: colour by issues unless a data view (issues, thickness) is already on. */
-export const focusIssue = (id: Id | undefined) => issuesStore.setState((s) => ({ focused: id, colour: id && s.colour !== 'issues' && s.colour !== 'thickness' ? 'issues' : s.colour }));
+/** Colour by is the person's choice: nothing else changes it. Issues or Plain is remembered on this device. */
+export const setColour = (colour: ColourId) => {
+  issuesStore.setState({ colour });
+  if (colour === 'issues' || colour === 'plain') setSetting('colourBy', colour);
+};
+/** Focusing an issue marks its area in any colour mode (src/viewport/bind.ts); the colour mode stays as chosen. */
+export const focusIssue = (id: Id | undefined) => issuesStore.setState({ focused: id });
 /** Change the build's minimum wall (one undo step); the issues follow through the build subscription. */
 export function setMinWall(minWall: number) {
   if (!(minWall > 0) || minWall === scene.getState().build.settings.minWall) return;

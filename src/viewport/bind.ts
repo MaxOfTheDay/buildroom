@@ -76,6 +76,10 @@ export function bindViewport(vp: Viewport) {
       }
       for (const [pid, list] of tris) highlights.set(pid, list.length === 1 ? list[0] : mergeCached(pid, list));
       for (const pid of mergeCache.keys()) if (!tris.has(pid)) mergeCache.delete(pid);
+    } else if (is.focused && render !== 'heatmap') {
+      // a focused issue marks its area in any colour mode; the person's Colour by stays as chosen
+      const f = is.issues.find((i) => i.id === is.focused);
+      if (f?.partId && f.location?.triangles?.length) highlights.set(f.partId, f.location.triangles);
     }
     const vol = effectiveVolume(s.machine, s.build.machineOverrides.buildVolume);
     const key = JSON.stringify([vol.min, vol.max, vol.known, vol.shape]);
@@ -100,10 +104,22 @@ export function bindViewport(vp: Viewport) {
       byPart.set(part.id, list);
     }
     const colors = new Map<Id, string>();
+    // a preview of some parts: the issue areas of the parts it leaves alone step back with them (no red hatch on a
+    // part the repair doesn't reach)
+    if (swaps.size || moved.size) {
+      const touched = new Set<Id>(swaps.keys());
+      for (const id of moved.keys()) { const p = s.build.instances[id]?.partId; if (p) touched.add(p); }
+      for (const pid of highlights.keys()) if (!touched.has(pid)) highlights.delete(pid);
+    }
     for (const [pid, sw] of swaps) { highlights.set(pid, sw.highlight); colors.set(pid, ADDED); }
     vp.parts.setHeightColour(render === 'height' ? Math.max(topZ, 1) : undefined);
     vp.parts.sync(Object.values(s.build.parts).map((p) => ({ key: p.id, meshId: swaps.get(p.id)?.meshId ?? p.meshId, instances: byPart.get(p.id) ?? [] })), gpuFor);
     vp.parts.setHighlights(highlights, colors);
+    // a preview of some copies (a repair, a nest of named copies): the copies it leaves alone step back, so what
+    // changes stands out (fix buttons rule 6). Nothing steps back while no preview moves or reshapes anything.
+    const dim = new Set<Id>();
+    if (swaps.size || moved.size) for (const i of Object.values(s.build.instances)) if (!moved.has(i.id) && !swaps.has(i.partId)) dim.add(i.id);
+    vp.parts.setDimmed(dim);
     vp.marks.update(marked);
     syncHover(s);
     const labelled = [];

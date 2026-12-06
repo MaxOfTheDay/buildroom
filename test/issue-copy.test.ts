@@ -14,6 +14,9 @@ function everyMeshIssue(): Issue[] {
   const b = emptyBuild('generic-sls', 'polymer-pbf');
   b.parts.p = { id: 'p', name: 'Star', source: { fileName: 'star.stl', format: 'stl' }, unitsDetected: 'unknown', meshId: 'm', quantity: 1 };
   b.instances.i = { id: 'i', partId: 'p', transform: translation([0, 0, 0]), locked: false };
+  // a part whose units are known: its walls are reported (on the unitless tiny one they wait for the units)
+  b.parts.q = { id: 'q', name: 'Bell', source: { fileName: 'bell.stl', format: 'stl' }, unitsDetected: 'mm', meshId: 'm', quantity: 1 };
+  b.instances.j = { id: 'j', partId: 'q', transform: translation([50, 0, 0]), locked: false };
   const ins: MeshInspection = { meshId: 'm', triangles: 100, openEdges: 12345, holes: 678, nonManifoldEdges: 9, flippedTriangles: 1, degenerateTriangles: 3, shells: 1, volume: 1,
     edgeProblemTriangles: new Uint32Array([1]), flipped: new Uint32Array([2]),
     thickness: { minWall: 0.8, perTriangle: new Float32Array([0.123, 5]), done: 0.5, thin: new Uint32Array([0]) } };
@@ -27,7 +30,7 @@ function everyMeshIssue(): Issue[] {
 describe('issue copy', () => {
   it('every producer writes a short title, a fact as detail and the why as a hint', () => {
     const issues = everyMeshIssue();
-    expect(issues.map((i) => i.kind).sort()).toEqual(['check-failed', 'degenerate', 'flipped-normals', 'non-manifold', 'open-edges', 'placement-check-failed', 'thin-wall', 'units']);
+    expect([...new Set(issues.map((i) => i.kind))].sort()).toEqual(['check-failed', 'degenerate', 'flipped-normals', 'non-manifold', 'open-edges', 'placement-check-failed', 'thin-wall', 'units']);
     for (const i of issues) expect(issueCopyProblems(i), i.kind).toEqual([]);
     for (const [k, h] of Object.entries(ISSUE_HINTS)) expect(issueCopyProblems({ title: 'X', hint: h }), k).toEqual([]);
     expect(issues.find((i) => i.kind === 'open-edges')!.detail).toBe('12,345 edges · 678 holes');
@@ -62,5 +65,15 @@ describe('issue copy', () => {
     ]);
     expect(g[0].rows[0].issues).toHaveLength(2);
     expect(issueText(g[0].issues[0])).toBe('Outside build volume: 12 mm over');
+  });
+});
+
+describe('units in doubt', () => {
+  it('holds size checks (thin walls) until the units are set, and reports them after', () => {
+    const issues = everyMeshIssue();
+    const of = (partId: string) => issues.filter((i) => i.partId === partId).map((i) => i.kind);
+    expect(of('p')).toContain('units');
+    expect(of('p')).not.toContain('thin-wall');
+    expect(of('q')).toContain('thin-wall');
   });
 });

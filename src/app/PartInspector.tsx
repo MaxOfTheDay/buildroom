@@ -10,7 +10,6 @@ import { EDIT_STAGES } from '../core/stages/stages';
 import type { StageId } from '../core/model/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/components/select';
 import { Button } from '../ui/components/button';
-import { Hint } from '../ui/components/hint';
 import { TruncatedTooltip } from '../ui/components/tooltip';
 import { Field, SectionHintSlot } from '../ui/components/panel';
 import { PartCopies } from './PartCopies';
@@ -71,7 +70,7 @@ function ToolView({ tool, title }: { tool: Tool; title: string }) {
 }
 
 /**
- * Name (rename with ✎ or F2), size, facts behind ⓘ, a units chip only when the file had none, and the
+ * Name (rename by double-click, F2 or the menu), size (file facts in its label's tooltip), a units chip only when the file had none, and the
  * part's instant actions, with its problems (and their fixes) first, right under the name. Then the numeric position
  * while Move or Rotate is on.
  */
@@ -89,25 +88,23 @@ function PartCard({ stage }: { stage: StageId }) {
     <div className="part-card">
       <div className="part-card-head">
         {single
-          ? <h2 className="min-w-0 flex items-center gap-1"><EditableName value={partName} tooltip={sum.title} label="Part name" pencil fieldClassName="flex-1"
+          ? <h2 className="min-w-0 flex items-center gap-1"><EditableName value={partName} tooltip={sum.title} label="Part name" fieldClassName="flex-1"
               editing={rename.partId === partIds && rename.where === 'card'} onEditingChange={(on) => (on ? startRename(partIds, 'card') : stopRename())}
-              onRename={(name) => void run('parts.rename', { partId: partIds, name })} display={sum.title}
-              after={sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>} /></h2>
+              onRename={(name) => void run('parts.rename', { partId: partIds, name })} display={sum.title} /></h2>
           : <TruncatedTooltip content={sum.title}><h2 className="truncate">{sum.title}</h2></TruncatedTooltip>}
-        {!single && sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
       {/* which copies the card speaks for: a part is the shape, a copy is where one sits (src/core/model/scope.ts) */}
       {sum.scope && <p className="part-scope muted">{sum.scope}{partial && <> · <Button variant="quiet" size="inline" onClick={() => runAction('select.allCopies')}>Select all copies</Button></>}</p>}
       {/* attention first: what needs doing and its fix, straight under the name; nothing when the part is clean */}
       {hasIssues && <PartIssues />}
-      <Field label="Size" wide>{sum.size}</Field>
+      <Field label="Size" wide hint={sum.facts.length ? sum.facts.join(' · ') : undefined}>{sum.size}</Field>
       <PartCopies stage={stage} />
       {single && <FileUnitsField partId={partIds} stage={stage} />}
       <LabelField stage={stage} />
       {/* Repair sits on the part's check, where the problem is named */}
       <PartActions omit={hasIssues ? ['part.repair'] : undefined} />
     </div>
-    {EDIT_STAGES.includes(stage) && mode !== 'select' && <TransformSection lockable={stage === 'place'} />}
+    {EDIT_STAGES.includes(stage) && mode !== 'select' && <TransformSection />}
   </>;
 }
 

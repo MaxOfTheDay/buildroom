@@ -10,7 +10,8 @@ import { registerCommand } from '../registry';
 import { scaleMesh } from './scale';
 import { whatParts } from '../../model/diff';
 
-const MM: Record<FileUnits, number> = { mm: 1, cm: 10, in: 25.4 };
+/** Millimetres per file unit. */
+export const MM: Record<FileUnits, number> = { mm: 1, cm: 10, in: 25.4 };
 export const FILE_UNITS: FileUnits[] = ['mm', 'cm', 'in'];
 export const FILE_UNIT_LABEL: Record<FileUnits, string> = { mm: 'mm', cm: 'cm', in: 'inch' };
 
@@ -26,7 +27,8 @@ export const setUnits: Command<SetUnitsParams> = registerCommand<SetUnitsParams>
   announce: true,
   describe: ({ partIds, units }, before) => `${whatParts(before, partIds)} read as ${FILE_UNIT_LABEL[units]}`,
   stages: ['inspect', 'place'],
-  isAvailable: (ctx) => ctx.selection.some((i) => { const p = ctx.build.parts[ctx.build.instances[i]?.partId]; return !!p && !!fileUnits(p); }),
+  // the next step asks for a part by id (nothing selected), the part card for the selected one
+  isAvailable: (ctx) => Object.values(ctx.build.parts).some((p) => !!fileUnits(p)),
   async apply(ctx, { partIds, units }) {
     if (!FILE_UNITS.includes(units)) throw new Error('Units must be mm, cm or inch');
     const out: [Id, Id | undefined, Part['analysis']][] = [];
