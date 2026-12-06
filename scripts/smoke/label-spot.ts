@@ -24,7 +24,7 @@ export default async function (page: Page) {
   await page.screenshot({ path: '/tmp/label-spot.png' });
   await page.locator('.tool-panel').getByRole('button', { name: 'Apply' }).click();
   await page.waitForTimeout(800);
-  const normal = await q<number[]>(`Object.values(window.__buildroom.scene.getState().build.instances)[0].label?.placement.normal.map((v) => +v.toFixed(2))`);
+  const normal = await q<number[]>(`Object.values(window.__buildroom.scene.getState().build.instances)[0].labels?.[0].placement.normal.map((v) => +v.toFixed(2))`);
   if (!normal || normal[1] > -0.9) throw new Error(`label not on the clicked front face: ${normal}`);
   if (whereBefore !== 'Suggested spot' || whereAfter !== 'Where you clicked' || selected !== 1) throw new Error(`where ${whereBefore} → ${whereAfter}, selection ${selected}`);
   return { whereBefore, whereAfter, selected, normal };

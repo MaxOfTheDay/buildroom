@@ -9,13 +9,13 @@ import type { LabelSpec } from '../../geometry/label';
 
 export interface Build3mfRequest {
   parts: { name: string; meshId: string }[];
-  items: { part: number; transform: number[]; label?: LabelSpec }[];
+  items: { part: number; transform: number[]; labels?: LabelSpec[] }[];
   metadata: Record<string, string>;
 }
 
 /**
  * `labelled` holds the engraved mesh of each labelled item (by item index): such a copy is its own
- * object, named after the part and its label.
+ * object, named after the part and its labels.
  */
 export function build3mfChunks(req: Build3mfRequest, getMesh: (meshId: string) => Mesh | undefined, labelled = new Map<number, Mesh>(), stats?: ModelStats): Uint8Array[] {
   const objects: { id: number; name: string; mesh: Mesh }[] = req.parts.map((p, k) => {
@@ -27,7 +27,7 @@ export function build3mfChunks(req: Build3mfRequest, getMesh: (meshId: string) =
     const own = labelled.get(k);
     if (!own) return { objectId: i.part + 1, transform: i.transform };
     const id = objects.length + 1;
-    objects.push({ id, name: `${req.parts[i.part].name} [${i.label?.text ?? ''}]`, mesh: own });
+    objects.push({ id, name: `${req.parts[i.part].name} [${(i.labels ?? []).map((l) => l.text).join(', ')}]`, mesh: own });
     return { objectId: id, transform: i.transform };
   });
   // parts whose every copy is labelled are not needed as shared objects

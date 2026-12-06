@@ -68,8 +68,12 @@ export interface Instance {          // one placed copy of a part
   partId: Id;
   transform: Mat4;
   locked: boolean;
-  label?: { text: string; placement: LabelPlacement; template?: string; start?: number; side?: '+z' | '-z' | '+x' | '-x' | '+y' | '-y'; order?: 'selection' }; // what the Label tool reopens with (no side = a clicked spot)
+  /** Labels on this copy, in the order they were added (none = unlabelled; never an empty list). */
+  labels?: InstanceLabel[];
 }
+
+/** One label on a copy, with what the Label tool reopens it with (no side = a clicked or suggested spot). */
+export interface InstanceLabel { text: string; placement: LabelPlacement; template?: string; start?: number; side?: '+z' | '-z' | '+x' | '-x' | '+y' | '-y'; order?: 'selection' }
 
 export interface Support {           // reserved for metal PBF / VPP
   id: Id;
@@ -214,6 +218,8 @@ export interface Command<P = void> {
   describe?(params: P, before: Readonly<Build>, after: Readonly<Build>): string;
   /** Consecutive runs with the same key, less than a second apart, merge into one history entry (stepper clicks). */
   mergeKey?(params: P): string | undefined;
+  /** How close together runs with the same mergeKey must be to merge (default 1 s; Infinity = until another step comes). */
+  mergeWindowMs?: number;
   /** Confirm the result: a toast with Undo and a brief highlight of the copies it changed (background work). */
   announce?: boolean;
   /**

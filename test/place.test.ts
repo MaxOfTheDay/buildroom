@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, beforeEach } from 'vitest';
 import '../src/core/commands';
 import { scene, run, undo, select, resetScene } from '../src/core/model/store';
 import { instanceBounds } from '../src/core/model/bounds';
@@ -29,11 +29,9 @@ describe('quantities and locking', () => {
     }
     for (const b of boxes) expect(b.min[2]).toBeCloseTo(0, 4);
     const first = ids()[0];
-    // more than a second later, so it is its own undo step (quick steps merge)
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(Date.now() + 2000);
+    // after another step, so it is its own undo step (changes to one part's copies merge until another step comes)
+    await run('build.rename', { name: 'Tray' });
     await run('parts.setQuantity', { partId: pid, quantity: 2 });
-    vi.useRealTimers();
     expect(ids()).toHaveLength(2);
     expect(ids()).toContain(first);
     undo();

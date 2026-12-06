@@ -30,7 +30,7 @@ export function installShortcuts() {
       (e.target as HTMLElement).blur(); // commit the field first (a rename), then save or open
     }
     // while a preview is open, undo/redo step back out of it (historyStep), never through the history behind it
-    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); historyStep(e.shiftKey ? 'redo' : 'undo'); return; }
+    if (mod && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); historyStep(e.shiftKey ? 'redo' : 'undo'); return; }
     if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); historyStep('redo'); return; }
     for (const h of handlers) if (h(e)) { e.preventDefault(); return; }
     // every key in the action registry (src/app/actions.ts): V/W/E, R/C/T, L, F2, F, 0/7/1/3, Del, Mod+D, Mod+O, Mod+S …

@@ -16,7 +16,7 @@ export default async function (page: Page) {
   await page.screenshot({ path: '/tmp/m4-label-preview.png' });
   await page.locator('.tool-panel').getByRole('button', { name: 'Apply' }).click();
   await page.waitForTimeout(800);
-  const labels = await br(`Object.values(window.__buildroom.scene.getState().build.instances).map((i) => i.label?.text)`);
+  const labels = await br(`Object.values(window.__buildroom.scene.getState().build.instances).map((i) => i.labels?.[0].text)`);
   await br(`(() => { window.__buildroom.select([]); window.__buildroom.setStage('export'); })()`);
   await page.waitForFunction(() => !document.querySelector('[data-slot="issue-note"]'), null, { timeout: 60000 });
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('button', { name: 'Download 3MF build' }).click()]);

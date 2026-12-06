@@ -1,8 +1,12 @@
 import { applyPatches, produceWithPatches } from 'immer';
-import type { Build, Patch } from '../model/types';
+import type { Build, Id, Patch } from '../model/types';
 
 export interface HistoryEntry {
   commandId: string; label: string; forward: Patch[]; inverse: Patch[];
+  /** When the step was taken (ms), for the history list's time column; a merge moves it to the newest run. */
+  at: number;
+  /** Copies the step added or changed, in the build after it: the history list lights them when pointed at. */
+  ids: Id[];
   /** For merging repeated runs (Command.mergeKey): the key, when it was pushed, and the build before it. */
   merge?: { key: string; at: number; before: Build };
   /** Key order of parts and instances before a step that removed some: undo puts them back where they were. */
@@ -40,22 +44,42 @@ export function applyWithInverse(build: Build, forward: Patch[]): { build: Build
   return { build: next, inverse };
 }
 
+/**
+ * What the state before the oldest kept entry is: an empty build, a build restored from this browser (a new session
+ * keeps no history), or a state after steps the 200-step limit dropped. The history list names it.
+ */
+export interface HistoryBase { kind: 'empty' | 'restored'; at: number }
+
+/** The history list's bottom row: the state before the oldest kept step. */
+export function baseLabel(base: HistoryBase, trimmed: boolean): string {
+  return trimmed ? 'Oldest kept state' : base.kind === 'restored' ? 'Restored from this browser' : 'Empty build';
+}
+
+/** Quick repeats with the same merge key, this close together, merge (Command.mergeWindowMs can widen it). */
+export const MERGE_WINDOW_MS = 1000;
+
 /** Linear undo/redo stack. `index` points past the last applied entry. */
 export class History {
   entries: HistoryEntry[] = [];
   index = 0;
   limit = 200;
+  base: HistoryBase = { kind: 'empty', at: Date.now() };
+  /** Entries dropped off the front by `limit` since the base: the base row then names the oldest kept state. */
+  dropped = 0;
+
+  /** Start over from `base` (a new session). */
+  reset(base: HistoryBase) { this.entries = []; this.index = 0; this.dropped = 0; this.base = base; }
 
   push(e: HistoryEntry) {
     this.entries.length = this.index; // drop the redo branch
     const prev = this.entries[this.index - 1];
     if (prev) delete prev.merge; // only the newest entry can take a merge; don't keep its old build alive
     this.entries.push(e);
-    if (this.entries.length > this.limit) this.entries.shift();
+    if (this.entries.length > this.limit) { this.entries.shift(); this.dropped++; }
     this.index = this.entries.length;
   }
   /** The newest applied entry, when it can still take a merge (nothing undone after it). */
-  mergeable(key: string, now: number, windowMs = 1000): HistoryEntry | undefined {
+  mergeable(key: string, now: number, windowMs = MERGE_WINDOW_MS): HistoryEntry | undefined {
     const top = this.entries[this.index - 1];
     if (this.index !== this.entries.length || !top?.merge || top.merge.key !== key || now - top.merge.at > windowMs) return undefined;
     return top;

@@ -184,7 +184,7 @@ const PartRow = memo(function PartRow({ part: p, own, selectedN, hiddenN, open, 
           onKeyDown={(e) => { if (!isMenuKey(e)) return; e.preventDefault(); menuFor(e, [c.id]); }}>
           <span className="tw" />
           <span className="sev">{csev && <SeverityMark severity={csev.severity} label={markLabel(csev)} onShow={() => { select([c.id]); showIssue(csev); }} />}</span>
-          <Button variant="row" size="inline" className="name" data-row-main aria-pressed={on}>Copy {k + 1}{c.label && <span className="muted"> · {engravedText(c.label.text)}</span>}</Button>
+          <Button variant="row" size="inline" className="name" data-row-main aria-pressed={on}>Copy {k + 1}{c.labels && <span className="muted"> · {c.labels.map((l) => engravedText(l.text)).join(' · ')}</span>}</Button>
           {c.locked && <span className="lk" aria-label="Locked"><Lock className="size-3" aria-hidden /></span>}
           <IconButton surface="ghost" className="eye" tooltipSide="right" label={off ? 'Show' : 'Hide'} icon={off ? <EyeOff /> : <Eye />}
             onClick={(e) => { e.stopPropagation(); if (off) show([c.id]); else hide([c.id]); }} />
