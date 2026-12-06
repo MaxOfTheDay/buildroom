@@ -6,7 +6,7 @@ import { Button } from '../ui/components/button';
 import { ListRow, RowList } from '../ui/components/list-row';
 import { CheckIcon } from 'lucide-react';
 import { useDrawerRequest } from './drawer';
-import { TOOL_COMMAND } from './tool-preview';
+import { isToolCommand } from './tool-preview';
 import { OffscreenShow } from './OffscreenShow';
 
 /**
@@ -18,7 +18,7 @@ import { OffscreenShow } from './OffscreenShow';
 export function PreviewBar() {
   const p = useScene((s) => s.preview);
   const { tool } = useDrawerRequest();
-  if (!p || (tool && p.commandId === TOOL_COMMAND[tool])) return null;
+  if (!p || isToolCommand(tool, p.commandId)) return null;
   const items = p.items && p.items.length > 1 ? p.items : undefined;
   const none = previewNothingTicked(p);
   return (

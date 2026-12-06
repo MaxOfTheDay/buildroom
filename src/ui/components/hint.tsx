@@ -17,3 +17,22 @@ export function Hint({ children, corner = false, label = 'More about this', clas
     </Tooltip>
   );
 }
+
+/**
+ * The explanation on the words it explains (a field label, a check's title): a faint dotted underline, the tooltip on
+ * hover or keyboard focus. The default for a hint; the ⓘ button (`Hint`) stays for jargon that needs flagging.
+ */
+export function HintText({ children, hint, className, ...rest }: { hint: React.ReactNode } & React.ComponentProps<'button'>) {
+  return <HintOn hint={hint}><button type="button" className={cn('hint-text', className)} {...rest}>{children}</button></HintOn>;
+}
+
+/** A hint on an element that is already focusable (a row's title button): the same tooltip, no underline. */
+export function HintOn({ hint, children }: { hint?: React.ReactNode; children: React.ReactElement }) {
+  if (!hint) return children;
+  return (
+    <Tooltip disableHoverableContent={false}>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent className="pointer-events-auto max-w-64 text-pretty">{hint}</TooltipContent>
+    </Tooltip>
+  );
+}

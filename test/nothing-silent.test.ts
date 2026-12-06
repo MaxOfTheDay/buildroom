@@ -41,9 +41,9 @@ describe('locked copies are never skipped silently', () => {
 describe('auto-nest compares with the build as it is', () => {
   const r = { unplaced: [], buildHeight: 120, density: 0.12, pass: 6, passes: 6 };
   it('says when the result is taller or lower than now', () => {
-    expect(describeNest(r, { height: 80, outside: 0 })).toMatch(/Everything fits\. Build height 120 mm, 40 mm taller than now/);
-    expect(describeNest(r, { height: 200, outside: 0 })).toMatch(/80 mm lower than now/);
-    expect(describeNest(r, { height: 120, outside: 0 })).not.toMatch(/than now/);
+    expect(describeNest(r, { height: 80, outside: 0 })).toMatch(/^Everything fits · height 120 mm \(\+40 mm\)/);
+    expect(describeNest(r, { height: 200, outside: 0 })).toMatch(/height 120 mm \(−80 mm\)/);
+    expect(describeNest(r, { height: 120, outside: 0 })).not.toMatch(/\(/);
   });
   it('counts copies that still do not fit against those outside now', () => {
     expect(describeNest({ ...r, unplaced: ['x', 'y'] }, { height: 100, outside: 1 })).toMatch(/^2 copies do not fit \(1 now\)/);
@@ -51,9 +51,9 @@ describe('auto-nest compares with the build as it is', () => {
   });
   it('a nest of some copies says what moves and what stays outside, with no density of the moved copies only', () => {
     const some = describeNest(r, { height: 100, outside: 1, moving: 2, staysOutside: 2 });
-    expect(some).toMatch(/^Moves 2 copies, all inside\. 2 other copies stay outside\. Build height 120 mm/);
+    expect(some).toMatch(/^Moves 2 copies, all inside · 2 other copies stay outside · height 120 mm/);
     expect(some).not.toMatch(/density|Everything fits/);
-    expect(describeNest({ ...r, unplaced: ['x'] }, { height: 100, outside: 0, moving: 3, staysOutside: 0 })).toMatch(/^1 copy of 3 copies does not fit\./);
+    expect(describeNest({ ...r, unplaced: ['x'] }, { height: 100, outside: 0, moving: 3, staysOutside: 0 })).toMatch(/^1 copy of 3 copies does not fit · height/);
   });
 });
 

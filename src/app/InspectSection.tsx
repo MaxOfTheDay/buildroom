@@ -11,6 +11,7 @@ import { lastRepairReports } from '../core/commands/ops/repair';
 import { showIssue, fix, fixAll, fixTarget } from './IssuesTray';
 import { repairTarget } from '../core/issues/fix-target';
 import { FixButton, reachNote, runFix } from './FixButton';
+import { askFileUnits } from './drawer';
 import { groupIssues } from '../core/issues/group';
 import { getCommand } from '../core/commands/registry';
 
@@ -58,19 +59,21 @@ export function PartIssues() {
         <IssueList>
           {groupIssues(selIssues).map((g) => {
             const i = g.issues[0];
+            // File units is a field on this card: the row points at it instead of a second control (askFileUnits)
+            const units = i.fixCommandId === 'parts.setUnits';
             const target = i.fixCommandId === 'parts.repair' ? repairTarget(build, selIssues) : undefined;
             // placement and units fixes act on exactly the copies these issues name
             const other = !target && i.fixCommandId ? fixTarget(g.issues) : undefined;
             // Repair changes the shape, so every copy: say so when only some are picked ("all 3 copies")
             const reach = target ? reachNote(target.instanceIds.length, selection.filter((id) => build.instances[id]?.partId === selPart.id).length) : '';
-            const action = i.fixCommandId && (target
+            const action = i.fixCommandId && !units && (target
               ? <span className="inline-flex items-center gap-2">{reach && <span className="text-xs text-muted-foreground">{reach}</span>}
                   <FixButton size="xs" target={target} run={() => startPreview('parts.repair', { partIds: [selPart.id] })} note="Opens a preview first.">{getCommand(i.fixCommandId)?.label}</FixButton></span>
               : other ? <FixButton size="xs" target={other} run={() => runFix(other)}>{g.issues.length > 1 ? other.label : other.verb}</FixButton>
               : <Button size="xs" onClick={() => (g.issues.length > 1 ? fixAll(g.issues) : fix(i))}>{getCommand(i.fixCommandId)?.label}</Button>);
             // several copies of this part with the same kind: one line ("Overlap · 3 copies"), the first one shown on click
             return <IssueRow key={g.key} severity={g.severity} title={g.title} detail={g.issues.length > 1 ? g.summary : i.detail} hint={g.hint}
-              focused={g.issues.some((x) => x.id === focused)} onShow={() => { showIssue(i); focusIssue(i.id); }} action={action} />;
+              focused={g.issues.some((x) => x.id === focused)} onShow={() => { showIssue(i); focusIssue(i.id); if (units) askFileUnits(); }} action={action || undefined} />;
           })}
         </IssueList>
       )}

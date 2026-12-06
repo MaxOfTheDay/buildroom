@@ -20,9 +20,9 @@ export default async function (page: Page) {
   await page.keyboard.press('Enter');
   await page.waitForTimeout(200);
   out.cardRenamed = (await names()).includes('Knob card');
-  // ✎ opens the same field; Esc reverts
-  await card.getByRole('button', { name: 'Rename part' }).click();
-  out.pencilOpens = await field('.part-card-head').count() === 1;
+  // F2 on the name opens the same field (no ✎ on the card: journey review Q8); Esc reverts
+  await card.locator('button[data-slot=editable-name]').focus(); await page.keyboard.press('F2');
+  out.f2Opens = await field('.part-card-head').count() === 1;
   await field('.part-card-head').fill('Nope');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(100);

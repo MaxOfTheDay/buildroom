@@ -149,7 +149,7 @@ function ArrangeSection() {
         </span>
       </Actions>
       {why && <Note>{why}</Note>}
-      <Field label="Minimum spacing" htmlFor={spacing.source === 'machine' ? undefined : 'min-spacing'} wide={spacing.source === 'machine'}
+      <Field label="Minimum spacing" htmlFor={spacing.source === 'machine' ? undefined : 'min-spacing'} wide={spacing.source === 'machine'} hintIcon
         hint={spacing.source === 'user' ? `A starting point: the machine profile has no spacing yet (${fmtLength(DEFAULT_SPACING)} default). Use your material's guidance.` : undefined}>
         {spacing.source === 'machine'
           ? <>{fmtLength(spacing.value)} <Note>machine profile</Note></>
