@@ -93,7 +93,7 @@ export function LabelSection() {
   };
   return (
     <ToolPanel notice={<OffscreenShow />} extra={labelled > 0 ? <Button size="sm" variant="ghost" onClick={() => void remove()}>Remove label</Button> : undefined} status={placing ? 'Finding a good spot…' : preview?.message} busy={placing || !!preview?.loading} applyDisabled={!preview || placing} onApply={() => void applyTool()} onCancel={cancelTool}>
-      <Section title="Label" titleHidden hint={<>Engraves or raises text on each selected copy, for serial numbers or job ids. The text follows the surface under it. {'{n}'} counts up ({'{nn}'} → 01, 02 …), left to right across the plate, front row first, {'{part}'} is the part's name, {'{date}'} today as YYMMDD. Letters, digits and - _ / + = only.</>}>
+      <Section title="Label" titleHidden hint={<>Engraves or raises text on each selected copy, for serial numbers or job ids. The text follows the surface under it. {'{n}'} counts up ({'{nn}'} → 01, 02 …), left to right across the plate, front row first, {'{part}'} is the part's name, {'{date}'} today as YYMMDD. Any letter, digit or sign on the keyboard; accented letters are left out.</>}>
         <Field label="Text" htmlFor="label-text" stacked note={texts.length > 1 ? (texts.length > 3 ? `${texts[0]}, ${texts[1]} … ${texts.at(-1)}` : texts.join(', ')) : firstText}>
           <div className="flex w-full flex-col items-start gap-1">
             <Input id="label-text" value={p.text} onChange={(e) => update({ text: e.target.value })} />

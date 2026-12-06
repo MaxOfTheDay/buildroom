@@ -9,9 +9,14 @@ const vol = (m: { positions: Float32Array; indices: Uint32Array }) => analyzeMes
 
 describe('labels', () => {
   it('draws known characters and skips unknown ones', () => {
-    expect(textStrokes('A1').length).toBe(8 + 2);
-    expect(textStrokes('a?').length).toBe(8);
-    expect(textWidth('AB', 5)).toBeCloseTo((2 * 0.85 - 0.25) * 5, 6);
+    // Hershey Simplex: A is three straight strokes; lower case and signs are drawn, accented letters are not
+    expect(textStrokes('A').length).toBe(3);
+    expect(textStrokes('aé').length).toBe(textStrokes('a').length);
+    expect(textStrokes('a?').length).toBeGreaterThan(textStrokes('a').length);
+    expect(textWidth('AB', 5)).toBeCloseTo((18 + 21) / 21 * 5, 6);
+    // capitals span exactly the text height, centred
+    const ys = textStrokes('H').flatMap(([, y0, , y1]) => [y0, y1]);
+    expect(Math.min(...ys)).toBeCloseTo(-0.5, 9); expect(Math.max(...ys)).toBeCloseTo(0.5, 9);
   });
 
   it('finds the top face and engraves into it, staying closed', async () => {
@@ -115,7 +120,7 @@ describe('label command', () => {
     const { meshes } = await import('../src/geometry/client');
     const { threeMfRequest } = await import('../src/io/adapters');
     expect(labelText('A-{nnn}', 7)).toBe('A-007');
-    expect(labelText('{part}-{n}-{date}', 3, 'Knob v2.1', '261206')).toBe('KNOB-V21-3-261206');
+    expect(labelText('{part}-{n}-{date}', 3, 'Knob v2.1', '261206')).toBe('Knob-v2.1-3-261206');
     setLabelPlacer(async (meshId, face) => { const b = meshes.buffers(meshId)!; return findLabelPoint({ positions: b.positions, indices: b.lods[0] }, face); });
     resetScene();
     const st = () => scene.getState();

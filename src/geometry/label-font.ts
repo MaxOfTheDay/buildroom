@@ -1,50 +1,51 @@
 /**
- * The label font: an own 16-segment single-stroke font (A–Z, 0–9, - _ / + =). No three or manifold here, so the
- * main thread can measure and show label text exactly as it will be engraved.
+ * The label font: Hershey Roman Simplex, a single-stroke font with every printable ASCII character (upper and lower
+ * case, digits, signs), proportional widths (glyph data in label-glyphs.ts). Text height = capital height; descenders
+ * (g, p, y) go below. No three or manifold here, so the main thread can measure and show label text exactly as it
+ * will be engraved.
  */
-// ---------------------------------------------------------------- segment font (cell 0.6 × 1)
-const P = { TL: [0, 1], TM: [0.3, 1], TR: [0.6, 1], ML: [0, 0.5], MM: [0.3, 0.5], MR: [0.6, 0.5], BL: [0, 0], BM: [0.3, 0], BR: [0.6, 0] } as const;
-type Pt = keyof typeof P;
-const S: Record<string, [Pt, Pt]> = {
-  T1: ['TL', 'TM'], T2: ['TM', 'TR'], R1: ['TR', 'MR'], R2: ['MR', 'BR'], B1: ['BL', 'BM'], B2: ['BM', 'BR'], L1: ['TL', 'ML'], L2: ['ML', 'BL'],
-  M1: ['ML', 'MM'], M2: ['MM', 'MR'], U: ['TM', 'MM'], D: ['MM', 'BM'], DUL: ['TL', 'MM'], DUR: ['TR', 'MM'], DLL: ['MM', 'BL'], DLR: ['MM', 'BR'], VL: ['ML', 'BM'], VR: ['MR', 'BM'],
-};
-const O = 'T1 T2 R1 R2 B1 B2 L1 L2';
-const GLYPHS: Record<string, string> = {
-  0: `${O} DLL DUR`, 1: 'R1 R2', 2: 'T1 T2 R1 M1 M2 L2 B1 B2', 3: 'T1 T2 R1 R2 B1 B2 M2', 4: 'L1 M1 M2 R1 R2', 5: 'T1 T2 L1 M1 M2 R2 B1 B2',
-  6: 'T1 T2 L1 L2 B1 B2 R2 M1 M2', 7: 'T1 T2 R1 R2', 8: `${O} M1 M2`, 9: 'T1 T2 L1 R1 R2 M1 M2 B1 B2',
-  A: 'T1 T2 L1 L2 R1 R2 M1 M2', B: 'T1 T2 R1 R2 B1 B2 U D M2', C: 'T1 T2 L1 L2 B1 B2', D: 'T1 T2 R1 R2 B1 B2 U D', E: 'T1 T2 L1 L2 B1 B2 M1',
-  F: 'T1 T2 L1 L2 M1', G: 'T1 T2 L1 L2 B1 B2 R2 M2', H: 'L1 L2 R1 R2 M1 M2', I: 'T1 T2 U D B1 B2', J: 'R1 R2 B1 B2 L2', K: 'L1 L2 M1 DUR DLR',
-  L: 'L1 L2 B1 B2', M: 'L1 L2 R1 R2 DUL DUR', N: 'L1 L2 R1 R2 DUL DLR', O, P: 'T1 T2 L1 L2 R1 M1 M2', Q: `${O} DLR`, R: 'T1 T2 L1 L2 R1 M1 M2 DLR',
-  S: 'T1 T2 L1 M1 M2 R2 B1 B2', T: 'T1 T2 U D', U: 'L1 L2 R1 R2 B1 B2', V: 'L1 R1 VL VR', W: 'L1 L2 R1 R2 DLL DLR', X: 'DUL DUR DLL DLR',
-  Y: 'DUL DUR D', Z: 'T1 T2 DUR DLL B1 B2', '-': 'M1 M2', _: 'B1 B2', '/': 'DUR DLL', '+': 'M1 M2 U D', '=': 'M1 M2 B1 B2',
-};
-/** Characters the label font can draw (others become spaces). */
-export const LABEL_CHARS = Object.keys(GLYPHS).join('');
-export const ADVANCE = 0.85; // per character, × height
+import { HERSHEY_SIMPLEX } from './label-glyphs';
 
-/** Stroke segments of `text` in label units (height = 1), centred on the origin. */
+const UNIT = 21; // capitals run from y = −12 to 9 in the font's units
+interface Glyph { advance: number; lines: [number, number][][] }
+/** Glyphs in label units (capital height = 1, baseline at y = 0, x from the glyph's left edge). */
+const GLYPHS: Record<string, Glyph> = {};
+for (const [code, data] of Object.entries(HERSHEY_SIMPLEX)) {
+  const v = (c: string) => c.charCodeAt(0) - 82;
+  const left = v(data[0]), right = v(data[1]);
+  const lines: [number, number][][] = [];
+  let cur: [number, number][] = [];
+  for (let i = 2; i + 1 < data.length; i += 2) {
+    if (data[i] === ' ' && data[i + 1] === 'R') { if (cur.length) lines.push(cur); cur = []; continue; }
+    cur.push([(v(data[i]) - left) / UNIT, (9 - v(data[i + 1])) / UNIT]);
+  }
+  if (cur.length) lines.push(cur);
+  GLYPHS[String.fromCharCode(+code)] = { advance: (right - left) / UNIT, lines };
+}
+
+/** Characters the label font can draw (others leave a gap). */
+export const LABEL_CHARS = Object.keys(GLYPHS).filter((c) => c !== ' ').join('');
+const advance = (c: string) => GLYPHS[c]?.advance ?? GLYPHS[' '].advance;
+
+/** Stroke segments of `text` in label units (capital height = 1), centred on the origin (capitals from −0.5 to 0.5). */
 export function textStrokes(text: string): [number, number, number, number][] {
-  const chars = [...text.toUpperCase()];
-  const width = chars.length ? chars.length * ADVANCE - (ADVANCE - 0.6) : 0;
+  const chars = [...text];
+  let x = -chars.reduce((w, c) => w + advance(c), 0) / 2;
   const out: [number, number, number, number][] = [];
-  chars.forEach((ch, k) => {
-    const g = GLYPHS[ch];
-    if (!g) return;
-    for (const s of g.split(' ')) {
-      const [a, b] = S[s];
-      const x0 = k * ADVANCE - width / 2;
-      out.push([x0 + P[a][0], P[a][1] - 0.5, x0 + P[b][0], P[b][1] - 0.5]);
+  for (const ch of chars) {
+    for (const line of GLYPHS[ch]?.lines ?? []) {
+      for (let k = 1; k < line.length; k++) out.push([x + line[k - 1][0], line[k - 1][1] - 0.5, x + line[k][0], line[k][1] - 0.5]);
     }
-  });
+    x += advance(ch);
+  }
   return out;
 }
-export const textWidth = (text: string, height: number) => Math.max(0, [...text].length * ADVANCE - (ADVANCE - 0.6)) * height;
+export const textWidth = (text: string, height: number) => [...text].reduce((w, c) => w + advance(c), 0) * height;
 
-/** The text as the font engraves it: upper case, and `·` for each character the font can't draw (left as a gap). */
-export const engravedText = (text: string) => [...text.toUpperCase()].map((c) => (c === ' ' || GLYPHS[c] ? c : '·')).join('');
-/** Characters of `text` the font can't draw (upper-cased, each once). */
-export const missingChars = (text: string) => [...new Set([...text.toUpperCase()].filter((c) => c !== ' ' && !GLYPHS[c]))];
+/** The text as the font engraves it: as typed, and `·` for each character the font can't draw (left as a gap). */
+export const engravedText = (text: string) => [...text].map((c) => (GLYPHS[c] ? c : '·')).join('');
+/** Characters of `text` the font can't draw (each once). */
+export const missingChars = (text: string) => [...new Set([...text].filter((c) => !GLYPHS[c]))];
 
 /** Width of a stroke for text of this height, mm: thick enough to sinter (≥ 0.5 mm). */
 export const strokeWidth = (height: number) => Math.max(0.15 * height, 0.5);
