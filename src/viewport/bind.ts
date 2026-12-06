@@ -88,9 +88,10 @@ export function bindViewport(vp: Viewport) {
       const b = instanceBounds(meshes.info(part.meshId), new Float32Array(matrix.elements));
       if (b) topZ = Math.max(topZ, b.max[2]);
       const info = meshes.info(part.meshId);
-      if (sel.has(inst.id) && info) marked.push({ local: info.bounds, matrix, primary: inst.id === primary });
+      // box and footprint only while a drag moves the selection: then size and plate position are what you judge
+      if (sel.has(inst.id) && info && previews.size) marked.push({ local: info.bounds, matrix, primary: inst.id === primary });
       const list = byPart.get(part.id) ?? [];
-      list.push({ id: inst.id, matrix, selected: sel.has(inst.id), outside: !!(vol.known && b && outsideVolume(b, vol)),
+      list.push({ id: inst.id, matrix, selected: sel.has(inst.id), active: inst.id === primary && sel.size > 1, outside: !!(vol.known && b && outsideVolume(b, vol)),
         tint: flash.has(inst.id) ? VP.added : issuesMode ? STATUS[worst.get(part.id) ?? 'ok'] : undefined });
       byPart.set(part.id, list);
     }
