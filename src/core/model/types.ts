@@ -59,6 +59,8 @@ export interface Part {              // one source geometry
   meshId: Id;                        // geometry lives in the geometry store, not in React state
   analysis?: AnalysisSummary;
   quantity: number;                  // requested copies
+  /** Warning kinds the user accepted as designed for this part (parts.acceptIssue): shown as accepted, not counted. */
+  accepted?: string[];
 }
 
 export interface Instance {          // one placed copy of a part
@@ -165,6 +167,8 @@ export interface Issue {
   fixCommandId?: string;
   /** Other copies the issue is about (an overlap's other copy): its fix moves them too. */
   others?: Id[];
+  /** A warning the user accepted as designed: listed with severity 'info', counted nowhere, reopened from its row. */
+  accepted?: boolean;
 }
 
 export type Validator = (build: Build, machine: MachineProfile) => Issue[] | Promise<Issue[]>;

@@ -31,10 +31,12 @@ const HINT = {
 
 function group(id: 'mesh' | 'placement', label: string, issues: Issue[], running: boolean, okText: string): ReleaseCheck {
   const errors = issues.filter((i) => i.severity === 'error'), warnings = issues.filter((i) => i.severity === 'warning');
+  // accepted warnings (parts.acceptIssue) are listed under the check, said once, and change nothing
+  const accepted = issues.filter((i) => i.accepted);
   const state: CheckState = errors.length ? 'error' : running ? 'running' : warnings.length ? 'warning' : 'ok';
   const counts = [errors.length && plural(errors.length, 'error'), warnings.length && plural(warnings.length, 'warning')].filter(Boolean).join(' · ');
-  const detail = counts || (running ? '' : okText);
-  return { id, label, state, detail, hint: HINT[id], issues: [...errors, ...warnings] };
+  const detail = [counts || (running ? '' : okText), accepted.length ? `${accepted.length} accepted` : ''].filter(Boolean).join(' · ');
+  return { id, label, state, detail, hint: HINT[id], issues: [...errors, ...warnings, ...accepted] };
 }
 
 export function releaseStatus(build: Readonly<Build>, machine: MachineProfile, issues: Issue[], progress: { inspecting: boolean; measuring: boolean; checkingPlacement: boolean }): ReleaseStatus {

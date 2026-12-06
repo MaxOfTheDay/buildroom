@@ -22,7 +22,7 @@ export function partRows(build: Readonly<Build>, ctx: Pick<ExportContext, 'info'
       triangles: ctx.info(p.meshId)?.triangles ?? 0,
       volumeCm3: (p.analysis?.volume ?? 0) / 1000,
       size: b ? `${fmt(b.max[0] - b.min[0], 1)} × ${fmt(b.max[1] - b.min[1], 1)} × ${fmt(b.max[2] - b.min[2], 1)}` : '',
-      issues: ctx.issues.filter((i) => i.partId === p.id).length,
+      issues: ctx.issues.filter((i) => i.partId === p.id && !i.accepted).length,
     };
   }).filter((r) => r.quantity > 0);
 }
@@ -42,6 +42,8 @@ export function jobHtml(build: Readonly<Build>, ctx: Pick<ExportContext, 'machin
     ['Build volume', v.known ? `${fmt(v.size.x)} × ${fmt(v.size.y)} × ${fmt(v.size.z)} mm${v.userEntered ? ' (entered by the user)' : ''}` : 'unknown'],
     ...ctx.metrics.map((m): [string, string] => [m.label, `${fmt(m.value, m.digits ?? 0)}${m.unit ? ` ${m.unit}` : ''}`]),
     ['Open issues', errors.length || warnings.length ? `${errors.length} errors, ${warnings.length} warnings` : 'none'],
+    // warnings the user accepted as designed (thin arms meant to be thin): named, so the printer knows they were seen
+    ...(() => { const a = ctx.issues.filter((i) => i.accepted); return a.length ? [['Accepted warnings', a.map((i) => `${names(i.partId)}: ${i.title.replace(/, accepted$/, '').toLowerCase()}${i.detail ? ` (${i.detail})` : ''}`).join('; ')] as [string, string]] : []; })(),
   ];
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>${esc(title)} · job summary</title>
