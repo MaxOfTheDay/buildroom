@@ -101,6 +101,33 @@ export default {
         };
       },
     },
+    // Links open beside the app, never in its window: a navigation there replaces the build view (and, installed,
+    // the app window itself). Every link is ExternalLink (src/ui/components/external-link.tsx).
+    'no-raw-link': {
+      create(ctx) {
+        if ((ctx.filename ?? ctx.getFilename?.() ?? '').endsWith('external-link.tsx')) return {};
+        const isLocation = (e) => e && ((e.type === 'Identifier' && e.name === 'location')
+          || (e.type === 'MemberExpression' && e.property.type === 'Identifier' && e.property.name === 'location'));
+        return {
+          JSXOpeningElement(n) {
+            if (tagName(n) === 'a') ctx.report({ node: n, message: 'Raw <a>: use ExternalLink (src/ui/components/external-link.tsx), which opens beside the app.' });
+          },
+          CallExpression(n) {
+            const c = n.callee;
+            const prop = c.type === 'MemberExpression' && c.property.type === 'Identifier' ? c.property.name : null;
+            if ((c.type === 'Identifier' && c.name === 'open') || (prop === 'open' && c.object.type === 'Identifier' && c.object.name === 'window'))
+              ctx.report({ node: n, message: 'window.open: use ExternalLink, so a page opens from a click the user can see coming.' });
+            if ((prop === 'assign' || prop === 'replace') && isLocation(c.object))
+              ctx.report({ node: n, message: 'location.assign/replace navigates the app window away from the build.' });
+          },
+          AssignmentExpression(n) {
+            const l = n.left;
+            if (isLocation(l) || (l.type === 'MemberExpression' && l.property.type === 'Identifier' && l.property.name === 'href' && isLocation(l.object)))
+              ctx.report({ node: n, message: 'Setting location navigates the app window away from the build.' });
+          },
+        };
+      },
+    },
     'no-raw-colour': {
       create(ctx) {
         const check = (node, s) => {

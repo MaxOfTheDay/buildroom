@@ -1,3 +1,4 @@
+import { ExternalLink } from './components/external-link';
 import * as React from 'react';
 import { ChevronDown, Moon, Redo2, Sun, Undo2 } from 'lucide-react';
 import { Badge } from '@/ui/components/badge';
@@ -202,6 +203,10 @@ export function Gallery() {
           <Badge>New</Badge><Badge variant="secondary">3MF</Badge><Badge variant="outline">Unverified</Badge>
           <Separator orientation="vertical" className="h-6" />
           <span className="text-sm text-muted-foreground">Shortcut <Kbd>⌘K</Kbd></span>
+        </Section>
+
+        <Section title="External link" note="The only link in the app (ExternalLink): opens beside Buildroom, never in its window; the arrow says so before the click. Lint: br/no-raw-link.">
+          <span className="text-sm text-muted-foreground">Build volume from <ExternalLink href="https://www.eos.info/">EOS datasheet</ExternalLink>.</span>
         </Section>
 
         <Section title="Collapsible" note="Issues tray, advanced parameters.">
