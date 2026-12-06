@@ -288,7 +288,10 @@ export function actionForKey(e: KeyboardEvent, c: ActionContext = actionContext(
 }
 
 /** Ids for the right-click menu, in order. */
-export const MENU_ACTIONS = ['view.frame', 'view.hide', 'view.isolate', 'view.showAll', 'part.rename', 'part.duplicate', 'part.dropToPlate', 'part.layFlat', 'part.lock', 'tool.scale', 'tool.cut', 'tool.label', 'part.repair', 'part.remove'];
+/** The right-click menu in two groups: what acts on the selected copies, then what changes their part's shape (every copy). */
+export const MENU_COPY_ACTIONS = ['view.frame', 'view.hide', 'view.isolate', 'view.showAll', 'part.duplicate', 'part.dropToPlate', 'part.layFlat', 'part.lock', 'tool.label', 'part.remove'];
+export const MENU_PART_ACTIONS = ['part.rename', 'select.allCopies', 'tool.scale', 'tool.cut', 'part.repair'];
+export const MENU_ACTIONS = [...MENU_COPY_ACTIONS, ...MENU_PART_ACTIONS];
 /** Ids for the part card's action row. */
 export const CARD_ACTIONS = ['part.repair', 'part.duplicate', 'part.lock', 'part.remove'];
 

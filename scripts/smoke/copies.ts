@@ -39,6 +39,21 @@ export default async function (page: Page) {
   out.oneStatus = (await status()).startsWith('Copy 3 of Ornament hook selected');
   out.removeSaysCopy = await q<boolean>(`[...document.querySelectorAll('.part-card button')].some((b) => b.getAttribute('aria-label') === 'Remove copy')`);
   await shot('one-copy');
+  // the other copies of the part get the faintest outline: shape tools change them too
+  await page.waitForTimeout(300);
+  out.outlined = await q<number>(`window.__buildroom.viewport().parts.outlinedCount()`);
+  out.siblingsOutlined = out.outlined === 12;
+  // the right-click menu: copy actions, then the part's (heading names how many copies they reach)
+  await page.locator('canvas').first().focus();
+  await page.keyboard.press('Shift+F10'); await page.waitForTimeout(400);
+  const menu = await q<{ items: string[]; heading: string }>(`({ items: [...document.querySelectorAll('[role=menuitem]')].map((m) => m.textContent), heading: document.querySelector('[data-slot=dropdown-menu-label]')?.textContent ?? '' })`);
+  out.menu = menu;
+  out.menuHeading = menu.heading === 'Ornament hook · all 12 copies';
+  out.menuRemoveCopy = menu.items.some((t) => t.startsWith('Remove copy'));
+  out.menuSelectAll = menu.items.includes('Select all copies');
+  await shot('menu');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  out.menuEscKeepsSelection = await sel() === 1; // Esc closes the menu only, it does not step up or deselect
   // the list: the part row says some of its copies are selected; its copies open from the chevron only
   const hookRow = page.locator('.parts-col-list li:not(.copy)').filter({ hasText: 'Ornament hook' });
   out.rowSome = await hookRow.evaluate((li) => li.classList.contains('some') && !li.classList.contains('picked') && /1 of 12/.test(li.textContent ?? ''));

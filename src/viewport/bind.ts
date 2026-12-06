@@ -122,6 +122,12 @@ export function bindViewport(vp: Viewport) {
     if (h.part) for (const i of Object.values(s.build.instances)) if (i.partId === h.part) ids.add(i.id);
     for (const id of visibility.getState().hidden) ids.delete(id); // nothing marks what is hidden
     vp.parts.setHover(ids);
+    // one copy of a part picked: its other copies get the faintest outline, since shape tools change them too
+    const sel = new Set(s.selection);
+    const parts = new Set(s.selection.map((id) => s.build.instances[id]?.partId).filter(Boolean));
+    const sib = new Set<Id>();
+    for (const i of Object.values(s.build.instances)) if (parts.has(i.partId) && !sel.has(i.id) && !visibility.getState().hidden.has(i.id)) sib.add(i.id);
+    vp.parts.setSiblings(sib);
   };
   const unHover = hover.subscribe(() => syncHover(scene.getState()));
 
