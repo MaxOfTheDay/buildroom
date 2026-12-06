@@ -639,6 +639,8 @@ export class PartLayer {
     }
     for (const [k, d] of this.draws) if (!seen.has(k)) { d.dispose(); this.draws.delete(k); }
     this.instanceCount = n;
+    const h = this.placementHashNow();
+    if (h !== this.placementHash) { this.placementHash = h; this.placementEpoch++; }
     this.invalidate();
   }
 
@@ -805,6 +807,32 @@ export class PartLayer {
     if (!c || !c.planes.length) return false;
     const out = c.planes.map((pl) => pl.distanceToPoint(p) < 0);
     return c.intersect ? out.every(Boolean) : out.some(Boolean);
+  }
+
+  /**
+   * Bumped by a sync that moved, added, removed or hid a copy, or swapped a part's mesh (not by selection or hover):
+   * the contact shade under the parts is drawn again only then.
+   */
+  placementEpoch = 0;
+  private placementHash = 0;
+  private placementHashNow() {
+    let h = 0x811c9dc5;
+    const mix = (v: number) => { h = Math.imul(h ^ (Math.round(v * 256) | 0), 16777619); };
+    for (const d of this.draws.values()) {
+      mix(d.coarsest.id);
+      for (const i of d.instances) { if (i.hidden) continue; for (const e of i.matrix.elements) mix(e); }
+    }
+    return h;
+  }
+
+  /** For the contact shade: each part's coarsest level and the copies drawn (hidden ones left out). */
+  footprints(): { geometry: THREE.BufferGeometry; matrices: THREE.Matrix4[] }[] {
+    const out: { geometry: THREE.BufferGeometry; matrices: THREE.Matrix4[] }[] = [];
+    for (const d of this.draws.values()) {
+      const matrices = d.instances.filter((i) => !i.hidden).map((i) => i.matrix);
+      if (matrices.length) out.push({ geometry: d.coarsest, matrices });
+    }
+    return out;
   }
 
   dispose() {
