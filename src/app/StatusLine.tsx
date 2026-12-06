@@ -7,6 +7,7 @@ import { LoaderCircle } from 'lucide-react';
 import { useIssues } from '../core/issues/store';
 import { useDrawerRequest } from './drawer';
 import type { Viewport } from '../viewport/viewport';
+import { setHover as setPointerHover } from '../core/model/hover';
 import type { Interaction } from '../viewport/interaction';
 
 /**
@@ -48,13 +49,13 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
     const el = vp.renderer.domElement;
     let last = 0, timer = 0;
     const onMove = (e: PointerEvent) => {
-      if (e.buttons) return; // dragging: orbit, pan or gizmo
+      if (e.buttons) { setPointerHover({}); return; } // dragging: orbit, pan or gizmo
       const now = performance.now();
       clearTimeout(timer);
-      const go = () => { last = performance.now(); setHover(inter.pick(e.clientX, e.clientY, true)); };
+      const go = () => { last = performance.now(); const id = inter.pick(e.clientX, e.clientY, true); setHover(id); setPointerHover({ instance: id }); };
       if (now - last > 120) go(); else timer = window.setTimeout(go, 120);
     };
-    const onLeave = () => { clearTimeout(timer); setHover(undefined); };
+    const onLeave = () => { clearTimeout(timer); setHover(undefined); setPointerHover({}); };
     const onKey = (e: KeyboardEvent) => {
       const step = e.shiftKey ? 45 : 15;
       const k = e.key;

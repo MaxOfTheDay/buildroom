@@ -57,7 +57,7 @@ export default async function (page: Page) {
   // 3. parts in the wrong units: the tray's fix focuses the part card's File units; choose inch
   for (const u of (await issues()).filter((i) => i.kind === 'units')) {
     await openIssues(page);
-    await page.locator('.tray-list tr', { hasText: 'set its file units' }).first().getByRole('button').last().click();
+    await page.locator('.tray-list [data-slot=issue-list] > li', { hasText: 'Possibly wrong units' }).first().getByRole('button').last().click();
     await page.waitForTimeout(400);
     const units = page.getByRole('combobox', { name: 'File units' });
     r.unitsFocusedByFix = await units.evaluate((e) => e === document.activeElement).catch(() => false);

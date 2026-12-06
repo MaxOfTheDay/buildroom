@@ -13,7 +13,7 @@
     "react(set-state-in-effect)": 1
   },
   "src/app/ContextPanel.tsx": {
-    "jsx-a11y(prefer-tag-over-role)": 2
+    "jsx-a11y(prefer-tag-over-role)": 1
   },
   "src/app/CrossSectionChart.tsx": {
     "jsx-a11y(no-noninteractive-element-interactions)": 1
@@ -31,19 +31,12 @@
     "jsx-a11y(interactive-supports-focus)": 1,
     "jsx-a11y(prefer-tag-over-role)": 1
   },
-  "src/app/PanelResizer.tsx": {
-    "br(no-raw-control)": 1,
-    "br(no-title-attr)": 1
-  },
   "src/app/PartsColumn.tsx": {
     "br(no-raw-control)": 1,
     "jsx-a11y(no-noninteractive-element-interactions)": 1
   },
   "src/app/PreviewBar.tsx": {
     "jsx-a11y(prefer-tag-over-role)": 1
-  },
-  "src/app/RenameField.tsx": {
-    "br(no-raw-control)": 1
   },
   "src/app/ResultToast.tsx": {
     "jsx-a11y(prefer-tag-over-role)": 1,
@@ -137,7 +130,6 @@
     "br(no-raw-colour)": 6
   },
   "src/viewport/viewport.ts": {
-    "br(no-raw-colour)": 3,
     "unicorn(no-useless-spread)": 1
   }
 }
