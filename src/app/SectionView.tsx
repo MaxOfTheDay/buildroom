@@ -74,7 +74,7 @@ export function SectionStrip() {
               <LengthField label={`${a.toUpperCase()} position`} size="sm" className="w-20" value={p.pos} digits={1} step={1}
                 onCommit={(v) => setPlane(a, { pos: v })} />
             )}
-            {p.on && s.mode === 'cut' && (
+            {p.on && s.mode !== 'slice' && (
               <Tip text="Hide the other side">
                 <button aria-label={`Flip the ${a.toUpperCase()} plane`} aria-pressed={p.flip} onClick={() => setPlane(a, { flip: !p.flip })}><ArrowLeftRight /></button>
               </Tip>
@@ -84,8 +84,10 @@ export function SectionStrip() {
       })}
       <span className="vp-sep" aria-hidden="true" />
       <div role="radiogroup" aria-label="Section mode" className="flex gap-0.5">
-        <IconButton surface="viewport" checked={s.mode === 'cut'} label="Cut away" detail="one side" onClick={() => setSectionMode('cut')}
+        <IconButton surface="viewport" checked={s.mode === 'cut'} label="Cut away" detail="(every plane hides its side)" onClick={() => setSectionMode('cut')}
           icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 12h8v8" fill="currentColor" fillOpacity=".5" /></svg>} />
+        <IconButton surface="viewport" checked={s.mode === 'corner'} label="Corner cut-away" detail="(only where the planes meet)" onClick={() => setSectionMode('corner')}
+          icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 4h8v8h8v8H4z" fill="currentColor" fillOpacity=".5" /></svg>} />
         <IconButton surface="viewport" checked={s.mode === 'slice'} label="Slice" detail="(show a thin slab only)" onClick={() => setSectionMode('slice')}
           icon={<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" strokeDasharray="2.5 2" /><rect x="4" y="10" width="16" height="4" fill="currentColor" fillOpacity=".6" /></svg>} />
       </div>

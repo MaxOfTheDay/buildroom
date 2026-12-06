@@ -9,8 +9,14 @@ export const AXIS_COLOR: Record<SectionAxis, string> = { x: VP.axisX, y: VP.axis
 
 /** One plane per axis. `flip` hides the low side instead of the high side. */
 export interface SectionPlane { on: boolean; pos: number; flip: boolean }
-/** Cut away hides one side of each plane (several planes: a corner); slice keeps a band of `thickness` around each. */
-export interface SectionSpec { axes: Record<SectionAxis, SectionPlane>; mode: 'cut' | 'slice'; thickness: number }
+/**
+ * How the active planes combine (docs/design-system.md, viewport rule 10):
+ * - cut (default): every plane cuts, hiding its side; together they keep the box the planes enclose (section box);
+ * - corner: only the corner where all planes' sides meet is removed (corner cut-away, 3 of 4 quadrants stay);
+ * - slice: a band of `thickness` around one plane.
+ */
+export type SectionMode = 'cut' | 'corner' | 'slice';
+export interface SectionSpec { axes: Record<SectionAxis, SectionPlane>; mode: SectionMode; thickness: number }
 
 const unit = (a: SectionAxis, sign: number) => { const n = new THREE.Vector3(); n.setComponent(K[a], sign); return n; };
 
@@ -23,8 +29,9 @@ export function sectionClip(spec: SectionSpec): SectionClip | undefined {
     // keep pos − h ≤ v ≤ pos + h on every axis: clipped where any plane clips
     return { intersect: false, planes: on.flatMap((a) => { const p = spec.axes[a].pos; return [new THREE.Plane(unit(a, 1), -(p - h)), new THREE.Plane(unit(a, -1), p + h)]; }) };
   }
-  // hide above pos (or below when flipped); with several planes only the corner where all of them hide is cut
-  return { intersect: true, planes: on.map((a) => { const { pos, flip } = spec.axes[a]; return flip ? new THREE.Plane(unit(a, 1), -pos) : new THREE.Plane(unit(a, -1), pos); }) };
+  // each plane hides above pos (or below when flipped). Cut: a point is hidden when any plane hides it, so every
+  // plane visibly cuts. Corner: hidden only where all of them hide it.
+  return { intersect: spec.mode === 'corner', planes: on.map((a) => { const { pos, flip } = spec.axes[a]; return flip ? new THREE.Plane(unit(a, 1), -pos) : new THREE.Plane(unit(a, -1), pos); }) };
 }
 
 /** The box the planes are drawn in: the build volume, grown to hold every part (a copy may stick out). */
