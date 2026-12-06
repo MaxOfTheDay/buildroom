@@ -23,7 +23,7 @@ export default async function (page: Page) {
   r.warningGone = (await warnings()) === before - 1;
   r.listedAccepted = (await card.locator('.issue-row-title', { hasText: 'Thin walls, accepted' }).count()) === 1;
   r.reopenOffered = (await card.getByRole('button', { name: 'Reopen' }).count()) === 1;
-  await page.locator('.parts-col').screenshot({ path: '/mnt/project-files/reviews/journey/after-qw/accepted-card.png' });
+  if (process.env.SMOKE_SHOT_DIR) await page.locator('.parts-col').screenshot({ path: `${process.env.SMOKE_SHOT_DIR}/accepted-card.png` });
   r.listMarkGone = (await page.locator('.parts-col-list li.part').filter({ hasText: 'Fragile snowflake' }).locator('.sev *').count()) === 0;
   await q(`${B}.setStage('export')`); await page.waitForTimeout(500);
   r.exportSays = await q<string>(`[...document.querySelectorAll('aside.panel section[aria-label=Checks] .issue-row')].map((x) => x.textContent).find((t) => /Mesh quality/.test(t)) ?? ''`);
