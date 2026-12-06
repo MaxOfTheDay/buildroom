@@ -269,15 +269,16 @@ export class Interaction {
     const s = scene.getState();
     if (!isEditStage(s.stage) || (this.mode !== 'translate' && this.mode !== 'select')) return false;
     if (this.mode === 'translate' && !this.gizmo.object) return false;
-    const hit = this.pickAll(e.clientX, e.clientY)[0];
-    if (!hit || !s.selection.includes(hit) || s.build.instances[hit]?.locked) return false;
+    // the grabbed point, through the picking BVHs (three's own raycast tested every triangle: ~70 ms per press on a 1M part)
+    const face = this.pickFace(e.clientX, e.clientY);
+    const hit = face?.id;
+    if (!face || !hit || !s.selection.includes(hit) || s.build.instances[hit]?.locked) return false;
     if (this.mode === 'select') this.setPivot(this.movable()); // no gizmo in Select: place the pivot the gizmo would have
-    const at = this.raycaster.intersectObjects(this.vp.parts.root.children, false)
-      .find((h) => h.instanceId !== undefined && h.object.visible && this.vp.parts.idFor(h.object, h.instanceId) === hit)?.point;
-    if (!at) return false;
+    const at = new THREE.Vector3(...face.point).applyMatrix4(new THREE.Matrix4().fromArray(Array.from(s.build.instances[hit].transform)));
     const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -at.z);
     const from = this.pivot.position.clone();
-    const point = (x: number, y: number) => { this.pickAll(x, y); return this.raycaster.ray.intersectPlane(plane, new THREE.Vector3()); };
+    // each move needs only the ray, not a pick
+    const point = (x: number, y: number) => { this.setRay(x, y); return this.raycaster.ray.intersectPlane(plane, new THREE.Vector3()); };
     this.vp.controls.enabled = false;                 // the orbit that started with this press stops here
     this.beginDrag();
     startDrag(e, {
@@ -327,34 +328,19 @@ export class Interaction {
   private clickOverride = (x: number, y: number) => this.clickOverrides.some((fn) => fn(x, y));
 
   /** The nearest face under a point: its copy, its normal and the hit point in part space. */
-  pickFace(clientX: number, clientY: number) {
-    const r = this.vp.renderer.domElement.getBoundingClientRect();
-    this.raycaster.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.vp.camera);
-    return this.vp.parts.pickFace(this.raycaster);
+  /** The face under a point (client coordinates). `fast` (hover): may test a coarser surface while a BVH builds. */
+  pickFace(clientX: number, clientY: number, fast = false) {
+    this.setRay(clientX, clientY);
+    return this.vp.parts.pickFace(this.raycaster, fast);
   }
 
   /**
-   * The surface of one copy along a ray given in its part space (origin, direction): the distance to the first
-   * drawn face of that copy and the face's normal, or undefined when the ray meets nothing of it (Label's fit check).
+   * A probe of one copy's surface in its part space (Label's fit check and hover ghost), through its own mesh's
+   * picking BVH. Undefined until that BVH is ready (asked for here): probing the drawn scene instead tested every
+   * triangle per ray, ~100 ms per ray on a 1M-triangle part and ~70 rays per pointer move, which froze the app.
    */
-  probeSurface(id: Id, transform: ArrayLike<number>, origin: readonly number[], dir: readonly number[]): { distance: number; normal: [number, number, number] } | undefined {
-    const m = new THREE.Matrix4().fromArray(Array.from(transform));
-    const o = new THREE.Vector3(origin[0], origin[1], origin[2]);
-    const tip = o.clone().add(new THREE.Vector3(dir[0], dir[1], dir[2])).applyMatrix4(m);
-    o.applyMatrix4(m);
-    this.raycaster.set(o, tip.sub(o).normalize());
-    const hit = this.vp.parts.pickFace(this.raycaster);
-    if (!hit || hit.id !== id) return undefined;
-    const d = [0, 1, 2].map((k) => hit.point[k] - origin[k]);
-    return { distance: d[0] * dir[0] + d[1] * dir[1] + d[2] * dir[2], normal: hit.normal };
-  }
-
-  /**
-   * A probe of one copy's surface in its part space: its own mesh's BVH when built (fast, unaffected by other
-   * copies), otherwise rays through the drawn scene (`probeSurface`).
-   */
-  surfaceProbe(id: Id, transform: ArrayLike<number>): (origin: readonly number[], dir: readonly number[]) => { distance: number; normal: readonly number[] } | undefined {
-    return this.vp.parts.ownSurface(id) ?? ((o, d) => this.probeSurface(id, transform, o, d));
+  surfaceProbe(id: Id): ((origin: readonly number[], dir: readonly number[]) => { distance: number; normal: readonly number[] } | undefined) | undefined {
+    return this.vp.parts.ownSurface(id);
   }
 
   /** Double-click focuses: on a copy, select it and frame it; on empty space, frame every copy. */
@@ -370,10 +356,14 @@ export class Interaction {
 
   /** Every copy under a point, nearest first (what is drawn is what is picked: see PartLayer.pick). */
   pickAll(clientX: number, clientY: number, fast = false): Id[] {
-    const r = this.vp.renderer.domElement.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-    this.raycaster.setFromCamera(ndc, this.vp.camera);
+    this.setRay(clientX, clientY);
     return this.vp.parts.pick(this.raycaster, fast);
+  }
+
+  /** Point the raycaster through a point (client coordinates). */
+  private setRay(clientX: number, clientY: number) {
+    const r = this.vp.renderer.domElement.getBoundingClientRect();
+    this.raycaster.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.vp.camera);
   }
 
   private boxSelect(x0: number, y0: number, x1: number, y1: number, add: boolean) {

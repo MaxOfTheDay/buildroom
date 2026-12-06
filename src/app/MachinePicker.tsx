@@ -87,8 +87,8 @@ export function MachineButton() {
               </CommandGroup>
             ))}
           </CommandList>
-          <div className="border-t border-border p-1.5">
-            <Button variant="ghost" size="sm" className="w-full justify-start" onClick={() => { setOpen(false); setMachineDetailsOpen(true); }}>Machine details and build volume…</Button>
+          <div className="border-t border-border p-1">
+            <Button variant="ghost" size="sm" className="w-full justify-start px-2" onClick={() => { setOpen(false); setMachineDetailsOpen(true); }}>Machine details and build volume…</Button>
           </div>
         </Command>
       </PopoverContent>

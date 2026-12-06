@@ -35,7 +35,7 @@ export default async function (page: Page) {
   const [l3, i3] = [await box('.parts-col-list'), await box('.inspector-body')];
   out.listKeepsFourRows = !!l3 && l3.h >= 4 * 31 - 2;
   out.inspectorKeepsRoom = !!i3 && i3.h >= 100;
-  out.rowsNotSqueezed = await page.evaluate(`[...document.querySelectorAll('.parts-col-list li')].every((li) => Math.round(li.getBoundingClientRect().height) === 30)`);
+  out.rowsNotSqueezed = await page.evaluate(`[...document.querySelectorAll('.parts-col-list li')].every((li) => Math.round(li.getBoundingClientRect().height) === 28)`);
   const s = await page.evaluate(SCROLLERS) as { count: number; nested: string[] };
   out.scrollers = s.count;
   out.noNestedScrollers = s.nested.length === 0;

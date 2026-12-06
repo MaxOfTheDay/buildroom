@@ -31,7 +31,10 @@ export interface ViewportStats {
 }
 
 const REST_DELAY_MS = 120;           // idle time after the last camera change before full quality
-const IDLE_GAP_MS = 100;            // a gap between interactive frames longer than this is a pause, not a frame
+const IDLE_GAP_MS = 100;
+const WARM_CHUNK = 60;             // level meshes per idle slot for warmParts (~10 ms of setup on Max's laptop)
+const WARM_ORDER = ['xray', 'wireframe', 'solid'] as const; // slowest first switch first
+const idle = (fn: (left: () => number) => void) => ('requestIdleCallback' in window ? requestIdleCallback((d) => fn(() => d.timeRemaining()), { timeout: 3000 }) : setTimeout(() => fn(() => 0), 500));            // a gap between interactive frames longer than this is a pause, not a frame
 
 export type CameraView = 'iso' | 'top' | 'front' | 'right' | 'bottom' | 'back' | 'left';
 // top and bottom are a hair off vertical: OrbitControls cannot look exactly along its up axis (Z)
@@ -534,6 +537,7 @@ export class Viewport {
     // regardless queued 2–3 GPU frames behind the pointer on integrated GPUs (?bench drag 64/121 ms).
     if (this.continuous) this.invalidate();
     if (!this.looksWarm && s.instances > 0) this.warmLooks();
+    else if (this.looksWarm && this.warmedAt !== this.parts.syncCount && !this.warmingParts) this.warmParts();
   };
 
   /** The other looks' programs are built (or being built), once per viewport. */
@@ -548,10 +552,9 @@ export class Viewport {
    */
   private warmLooks() {
     this.looksWarm = true;
-    const idle = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 500));
     const looks = ['wireframe', 'xray', 'solid'] as const;
     const step = (i: number) => idle(() => {
-      if (i >= looks.length) return;
+      if (i >= looks.length) { this.warmParts(); return; }
       const standIns = this.parts.lookStandIns(looks[i]);
       if (!standIns) { this.looksWarm = false; return; }
       for (const o of standIns) this.parts.root.add(o);
@@ -564,5 +567,36 @@ export class Viewport {
       step(i + 1);
     });
     step(0);
+  }
+
+  /**
+   * Per-object setup of every look and detail level, a few meshes per idle slot (parts.ts `warmLook`), so a look
+   * switch or a zoom only draws. Each slot draws the chunk, then the scene as it is, in the same task: only the second
+   * frame is shown. Runs again when the drawn parts change; waits while the camera or a gizmo moves.
+   */
+  private warmingParts = false;
+  private warmedAt = -1;
+  private warmParts() {
+    if (this.warmingParts) return;
+    this.warmingParts = true;
+    this.warmedAt = this.parts.syncCount;
+    const step = () => idle((left) => {
+      if (this.lost || !this.ready) { this.warmingParts = false; return; }
+      if (this.stats.interacting) { step(); return; }
+      // as many chunks as the idle slot has room for, then the scene as it is, once
+      let drew = false;
+      do {
+        const look = WARM_ORDER.find((l) => this.parts.needsWarm(l));
+        const restore = look && this.parts.warmLook(look, WARM_CHUNK);
+        if (!restore) break;
+        try { this.renderer.render(this.scene, this.camera); } catch { /* fails again, with its own error, when chosen */ }
+        restore();
+        drew = true;
+      } while (left() > 12);
+      if (!drew) { this.warmingParts = false; return; }
+      this.renderer.render(this.scene, this.camera);
+      step();
+    });
+    step();
   }
 }

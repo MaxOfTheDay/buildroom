@@ -1,6 +1,8 @@
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { SectionAxis, SectionSpec } from '../viewport/section';
+import type { Build } from '../core/model/types';
+import { fmtArea } from '../core/units';
 
 /** Section view state: view only, never part of the build or its history. */
 export interface SectionState extends SectionSpec { open: boolean }
@@ -59,4 +61,20 @@ export function sectionAtHeight(z: number) {
   if (s.open) { setPlane('z', { on: true, pos }); return; }
   const axes = { x: { ...s.axes.x, on: false }, y: { ...s.axes.y, on: false }, z: { ...s.axes.z, on: true, pos, flip: false } };
   sectionStore.setState({ open: true, mode: s.mode === 'slice' ? 'cut' : s.mode, axes });
+}
+
+/**
+ * What a Z cut at height z crosses, from the layer profile the Build detail graph draws (the same 1 mm layer, so the
+ * tag and the graph read the same number): the layer's area (% of the plate when the plate is known) and the parts
+ * with material in that layer. Undefined above or below the parts, or while the profile is for an older build.
+ */
+export function cutReadout(cs: { step: number; areas: ArrayLike<number>; groups?: Record<string, ArrayLike<number>>; build: Readonly<Build> } | undefined,
+  build: Readonly<Build>, plate: number, z: number): { area: string; parts: string[] } | undefined {
+  if (!cs || cs.build !== build || !cs.areas.length) return undefined;
+  const k = Math.floor(z / cs.step);
+  if (k < 0 || k >= cs.areas.length || cs.areas[k] <= 1e-3) return undefined;
+  const a = cs.areas[k];
+  const area = plate > 0 ? `${((100 * a) / plate).toFixed(1)} % of plate` : fmtArea(a, 0);
+  const parts = Object.entries(cs.groups ?? {}).filter(([, g]) => g[k] > 1e-3).map(([id]) => build.parts[id]?.name).filter((n): n is string => !!n).sort();
+  return { area, parts };
 }

@@ -56,7 +56,7 @@ export function SettingsMenu() {
         </TooltipTrigger>
         <TooltipContent>Settings</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" className="settings-menu w-[22rem] p-3" aria-label="Settings">
+      <PopoverContent align="end" className="settings-menu w-max p-3" aria-label="Settings">
         <Row label="Theme">
           <Choice label="Theme" value={theme} options={[{ id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }, { id: 'system', label: 'System' }]} onChange={setTheme} />
         </Row>
