@@ -23,6 +23,17 @@ function lumpy(): Mesh {
 const meshes: Record<string, Mesh> = { lumpy: lumpy(), box: boxMesh(10, 10, 10) };
 const get = (id: string) => meshes[id];
 
+/** Enclosed volume of a closed mesh (divergence theorem). */
+function volume(m: Mesh) {
+  const p = m.positions, ix = m.indices;
+  let v = 0;
+  for (let t = 0; t < ix.length; t += 3) {
+    const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3;
+    v += (p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])) / 6;
+  }
+  return Math.abs(v);
+}
+
 function maxDiff(a: Float32Array, b: Float32Array) {
   let d = 0, peak = 0;
   for (let i = 0; i < Math.max(a.length, b.length); i++) { d = Math.max(d, Math.abs((a[i] ?? 0) - (b[i] ?? 0))); peak = Math.max(peak, b[i] ?? 0); }
@@ -49,6 +60,29 @@ describe('cached cross-sections', () => {
     const r = crossSections(items, 1, get);
     expect(crossSectionCacheSize()).toBe(1);
     expect(maxDiff(r.areas, crossSectionsExact(items, 1, get).areas)).toBeLessThan(0.01);
+  });
+
+  it('keeps a slice whose plane runs through a ring of vertices', () => {
+    // a 10 mm cube subdivided once has a ring of vertices halfway up; raise it so that ring sits at z = 4.5,
+    // the middle of slice 4 (the old slicer read 0 there, and half of it from the cached profile)
+    const cube = subdivide(boxMesh(10, 10, 10));
+    const lo = Math.min(...Array.from(cube.positions).filter((_, i) => i % 3 === 2));
+    const items = [{ id: 'c', meshId: 'cube', matrix: M(0, 0, [1, 1, 1], [0, 0, -0.5 - lo]) }];
+    const local = (id: string) => (id === 'cube' ? cube : undefined);
+    for (const r of [crossSections(items, 1, local), crossSectionsExact(items, 1, local)]) {
+      for (let k = 0; k < 9; k++) expect(r.areas[k]).toBeCloseTo(100, 0);
+    }
+  });
+
+  it('averages each slice, so thin plates count and slices add up to the volume', () => {
+    // a 0.6 mm plate from z = 0.2 to 0.8: its whole height lies inside slice 0, off the slice's middle plane
+    const thin = boxMesh(10, 10, 0.6);
+    const lo = Math.min(...Array.from(thin.positions).filter((_, i) => i % 3 === 2));
+    const r = crossSections([{ id: 'p', meshId: 'plate', matrix: M(0, 0, [1, 1, 1], [0, 0, 0.2 - lo]) }], 1, () => thin);
+    expect(r.areas[0]).toBeCloseTo(60, 0); // 100 mm² × 0.6 of the slice
+    const lumpyItems = [{ id: 'l', meshId: 'lumpy', matrix: M(0.4, 0.3, [1, 1, 1], [0, 0, 7.3]) }];
+    const sum = crossSections(lumpyItems, 1, get).areas.reduce((a, b) => a + b, 0);
+    expect(Math.abs(sum - volume(meshes.lumpy)) / volume(meshes.lumpy)).toBeLessThan(0.005);
   });
 
   it('drops profiles of meshes that are gone or replaced', () => {
