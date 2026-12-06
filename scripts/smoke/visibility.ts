@@ -1,5 +1,5 @@
 /**
- * Hide, isolate, show all (design-system rule 18): the eye sits in a reserved column (showing it moves nothing),
+ * Hide, isolate, show all (design-system rule 19): the eye sits in a reserved column (showing it moves nothing),
  * a hidden copy can't be picked or box-selected, the viewport says how many are hidden, and H / Shift+H / Alt+H
  * work. Hiding is a view state: no undo entry.
  */
