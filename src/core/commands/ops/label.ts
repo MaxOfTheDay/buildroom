@@ -41,8 +41,8 @@ const spot = (meshId: Id, face: LabelFace) => {
   return p;
 };
 
-/** What `{part}` reads for a part name: upper case, spaces as -, only characters the label font has. */
-export const partToken = (name: string) => name.toUpperCase().replace(/\s+/g, '-').replace(/[^A-Z0-9\-_/+=]/g, '');
+/** What `{part}` reads for a part name: as written, spaces as -, only characters the label font has. */
+export const partToken = (name: string) => [...name.trim().replace(/\s+/g, '-')].filter((c) => !missingChars(c).length).join('');
 /** `{date}`: today as YYMMDD. */
 export const dateToken = (d = new Date()) => `${String(d.getFullYear() % 100).padStart(2, '0')}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 /** `A-{nnn}` → `A-007` for n = 7; `{part}` → the part's name, `{date}` → YYMMDD */

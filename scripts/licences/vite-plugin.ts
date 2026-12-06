@@ -21,6 +21,14 @@ const CSS_PACKAGES = ['tailwindcss', 'tw-animate-css'];
 /** The service worker's runtime (dist/workbox-*.js), bundled by workbox-build outside Vite (vite.config.ts `offline()`). */
 const SW_PACKAGES = ['workbox-core', 'workbox-precaching', 'workbox-routing', 'workbox-strategies', 'workbox-expiration'];
 
+/** Data in our own source that is not an npm package, with the notice its licence asks to ship with it. */
+const VENDORED = [{
+  name: 'Hershey Fonts (Roman Simplex)', use: 'the label font (src/geometry/label-glyphs.ts)',
+  notice: `This distribution of the Hershey Fonts may be used by anyone for any purpose, commercial or otherwise, providing that the following acknowledgements are distributed with the font data:
+- The Hershey Fonts were originally created by Dr. A. V. Hershey while working at the U. S. National Bureau of Standards.
+- The format of the Font data in this distribution was originally created by James Hurt, Cognition, Inc., 900 Technology Park Drive, Billerica, MA 01821 (mit-eddie!ci-dandelion!hurt).`,
+}];
+
 /** The package directory a module id or file path sits in, or undefined for our own code. */
 function packageDir(id: string): string | undefined {
   const path = id.replace(/^\0+/, '').replace(/[?#].*$/, '');
@@ -119,6 +127,8 @@ ${separate.map((p) => `<div class="note"><h2 id="${anchor(p)}">${esc(p.name)} ($
 <table><thead><tr><th>Package</th><th>Version</th><th>Licence</th></tr></thead><tbody>
 ${pkgs.map((p) => `<tr id="${anchor(p)}"><td>${link(p)}</td><td>${esc(p.version)}</td><td>${textId.has(p) ? `<a href="#${textId.get(p)}">${esc(p.licence)}</a>` : esc(p.licence)}</td></tr>`).join('\n')}
 </tbody></table>
+<h2>Font data</h2>
+${VENDORED.map((v) => `<section><p>${esc(v.name)}, used for ${esc(v.use)}.</p><pre>${esc(v.notice)}</pre></section>`).join('\n')}
 <h2>Licence texts</h2>
 ${[...texts.entries()].map(([t, ps], i) => `<section id="t${i + 1}"><p>${ps.map((p) => esc(p.name)).join(', ')}</p><pre>${esc(t)}</pre></section>`).join('\n')}
 ${missing.length ? `<p>${missing.map((p) => esc(`${p.name} (${p.licence})`)).join(', ')}: no licence file in the package; the licence named in its package.json applies.</p>` : ''}

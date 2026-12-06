@@ -10,11 +10,11 @@ const st = () => scene.getState();
 
 describe('label words', () => {
   it('shows the text as engraved and names what the font lacks', () => {
-    expect(engravedText('Knob #1')).toBe('KNOB ·1');
-    expect(missingChars('Knob #1é')).toEqual(['#', 'É']);
-    const m = labelMessage(['Knob #1'], 0.5);
-    expect(m).toMatch(/^Engraves KNOB ·1 on 1 copy, 0\.5 mm deep in the exported file/);
-    expect(m).toMatch(/no #: it is left out/);
+    expect(engravedText('Knob #1é')).toBe('Knob #1·');
+    expect(missingChars('Knob #1é°')).toEqual(['é', '°']);
+    const m = labelMessage(['Knob #1é'], 0.5);
+    expect(m).toMatch(/^Engraves Knob #1· on 1 copy, 0\.5 mm deep in the exported file/);
+    expect(m).toMatch(/no é: it is left out/);
     expect(labelMessage([], 0.5)).toBe('Removing labels.');
   });
   it('says when the text is wider than the side', () => {
