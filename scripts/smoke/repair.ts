@@ -1,9 +1,10 @@
 /** Inspect stage: Preview repair (screenshot), Apply, check issues are gone, undo brings them back. */
 import type { Page } from 'playwright-core';
+import { openIssues } from './open-issues';
 export default async function (page: Page) {
   const issues = () => page.evaluate(() => document.querySelectorAll('.tray-list tr').length);
   await page.evaluate(() => (window as any).__buildroom.setStage('inspect'));
-  await page.waitForFunction(() => document.querySelectorAll('.tray-list tr').length > 0, null, { timeout: 20000 });
+  await openIssues(page);
   const before = await issues();
   await page.getByRole('button', { name: 'Preview' }).first().click();
   await page.waitForFunction(() => !!document.querySelector('.preview-bar') && !/Preparing/.test(document.querySelector('.preview-bar')!.textContent!), null, { timeout: 20000 });

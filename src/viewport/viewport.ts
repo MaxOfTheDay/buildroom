@@ -117,7 +117,42 @@ export class Viewport {
 
     this.resizeObs = new ResizeObserver(() => this.resize());
     this.resizeObs.observe(container);
+    this.watchPixelRatio();
   }
+
+  /**
+   * The device pixel ratio changes when the window moves to another screen or the page is zoomed; the canvas
+   * follows (it was read once, so a window dragged from a 1× monitor to a 2× laptop panel stayed blurry).
+   * A resolution media query reports the change; window resize is the fallback where it does not fire.
+   */
+  private watchPixelRatio() {
+    const onResize = () => this.followPixelRatio();
+    addEventListener('resize', onResize);
+    let unwatchQuery = () => {};
+    const watchQuery = () => {
+      if (typeof matchMedia !== 'function') return;
+      const mq = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+      const changed = () => { this.followPixelRatio(); watchQuery(); }; // a query matches one ratio: watch the new one
+      mq.addEventListener('change', changed, { once: true });
+      unwatchQuery = () => mq.removeEventListener('change', changed);
+    };
+    watchQuery();
+    this.unwatchPixelRatio = () => { removeEventListener('resize', onResize); unwatchQuery(); };
+  }
+
+  private followPixelRatio() {
+    if (devicePixelRatio === this.seenPixelRatio) return;
+    this.seenPixelRatio = devicePixelRatio;
+    const p = qualityProfile(this.qualitySetting, devicePixelRatio);
+    this.basePixelRatio = p.pixelRatio;
+    this.quality = new QualityGovernor(p.pixelRatio);
+    this.setPixelRatio(p.pixelRatio);
+    this.resize();
+    this.invalidate();
+  }
+  private seenPixelRatio = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
+  private unwatchPixelRatio = () => {};
+  private qualitySetting: ViewportQuality = 'auto';
 
   async init() {
     await this.renderer.init();
@@ -131,6 +166,7 @@ export class Viewport {
     cancelAnimationFrame(this.scheduled);
     clearTimeout(this.restTimer);
     this.resizeObs.disconnect();
+    this.unwatchPixelRatio();
     this.controls.dispose();
     this.parts.dispose();
     this.marks.dispose();
@@ -335,6 +371,7 @@ export class Viewport {
 
   /** Viewport quality setting: resolution at rest, adaptive drops while moving, LOD bias. */
   setQuality(q: ViewportQuality) {
+    this.qualitySetting = q;
     const p = qualityProfile(q, devicePixelRatio);
     this.basePixelRatio = p.pixelRatio;
     this.quality = new QualityGovernor(p.pixelRatio);

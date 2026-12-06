@@ -47,6 +47,8 @@ export interface Action {
   id: string;
   group: ActionGroup;
   label: string | ((c: ActionContext) => string);
+  /** what it acts on, after the label in tooltips and the palette ("Frame selection") */
+  detail?(c: ActionContext): string;
   icon: LucideIcon | IconName | ((c: ActionContext) => LucideIcon);
   /** 'V', 'Mod+D', 'Delete', 'F2' … one key or chord, shown in tooltips, menus and the palette and bound globally. */
   keys?: string;
@@ -145,7 +147,7 @@ const ACTIONS: Action[] = [
     visible: editsSelection, run: () => void run('instances.delete') },
 
   // looking
-  { id: 'view.frame', group: 'view', label: (c) => (c.ids.length ? 'Frame selection' : 'Frame all'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
+  { id: 'view.frame', group: 'view', label: 'Frame', detail: (c) => (c.ids.length ? 'selection' : 'all parts'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
     visible: (c) => c.hasParts, run: frameSelection },
   { id: 'view.iso', group: 'view', label: 'Iso view', icon: 'viewIso', keys: '0', keywords: ['camera', 'home', 'reset'], visible: (c) => c.hasParts, run: goView('iso') },
   { id: 'view.top', group: 'view', label: 'Top view', icon: 'viewTop', keys: '7', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('top') },
@@ -184,6 +186,7 @@ export const wrappedCommandIds = (): Set<string> => new Set(ACTIONS.flatMap((a) 
 export interface ActionState {
   id: string;
   label: string;
+  detail?: string;
   keys?: string;
   visible: boolean;
   /** visible and not disabled */
@@ -196,7 +199,7 @@ export function actionState(id: string, c: ActionContext = actionContext()): Act
   const a = getAction(id);
   const visible = a.visible ? a.visible(c) : true;
   const reason = visible ? a.disabled?.(c) : 'not available here';
-  return { id, label: labelOf(a, c), keys: a.keys, visible, ok: visible && !reason, reason, pressed: a.pressed?.(c) };
+  return { id, label: labelOf(a, c), detail: a.detail?.(c), keys: a.keys, visible, ok: visible && !reason, reason, pressed: a.pressed?.(c) };
 }
 
 /** Runs an action if it applies now; returns whether it ran. */
@@ -220,7 +223,7 @@ export function actionIcon(a: Action, c: ActionContext): React.ReactNode {
 // ---------------------------------------------------------------- keys
 
 /** 'Mod+Shift+D' against a key event. */
-export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>): boolean {
+export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'> & { code?: string }): boolean {
   const parts = keys.split('+');
   const key = parts.pop()!.toLowerCase();
   const mod = parts.includes('Mod'), shift = parts.includes('Shift'), alt = parts.includes('Alt');
@@ -228,6 +231,8 @@ export function matchesKeys(keys: string, e: Pick<KeyboardEvent, 'key' | 'ctrlKe
   // Shift only matters when named or for letters (Shift+1 types '!', so digits are matched by key alone)
   if (shift !== e.shiftKey && /^[a-z]$/.test(key)) return false;
   const k = e.key.toLowerCase();
+  // digits by physical key too: on AZERTY the digit row types & é " ' … without Shift (the rail's Alt+n does the same)
+  if (/^[0-9]$/.test(key) && (e.code === `Digit${key}` || e.code === `Numpad${key}`)) return true;
   return k === key || (key === 'delete' && k === 'backspace');
 }
 
