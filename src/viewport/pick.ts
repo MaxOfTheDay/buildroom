@@ -22,14 +22,28 @@ const failures = new WeakMap<THREE.BufferGeometry, number>();
  * to fail and its geometry was never tried again, so that part was picked by testing every triangle for good.
  */
 let queue: Promise<unknown> = Promise.resolve();
+/**
+ * BVHs by index buffer. When a big part's full detail levels arrive after its quick coarse one, the part is drawn
+ * again from new geometries over the same position and level-0 index arrays; the BVH built for the old level 0
+ * still fits (indirect: the index is never reordered), so the new geometry takes it instead of waiting seconds for a
+ * rebuild (meanwhile Label's ghost waited and hover tested the coarse level again).
+ */
+const byIndex = new WeakMap<ArrayLike<number>, MeshBVH>();
+function adopt(geo: WithBvh): boolean {
+  const idx = geo.getIndex()?.array, bvh = idx && byIndex.get(idx);
+  if (!bvh || bvh.geometry.getAttribute('position')?.array !== geo.getAttribute('position')?.array) return false;
+  geo.boundsTree = bvh;
+  return true;
+}
 
 /** Start building the geometry's BVH in a worker, once. No Worker (tests, very old browsers): never. */
 export function requestBvh(g: THREE.BufferGeometry) {
   const geo = g as WithBvh;
-  if (geo.boundsTree || building.has(g) || generator === null) return;
+  if (geo.boundsTree || building.has(g) || generator === null || adopt(geo)) return;
   building.add(g);
   queue = queue.then(async () => {
     try {
+      if (adopt(geo)) return; // an earlier geometry over the same arrays finished first
       if (generator === undefined) {
         if (typeof Worker === 'undefined') { generator = null; return; }
         const { GenerateMeshBVHWorker } = await import('three-mesh-bvh/worker');
@@ -39,6 +53,8 @@ export function requestBvh(g: THREE.BufferGeometry) {
       const bvh = await generator.generate(g, { indirect: true });
       // a geometry disposed meanwhile is simply never picked again
       geo.boundsTree = bvh;
+      const idx = g.getIndex()?.array;
+      if (idx) byIndex.set(idx, bvh);
     } catch (e) {
       // a later request may try again (twice at most): until then hover tests the coarsest level, clicks stay exact
       const n = (failures.get(g) ?? 0) + 1;
@@ -57,7 +73,7 @@ export function requestBvh(g: THREE.BufferGeometry) {
 const idleQueue = new Set<THREE.BufferGeometry>();
 let idleScheduled = false;
 export function requestBvhIdle(g: THREE.BufferGeometry) {
-  if ((g as WithBvh).boundsTree || building.has(g) || generator === null || idleQueue.has(g)) return;
+  if ((g as WithBvh).boundsTree || building.has(g) || generator === null || idleQueue.has(g) || adopt(g as WithBvh)) return;
   idleQueue.add(g);
   if (!idleScheduled) scheduleIdle();
 }

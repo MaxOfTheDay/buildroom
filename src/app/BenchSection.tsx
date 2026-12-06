@@ -4,6 +4,7 @@ import { runInteractionBench, type InteractionRow } from './bench-interaction';
 import { BUILD_INFO } from './about';
 import { runBench, type BenchRow } from './bench';
 import { Button } from '../ui/components/button';
+import { gpuStore } from '../viewport/gpu-check';
 import { Dialog, DialogContent, DialogTitle } from '../ui/components/dialog';
 
 export const benchMode = () => /[?&]bench\b/.test(location.search);
@@ -20,7 +21,10 @@ async function environment(backend: string) {
       gpu = ext && gl ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
     }
   } catch { /* optional */ }
-  return `${backend}${gpu ? ` · ${gpu}` : ''} · ${navigator.hardwareConcurrency} CPU threads · ${devicePixelRatio}× display`;
+  // what the browser and system allow (gpu-check.ts): software rendering, WebGL fallback, a frame cap, battery
+  const r = gpuStore.getState().report;
+  const held = r ? [r.software && 'software rendering', r.fps && `${Math.round(r.fps)} frames/s idle`, r.problems.includes('capped') && 'CAPPED', r.onBattery && 'on battery', r.problems.includes('no-webgpu') && 'WebGPU unavailable'].filter(Boolean) : [];
+  return `${backend}${gpu ? ` · ${gpu}` : ''} · ${navigator.hardwareConcurrency} CPU threads · ${devicePixelRatio}× display${held.length ? ` · ${held.join(' · ')}` : ''}`;
 }
 
 const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}k` : String(n));
