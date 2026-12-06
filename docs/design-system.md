@@ -115,6 +115,7 @@ Every list of issues (the Issues panel, the part inspector, anything new) uses `
 - **Grouped:** issues of one kind and severity are one row ("Outside build volume · 4 copies") that the user can open to a row per part; copies of one part with the same detail are one row (×n). A group of one is a plain row. Groups never open by themselves.
 - **Rows are links:** a click shows the issue (select, frame, highlight). No "Show" buttons. The focused issue gets the soft selected fill.
 - **Count once:** the panel header and the rail carry the counts; rows carry no severity words.
+- **Validate's checks** use the same rows: a check is an `IssueRow` with its state icon (short label, the counted fact, the why in ⓘ), and its issues are listed under it with `IssueGroups`. The stage header says ready or blocked; the list adds no sentence.
 - Guard: `test/issue-copy.test.ts` runs every check on fixtures and fails on a title, detail or hint that breaks these rules (`issueCopyProblems`).
 
 ## Panel layout

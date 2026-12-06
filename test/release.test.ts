@@ -3,6 +3,7 @@ import '../src/core/commands';
 import { scene, run, resetScene } from '../src/core/model/store';
 import { releaseStatus } from '../src/core/stages/release';
 import type { Issue } from '../src/core/model/types';
+import { issueCopyProblems } from '../src/core/issues/copy';
 
 beforeEach(resetScene);
 const st = () => scene.getState();
@@ -35,5 +36,19 @@ describe('pre-flight', () => {
     const running = releaseStatus(st().build, st().machine, [], { ...idle, checkingPlacement: true });
     expect(running.ready).toBe(false);
     expect(running.running).toBe(true);
+  });
+
+  it('writes every check like an issue: short label, counted fact, the why in a hint', async () => {
+    await run('machine.select', { machineId: 'eos-p396' });
+    const empty = releaseStatus(st().build, st().machine, [], idle);
+    await run('debug.addTestBox', { at: [0, 0, 0] });
+    const err: Issue = { id: 'e', severity: 'error', kind: 'open-edges', title: 'open' };
+    const warn: Issue = { id: 'w', severity: 'warning', kind: 'spacing', title: 'close' };
+    const states = [empty, releaseStatus(st().build, st().machine, [err, warn], idle), releaseStatus(st().build, st().machine, [], { ...idle, inspecting: true })];
+    const problems = states.flatMap((r) => r.checks.flatMap((c) => issueCopyProblems({ title: c.label, detail: c.detail || undefined, hint: c.hint }).map((p) => `${c.id}: ${p}`)));
+    expect(problems).toEqual([]);
+    expect(states[1].checks.find((c) => c.id === 'mesh')!.detail).toBe('1 error');
+    expect(states[1].checks.find((c) => c.id === 'placement')!.detail).toBe('1 warning');
+    expect(states[1].checks.find((c) => c.id === 'parts')!.detail).toBe('1 copy');
   });
 });

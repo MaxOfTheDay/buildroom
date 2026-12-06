@@ -76,6 +76,11 @@
   .issue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .issue-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--size-row); padding: 2px var(--space-2); border-radius: var(--corner-sm); cursor: pointer; font-size: var(--type-md); }
   .issue-row:hover { background: var(--hover); }
+  .issue-row.static { cursor: default; }
+  .issue-row.static:hover { background: none; }
+  .issue-row.static .issue-row-title { cursor: default; }
+  /* a check's issues sit under it, one indent in (Validate) */
+  .issue-list-sub { padding-left: 20px; }
   .issue-row[data-focused] { background: var(--accent-soft); }
   .issue-row-indent { flex: none; width: 16px; }
   /* a narrow pane (the part inspector) moves the detail, then the fix, to the next line rather than cutting them */
