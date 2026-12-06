@@ -274,7 +274,10 @@ export class Viewport {
     // the plate's outline: the strongest line of the plate, so its extent reads at any zoom
     const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2;
     if (!(known && v.shape === 'cylinder')) this.volumeGroup.add(lines([x0, y0, 0.05, x1, y0, 0.05, x1, y0, 0.05, x1, y1, 0.05, x1, y1, 0.05, x0, y1, 0.05, x0, y1, 0.05, x0, y0, 0.05], C.plateEdge, known ? 1 : 0.6));
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy), new THREE.MeshBasicMaterial({ color: C.plate, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+    // drawn first and writes no depth: the selection outline's hull reaches a hair below a part resting on the
+    // plate, and the plate must not cut the outline off along the bottom edge (or hide it under a flat part)
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy), new THREE.MeshBasicMaterial({ color: C.plate, side: THREE.DoubleSide, depthWrite: false }));
+    plate.renderOrder = -1;
     plate.position.set(cx, cy, -0.05);
     this.volumeGroup.add(plate);
     if (known && v.shape === 'cylinder') {
