@@ -12,7 +12,6 @@ declare const __WHATS_NEW__: Change[];
 /** Newest first. */
 export const CHANGES: Change[] = typeof __WHATS_NEW__ === 'undefined' ? [] : __WHATS_NEW__;
 
-export const REPO = 'https://github.com/MaxOfTheDay/buildroom';
 const KEY = 'buildroom.seenVersion';
 /** When the last seen version is not in the list (long away, or not a merge), show this many. */
 const FALLBACK = 5;
