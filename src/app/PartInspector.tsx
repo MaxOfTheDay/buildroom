@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, Pencil } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { useScene } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
 import { EDIT_STAGES } from '../core/stages/stages';
@@ -10,11 +10,11 @@ import { Hint } from '../ui/components/hint';
 import { TruncatedTooltip } from '../ui/components/tooltip';
 import { Field, SectionHintSlot } from '../ui/components/panel';
 import { PartCopies } from './PartCopies';
-import { useDrawerRequest, closeTool, startRename, useRename, type Tool } from './drawer';
+import { useDrawerRequest, closeTool, startRename, stopRename, useRename, type Tool } from './drawer';
 import { run } from '../core/model/store';
 import { FILE_UNITS, FILE_UNIT_LABEL, fileUnits } from '../core/commands/ops/units';
 import type { FileUnits } from '../core/model/types';
-import { RenameField } from './RenameField';
+import { EditableName } from '../ui/components/editable-name';
 import { toolLabel, toolApplies, PartActions } from './PartStrip';
 import { PartIssues } from './InspectSection';
 import { TransformSection, useSelectionSummary } from './TransformSection';
@@ -74,14 +74,16 @@ function PartCard({ stage }: { stage: StageId }) {
   const single = !!partIds && !partIds.includes(',');
   const hasIssues = useIssues((s) => single && s.issues.some((i) => i.partId === partIds));
   const rename = useRename();
+  const partName = useScene((s) => (single ? s.build.parts[partIds]?.name : undefined) ?? '');
   if (!sum) return null;
   return <>
     <div className="part-card">
       <div className="part-card-head">
-        {rename.partId && rename.partId === partIds && rename.where === 'card' ? <RenameField partId={partIds} className="flex-1" /> : <>
-          <TruncatedTooltip content={sum.title}><h2 className="truncate">{sum.title}</h2></TruncatedTooltip>
-          {single && <Button variant="ghost" size="icon-xs" aria-label="Rename part" title="Rename (F2)" onClick={() => startRename(partIds, 'card')}><Pencil /></Button>}
-        </>}
+        {single
+          ? <h2 className="min-w-0 flex items-center gap-1"><EditableName value={partName} tooltip={sum.title} label="Part name" pencil fieldClassName="flex-1"
+              editing={rename.partId === partIds && rename.where === 'card'} onEditingChange={(on) => (on ? startRename(partIds, 'card') : stopRename())}
+              onRename={(name) => void run('parts.rename', { partId: partIds, name })} display={sum.title} /></h2>
+          : <TruncatedTooltip content={sum.title}><h2 className="truncate">{sum.title}</h2></TruncatedTooltip>}
         {sum.facts.length > 0 && <Hint>{sum.facts.join(' · ')}</Hint>}
       </div>
       {/* attention first: what needs doing and its fix, straight under the name; nothing when the part is clean */}

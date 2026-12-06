@@ -24,10 +24,14 @@ scene.subscribe((s) => {
   prev = s;
 });
 
-/** Inline rename of one part: in its parts-list row ('list') or on the part card ('card'). */
-export const renameStore = createStore<{ partId?: string; where: 'list' | 'card' }>()(() => ({ where: 'list' }));
+/**
+ * The one name being edited in place (EditableName): a part in its parts-list row ('list') or on the part card ('card'),
+ * or the build's name in the top bar ('build'). Starting one edit ends any other.
+ */
+export const renameStore = createStore<{ partId?: string; where: 'list' | 'card' | 'build' }>()(() => ({ where: 'list' }));
 /** Where it happens: the parts list when it is open, else the part card. */
 export const startRename = (partId: string, where?: 'list' | 'card') =>
   renameStore.setState({ partId, where: where ?? (document.querySelector('.parts-col-list') ? 'list' : 'card') });
-export const stopRename = () => renameStore.setState({ partId: undefined });
+export const stopRename = () => renameStore.setState({ partId: undefined, where: 'list' });
+export const startBuildRename = () => renameStore.setState({ partId: undefined, where: 'build' });
 export const useRename = () => useStore(renameStore);
