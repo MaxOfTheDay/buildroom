@@ -53,6 +53,9 @@ export default async function (page: Page) {
   await page.waitForTimeout(1500);
   out.partialMessage = await q<string>(`${B}.scene.getState().preview?.message ?? ''`);
   out.partialNoEverythingFits = !/Everything fits|density/.test(out.partialMessage as string);
+  // the nest of 2 copies of 2 parts lists each part and how many of its copies move (rule 4)
+  out.nestRows = (await page.locator('.preview-items li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+  out.nestListsParts = (out.nestRows as string[]).length === 2 && (out.nestRows as string[]).every((t) => /moves 1 copy/.test(t));
   await shot('overlap-preview');
   await page.locator('.preview-bar').getByRole('button', { name: 'Apply' }).click();
   await page.waitForTimeout(2000);

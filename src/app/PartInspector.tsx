@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, X } from 'lucide-react';
+import { IconButton } from '../ui/components/icon-button';
+import { engravedText } from '../geometry/label-font';
+import { labelOrder } from '../core/model/label-order';
+import { meshes } from '../geometry/client';
 import { useScene } from '../core/model/store';
 import { useIssues } from '../core/issues/store';
 import { EDIT_STAGES } from '../core/stages/stages';
@@ -96,11 +100,36 @@ function PartCard({ stage }: { stage: StageId }) {
       <Field label="Size" wide hint={sum.facts.length ? sum.facts.join(' · ') : undefined}>{sum.size}</Field>
       <PartCopies stage={stage} />
       {single && <FileUnitsField partId={partIds} stage={stage} />}
+      <LabelField stage={stage} />
       {/* Repair sits on the part's check, where the problem is named */}
       <PartActions omit={hasIssues ? ['part.repair'] : undefined} />
     </div>
     {EDIT_STAGES.includes(stage) && mode !== 'select' && <TransformSection />}
   </>;
+}
+
+/**
+ * The selected copies' label, so a label shows without the 3D view and without opening the tool: its text (first …
+ * last in numbering order), a click opens Label on it, × removes it (undoable). Nothing when no copy is labelled.
+ */
+function LabelField({ stage }: { stage: StageId }) {
+  const build = useScene((s) => s.build);
+  const selection = useScene((s) => s.selection);
+  const ids = labelOrder(build, selection.filter((i) => build.instances[i]?.label), 'position', (m) => meshes.info(m));
+  if (!ids.length) return null;
+  const texts = ids.map((i) => engravedText(build.instances[i].label!.text));
+  const raised = ids.some((i) => build.instances[i].label!.placement.raised);
+  const shown = texts.length > 2 ? `${texts[0]} … ${texts.at(-1)}` : texts.join(', ');
+  const of = selection.length > 1 && ids.length < selection.length ? ` (${ids.length} of ${selection.length})` : '';
+  const editable = EDIT_STAGES.includes(stage);
+  return (
+    <Field label={raised ? 'Label (raised)' : 'Label'} wide>
+      <span className="flex min-w-0 items-center gap-1">
+        <Button variant="quiet" size="inline" className="truncate" disabled={!editable} aria-label={`Edit label ${shown}`} onClick={() => runAction('tool.label')}>{shown}{of}</Button>
+        {editable && <IconButton surface="ghost" label="Remove label" icon={<X />} onClick={() => void run('instances.label', { ids, text: '', face: '+z', height: 5, depth: 0.5 })} />}
+      </span>
+    </Field>
+  );
 }
 
 /**
