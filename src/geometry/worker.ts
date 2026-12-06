@@ -265,6 +265,22 @@ const api = {
     return storeDerived({ positions, indices: mesh.indices.slice() });
   },
   /**
+   * The same scale, stored, without detail levels or checks: a scaled mesh has its source's triangles, so the caller
+   * reuses the source's levels and inspection (`scale` spent ~370 of 504 ms at 1M triangles rebuilding them).
+   */
+  async scaleOnly(meshId: string, f: [number, number, number]): Promise<{ meshId: string; positions: Float32Array; bounds: { min: Vec3; max: Vec3 } } | undefined> {
+    const mesh = store.get(meshId);
+    if (!mesh) return undefined;
+    const positions = mesh.positions.slice();
+    for (let k = 0; k < positions.length; k += 3) { positions[k] *= f[0]; positions[k + 1] *= f[1]; positions[k + 2] *= f[2]; }
+    const newId = newWorkerMeshId();
+    const indices = mesh.indices.slice(); // its own copy: stored meshes never share buffers
+    store.set(newId, { positions, indices });
+    const b = bounds({ positions, indices });
+    const copy = positions.slice();
+    return transfer({ meshId: newId, positions: copy, bounds: { min: b.min, max: b.max } }, [copy.buffer as ArrayBuffer]);
+  },
+  /**
    * Cut a stored mesh with an axis plane (mesh coordinates). Returns each piece as a new stored
    * mesh, plus a preview mesh holding both pieces with the `above` piece's triangles listed.
    */
