@@ -45,7 +45,7 @@ jobs:
           SMOKE_STRICT: '1'
         run: |
           F=$(ls test/fixtures/*.stl | grep -v broken | head -8)
-          for s in transform validate export heatmap tooltips status-marks issues-panel status-line about inputs viewport-states out-of-volume pick-feedback tool-feedback visibility update overflow install offline sw-update launch storage whats-new gpu kill-switch hover-latency; do
+          for s in transform validate export heatmap tooltips status-marks issues-panel status-line about inputs viewport-states out-of-volume pick-feedback tool-feedback visibility update overflow install offline sw-update launch storage whats-new gpu kill-switch hover-latency tool-redraw keyboard; do
             echo "::group::$s"
             SMOKE_STEPS=$PWD/scripts/smoke/$s.ts npx tsx scripts/smoke.ts /tmp/smoke-$s.png --drop $F
             echo "::endgroup::"

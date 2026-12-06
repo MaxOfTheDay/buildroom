@@ -116,6 +116,9 @@ async function runNow<P>(cmdOrId: Command<P> | string, params?: P): Promise<bool
       const d = diffBuilds(before, build);
       const text = cmd.result?.(p, before, build) ?? history.entries[history.index - 1].label;
       extra.result = { id: ++resultSeq, text, entry: history.index, instances: [...d.added, ...d.changed] };
+    } else if (scene.getState().result && scene.getState().result!.undoable !== false) {
+      // an earlier step's toast goes: its Undo (and an action such as "Add as new parts") would now act on this step
+      extra.result = undefined;
     }
     setBuild(build, extra);
     return true;
@@ -152,11 +155,13 @@ function record<P>(cmd: Command<P>, p: P, before: Build, after: Build, forward: 
   history.push({ commandId: cmd.id, label: cmd.describe?.(p, before, after) ?? cmd.label, forward, inverse, at: now, ids, merge: key ? { key, at: now, before } : undefined, order: orderToKeep(before, inverse) });
 }
 
-/** Undo the announced result from its toast, only while it is still the newest step. */
-export function undoResult(id: number) {
+/** Undo the announced result from its toast, only while it is still the newest step. True when it was undone. */
+export function undoResult(id: number): boolean {
   const r = scene.getState().result;
-  if (r?.id === id && history.index === r.entry && history.index === history.entries.length) undo();
+  const ok = r?.id === id && history.index === r.entry && history.index === history.entries.length;
+  if (ok) undo();
   scene.setState({ result: undefined });
+  return ok;
 }
 
 /**
@@ -181,8 +186,19 @@ const redoNow = () => { const b = history.redo(scene.getState().build); if (b) s
  * Undo and redo take their turn behind queued commands, so a command never applies patches
  * computed against a build that an undo changed underneath it. Immediate when nothing runs.
  */
-export function undo() { if (running) queue = queue.then(undoNow); else undoNow(); }
-export function redo() { if (running) queue = queue.then(redoNow); else redoNow(); }
+export function undo() { if (running) enqueue(undoNow); else undoNow(); }
+export function redo() { if (running) enqueue(redoNow); else redoNow(); }
+/**
+ * Queue a build change behind the running commands. A failure is reported and the queue goes on: a rejected queue
+ * would silently stop every later command, undo and redo for the rest of the session.
+ */
+function enqueue(fn: () => void): Promise<void> {
+  const done = queue.then(fn);
+  queue = done.catch((e) => { scene.setState({ error: `Something went wrong: ${e instanceof Error ? e.message : String(e)}` }); });
+  return done;
+}
+/** Resolves once every command, undo and redo queued so far has finished (Save waits for a rename it just committed). */
+export const settled = (): Promise<void> => queue.then(() => undefined);
 
 /** True while a command is queued or running (its new meshes are not in the build yet). */
 export const commandsRunning = () => running > 0;
@@ -202,7 +218,7 @@ const goNow = (done: number) => {
   while (history.index > target) undoNow();
   while (history.index < target) redoNow();
 };
-export function goToHistory(done: number) { if (running) queue = queue.then(() => goNow(done)); else goNow(done); }
+export function goToHistory(done: number) { if (running) enqueue(() => goNow(done)); else goNow(done); }
 /** Steps applied now (the history list's current row: 0 = its bottom row). */
 export const historyIndex = () => history.index;
 
@@ -255,9 +271,7 @@ function newSession(base: HistoryBase = { kind: 'empty', at: Date.now() }) {
 export function loadBuild(build: Build, extra: Partial<SceneState> = {}): Promise<void> {
   const swap = () => { newSession({ kind: Object.keys(build.instances).length ? 'restored' : 'empty', at: Date.now() }); setBuild(build, { selection: [], result: undefined, error: undefined, opened: Object.keys(build.parts).length > 0, ...extra }); };
   if (!running) { swap(); return Promise.resolve(); }
-  const done = queue.then(swap);
-  queue = done;
-  return done;
+  return enqueue(swap);
 }
 /** Show a confirmation in the result toast that is not a command (restore, save). */
 /** A message in the result toast with no undo; `tone: 'info'` for a note rather than a finished change. */

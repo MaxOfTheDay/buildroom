@@ -7,7 +7,7 @@ import { lastImportJoined, lastImportReport, skippedText, type ImportParams } fr
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { Build } from '../core/model/types';
-import { run, scene, startJob, undoResult } from '../core/model/store';
+import { run, scene, settled, startJob, undoResult } from '../core/model/store';
 import { geometryWorker, ensureInWorker, isProjectFile } from '../geometry/client';
 import { abortable } from '../core/commands/abortable';
 import { toManifest } from '../io/project';
@@ -65,16 +65,19 @@ export async function projectBlob(build: Readonly<Build>, signal?: AbortSignal):
  * saved to when the browser allows it; otherwise asks where (`as`, or the first save), or downloads.
  */
 export async function saveBuild({ as = false }: { as?: boolean } = {}): Promise<boolean> {
-  const build = scene.getState().build;
-  const suggested = projectFileName(build.name);
   let handle = as ? undefined : fileStore.getState().handle;
   // the picker needs the click or key press that asked for it: open it before any other await
   if (!handle && fs().showSaveFilePicker) {
-    try { handle = await fs().showSaveFilePicker!({ suggestedName: suggested, types: TYPES }); } catch (e) {
+    try { handle = await fs().showSaveFilePicker!({ suggestedName: projectFileName(scene.getState().build.name), types: TYPES }); } catch (e) {
       if (cancelled(e)) return false;
       handle = undefined; // picker refused (e.g. no user gesture): fall back to a download
     }
   }
+  // what is saved is the build once the steps already asked for have run: Ctrl+S in the name field commits the new
+  // name a moment before it saves, and a file holding the old name would also leave the build marked unsaved
+  await settled();
+  const build = scene.getState().build;
+  const suggested = projectFileName(build.name);
   const job = startJob('Saving build');
   try {
     job.progress(0.1, 'Writing project file…');
@@ -123,7 +126,7 @@ export async function importWithOffer(params: ImportParams): Promise<boolean> {
   const skipped = ok ? skippedText(lastImportReport) : '';
   if (r && skipped) { r = { ...r, text: `${r.text} · ${skipped}` }; scene.setState({ result: r }); }
   if (ok && r && lastImportJoined > 0 && !params.asNew) {
-    scene.setState({ result: { ...r, action: { label: 'Add as new parts', run: () => { undoResult(r!.id); void run('parts.import', { ...params, asNew: true }); } } } });
+    scene.setState({ result: { ...r, action: { label: 'Add as new parts', run: () => { if (undoResult(r!.id)) void run('parts.import', { ...params, asNew: true }); } } } });
   }
   return ok;
 }
@@ -136,7 +139,7 @@ export async function openProject(file: File, handle?: FileHandle): Promise<bool
   fileStore.setState({ build: scene.getState().build, at: file.lastModified, name: file.name, handle });
   const r = scene.getState().result;
   if (replaced && r) {
-    scene.setState({ result: { ...r, action: { label: 'Add its parts instead', run: () => { undoResult(r.id); void run('parts.import', { files: [file] }); } } } });
+    scene.setState({ result: { ...r, action: { label: 'Add its parts instead', run: () => { if (undoResult(r.id)) void run('parts.import', { files: [file] }); } } } });
   }
   return true;
 }

@@ -12,7 +12,7 @@ import { fmtLength, fmtLengths } from '../core/units';
 import { useSettings } from '../core/settings';
 import { useIssues } from '../core/issues/store';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
-import { applyTool, cancelTool, useToolPreview } from './tool-preview';
+import { applyTool, cancelTool, useToolPreview, usePreviewDropped, shouldRedraw } from './tool-preview';
 import { setCutMark } from './tool-marks';
 import type { Vec3 } from '../core/model/types';
 
@@ -63,6 +63,9 @@ export function CutSection() {
     if (part) void startPreview('parts.cut', params(a, lim, k));
   };
   useEffect(() => { if (part && b) show('z', mid('z'), 'both'); }, [part?.meshId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a change to the build drops the preview (preview.ts): draw it again from the fields, or Apply has nothing to apply
+  const dropped = usePreviewDropped('cut');
+  useEffect(() => { if (dropped && part && b && shouldRedraw('cut')) void startPreview('parts.cut', params(axis, at, keep)); }, [dropped]); // eslint-disable-line react-hooks/exhaustive-deps
   // the pieces' sizes come from the same (cached) cut the preview draws
   const cutKey = `${part?.meshId}:${m.axis}:${offset}`;
   const pieces = cut?.key === cutKey ? cut.pieces : undefined;

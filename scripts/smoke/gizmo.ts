@@ -1,7 +1,7 @@
 /**
  * Quiet gizmo: in Move mode a press on the selected part slides it on the plate (one command, undoable), a press
  * on empty space still orbits; a press right next to the pivot (where the old fat pickers sat) orbits too; Esc
- * during a slide puts the part back. In Select mode a drag on the part orbits and moves nothing.
+ * during a slide puts the part back. In Select mode a drag on the selected part slides it too (CLAUDE.md §8 Direct).
  */
 import type { Page } from 'playwright-core';
 export default async function (page: Page) {
@@ -27,10 +27,11 @@ export default async function (page: Page) {
   await page.keyboard.press('f');
   await page.waitForTimeout(300);
   const out: Record<string, unknown> = {};
-  // Select mode: dragging the part orbits
+  // Select mode: dragging the selected part slides it (one step, undone here so Move starts from the same spot)
   let p0 = await pos(), c0 = await cam(), s = await screen();
   await drag(s.x, s.y, 80, 0);
   out.selectDrag = { moved: JSON.stringify(p0) !== JSON.stringify(await pos()), orbited: JSON.stringify(c0) !== JSON.stringify(await cam()) };
+  await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
   // Move mode: dragging the part slides it on the plate, Z kept
   await page.keyboard.press('f'); await page.keyboard.press('w'); await page.waitForTimeout(300);
   await page.locator('.viewport').screenshot({ path: '/tmp/b2/gizmo-move.png' });
@@ -53,7 +54,7 @@ export default async function (page: Page) {
   await drag(s.x, s.y + 4, -60, 0);
   out.awayFromRings = { moved: JSON.stringify(p1) !== JSON.stringify(await pos()), orbited: JSON.stringify(c0) !== JSON.stringify(await cam()) };
   const slid = p1[2] === p0[2] && (Math.abs(p1[0] - p0[0]) > 1 || Math.abs(p1[1] - p0[1]) > 1);
-  const ok = !(out.selectDrag as { moved: boolean }).moved && (out.selectDrag as { orbited: boolean }).orbited
+  const ok = (out.selectDrag as { moved: boolean }).moved && !(out.selectDrag as { orbited: boolean }).orbited
     && slid && out.undone && !(out.slide as { orbited: boolean }).orbited && out.escKept
     && !(out.awayFromRings as { moved: boolean }).moved && (out.awayFromRings as { orbited: boolean }).orbited;
   if (!ok) throw new Error(`gizmo: ${JSON.stringify(out)}`);

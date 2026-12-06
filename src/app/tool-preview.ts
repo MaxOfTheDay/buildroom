@@ -1,5 +1,6 @@
 import { scene, useScene, undo, redo } from '../core/model/store';
-import { applyPreview, cancelPreview } from '../core/commands/preview';
+import { applyPreview, cancelPreview, previewDrops } from '../core/commands/preview';
+import { useStore } from 'zustand';
 import { closeTool, drawerStore, TOOL_COMMAND, isToolCommand, type Tool } from './drawer';
 
 export { TOOL_COMMAND, isToolCommand };
@@ -11,6 +12,16 @@ export function toolPreview() {
   return isToolCommand(tool, p?.commandId) ? p : undefined;
 }
 export const useToolPreview = (tool: Tool) => useScene((s) => (isToolCommand(tool, s.preview?.commandId) ? s.preview : undefined));
+
+/**
+ * Bumps each time this tool's preview was dropped because the build changed under it (a duplicate, a lock, a setting):
+ * the tool's panel draws its preview again from its fields while the tool is still open (0 = never dropped).
+ */
+export function usePreviewDropped(tool: Tool): number {
+  return useStore(previewDrops, (d) => (d.n && isToolCommand(tool, d.commandId) ? d.n : 0));
+}
+/** True while `tool` is the open tool and nothing previews: the moment to draw its preview again after a drop. */
+export const shouldRedraw = (tool: Tool) => drawerStore.getState().tool === tool && !scene.getState().preview;
 
 /** Apply: commit what the preview shows and go back to the part. */
 export async function applyTool() {
