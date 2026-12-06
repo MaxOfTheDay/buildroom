@@ -29,10 +29,10 @@ export const setPlane = (a: SectionAxis, p: Partial<SectionSpec['axes'][SectionA
     return { axes };
   });
 
-/** Cut away (any planes, a corner when several) or slice (one band: keeps the first active axis, Z first). */
+/** Cut away (every plane cuts: a section box), corner (only where all planes' sides meet) or slice (one band: keeps the first active axis, Z first). */
 export function setSectionMode(mode: SectionSpec['mode']) {
   sectionStore.setState((s) => {
-    if (mode === 'cut') return { mode };
+    if (mode !== 'slice') return { mode };
     const keep = (['z', 'y', 'x'] as const).find((a) => s.axes[a].on) ?? 'z';
     const axes = { ...s.axes };
     for (const o of AXES) axes[o] = { ...axes[o], on: o === keep };

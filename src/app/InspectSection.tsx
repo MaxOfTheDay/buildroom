@@ -1,4 +1,5 @@
-import { Eye, Layers } from 'lucide-react';
+import { Layers } from 'lucide-react';
+import { Field, Section, Actions, Note } from '../ui/components/panel';
 import { LengthField } from './LengthField';
 import { useScene } from '../core/model/store';
 import { useIssues, focusIssue, setMinWall, setColour } from '../core/issues/store';
@@ -7,7 +8,6 @@ import { IssueNote } from '../ui/components/severity';
 import { startPreview } from '../core/commands/preview';
 import { lastRepairReports } from '../core/commands/ops/repair';
 import { showIssue, fix } from './IssuesTray';
-import { Hint } from '../ui/components/hint';
 import { getCommand } from '../core/commands/registry';
 
 /**
@@ -20,16 +20,12 @@ export function InspectSection() {
   if (!hasParts) return null;
 
   return (
-    <>
-      <section>
-        <h2>Wall thickness</h2>
-        <div className="xyz" style={{ gridTemplateColumns: '1fr 90px' }}>
-          <label htmlFor="minwall" className="muted inline-flex items-center gap-1">Minimum wall<Hint>Walls thinner than this are flagged. Check the value for your material and machine; 0.8 mm is only a starting point.</Hint></label>
-          <LengthField id="minwall" label="Minimum wall" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} size="sm" />
-        </div>
-        <div className="toolrow"><Button variant="outline" size="sm" onClick={() => setColour('thickness')}><Layers />Show heatmap</Button></div>
-      </section>
-    </>
+    <Section title="Wall thickness">
+      <Field label="Minimum wall" htmlFor="minwall" hint="Walls thinner than this are flagged. Check the value for your material and machine; 0.8 mm is only a starting point.">
+        <LengthField id="minwall" label="Minimum wall" value={minWall} step={0.1} min={0.05} onCommit={setMinWall} size="sm" />
+      </Field>
+      <Actions><Button variant="outline" size="sm" onClick={() => setColour('thickness')}><Layers />Show heatmap</Button></Actions>
+    </Section>
   );
 }
 
@@ -38,25 +34,27 @@ function describe(r: { holesFilled: number; flipped: number; removedDegenerate: 
   return parts.length ? parts.join(', ') : 'nothing to change';
 }
 
-/** The selected part's checks with their fixes (selection drawer, Repair tab). */
+/**
+ * The selected part's problems, first thing under its name on the part card (attention first; nothing when clean). The message is the link (shows the problem on the part); the one
+ * button is the fix, and Repair opens its preview like Repair… everywhere else.
+ */
 export function PartIssues() {
   const build = useScene((s) => s.build);
   const selection = useScene((s) => s.selection);
   const issues = useIssues((s) => s.issues);
   const partIds = [...new Set(selection.map((id) => build.instances[id]?.partId).filter(Boolean))] as string[];
-  if (partIds.length !== 1) return <p className="muted">Select copies of one part to see its checks.</p>;
+  if (partIds.length !== 1) return <Note>Select copies of one part to see its checks.</Note>;
   const selPart = build.parts[partIds[0]];
   const selIssues = issues.filter((i) => i.partId === selPart.id);
   const report = lastRepairReports.get(selPart.id);
   return (
-        <section>
-          <h2>Checks</h2>
-          {selIssues.length === 0 ? <p className="muted">{report ? `Repaired: ${describe(report)}.` : 'No mesh issues found.'}</p> : selIssues.map((i) => (
-            <IssueNote key={i.id} severity={i.severity} title={i.message} onShow={() => { showIssue(i); focusIssue(i.id); }} action={<>
-              {i.fixCommandId && <Button size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)?.label}</Button>}
-              {i.fixCommandId === 'parts.repair' && <Button size="xs" variant="outline" onClick={() => startPreview(i.fixCommandId!, { partIds: [selPart.id] })}><Eye />Preview</Button>}
-            </>} />
-          ))}
-        </section>
+    <section aria-label="Checks" className="part-attention">
+      {selIssues.length === 0 ? <Note>{report ? `Repaired: ${describe(report)}.` : 'No mesh issues found.'}</Note> : selIssues.map((i) => (
+        <IssueNote key={i.id} severity={i.severity} title={i.message} onShow={() => { showIssue(i); focusIssue(i.id); }}
+          action={i.fixCommandId && (i.fixCommandId === 'parts.repair'
+            ? <Button size="xs" onClick={() => startPreview('parts.repair', { partIds: [selPart.id] })}>{getCommand(i.fixCommandId)?.label}…</Button>
+            : <Button size="xs" onClick={() => fix(i)}>{getCommand(i.fixCommandId)?.label}</Button>)} />
+      ))}
+    </section>
   );
 }

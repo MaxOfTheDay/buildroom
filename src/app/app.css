@@ -236,28 +236,60 @@
 /* parts column, lower part: the selected part (card, checks, transform) or its open tool; its top edge (Pane handle) shares the height */
 .parts-col-inspector { position: relative; flex: 0 1 var(--inspector-h); min-height: 0; display: flex; flex-direction: column; margin: 4px -8px 0 -10px; padding: 12px 8px 0 10px; border-top: 1px solid var(--line); }
 .inspector { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.inspector-head { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 0 8px; }
+.inspector-head { flex: none; display: flex; align-items: center; gap: var(--space-1); min-height: var(--size-row); padding: 0 0 var(--space-2); }
 .inspector-head h2 { margin: 0; flex: 1; min-width: 0; }
-.inspector-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 2px 2px 4px; }
-.inspector .xyz { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.inspector .xyz > span:first-child { grid-column: 1 / -1; }
-.inspector .xyz[aria-hidden] > span:first-child { display: none; }
-.inspector .part-card { border-bottom: 0; padding-bottom: 0; }
+.inspector-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: 2px 2px var(--space-3); }
+.inspector-head .hint-slot { display: inline-flex; }
 
-/* selected part card: first thing in the part inspector */
-.part-card { display: grid; gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
-.part-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.part-card-head h2 { margin: 0; }
-.part-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
-.part-card-meta { flex-wrap: wrap; row-gap: 4px; }
-.part-card-meta p { margin: 0; white-space: nowrap; }
-.part-copies { display: flex; align-items: center; gap: 6px; }
-.part-card-units { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
-.part-actions { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
-.part-actions > :first-child:not([data-size]) { margin-right: auto; }
+/* selected part card: first thing in the part inspector (name row, then property rows, then its actions) */
+.part-card { display: flex; flex-direction: column; gap: var(--space-1); }
+.part-card-head { display: flex; align-items: center; gap: var(--space-1); min-width: 0; min-height: var(--size-row); }
+.part-card-head h2 { margin: 0; font-size: var(--type-lg); font-weight: 600; }
+.inspector .part-attention { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-1) 0; padding: 0; border: 0; }
+.part-actions { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); }
 :is(.panel-head, .inspector-head) h2 .crumb { color: var(--muted); font-weight: 500; }
 .vp-swatch { display: inline-block; width: 12px; height: 12px; border-radius: var(--corner-sm); flex: none; }
 
 /* Settings menu: label left, control right */
 .settings-menu { display: flex; flex-direction: column; gap: 10px; font-size: var(--type-md); }
 .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+
+/* Panel layout: Section, Field, AxisFields, Disclosure, Actions, Note (src/ui/components/panel.tsx; docs/design-system.md
+   "Panel layout"). One rhythm for every pane: 8 px inside a section, 16 px and a soft rule between sections,
+   rows --size-row high, labels 12 px muted on the left, values in a --width-value column on the right. */
+section.ui-section { display: flex; flex-direction: column; gap: var(--space-2); container-type: inline-size; }
+/* sections are separated by a soft rule; the pane's gap sits above it, the same space below */
+:is(section.ui-section, .part-card) + section.ui-section { padding-top: var(--space-3); border-top: 1px solid var(--line-soft); }
+.ui-section-head { display: flex; align-items: center; gap: var(--space-1); min-height: 20px; }
+.ui-section-head h3 { margin: 0; font-size: var(--type-md); font-weight: 600; }
+.ui-section-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-1); }
+.ui-field { display: grid; grid-template-columns: minmax(0, 1fr) var(--width-value); align-items: center; column-gap: var(--space-2); row-gap: 2px; min-height: var(--size-row); }
+.ui-field.wide { grid-template-columns: minmax(0, 1fr) auto; }
+.ui-field.stacked { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-1); }
+.ui-field-label { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; font-size: var(--type-sm); color: var(--muted); }
+.ui-field-value { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); min-width: 0; font-size: var(--type-md); white-space: nowrap; }
+.ui-field.stacked .ui-field-value { justify-content: flex-start; }
+.ui-field-note { grid-column: -2; margin: 0; font-size: var(--type-sm); color: var(--muted); text-align: right; }
+.ui-field.stacked .ui-field-note { text-align: left; }
+.ui-unit::before { content: '('; }
+.ui-unit::after { content: ')'; }
+.ui-unit { margin-left: var(--space-1); }
+/* narrow panes (the part inspector): one axis per row, label beside the first, so values never clip (UI review P5);
+   wide panes: the three fields side by side */
+.ui-axis { display: grid; grid-template-columns: minmax(0, 1fr) var(--width-value); align-items: start; column-gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.ui-axis > .ui-field-label { min-height: var(--size-row); }
+.ui-axis-values { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+@container (min-width: 300px) {
+  .ui-axis { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: center; }
+  .ui-axis > .ui-field-label { min-height: 0; }
+  .ui-axis-values { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.ui-disclosure-trigger { display: inline-flex; align-items: center; gap: var(--space-1); height: 24px; padding: 0; border: 0; background: none; font-size: var(--type-sm); color: var(--muted); }
+.ui-disclosure-trigger:hover { color: var(--ink); }
+.ui-disclosure-trigger svg { width: 14px; height: 14px; transition: transform var(--motion-fast) var(--ease); }
+.ui-disclosure-trigger[data-state='open'] svg { transform: rotate(90deg); }
+.ui-disclosure-body { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); }
+.ui-check { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; font-size: var(--type-sm); color: var(--muted); }
+.ui-check label { cursor: pointer; }
+.ui-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ui-note { margin: 0; font-size: var(--type-sm); color: var(--muted); }
