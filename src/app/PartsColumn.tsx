@@ -153,10 +153,8 @@ export function PartsColumn() {
                   <TooltipContent side="right">{locked === own.length ? 'Locked' : `${locked} of ${own.length} copies locked`}</TooltipContent>
                 </Tooltip>
               )}
-              {/* some copies selected: say how many of them, where the count of copies is */}
-              {own.length > 1 && (some
-                ? <span className="q" aria-label={`${selectedN} of ${own.length} copies selected`}>{selectedN} of {own.length}</span>
-                : <span className="q" aria-label={`${own.length} copies`}>×{own.length}</span>)}
+              {/* the count is always ×N; with some copies selected the row's fill says so and the label says how many */}
+              {own.length > 1 && <span className="q" aria-label={some ? `${own.length} copies, ${selectedN} selected` : `${own.length} copies`}>×{own.length}</span>}
               {/* visibility: a reserved column, so showing the eye on hover or selection never moves the name (rule 10);
                   it stays shown while any copy is hidden */}
               <IconButton surface="ghost" className="eye" tooltipSide="right"
