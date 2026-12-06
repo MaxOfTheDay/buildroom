@@ -17,7 +17,7 @@ import { useTheme } from '@/ui/theme';
 import { ToolPanel } from '@/ui/components/tool-panel';
 import { Actions, AxisFields, CheckField, Disclosure, Field, Note, Section as PanelSection } from '@/ui/components/panel';
 
-const SWATCHES = ['bg', 'panel', 'hover', 'field', 'line', 'line-strong', 'ink', 'muted', 'accent', 'accent-soft', 'accent-text', 'good', 'warn', 'bad', 'info', 'vp-bg', 'vp-panel'];
+const SWATCHES = ['bg', 'panel', 'hover', 'field', 'line', 'line-strong', 'ink', 'muted', 'accent', 'accent-soft', 'accent-faint', 'accent-text', 'good', 'warn', 'bad', 'info', 'vp-bg', 'vp-panel'];
 
 // the cube's camera turn for iso, front and top, as ViewCube.tsx computes it
 const CUBE_VIEWS: [string, string][] = [
