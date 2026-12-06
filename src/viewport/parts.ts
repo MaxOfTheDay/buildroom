@@ -380,6 +380,8 @@ class PartDraw {
   }
 
   isHeat(o: THREE.Object3D) { return o === this.heat; }
+  /** The full-detail geometry (part space). */
+  get full() { return this.geoms[0]; }
   /** The coarsest detail level's geometry (hover picks against it until a level's BVH is ready). */
   get coarsest() { return this.geoms[this.geoms.length - 1]; }
   /** Detail level a level mesh or its section cap draws, or -1. */
@@ -537,6 +539,26 @@ export class PartLayer {
   setHighlights(byKey: Map<Id, Uint32Array | undefined>, colors?: Map<Id, string>) {
     for (const [k, d] of this.draws) { const pid = k.slice(0, k.indexOf(':')); d.setHighlight(byKey.get(pid), colors?.get(pid)); }
     this.invalidate();
+  }
+
+  /**
+   * The surface of one copy's own mesh along rays in its part space, through the full-detail level's picking BVH
+   * (microseconds per ray, nothing else in the way). Undefined until that BVH is built (it is requested here).
+   * Label samples the surface under a label with it on every pointer move.
+   */
+  ownSurface(id: Id): ((origin: readonly number[], dir: readonly number[]) => { distance: number; normal: [number, number, number] } | undefined) | undefined {
+    for (const d of this.draws.values()) {
+      if (!d.instances.some((i) => i.id === id)) continue;
+      const g = d.full as THREE.BufferGeometry & { boundsTree?: { raycastFirst(r: THREE.Ray, side: THREE.Side): THREE.Intersection | null } };
+      if (!g?.boundsTree) { if (g) requestBvh(g); return undefined; }
+      const bvh = g.boundsTree, ray = new THREE.Ray();
+      return (o, dir) => {
+        ray.origin.set(o[0], o[1], o[2]); ray.direction.set(dir[0], dir[1], dir[2]);
+        const hit = bvh.raycastFirst(ray, THREE.DoubleSide);
+        return hit?.face ? { distance: hit.distance, normal: [hit.face.normal.x, hit.face.normal.y, hit.face.normal.z] } : undefined;
+      };
+    }
+    return undefined;
   }
 
   /** Instance id for a hit on a level mesh, its section cap or the heatmap. */
