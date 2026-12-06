@@ -15,6 +15,8 @@ import type { AutoNestResult } from '../../../nesting/auto-nest';
 import { diffBuilds, whatCopies } from '../../model/diff';
 import { getTechnology } from '../../../tech';
 import { meshes, boxMesh } from '../../../geometry/client';
+import { worldBounds } from '../../model/bounds';
+import { issuesStore } from '../../issues/store';
 
 /** Machine keep-out zones as fixed boxes the nest packs around (main-thread meshes, adopted by the worker). */
 function keepOutObstacles(machine: CommandContext['machine']): AutoNestRequest['fixed'] {
@@ -71,10 +73,32 @@ function request(ctx: CommandContext, params: NestParams, budget: number): AutoN
   };
 }
 
-const describe = (r: AutoNestResult) =>
-  `${r.unplaced.length ? `${r.unplaced.length} ${r.unplaced.length === 1 ? 'copy does' : 'copies do'} not fit. ` : 'Everything fits. '}` +
-  `Build height ${fmtLength(r.buildHeight, 0)}, packing density ${(r.density * 100).toFixed(1)}%` +
-  `${r.pass < r.passes ? ` (pass ${r.pass} of ${r.passes}, still improving…)` : '.'}`;
+/** The build as it is before the nest: its height (box bounds) and how many copies stick out of the volume. */
+export interface NestNow { height: number; outside: number }
+export function buildNow(ctx: Pick<CommandContext, 'build' | 'machine' | 'geometry'>): NestNow {
+  let height = 0;
+  for (const inst of Object.values(ctx.build.instances)) {
+    const info = ctx.geometry.info(ctx.build.parts[inst.partId]?.meshId ?? '');
+    if (!info) continue;
+    const b = worldBounds(info.bounds, inst.transform);
+    height = Math.max(height, b.max[2]);
+  }
+  // the exact check's verdict (box corners would count turned or round copies near a wall)
+  const out = new Set(issuesStore.getState().issues.filter((i) => i.kind === 'out-of-volume' && i.instanceId && ctx.build.instances[i.instanceId]).map((i) => i.instanceId));
+  return { height, outside: out.size };
+}
+
+/** The preview's sentence, compared with the build as it is now, so a worse result never reads as a plain success. */
+export function describeNest(r: Pick<AutoNestResult, 'unplaced' | 'buildHeight' | 'density' | 'pass' | 'passes'>, now?: NestNow) {
+  const n = r.unplaced.length;
+  const copies = (k: number) => `${k} ${k === 1 ? 'copy' : 'copies'}`;
+  const fit = n ? `${copies(n)} ${n === 1 ? 'does' : 'do'} not fit${now && now.outside !== n ? ` (${now.outside} now)` : ''}. ` : now?.outside ? `Everything fits (${copies(now.outside)} outside now). ` : 'Everything fits. ';
+  const dh = now && now.height > 0 ? r.buildHeight - now.height : 0;
+  const vs = Math.abs(dh) < 0.5 ? '' : dh > 0 ? `, ${fmtLength(dh, 0)} taller than now` : `, ${fmtLength(-dh, 0)} lower than now`;
+  return `${fit}Build height ${fmtLength(r.buildHeight, 0)}${vs}, packing density ${(r.density * 100).toFixed(1)}%` +
+    `${r.pass < r.passes ? ` (pass ${r.pass} of ${r.passes}, still improving…)` : '.'}`;
+}
+const describe = (r: AutoNestResult) => describeNest(r);
 
 /** Best result per build, from the preview: Apply commits exactly what is on screen. */
 let shown: { build: unknown; key: string; result: AutoNestResult } | undefined;
@@ -109,14 +133,15 @@ export const autoNest: Command<NestParams> = registerCommand<NestParams>({
     let first: (() => void) | undefined;
     const firstResult = new Promise<void>((res) => { first = res; });
     const key = settingsKey(ctx, params);
+    const now = buildNow(ctx);
     const done = runner(request(ctx, params, PREVIEW_BUDGET_MS), (r) => {
       if (abort.signal.aborted) return;
       shown = { build: ctx.build, key, result: r };
       undraw();
       undraw = previewHost().moveInstances(new Map(Object.entries(r.transforms)));
       first?.();
-      setPreviewMessage(describe(r));
-    }, abort.signal).then((r) => { if (r && !abort.signal.aborted) setPreviewMessage(describe({ ...r, pass: r.passes })); first?.(); });
+      setPreviewMessage(describeNest(r, now));
+    }, abort.signal).then((r) => { if (r && !abort.signal.aborted) setPreviewMessage(describeNest({ ...r, pass: r.passes }, now)); first?.(); });
     await Promise.race([firstResult, done]);
     if (!shown || shown.build !== ctx.build) throw new Error('Nothing could be placed. Check the build volume and the spacing.');
     return { dispose() { abort.abort(); undraw(); } };

@@ -10,7 +10,7 @@
  */
 import * as React from 'react';
 import { ArrowDownToDot, ArrowDownToLine, Copy, CopyCheck, Info, RefreshCw, MonitorDown, FilePlus, FileUp, FolderOpen, Gift, Lock, LockOpen, Move, MousePointer2, Pencil, Rotate3d, RotateCw, Save, SaveAll, Scaling, Scan, Scissors, Tag, Trash2, Wrench, LayoutGrid, Eye, EyeOff, Focus, HardDrive, type LucideIcon } from 'lucide-react';
-import { run, scene, select, setStage } from '../core/model/store';
+import { announce, run, scene, select, setStage } from '../core/model/store';
 import { useScene } from '../core/model/store';
 import { issuesStore, useIssues } from '../core/issues/store';
 import { hiddenIds, hide, isolate, showAll, useVisibility } from '../core/model/visibility';
@@ -120,6 +120,18 @@ export function useActionContext(): ActionContext {
 
 const needsSelection = (c: ActionContext) => c.ids.length > 0;
 const editsSelection = (c: ActionContext) => c.editing && c.ids.length > 0;
+/** Why a change to the selected copies can't run: every one of them is locked (a mixed selection changes the unlocked ones). */
+const lockedReason = (verb: string) => (c: ActionContext) => (c.allLocked ? (c.ids.length === 1 ? `This copy is locked: unlock to ${verb} it` : `These copies are locked: unlock to ${verb} them`) : undefined);
+/** Runs a command on the unlocked copies and says in its toast how many locked ones stayed. */
+async function runOnUnlocked(c: ActionContext, id: string, params?: unknown) {
+  const locked = c.ids.filter((i) => c.build.instances[i]?.locked).length;
+  const ok = await run(id, params);
+  if (!ok || !locked) return;
+  const note = `${locked} locked ${locked === 1 ? 'copy' : 'copies'} stayed`;
+  const r = scene.getState().result;
+  if (r && r.entry > 0) scene.setState({ result: { ...r, text: `${r.text} · ${note}` } });
+  else announce(note, { tone: 'info' });
+}
 const frameSelection = () => { if (activeInteraction) activeViewport?.frameBox(activeInteraction.selectionBox()); };
 const goView = (v: CameraView) => () => {
   const i = activeInteraction;
@@ -159,19 +171,19 @@ const ACTIONS: Action[] = [
   { id: 'part.duplicate', group: 'part', label: 'Duplicate', icon: Copy, keys: 'Mod+D', commandId: 'instances.duplicate', keywords: ['copy'],
     visible: editsSelection, run: () => void run('instances.duplicate') },
   { id: 'part.dropToPlate', group: 'part', label: 'Drop to plate', icon: ArrowDownToLine, commandId: 'instances.dropToFloor', keywords: ['floor', 'down'],
-    visible: editsSelection, run: () => void run('instances.dropToFloor') },
+    visible: editsSelection, disabled: lockedReason('move'), run: (c) => void runOnUnlocked(c, 'instances.dropToFloor') },
   // rotate by intent: a face down, or a quarter turn about a world axis through the copy's centre (bottom stays)
   { id: 'part.layFlat', group: 'part', label: (c) => (c.menuFace ? 'Lay flat on this face' : 'Lay flat'), icon: ArrowDownToDot, commandId: 'instances.layFlat',
-    keywords: ['face down', 'place on face', 'orient', 'rotate'], visible: editsSelection, pressed: (c) => c.facePick,
+    keywords: ['face down', 'place on face', 'orient', 'rotate'], visible: editsSelection, disabled: lockedReason('turn'), pressed: (c) => c.facePick,
     run: (c) => { if (c.menuFace) void layFlatOn(c.menuFace); else if (c.facePick) stopFacePick(); else startFacePick(); } },
   ...(['x', 'y', 'z'] as const).map((axis): Action => ({
     id: `part.turn${axis.toUpperCase()}`, group: 'part', label: `Turn 90° about ${axis.toUpperCase()}`, icon: RotateCw, commandId: 'instances.turn',
-    keywords: ['rotate', 'quarter', 'orient', axis], visible: editsSelection, run: () => void run('instances.turn', { axis, degrees: 90 }),
+    keywords: ['rotate', 'quarter', 'orient', axis], visible: editsSelection, disabled: lockedReason('turn'), run: (c) => void runOnUnlocked(c, 'instances.turn', { axis, degrees: 90 }),
   })),
   { id: 'part.lock', group: 'part', label: (c) => `${c.allLocked ? 'Unlock' : 'Lock'}${copyScope(c)}`, icon: (c: ActionContext) => (c.allLocked ? Lock : LockOpen), keys: 'L', commandId: 'instances.setLocked', keywords: ['pin', 'fix in place'],
     visible: editsSelection, pressed: (c) => c.allLocked, run: (c) => void run('instances.setLocked', { ids: c.ids, locked: !c.allLocked }) },
   { id: 'part.remove', group: 'part', label: (c) => (allOfOnePart(c) ? 'Remove part' : `Remove${copyScope(c)}`), icon: Trash2, keys: 'Delete', commandId: 'instances.delete', keywords: ['delete'],
-    visible: editsSelection, run: () => void run('instances.delete') },
+    visible: editsSelection, disabled: lockedReason('remove'), run: (c) => void runOnUnlocked(c, 'instances.delete') },
 
   // a copy belongs to its part: step up from some copies to all of them (also Esc, src/app/shortcuts.ts)
   { id: 'select.allCopies', group: 'part', label: 'Select all copies', icon: CopyCheck, keywords: ['instances', 'part', 'select'],

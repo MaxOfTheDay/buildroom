@@ -1,7 +1,7 @@
 import { layFlatStore, stopFacePick } from './lay-flat';
 import { copiesOf, isPartial, selectionScope } from '../core/model/scope';
-import { redo, undo, select, scene } from '../core/model/store';
-import { cancelPreview } from '../core/commands/preview';
+import { announce, redo, undo, select, scene } from '../core/model/store';
+import { applyPreview, cancelPreview } from '../core/commands/preview';
 import { drawerStore } from './drawer';
 import { applyTool, cancelTool, toolPreview } from './tool-preview';
 import { actionContext, actionState, allActions, matchesKeys, runAction } from './actions';
@@ -40,7 +40,10 @@ export function installShortcuts() {
     // a held key repeats: undo and redo may (above), actions may not (holding Ctrl+D added a copy per repeat, L flickered)
     if (e.repeat) return;
     const a = hit.find((x) => actionState(x.id, c).ok);
-    if (a) runAction(a.id, c);
+    if (a) { runAction(a.id, c); return; }
+    // a key that is offered but can't run now says why (Delete on a locked copy), instead of doing nothing
+    const why = hit.map((x) => actionState(x.id, c)).find((st) => st.visible && st.reason);
+    if (why?.reason) announce(why.reason[0].toUpperCase() + why.reason.slice(1), { tone: 'info' });
   };
   window.addEventListener('keydown', onKey);
   return () => window.removeEventListener('keydown', onKey);
@@ -62,6 +65,9 @@ export function installViewportShortcuts() {
     if (e.key === 'Escape' && !mod && !e.altKey) { if (layFlatStore.getState().picking) stopFacePick(); else if (drawerStore.getState().tool) cancelTool(); else if (scene.getState().preview) cancelPreview(); else stepUp(); return true; }
     // Enter applies the open tool's preview (a focused button keeps its own Enter; fields never get here)
     if (e.key === 'Enter' && !mod && !e.altKey && !e.shiftKey && toolPreview() && !toolPreview()?.loading && !(e.target instanceof HTMLElement && e.target.closest('button, [role="radio"]'))) { void applyTool(); return true; }
+    // … and a preview without a tool (repair, auto-nest, arrange) from its bar
+    const pv = scene.getState().preview;
+    if (e.key === 'Enter' && !mod && !e.altKey && !e.shiftKey && pv && !pv.loading && !toolPreview() && !(e.target instanceof HTMLElement && e.target.closest('button, [role="radio"]'))) { void applyPreview(); return true; }
     return false;
   });
 }

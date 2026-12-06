@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Eye, Wrench } from 'lucide-react';
+import { Wrench } from 'lucide-react';
 import { partLabel } from '../core/model/diff';
 import { Collapsible, CollapsibleContent } from '../ui/components/collapsible';
 import { Button } from '../ui/components/button';
@@ -32,7 +32,7 @@ export function showIssue(issue: Issue) {
 
 /** Run an issue's fix: repair takes the part, placement fixes act on the selected instance. */
 export function fix(i: Issue) {
-  if (i.fixCommandId === 'parts.repair') return run('parts.repair', { partIds: [i.partId!] });
+  if (i.fixCommandId === 'parts.repair') return startPreview('parts.repair', { partIds: [i.partId!] });
   // the units are the user's call: select the part and put its File units choice in front of them
   if (i.fixCommandId === 'parts.setUnits') { if (i.instanceId) select([i.instanceId]); askFileUnits(); return; }
   // commands with a preview open it (preview before commit); the rest run directly
@@ -45,7 +45,7 @@ export function fix(i: Issue) {
 export function fixAll(issues: Issue[]) {
   const id = issues[0]?.fixCommandId;
   if (!id) return;
-  if (id === 'parts.repair') return run('parts.repair', { partIds: [...new Set(issues.map((i) => i.partId!))] });
+  if (id === 'parts.repair') return startPreview('parts.repair', { partIds: [...new Set(issues.map((i) => i.partId!))] });
   if (getCommand(id)?.preview) return startPreview(id, {});
   // copy fixes (Drop to plate) act on the selection: select the copies the issues name
   const copies = issues.map((i) => i.instanceId).filter((x): x is string => !!x);
@@ -149,8 +149,7 @@ export function IssuesTray() {
             ))}
           </ToggleGroup>
           <div className="spacer" />
-          {open && canRepair && <Button size="sm" variant="outline" onClick={() => run('parts.repair', { partIds: fixable })}><Wrench />Repair {plural(fixable.length, 'part')}</Button>}
-          {open && canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Eye />Preview</Button>}
+          {open && canRepair && <Button size="sm" variant="outline" onClick={() => startPreview('parts.repair', { partIds: fixable })}><Wrench />Repair {plural(fixable.length, 'part')}…</Button>}
         </div>
         <CollapsibleContent>
           {shown.length === 0 ? (
