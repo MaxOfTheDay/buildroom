@@ -2,7 +2,13 @@
  * Part cross-section area per height for the whole build (build-height chart, peak cross-section).
  *
  * For each slice plane, every triangle that crosses it adds its segment's shoelace term (segments
- * oriented by the outward normal), which sums to the enclosed area of closed meshes.
+ * oriented by the outward normal), which sums to the enclosed area of closed meshes. A vertex exactly on a
+ * plane counts as above it, so every triangle crosses a plane twice or not at all: a ring of vertices at a
+ * plane's height (a tube's equator, a CAD face at a round height) no longer drops out of that slice.
+ *
+ * A slice's area is the mean over its height (the profile integrated over the slice, divided by its
+ * thickness), not one sample at its middle: thin plates between two sample heights still count, and the
+ * slices add up to the part volume.
  *
  * The slice areas of a copy depend only on its linear part and its Z offset: moving a copy in X/Y
  * changes nothing, and moving it in Z shifts its profile. So each mesh gets one area profile per
@@ -15,14 +21,15 @@ import type { Mesh } from './mesh';
 import { onForgetMesh } from './mesh-resources';
 import type { PlacementItem } from './placement';
 
-export interface CrossSections { step: number; areas: Float32Array } // mm per slice, mm² per slice (slice k at z = (k + 0.5) · step)
+/** mm per slice, and the mean part area (mm²) of each slice k, between z = k · step and (k + 1) · step. */
+export interface CrossSections { step: number; areas: Float32Array }
 
 /** Profile samples per slice step. Areas between samples are interpolated linearly. */
 const FINE = 50;
 const CACHE_LIMIT = 256;
 
-/** Area per height of one mesh under one linear map (no translation): area at z = z0 + i · dz. */
-interface Profile { mesh: Mesh; z0: number; dz: number; areas: Float32Array }
+/** Area per height of one mesh under one linear map (no translation): area at z = z0 + i · dz; `cum[i]` = its integral from z0 to there. */
+interface Profile { mesh: Mesh; z0: number; dz: number; areas: Float32Array; cum: Float64Array }
 const profiles = new Map<string, Profile>();
 
 const flat = (m: ArrayLike<number>) => Math.abs(m[2]) < 1e-9 && Math.abs(m[6]) < 1e-9 && m[10] > 0;
@@ -50,7 +57,7 @@ function sliceAreas(mesh: Mesh, m: ArrayLike<number>, z0: number, dz: number, n:
       let c = 0;
       for (let e = 0; e < 3 && c < 2; e++) {
         const a = e, b = (e + 1) % 3;
-        if ((z[a] - h) * (z[b] - h) < 0 || (z[a] === h && z[b] !== h)) {
+        if ((z[a] >= h) !== (z[b] >= h)) { // half-open: a vertex on the plane is above it
           const f = (h - z[a]) / (z[b] - z[a]);
           sx[c] = x[a] + f * (x[b] - x[a]); sy[c] = y[a] + f * (y[b] - y[a]); c++;
         }
@@ -89,19 +96,24 @@ function profileFor(meshId: string, mesh: Mesh, m: ArrayLike<number>, step: numb
   const [lo, hi] = zRange(mesh, lin);
   const z0 = Math.floor(lo / dz) * dz;
   const n = Math.max(2, Math.ceil((hi - z0) / dz) + 1);
-  const prof: Profile = { mesh, z0, dz, areas: Float32Array.from(sliceAreas(mesh, lin, z0, dz, n)) };
+  const areas = Float32Array.from(sliceAreas(mesh, lin, z0, dz, n));
+  const cum = new Float64Array(n);
+  for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + ((areas[i - 1] + areas[i]) / 2) * dz;
+  const prof: Profile = { mesh, z0, dz, areas, cum };
   profiles.delete(key);
   profiles.set(key, prof);
   if (profiles.size > CACHE_LIMIT) profiles.delete(profiles.keys().next().value as string);
   return { prof, scale };
 }
 
-/** Area of a profile at local height z (linear between samples, 0 outside). */
-function at(p: Profile, z: number): number {
+/** Integral of a profile's area from its start to local height z (linear between samples). */
+function integral(p: Profile, z: number): number {
+  const last = p.areas.length - 1;
   const f = (z - p.z0) / p.dz;
-  if (f < 0 || f > p.areas.length - 1) return 0;
-  const i = Math.min(p.areas.length - 2, Math.floor(f)), t = f - i;
-  return p.areas[i] * (1 - t) + p.areas[i + 1] * t;
+  if (f <= 0) return 0;
+  if (f >= last) return p.cum[last];
+  const i = Math.floor(f), t = f - i, a0 = p.areas[i], a1 = p.areas[i + 1];
+  return p.cum[i] + (a0 + (a1 - a0) * t / 2) * t * p.dz;
 }
 
 export function crossSections(items: PlacementItem[], step: number, getMesh: (meshId: string) => Mesh | undefined): CrossSections {
@@ -119,8 +131,8 @@ export function crossSections(items: PlacementItem[], step: number, getMesh: (me
   const areas = new Float64Array(n);
   for (const { prof, scale, tz } of copies) {
     const lo = prof.z0 + tz, hi = lo + (prof.areas.length - 1) * prof.dz;
-    const k0 = Math.max(0, Math.ceil(lo / step - 0.5)), k1 = Math.min(n - 1, Math.floor(hi / step - 0.5));
-    for (let k = k0; k <= k1; k++) areas[k] += scale * at(prof, (k + 0.5) * step - tz);
+    const k0 = Math.max(0, Math.floor(lo / step)), k1 = Math.min(n - 1, Math.floor(hi / step));
+    for (let k = k0; k <= k1; k++) areas[k] += scale * (integral(prof, (k + 1) * step - tz) - integral(prof, k * step - tz)) / step;
   }
   return { step, areas: Float32Array.from(areas, (a) => Math.max(0, a)) };
 }
@@ -133,15 +145,15 @@ onForgetMesh((meshId) => { for (const k of profiles.keys()) if (k.startsWith(`${
 export const crossSectionCacheSize = () => profiles.size;
 export const clearCrossSections = () => profiles.clear();
 
-/** Reference: slice every triangle of every copy in world space (the old, uncached computation). Tests only. */
-export function crossSectionsExact(items: PlacementItem[], step: number, getMesh: (meshId: string) => Mesh | undefined): CrossSections {
+/** Reference: slice every triangle of every copy in world space at `sub` planes per slice and average them (uncached). Tests only. */
+export function crossSectionsExact(items: PlacementItem[], step: number, getMesh: (meshId: string) => Mesh | undefined, sub = 20): CrossSections {
   let top = 0;
   const copies = items.flatMap((item) => { const mesh = getMesh(item.meshId); if (!mesh) return []; top = Math.max(top, zRange(mesh, item.matrix)[1] + item.matrix[14]); return [{ m: item.matrix, mesh }]; });
   const n = Math.max(1, Math.ceil(top / step));
   const areas = new Float64Array(n);
   for (const { m, mesh } of copies) {
-    const a = sliceAreas(mesh, m, step / 2 - m[14], step, n); // plane k at world z = (k + 0.5)·step
-    for (let k = 0; k < n; k++) areas[k] += a[k];
+    const a = sliceAreas(mesh, m, step / sub / 2 - m[14], step / sub, n * sub); // plane j at world z = (j + 0.5)·step/sub
+    for (let j = 0; j < n * sub; j++) areas[Math.floor(j / sub)] += a[j] / sub;
   }
   return { step, areas: Float32Array.from(areas, (a) => Math.max(0, a)) };
 }
