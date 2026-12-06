@@ -2,9 +2,6 @@
   "src/app/Action.tsx": {
     "jsx-a11y(no-noninteractive-tabindex)": 1
   },
-  "src/app/BenchSection.tsx": {
-    "br(style-positions-only)": 9
-  },
   "src/app/BuildMetrics.tsx": {
     "br(no-raw-control)": 1,
     "br(no-title-attr)": 1
@@ -39,10 +36,8 @@
     "react(set-state-in-effect)": 1
   },
   "src/app/SectionView.tsx": {
-    "br(no-raw-control)": 3,
-    "br(no-title-attr)": 1,
+    "br(no-raw-control)": 2,
     "jsx-a11y(no-static-element-interactions)": 1,
-    "jsx-a11y(prefer-tag-over-role)": 1,
     "react(set-state-in-effect)": 1
   },
   "src/app/SettingsMenu.tsx": {
@@ -68,7 +63,7 @@
     "jsx-a11y(prefer-tag-over-role)": 3
   },
   "src/app/ViewMenus.tsx": {
-    "br(style-positions-only)": 3
+    "br(style-positions-only)": 1
   },
   "src/app/ViewportHost.tsx": {
     "br(no-raw-colour)": 1,
