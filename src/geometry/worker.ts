@@ -31,6 +31,8 @@ import { cutMesh, type Axis } from './cut';
 import { AutosaveDb, type SavedBuild } from '../io/autosave-db';
 let autosaveDb: AutosaveDb | undefined;
 import { isProject, readProject, writeProject, type ProjectManifest } from '../io/project';
+import { vertexNormals } from './normals';
+import { extentOf, type Extent } from './extent';
 import { engrave, findLabelPoint, labelMesh, type LabelFace, type LabelSpec } from './label';
 
 export interface AutoNestRequest {
@@ -157,6 +159,18 @@ const api = {
     if (!m || m.indices.length / 3 > HEAT_MAX_TRIANGLES) return undefined;
     const r = { positions: positionTexels(m.positions), indices: indexTexels(m.indices) };
     return transfer(r, [r.positions.buffer as ArrayBuffer, r.indices.buffer as ArrayBuffer]);
+  },
+  /** Exact extent of a stored mesh under a turn/scale (extent.ts), for the out-of-volume check. */
+  extent(meshId: string, linear: number[]): Extent | undefined {
+    const m = store.get(meshId);
+    return m ? extentOf(m.positions, linear) : undefined;
+  },
+  /** Smooth vertex normals of a stored mesh, for the selection outline (normals.ts). */
+  vertexNormals(meshId: string): Float32Array | undefined {
+    const m = store.get(meshId);
+    if (!m) return undefined;
+    const n = vertexNormals(m);
+    return transfer(n, [n.buffer as ArrayBuffer]);
   },
   /** Take a copy of a mesh made on the main thread (test boxes), so worker queries can use it. */
   adopt(meshId: string, positions: Float32Array, indices: Uint32Array) { if (!store.has(meshId)) store.set(meshId, { positions, indices }); },
