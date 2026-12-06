@@ -12,7 +12,7 @@ import { VOLUME_TOL } from '../machines';
 import { raycastInstances, requestBvh, dropBvh } from './pick';
 
 import { VP, VP_SCENE, VP_STATE, type VpScheme } from './colors';
-import { outlineMaterial, outlineNormals, setOutlineLook, setOutlineScale } from './outline';
+import { outlineMaterial, outlineNormals, setOutlineLook, setOutlineScale, warmOutlineNormals } from './outline';
 
 // part shades and the selection colour follow the viewport background (setPartScheme)
 let PALETTE: THREE.Color[] = VP_SCENE.dark.parts.map((c) => new THREE.Color(c));
@@ -176,6 +176,7 @@ class PartDraw {
       g.boundingSphere = new THREE.Sphere(gpu.center.clone(), gpu.radius);
       this.geoms.push(g);
     }
+    warmOutlineNormals(meshId); // ready before the first hover or click on this part
   }
 
   setInstances(list: InstanceDraw[]) {
