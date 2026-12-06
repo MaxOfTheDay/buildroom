@@ -13,9 +13,7 @@
 .brand { display: flex; align-items: center; }
 .divider { width: 1px; height: 24px; background: var(--line); }
 .buildname { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.buildname input { font: inherit; font-weight: 600; color: var(--ink); background: none; border: 1px solid transparent; border-radius: var(--corner-md); padding: 0 4px; margin-left: -5px; max-width: 240px; }
-.buildname input:hover { border-color: var(--line); }
-.buildname input:focus-visible { outline: none; border-color: var(--accent); background: var(--bg); }
+.buildname [data-slot="editable-name"] { font-weight: 600; max-width: 240px; }
 .buildname .unsaved { width: 7px; height: 7px; border-radius: var(--corner-sm); background: var(--warn); flex: none; }
 .buildmenu-trigger { color: var(--muted); }
 .save-state { display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 6px; font-size: var(--type-sm); color: var(--muted); }
@@ -61,7 +59,6 @@
 .parts-col-list .name { display: flex; align-items: center; }
 .parts-col-list .nm-start { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .parts-col-list .nm-end { flex: none; white-space: pre; }
-.rename-field { min-width: 0; height: 24px; padding: 0 6px; border: 1px solid var(--accent); border-radius: var(--corner-sm); background: var(--field); color: var(--ink); font: inherit; outline: none; box-shadow: 0 0 0 2px var(--accent-soft); }
 .parts-col { position: relative; }
 .parts-col.dropping { box-shadow: inset 0 0 0 2px var(--accent); }
 .parts-col-drop { margin-top: auto; border: 1.5px dashed var(--accent); border-radius: var(--corner-md); padding: 14px 8px; text-align: center; font-size: var(--type-sm); color: var(--accent-ink); background: var(--accent-soft); pointer-events: none; }
@@ -243,6 +240,14 @@
 .inspector-head h2 { margin: 0; flex: 1; min-width: 0; }
 .inspector-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: 2px 2px var(--space-3); }
 .inspector-head .hint-slot { display: inline-flex; }
+.tool-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* ToolPanel (src/ui/components/tool-panel.tsx): settings scroll, Cancel / Apply pinned under them */
+.tool-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tool-panel-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: 2px 2px var(--space-3); }
+.tool-panel-body section { position: relative; }
+.tool-panel-foot { flex: none; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 2px var(--space-3); border-top: 1px solid var(--line-soft); }
+.tool-panel-status { margin: 0; min-height: 1lh; font-size: var(--type-sm); color: var(--muted); }
+.tool-panel-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 
 /* selected part card: first thing in the part inspector (name row, then property rows, then its actions) */
 .part-card { display: flex; flex-direction: column; gap: var(--space-1); }

@@ -14,6 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/ui/components/toggle-group';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/components/tooltip';
 import { ViewCube } from '@/ui/components/view-cube';
 import { useTheme } from '@/ui/theme';
+import { ToolPanel } from '@/ui/components/tool-panel';
 import { Actions, AxisFields, CheckField, Disclosure, Field, Note, Section as PanelSection } from '@/ui/components/panel';
 
 const SWATCHES = ['bg', 'panel', 'hover', 'field', 'line', 'line-strong', 'ink', 'muted', 'accent', 'accent-soft', 'accent-text', 'good', 'warn', 'bad', 'info', 'vp-bg', 'vp-panel'];
@@ -161,6 +162,20 @@ export function Gallery() {
                 <Field label="Size" wide>59.5 × 60 × 74.6 mm</Field>
                 <Note>Measuring walls…</Note>
               </PanelSection>
+            </div>
+          ))}
+        </Section>
+
+        <Section title="Tool panel" note="Every operation with parameters (Cut, Scale part, Label): settings scroll, the live preview's one line and Cancel / Apply stay pinned. Enter applies, Esc cancels. Shown ready, computing and blocked.">
+          {([['Cutting Knob at Z = 12.5 mm into bottom and top (highlighted). Every copy is cut.', false, false], [undefined, true, false], ['Enter a percentage to see the result.', false, true]] as const).map(([status, busy, off], k) => (
+            <div key={k} className="flex h-64 w-64 flex-col rounded-md border bg-card p-3">
+              <ToolPanel status={status} busy={busy} applyDisabled={off} onApply={() => {}} onCancel={() => {}}>
+                <PanelSection title="Cut part" titleHidden>
+                  <Field label="Plane at Z"><NumberField label="Plane" unit="mm" value={12.5} onCommit={() => {}} /></Field>
+                  <Field label="Bottom" wide>40 × 40 × 12.5 mm</Field>
+                  <Field label="Top" wide>40 × 40 × 12.5 mm</Field>
+                </PanelSection>
+              </ToolPanel>
             </div>
           ))}
         </Section>
