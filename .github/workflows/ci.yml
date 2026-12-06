@@ -74,6 +74,9 @@ jobs:
           echo "::group::workflow-2 (machine change toast and next step, undo keeps list order, ? lists shortcuts; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/workflow-2.ts npx tsx scripts/smoke.ts /tmp/smoke-workflow-2.png
           echo "::endgroup::"
+          echo "::group::pane-width (panes give way at 1024, XYZ in one row, values fit at rest and show in full while editing; on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/pane-width.ts npx tsx scripts/smoke.ts /tmp/smoke-pane-width.png
+          echo "::endgroup::"
           echo "::group::accept (a design warning accepted from its row, counted nowhere, reopened by undo; on the sample build)"
           SMOKE_STEPS=$PWD/scripts/smoke/accept.ts npx tsx scripts/smoke.ts /tmp/smoke-accept.png
           echo "::endgroup::"

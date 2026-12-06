@@ -4,9 +4,10 @@ import { fmtLength } from '../core/units';
 import { LengthField } from './LengthField';
 import { Boxes, ChevronDown, LayoutGrid } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/components/dropdown-menu';
-import { PaneHandle, PaneRail, PaneToggle, usePane, type PaneSpec } from './Pane';
+import { PaneHandle, PaneRail, PaneToggle, sizeForWindow, usePane, type PaneSpec } from './Pane';
 
-const PANE: PaneSpec = { id: 'panel', min: 300, max: 560, initial: 360, label: 'panel' };
+// a little narrower on small windows, so the wider parts column doesn't come out of the 3D view
+const PANE: PaneSpec = { id: 'panel', min: 300, max: 560, initial: sizeForWindow(0.24, 320, 360), oldDefaults: [360], label: 'panel' };
 import { Action } from './Action';
 import { lights } from './FixButton';
 import type { Issue, StageId } from '../core/model/types';

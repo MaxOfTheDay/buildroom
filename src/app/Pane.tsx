@@ -21,6 +21,19 @@ export interface PaneSpec {
   label: string;
   /** Starts hidden on the first visit (the issues list: opened on demand). */
   initialHidden?: boolean;
+  /**
+   * Earlier versions' fixed defaults. A remembered size equal to one is read as "never dragged" and replaced by
+   * today's `initial`, so a better default reaches people who already opened the app.
+   */
+  oldDefaults?: readonly number[];
+}
+
+/**
+ * A side pane's first size from the window: `share` of its width, kept within [lo, hi] and on the 8 px grid
+ * (1280 → 264, 1440 → 288, 1920 → 320 for the parts column). Read once at load; double-click returns to it.
+ */
+export function sizeForWindow(share: number, lo: number, hi: number, width = typeof window === 'undefined' ? 1440 : window.innerWidth): number {
+  return Math.min(hi, Math.max(lo, Math.round((width * share) / 8) * 8));
 }
 export interface PaneState { size: number; hidden: boolean }
 
@@ -30,7 +43,7 @@ const clamp = (spec: PaneSpec, n: number) => (n === 0 && spec.initial === 0 ? 0 
 export function loadPane(spec: PaneSpec): PaneState {
   try {
     const v = JSON.parse(localStorage.getItem(key(spec.id)) ?? '') as Partial<PaneState>;
-    if (typeof v.size === 'number') return { size: clamp(spec, v.size), hidden: !!v.hidden };
+    if (typeof v.size === 'number') return { size: spec.oldDefaults?.includes(v.size) ? spec.initial : clamp(spec, v.size), hidden: !!v.hidden };
   } catch { /* first visit or private mode */ }
   return { size: spec.initial, hidden: !!spec.initialHidden };
 }
