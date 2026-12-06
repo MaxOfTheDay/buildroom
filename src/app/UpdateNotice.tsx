@@ -18,6 +18,7 @@ export function UpdateNotice() {
   const available = useUpdate((s) => s.available);
   const stale = useUpdate((s) => s.stale);
   const reloading = useUpdate((s) => s.reloading);
+  const stopped = useUpdate((s) => s.stopped);
   const open = useUpdate((s) => s.open);
   const autosave = useAutosave((s) => s.status);
   const hasParts = useScene((s) => Object.keys(s.build.instances).length > 0);
@@ -41,6 +42,7 @@ export function UpdateNotice() {
           <p className="font-semibold">New version of Buildroom</p>
           <Note>{stale ? 'Part of this version is no longer online. Reload to keep working.' : 'Reload to use it.'} Your build is kept; undo history starts fresh.</Note>
           {mustSave && <Note>{blocker.reason}</Note>}
+          {!mustSave && stopped && <Note>{stopped}</Note>}
           <Actions>
             {mustSave ? (
               <>
@@ -48,7 +50,7 @@ export function UpdateNotice() {
                 <Button onClick={() => void reloadNow({ anyway: true })}>Reload anyway</Button>
               </>
             ) : (
-              <Button variant="primary" disabled={reloading} onClick={() => void reloadNow()}>{reloading ? 'Saving the build…' : 'Reload now'}</Button>
+              <Button variant="primary" disabled={!!reloading} onClick={() => void reloadNow()}>{reloading ?? 'Reload now'}</Button>
             )}
           </Actions>
         </PopoverContent>
