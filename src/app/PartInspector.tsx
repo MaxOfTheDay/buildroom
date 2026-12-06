@@ -58,7 +58,7 @@ function ToolView({ tool, title }: { tool: Tool; title: string }) {
       <span ref={setHintSlot} className="hint-slot" />
     </header>
     {/* Esc goes back through the global shortcut (cancels a running preview first) */}
-    <SectionHintSlot.Provider value={hintSlot}><div className="inspector-body tool-body">{body}</div></SectionHintSlot.Provider>
+    <SectionHintSlot.Provider value={hintSlot}><div className="tool-body">{body}</div></SectionHintSlot.Provider>
   </>;
 }
 

@@ -1,7 +1,8 @@
 import { layFlatStore, stopFacePick } from './lay-flat';
 import { redo, undo, select, scene } from '../core/model/store';
 import { cancelPreview } from '../core/commands/preview';
-import { closeTool, drawerStore } from './drawer';
+import { drawerStore } from './drawer';
+import { applyTool, cancelTool, toolPreview } from './tool-preview';
 import { actionContext, actionState, allActions, matchesKeys, runAction } from './actions';
 
 export type ShortcutHandler = (e: KeyboardEvent) => boolean;
@@ -41,12 +42,15 @@ export function installShortcuts() {
   return () => window.removeEventListener('keydown', onKey);
 }
 
-/** Viewport keys with no button: Mod+A selects every copy, Esc cancels the preview, closes the tool or clears the selection. */
+/** Viewport keys with no button: Mod+A selects every copy, Esc cancels the tool (or a preview) or clears the selection, Enter applies the tool. */
 export function installViewportShortcuts() {
   return addShortcut((e) => {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'a') { select(Object.keys(scene.getState().build.instances)); return true; }
-    if (e.key === 'Escape' && !mod && !e.altKey) { if (layFlatStore.getState().picking) stopFacePick(); else if (scene.getState().preview) cancelPreview(); else if (drawerStore.getState().tool) closeTool(); else select([]); return true; }
+    // a tool owns its preview: Esc cancels both and goes back to the part; another preview (nest, repair) cancels alone
+    if (e.key === 'Escape' && !mod && !e.altKey) { if (layFlatStore.getState().picking) stopFacePick(); else if (drawerStore.getState().tool) cancelTool(); else if (scene.getState().preview) cancelPreview(); else select([]); return true; }
+    // Enter applies the open tool's preview (a focused button keeps its own Enter; fields never get here)
+    if (e.key === 'Enter' && !mod && !e.altKey && !e.shiftKey && toolPreview() && !toolPreview()?.loading && !(e.target instanceof HTMLElement && e.target.closest('button, [role="radio"]'))) { void applyTool(); return true; }
     return false;
   });
 }
