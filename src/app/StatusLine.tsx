@@ -1,3 +1,4 @@
+import { useLayFlat } from './lay-flat';
 import { useEffect, useState } from 'react';
 import { useScene } from '../core/model/store';
 import { isEditStage } from '../core/stages/stages';
@@ -6,6 +7,7 @@ import { LoaderCircle } from 'lucide-react';
 import { useIssues } from '../core/issues/store';
 import { useDrawerRequest } from './drawer';
 import type { Viewport } from '../viewport/viewport';
+import { setHover as setPointerHover } from '../core/model/hover';
 import type { Interaction } from '../viewport/interaction';
 
 /**
@@ -47,13 +49,13 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
     const el = vp.renderer.domElement;
     let last = 0, timer = 0;
     const onMove = (e: PointerEvent) => {
-      if (e.buttons) return; // dragging: orbit, pan or gizmo
+      if (e.buttons) { setPointerHover({}); return; } // dragging: orbit, pan or gizmo
       const now = performance.now();
       clearTimeout(timer);
-      const go = () => { last = performance.now(); setHover(inter.pick(e.clientX, e.clientY, true)); };
+      const go = () => { last = performance.now(); const id = inter.pick(e.clientX, e.clientY, true); setHover(id); setPointerHover({ instance: id }); };
       if (now - last > 120) go(); else timer = window.setTimeout(go, 120);
     };
-    const onLeave = () => { clearTimeout(timer); setHover(undefined); };
+    const onLeave = () => { clearTimeout(timer); setHover(undefined); setPointerHover({}); };
     const onKey = (e: KeyboardEvent) => {
       const step = e.shiftKey ? 45 : 15;
       const k = e.key;
@@ -90,11 +92,13 @@ export function StatusLine({ vp, inter }: { vp?: Viewport; inter?: Interaction }
   const { mode, tool } = useDrawerRequest();
   // the one hint: what a drag on the selection does in this mode (it changes with the mode, so it is worth saying)
   const hint = editing && !tool && ids.length ? (mode === 'translate' ? 'Drag to slide · Ctrl snaps 10 mm' : mode === 'rotate' ? 'Drag a ring to turn' : '') : '';
+  const picking = useLayFlat((s) => s.picking);
   const hovering = hover && build.instances[hover] && !ids.includes(hover) ? nameOf(hover) : undefined;
 
   // the canvas is announced with what it shows
   useEffect(() => { vp?.renderer.domElement.setAttribute('aria-label', `3D view. ${what}. Arrow keys turn the view, plus and minus zoom.`); }, [vp, what]);
 
   const activity = useActivity();
+  if (picking) return <div className="vp-hint"><b>Lay flat</b><span className="vp-hint-tip">click the face that goes down · Esc cancels</span></div>;
   return <div className="vp-hint">{activity && <output className="vp-activity"><LoaderCircle className="size-3 animate-spin" aria-hidden="true" />{activity}</output>}{hovering ? <b>{hovering}</b> : ids.length > 0 && <><b>{what}</b>{hint && <span className="vp-hint-tip">{hint}</span>}</>}</div>;
 }

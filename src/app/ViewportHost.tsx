@@ -1,3 +1,4 @@
+import { bindFacePick } from './lay-flat';
 import { useEffect, useRef, useState } from 'react';
 import { settings, type AppSettings } from '../core/settings';
 import { useViewportScheme } from './viewport-scheme';
@@ -12,6 +13,7 @@ import { BuildMetrics } from './BuildMetrics';
 import { SectionHandles, SectionStrip, SectionToggle, useSectionBinding } from './SectionView';
 import { StatusLine } from './StatusLine';
 import { LockBadges } from './LockBadges';
+import { IssueMarkers } from './IssueMarkers';
 import { bindViewport } from '../viewport/bind';
 import { PreviewBar } from './PreviewBar';
 import { JobStrip } from './JobStrip';
@@ -75,7 +77,7 @@ export function ViewportHost() {
       const gizmoMode = (d: ReturnType<typeof drawerStore.getState>) => (d.tool ? 'select' : d.mode);
       inter.setMode(gizmoMode(drawerStore.getState()));
       cleanup.push(drawerStore.subscribe((d) => { if (gizmoMode(d) !== inter.mode) inter.setMode(gizmoMode(d)); }));
-      cleanup.push(() => inter.dispose(), installViewportShortcuts());
+      cleanup.push(bindFacePick(inter, vp.container), () => inter.dispose(), installViewportShortcuts());
       // app settings the viewport follows (Settings menu)
       let quality: AppSettings['viewportQuality'] | undefined;
       const applySettings = (a: AppSettings) => { vp.navigation = a.navigation; if (a.viewportQuality !== quality) vp.setQuality(quality = a.viewportQuality); };
@@ -107,6 +109,7 @@ export function ViewportHost() {
       </>}
       {vpReady && interReady && <PartMenu vp={vpReady} inter={interReady} />}
       {vpReady && <LockBadges vp={vpReady} />}
+      {vpReady && <IssueMarkers vp={vpReady} />}
       {vpReady && !empty && <ViewCube vp={vpReady} />}
       {!empty && (stage === 'place' || !editing ? <BuildMetrics suffix={vol.known ? volumeLabel(vol.size, vol.shape) : undefined} />
         : vol.known && <div className="vp-dims" aria-label="Build volume">{volumeLabel(vol.size, vol.shape)}</div>)}
