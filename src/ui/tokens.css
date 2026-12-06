@@ -53,6 +53,8 @@
   --scrollbar-size: 10px;
   --scrollbar-thumb: color-mix(in srgb, var(--muted) 35%, transparent);
   --scrollbar-thumb-hover: color-mix(in srgb, var(--muted) 70%, transparent);
+  --accent-faint: color-mix(in oklab, var(--accent-soft) 45%, transparent); /* partly selected: a part row with some of its copies selected */
+  --accent-faint-hover: color-mix(in oklab, var(--accent-soft) 70%, transparent);
 
   /* Text on a solid status or axis colour (rail counts, plane tags). */
   --on-status: #14171c;
