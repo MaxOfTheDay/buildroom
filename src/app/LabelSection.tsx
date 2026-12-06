@@ -11,7 +11,7 @@ import { NumberField } from '../ui/components/number-field';
 import { Actions, Field, Section } from '../ui/components/panel';
 import { ToolPanel } from '../ui/components/tool-panel';
 import { applyTool, cancelTool, useToolPreview } from './tool-preview';
-import { clearLabelSpot, labelSpotStore, useLabelSpot } from './label-spot';
+import { clearLabelSpot, labelSpotStore, setLabelGhost, useLabelSpot } from './label-spot';
 import { ToggleGroup, ToggleGroupItem } from '../ui/components/toggle-group';
 
 const FACES: [LabelFace, string][] = [['+z', 'Top'], ['-z', 'Bottom'], ['-y', 'Front'], ['+y', 'Back'], ['-x', 'Left'], ['+x', 'Right']];
@@ -50,6 +50,10 @@ export function LabelSection() {
     if (ids.length) void startPreview('instances.label', { ids, ...p, at: spot });
     return () => { if (labelPreviewOn()) cancelPreview(); };
   }, [key, spot]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the label that follows the pointer over a selected copy shows the first copy's text at these settings
+  const ghostText = ids.length ? engravedText(labelText(p.text, p.start ?? 1, nameOf(0))) : '';
+  useEffect(() => { setLabelGhost({ text: ghostText, height: p.height, depth: p.depth }); }, [ghostText, p.height, p.depth]);
+  useEffect(() => () => setLabelGhost(undefined), []);
   if (!ids.length) return null;
   const labelled = ids.filter((i) => instances[i].label).length;
   const update = (next: Partial<Omit<LabelParams, 'ids'>>) => {

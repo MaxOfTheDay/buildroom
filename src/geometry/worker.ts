@@ -34,6 +34,7 @@ let autosaveDb: AutosaveDb | undefined;
 import { isProject, readProject, writeProject, type ProjectManifest } from '../io/project';
 import { vertexNormals } from './normals';
 import { extentOf, type Extent } from './extent';
+import { contactRegion, type Contact } from './contact';
 import { engrave, findLabelPoint, labelMesh, type LabelFace, type LabelSpec } from './label';
 
 export interface AutoNestRequest {
@@ -200,6 +201,13 @@ const api = {
     const m = store.get(meshId);
     return m ? extentOf(m.positions, linear) : undefined;
   },
+  /** What touches the plate when the face with this part-space normal goes down (contact.ts), for Lay flat's hover. */
+  contact(meshId: string, normal: Vec3, hitTriangle?: number): Contact | undefined {
+    const m = store.get(meshId);
+    if (!m) return undefined;
+    const c = contactRegion(m.positions, m.indices, normal, hitTriangle);
+    return transfer(c, [c.triangles.buffer as ArrayBuffer]);
+  },
   /** Smooth vertex normals of a stored mesh, for the selection outline (normals.ts). */
   vertexNormals(meshId: string): Float32Array | undefined {
     const m = store.get(meshId);
@@ -254,7 +262,7 @@ const api = {
   /** Part cross-section area per height for the whole build (mm² per `step` mm slice). */
   crossSections(items: PlacementItem[], step: number): CrossSections {
     const r = crossSections(items, step, (id) => store.get(id));
-    return transfer(r, [r.areas.buffer as ArrayBuffer]);
+    return transfer(r, [r.areas.buffer as ArrayBuffer, ...Object.values(r.groups ?? {}).map((a) => a.buffer as ArrayBuffer)]);
   },
   /** A scaled copy of a stored mesh as a new stored mesh (about its own origin: bottom centre after import). */
   async scale(meshId: string, f: [number, number, number]): Promise<{ part: WorkerPart; inspection: MeshInspection } | undefined> {
