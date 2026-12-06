@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import '../src/core/commands';
-import { DEFAULT_MACHINE_ID, MACHINES, effectiveVolume, getMachine, machinesByVendor, outsideVolume, startMachineId } from '../src/machines';
+import { DEFAULT_MACHINE_ID, MACHINES, effectiveVolume, getMachine, machinesByVendor, outsideVolume, startMachineId, knownMachineId, GENERIC_MACHINE_ID } from '../src/machines';
 import { parseMachineProfile } from '../src/machines/schema';
 import { scene, run, undo, resetScene } from '../src/core/model/store';
 import { resetSettings, setSetting } from '../src/core/settings';
@@ -73,6 +73,12 @@ describe('machine profiles', () => {
     expect(v).toMatchObject({ known: true, userEntered: true, min: [-50, -100, 0], max: [50, 100, 300] });
     const known = { ...m, buildVolume: { x: 10, y: 10, z: 10 } };
     expect(effectiveVolume(known, { x: 100, y: 200, z: 300 }).size).toEqual({ x: 10, y: 10, z: 10 });
+  });
+
+  it('a saved build keeps a known machine and falls back to the generic profile, never a guess', () => {
+    expect(knownMachineId(DEFAULT_MACHINE_ID)).toBe(DEFAULT_MACHINE_ID);
+    expect(knownMachineId('no-such-printer')).toBe(GENERIC_MACHINE_ID);
+    expect(getMachine(GENERIC_MACHINE_ID).buildVolume).toEqual({ x: 0, y: 0, z: 0 });
   });
 });
 

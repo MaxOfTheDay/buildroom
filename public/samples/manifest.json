@@ -166,7 +166,7 @@
       "format": "OBJ",
       "group": "issues",
       "issue": "units",
-      "description": "Modelled in inches, so it arrives 2 mm wide. Scale part from inches.",
+      "description": "Modelled in inches, so it arrives 2 mm wide. Set its file units to inches.",
       "severity": "warning",
       "thumb": "thumbs/bellInches.png",
       "size": [

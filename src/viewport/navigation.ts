@@ -17,7 +17,7 @@ export function navActions(preset: Navigation, e: Mods): Map3 {
     case 'solidworks': return { left: 'none', middle: ctrl ? 'pan' : shift ? 'zoom' : 'orbit', right: 'none' };
     case 'blender': return { left: 'none', middle: shift ? 'pan' : ctrl ? 'zoom' : 'orbit', right: 'none' };
     case 'fusion': return { left: 'none', middle: shift ? 'orbit' : 'pan', right: 'none' };
-    default: return { left: ctrl ? 'pan' : 'orbit', middle: 'zoom', right: 'pan' }; // Shift+left draws a selection box
+    default: return { left: ctrl ? 'pan' : 'orbit', middle: 'pan', right: 'pan' }; // Shift+left draws a selection box; middle pans as in PrusaSlicer, Cura and Fusion
   }
 }
 
@@ -26,7 +26,7 @@ export const leftOrbits = (preset: Navigation) => preset === 'buildroom';
 
 /** Short description for the Settings hint. */
 export const NAV_HELP: Record<Navigation, { label: string; help: string }> = {
-  buildroom: { label: 'Buildroom', help: 'Left drag orbits, right drag pans, wheel zooms. Shift+drag selects with a box.' },
+  buildroom: { label: 'Buildroom', help: 'Left drag orbits, right or middle drag pans, wheel zooms. Shift+drag selects with a box.' },
   solidworks: { label: 'SolidWorks', help: 'Middle drag orbits, Ctrl+middle pans, Shift+middle or wheel zooms. Left drag selects with a box.' },
   blender: { label: 'Blender', help: 'Middle drag orbits, Shift+middle pans, Ctrl+middle or wheel zooms. Left drag selects with a box.' },
   fusion: { label: 'Fusion', help: 'Middle drag pans, Shift+middle orbits, wheel zooms. Left drag selects with a box.' },

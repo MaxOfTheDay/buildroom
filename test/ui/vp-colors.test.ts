@@ -9,6 +9,8 @@ describe('viewport colours', () => {
   it('match the --vp-* tokens the legends read', () => {
     expect(token('vp-bg')).toBe(VP.bg);
     for (const k of ['selected', 'error', 'warning', 'affected', 'added'] as const) expect(token(`vp-${k}`), k).toBe(VP[k]);
+    expect(token('vp-error-tint')).toBe(VP.errorTint);
+    expect(token('vp-warning-tint')).toBe(VP.warningTint);
   });
   it('keep part shades neutral (no hue: hue is for state)', () => {
     for (const c of VP.parts) {

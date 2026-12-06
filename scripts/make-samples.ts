@@ -107,7 +107,7 @@ add({ id: 'gingerbreadPair', file: 'Gingerbread pair.stl', name: 'Gingerbread pa
 
 const bellInches = scaled(toMesh(s.bell()), 1 / 25.4);
 obj('Bell in inches.obj', bellInches);
-add({ id: 'bellInches', file: 'Bell in inches.obj', name: 'Bell in inches', format: 'OBJ', group: 'issues', issue: 'units', description: 'Modelled in inches, so it arrives 2 mm wide. Scale part from inches.' }, [bellInches]);
+add({ id: 'bellInches', file: 'Bell in inches.obj', name: 'Bell in inches', format: 'OBJ', group: 'issues', issue: 'units', description: 'Modelled in inches, so it arrives 2 mm wide. Set its file units to inches.' }, [bellInches]);
 
 const giant = scaled(tree, 8);
 stl('Giant tree.stl', giant);

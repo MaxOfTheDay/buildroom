@@ -29,11 +29,11 @@ export default async function (page: Page) {
   await page.waitForTimeout(300);
   out.countShown = await page.locator('.parts-col-list li').filter({ hasText: 'Knob' }).locator('.q').textContent().catch(() => null);
   // resize: drag the edge 80 px wider, double-click resets
-  const h = (await page.locator('.parts-col-handle').boundingBox())!;
+  const h = (await page.locator('.parts-col > .pane-handle[data-edge=right]').boundingBox())!;
   const w0 = await q<number>(`document.querySelector('.parts-col').getBoundingClientRect().width`);
   await page.mouse.move(h.x + 3, h.y + 100); await page.mouse.down(); await page.mouse.move(h.x + 83, h.y + 100, { steps: 5 }); await page.mouse.up();
   out.widened = Math.round(await q<number>(`document.querySelector('.parts-col').getBoundingClientRect().width`) - w0);
-  await page.locator('.parts-col-handle').dblclick();
+  await page.locator('.parts-col > .pane-handle[data-edge=right]').dblclick();
   out.resetWidth = Math.round(await q<number>(`document.querySelector('.parts-col').getBoundingClientRect().width`));
   return out;
 }

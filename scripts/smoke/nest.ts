@@ -10,7 +10,7 @@ export default async function (page: Page) {
   const beforeIssues = (await kinds() as string[]).length;
   const total = await br(`Object.keys(window.__buildroom.scene.getState().build.instances).length`);
   const t0 = Date.now();
-  await page.getByRole('region', { name: 'Placement' }).getByRole('button', { name: /^Auto-nest build/ }).click();
+  await page.getByRole('region', { name: 'Placement' }).getByRole('button', { name: /^Auto-nest$/ }).click();
   await page.waitForFunction(() => { const t = document.querySelector('.preview-bar')?.textContent ?? ''; return /fits|not fit/.test(t); }, null, { timeout: 60000 });
   const firstMs = Date.now() - t0;
   const first = await page.locator('.preview-bar').textContent();
@@ -26,7 +26,7 @@ export default async function (page: Page) {
   await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.6);
   await page.waitForTimeout(300);
   await page.screenshot({ path: '/tmp/m3-nest-applied.png' });
-  const metrics = await page.locator('.metric-list').textContent();
+  const metrics = await page.locator('#build-section').textContent();
   const caption = await page.locator('.xsection figcaption').textContent();
   return { metrics, caption, beforeIssues, total, firstMs, first, later, placementIssues: issues, history: await br(`window.__buildroom.scene.getState().historyLabels.map((h) => h.label).slice(-2)`) };
 }

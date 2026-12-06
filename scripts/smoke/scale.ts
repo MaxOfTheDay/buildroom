@@ -1,12 +1,14 @@
-/** Inspect stage: select a part, preview "From centimetres", apply, undo. */
+/** Inspect stage: select a part, type 200 % (uniform), apply, undo. */
 import type { Page } from 'playwright-core';
 export default async function (page: Page) {
   const br = (f: string) => page.evaluate(f);
   const size = `(() => { const b = window.__buildroom; const s = b.scene.getState(); const p = Object.values(s.build.parts)[0]; return p.meshId; })()`;
   await br(`(() => { const b = window.__buildroom; b.setStage('inspect'); b.select([Object.keys(b.scene.getState().build.instances)[0]]); })()`);
   const before = await br(size);
-  await page.locator('.vp-tools').getByRole('button', { name: 'Scale part', exact: true }).click();
-  await page.getByRole('button', { name: 'From centimetres' }).click();
+  await page.locator('.vp-tools').getByRole('radio', { name: 'Scale part', exact: true }).click();
+  const x = page.getByRole('textbox', { name: 'Scale X in percent' }).or(page.getByRole('spinbutton', { name: 'Scale X in percent' })).first();
+  await x.fill('200');
+  await x.press('Enter');
   await page.waitForFunction(() => /Previewing/.test(document.querySelector('.preview-bar')?.textContent ?? ''), null, { timeout: 20000 });
   const bar = await page.locator('.preview-bar').textContent();
   await page.screenshot({ path: '/tmp/m4-scale-preview.png' });
