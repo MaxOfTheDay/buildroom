@@ -17,6 +17,8 @@ export const SCRUB_PX = 4;
  * - Right-aligned tabular figures, unit shown inside the field (or once on the row, with an axis `prefix` inside).
  * - Looks: the shared `.ui-control` (theme.css; docs/design-system.md "Inputs"): quiet fill at rest, border on hover,
  *   sunken + accent while editing, red when invalid, bare value when `readOnly`.
+ * - Fitting: at rest, a value too wide for the field drops decimals until it fits (-126.39 shows -126.4 in a narrow
+ *   axis field); the full value is in the tooltip and comes back while editing or scrubbing.
  * - Scrubbing: dragging sideways on the `prefix` changes the value by `step` per 4 px (Shift ×10, Alt ×0.1) and
  *   commits once on release; Esc or a cancelled press puts the value back. ↑/↓ do the same from the keyboard.
  */
@@ -52,6 +54,26 @@ export function NumberField({
   const inputRef = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => { if (!focused && !scrubbing) { setText(shown); setError(null); } }, [shown, focused, scrubbing]);
 
+  // Fitting: how many decimals the resting value drops to fit the field's width (0 = all shown). Counted per value
+  // and width, so a new value or a resized field starts again from all decimals.
+  const [width, setWidth] = React.useState(0);
+  React.useEffect(() => {
+    const el = inputRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const fitKey = `${shown}|${width}`;
+  const [fitState, setFitState] = React.useState({ key: fitKey, n: 0 });
+  const fit = fitState.key === fitKey ? fitState.n : 0;
+  const resting = !focused && !scrubbing && !error && Number.isFinite(value);
+  React.useLayoutEffect(() => {
+    const el = inputRef.current; // measured: the value overflows its field
+    if (el && resting && fit < digits && el.scrollWidth > el.clientWidth) setFitState({ key: fitKey, n: fit + 1 });
+  }, [fit, fitKey, resting, digits]);
+  const trimmed = resting && fit > 0;
+
   /** Returns true when the text was accepted (committed or unchanged). */
   const commit = (t: string): boolean => {
     const typed = parseNumber(t);
@@ -70,7 +92,7 @@ export function NumberField({
       data-slot="number-field"
       data-size={size === 'lg' ? 'lg' : undefined}
       className={cn('ui-control', className)}
-      title={error ?? undefined}
+      title={error ?? (trimmed ? shown : undefined)}
     >
       {prefix && (
         <span
@@ -111,12 +133,12 @@ export function NumberField({
         inputMode="decimal"
         autoComplete="off"
         spellCheck={false}
-        value={text}
+        value={trimmed ? formatNumber(value, digits - fit) : text}
         placeholder={placeholder}
         disabled={disabled}
         readOnly={readOnly}
         className="h-full w-full min-w-0 bg-transparent px-2 text-right tabular-nums outline-none disabled:cursor-not-allowed"
-        onFocus={(e) => { setFocused(true); handled.current = false; e.currentTarget.select(); }}
+        onFocus={(e) => { setFocused(true); handled.current = false; e.currentTarget.value = text; e.currentTarget.select(); }}
         onBlur={() => { setFocused(false); if (!handled.current && !commit(text)) revert(); handled.current = false; }}
         onChange={(e) => { setText(e.target.value); if (error) setError(null); }}
         onKeyDown={(e) => {

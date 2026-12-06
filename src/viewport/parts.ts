@@ -16,6 +16,8 @@ import { raycastInstances, requestBvh, requestBvhIdle, dropBvh } from './pick';
 import { VP, VP_SCENE, VP_STATE, type VpScheme } from './colors';
 import { cutLineActive, cutLineMaterial, setCutLineColor, setCutLinePlanes } from './section-line';
 import { outlineMaterial, outlineNormals, setOutlineScale, warmOutlineNormals } from './outline';
+import { CutFaces, hatchColor, type FaceCompute } from './cut-faces';
+import type { FaceItem } from '../geometry/section-faces';
 
 // part shades and the selection colour follow the viewport background (setPartScheme)
 let PALETTE: THREE.Color[] = VP_SCENE.dark.parts.map((c) => new THREE.Color(c));
@@ -134,11 +136,9 @@ const XRAY_OPACITY = 0.28;
  */
 function capMaterial() {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide });
-  const line = step(1 - CAP_HATCH.line, fract(screenCoordinate.x.add(screenCoordinate.y).div(CAP_HATCH.period)));
-  m.colorNode = vec3(mix(float(CAP_HATCH.fill), float(CAP_HATCH.ink), line));
+  m.colorNode = hatchColor(); // the same hatch as the real cut faces (cut-faces.ts), so where both draw they match
   return m;
 }
-const CAP_HATCH = { period: 9, line: 0.25, fill: VP.capFill, ink: VP.capInk };
 let CAP_MATERIAL: THREE.MeshBasicNodeMaterial | undefined;
 
 /**
@@ -623,7 +623,15 @@ export class PartLayer {
   private siblings: ReadonlySet<Id> = new Set();
   private colorSeq = 0;
 
-  constructor(private invalidate: () => void) {}
+  /**
+   * The exact cut faces on each section plane, from the worker (cut-faces.ts). Not under `root`: a face lies on its
+   * own plane, which would clip it; each face group is clipped by the other planes instead. The viewport adds it.
+   */
+  readonly cutFaces: CutFaces;
+
+  constructor(private invalidate: () => void, compute?: FaceCompute) {
+    this.cutFaces = new CutFaces(invalidate, compute ?? (async () => []));
+  }
 
   /**
    * Stand-ins for a look (a part and an outline), one copy each scaled to nothing, with the same attributes as the
@@ -717,6 +725,8 @@ export class PartLayer {
     }
     for (const [k, d] of this.draws) if (!seen.has(k)) { d.dispose(); this.draws.delete(k); }
     this.instanceCount = n;
+    const h = this.placementHashNow();
+    if (h !== this.placementHash) { this.placementHash = h; this.placementEpoch++; }
     this.invalidate();
   }
 
@@ -831,6 +841,15 @@ export class PartLayer {
     }
     for (const d of this.draws.values()) tris += d.update(camera, pxPerUnit, interacting, this.forceLevel, this.heatmap, this.look, !!this.section, this.hovered, fullDetail, this.invalidate, this.siblings, coarser);
     this.drawnTriangles = tris;
+    // real cut faces in every look but Wireframe (it shows edges only; a filled face there would hide them)
+    this.cutFaces.update(this.section, () => this.faceItems(), this.heatmap || this.look !== 'wireframe');
+  }
+
+  /** The copies drawn now (not hidden), with the matrices they are drawn at: what the cut faces slice. */
+  private faceItems(): FaceItem[] {
+    const out: FaceItem[] = [];
+    for (const d of this.draws.values()) for (const i of d.instances) if (!i.hidden) out.push({ meshId: d.meshId, matrix: i.matrix.elements });
+    return out;
   }
 
   /** Copies drawn with an outline now (selected and hovered; smoke tests). */
@@ -885,8 +904,35 @@ export class PartLayer {
     return c.intersect ? out.every(Boolean) : out.some(Boolean);
   }
 
+  /**
+   * Bumped by a sync that moved, added, removed or hid a copy, or swapped a part's mesh (not by selection or hover):
+   * the contact shade under the parts is drawn again only then.
+   */
+  placementEpoch = 0;
+  private placementHash = 0;
+  private placementHashNow() {
+    let h = 0x811c9dc5;
+    const mix = (v: number) => { h = Math.imul(h ^ (Math.round(v * 256) | 0), 16777619); };
+    for (const d of this.draws.values()) {
+      mix(d.coarsest.id);
+      for (const i of d.instances) { if (i.hidden) continue; for (const e of i.matrix.elements) mix(e); }
+    }
+    return h;
+  }
+
+  /** For the contact shade: each part's coarsest level and the copies drawn (hidden ones left out). */
+  footprints(): { geometry: THREE.BufferGeometry; matrices: THREE.Matrix4[] }[] {
+    const out: { geometry: THREE.BufferGeometry; matrices: THREE.Matrix4[] }[] = [];
+    for (const d of this.draws.values()) {
+      const matrices = d.instances.filter((i) => !i.hidden).map((i) => i.matrix);
+      if (matrices.length) out.push({ geometry: d.coarsest, matrices });
+    }
+    return out;
+  }
+
   dispose() {
     for (const d of this.draws.values()) d.dispose();
     this.draws.clear();
+    this.cutFaces.dispose();
   }
 }

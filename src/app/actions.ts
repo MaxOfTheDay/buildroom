@@ -10,8 +10,9 @@
  */
 import { previewNeedsShow, showPreview } from './preview-view';
 import * as React from 'react';
-import { ArrowDownToDot, ArrowDownToLine, Copy, CopyCheck, Eye, EyeOff, FilePlus, FileUp, Focus, FolderOpen, Gift, HardDrive, History, House, Info, Keyboard, LayoutGrid, Lock, LockOpen, MonitorDown, MousePointer2, Move, Pencil, RefreshCw, RotateCw, Save, SaveAll, Scan, Scissors, Tag, Trash2, Wrench, type LucideIcon } from 'lucide-react';
+import { ArrowDownToDot, ArrowDownToLine, Copy, CopyCheck, Eye, EyeOff, FilePlus, FileUp, Focus, FolderOpen, Gift, HardDrive, History, House, Layers2, Info, Keyboard, LayoutGrid, Lock, LockOpen, MonitorDown, MousePointer2, Move, Pencil, RefreshCw, RotateCw, Save, SaveAll, Scan, Scissors, Tag, Trash2, Wrench, type LucideIcon } from 'lucide-react';
 import { openPalette } from './palette-store';
+import { isLayerView, layerView, sectionStore } from './section';
 import { announce, run, scene, select, setStage } from '../core/model/store';
 import { useScene } from '../core/model/store';
 import { issuesStore, useIssues } from '../core/issues/store';
@@ -205,6 +206,13 @@ const ACTIONS: Action[] = [
     visible: (c) => c.hidden > 0, run: () => showAll() },
   { id: 'view.frame', group: 'view', label: 'Frame', detail: (c) => (c.ids.length ? 'selection' : 'all parts'), icon: Scan, keys: 'F', keywords: ['zoom', 'fit'],
     visible: (c) => c.hasParts, run: frameSelection },
+  // one build layer from above, filled (Section view in Slice on Z with a thin slab + Top view)
+  { id: 'view.layer', group: 'view', label: 'Layer view', icon: Layers2, keywords: ['slice', 'layer', 'section', 'cross-section', 'slicer'],
+    visible: (c) => c.hasParts, pressed: () => isLayerView(sectionStore.getState()), run: () => {
+      const b = activeInteraction?.allBox();
+      layerView(b && !b.isEmpty() ? (b.min.z + b.max.z) / 2 : 0);
+      activeViewport?.view('top');
+    } },
   { id: 'view.iso', group: 'view', label: 'Home view', icon: House, keys: '0', keywords: ['camera', 'iso', 'isometric', 'reset'], visible: (c) => c.hasParts, run: goView('iso') },
   { id: 'view.top', group: 'view', label: 'Top view', icon: 'viewTop', keys: '7', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('top') },
   { id: 'view.front', group: 'view', label: 'Front view', icon: 'viewFront', keys: '1', keywords: ['camera'], visible: (c) => c.hasParts, run: goView('front') },
