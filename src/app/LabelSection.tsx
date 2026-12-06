@@ -42,16 +42,16 @@ export function LabelSection() {
     <ToolPanel status={preview?.message} busy={!!preview?.loading} applyDisabled={!preview} onApply={() => void applyTool()} onCancel={cancelTool}>
       <Section title="Label" titleHidden hint={<>Engraves text into each selected copy, for serial numbers or job ids. {'{n}'} counts up ({'{nn}'} → 01, 02 …). Letters, digits and - _ / + = only.</>}>
         <Field label="Text" htmlFor="label-text" note={ids.length > 1 ? `${labelText(p.text, p.start ?? 1)} … ${labelText(p.text, (p.start ?? 1) + ids.length - 1)}` : labelText(p.text, p.start ?? 1)}>
-          <Input id="label-text" className="h-7" value={p.text} onChange={(e) => update({ text: e.target.value })} />
+          <Input id="label-text" value={p.text} onChange={(e) => update({ text: e.target.value })} />
         </Field>
         <Field label="Side" labelId="label-side" stacked>
           <ToggleGroup type="single" variant="outline" size="sm" spacing={1} aria-labelledby="label-side" value={p.face} className="flex-wrap" onValueChange={(v) => { if (v) update({ face: v as LabelFace }); }}>
             {FACES.map(([f, l]) => <ToggleGroupItem key={f} value={f}>{l}</ToggleGroupItem>)}
           </ToggleGroup>
         </Field>
-        <Field label="Text height"><LengthField size="sm" label="Label text height" value={p.height} digits={1} step={0.5} min={1} max={100} onCommit={(v) => update({ height: v })} /></Field>
-        <Field label="Depth"><LengthField size="sm" label="Engraving depth" value={p.depth} digits={2} step={0.1} min={0.1} max={5} onCommit={(v) => update({ depth: v })} /></Field>
-        <Field label="First number"><NumberField size="sm" label="First label number" value={p.start ?? 1} digits={0} min={0} max={99999} onCommit={(v) => update({ start: v })} /></Field>
+        <Field label="Text height"><LengthField label="Label text height" value={p.height} digits={1} step={0.5} min={1} max={100} onCommit={(v) => update({ height: v })} /></Field>
+        <Field label="Depth"><LengthField label="Engraving depth" value={p.depth} digits={2} step={0.1} min={0.1} max={5} onCommit={(v) => update({ depth: v })} /></Field>
+        <Field label="First number"><NumberField label="First label number" value={p.start ?? 1} digits={0} min={0} max={99999} onCommit={(v) => update({ start: v })} /></Field>
         {labelled > 0 && <Actions><Button size="sm" variant="ghost" onClick={() => update({ text: '' })}>Remove labels</Button></Actions>}
       </Section>
     </ToolPanel>

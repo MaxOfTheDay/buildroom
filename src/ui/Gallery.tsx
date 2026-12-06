@@ -70,6 +70,19 @@ export function Gallery() {
           <Button size="icon" variant="outline" aria-label="Redo" disabled><Redo2 /></Button>
         </Section>
 
+        <Section title="Input states" note="One look for every field (.ui-control): quiet fill at rest, border on hover, sunken + accent while editing, red when invalid, bare value when read-only, no fill when disabled. Drag sideways on X to scrub.">
+          <div className="grid w-[520px] grid-cols-3 items-center gap-1.5 text-xs text-muted-foreground">
+            <span>Rest</span><span>Invalid</span><span>Read-only</span>
+            <NumberField label="State rest" prefix="X" value={12.5} onCommit={() => {}} />
+            <Input aria-label="State invalid" aria-invalid="true" defaultValue="12,5,1" />
+            <NumberField label="State read-only" unit="mm" value={340} readOnly onCommit={() => {}} />
+            <span>Mixed</span><span>Disabled</span><span>Text</span>
+            <NumberField label="State mixed" unit="mm" value={NaN} placeholder="Mixed" onCommit={() => {}} />
+            <NumberField label="State disabled" unit="%" value={100} disabled onCommit={() => {}} />
+            <Input aria-label="State text" defaultValue="SN-001" />
+          </div>
+        </Section>
+
         <Section title="Number field" note="Commit on Enter or blur, Esc reverts, ↑/↓ steps (Shift ×10, Alt ×0.1), arithmetic like 120/3. Hover an invalid field for its message.">
           <div className="grid w-[520px] grid-cols-[64px_repeat(3,1fr)] items-center gap-1.5 text-xs text-muted-foreground">
             <span />
@@ -79,8 +92,8 @@ export function Gallery() {
             <NumberField label="Centre Y" unit="mm" value={NaN} placeholder="Mixed" onCommit={() => {}} />
             <NumberField label="Centre Z" unit="mm" value={0} min={0} max={600} onCommit={() => {}} />
             <span>Scale</span>
-            <NumberField label="Scale X" unit="%" value={100} min={1} onCommit={() => {}} size="sm" />
-            <NumberField label="Scale Y" unit="%" value={100} onCommit={() => {}} size="sm" disabled />
+            <NumberField label="Scale X" unit="%" value={100} min={1} onCommit={() => {}} />
+            <NumberField label="Scale Y" unit="%" value={100} onCommit={() => {}} disabled />
             <span />
           </div>
           <p className="w-full text-xs text-muted-foreground">Committed X: {x}</p>
@@ -140,12 +153,12 @@ export function Gallery() {
           {[240, 340].map((w) => (
             <div key={w} className="flex flex-col gap-3 rounded-md border bg-card p-3" style={{ width: w }}>
               <PanelSection title="Transform" hint="Numeric input for the gizmo.">
-                <AxisFields label="Position" unit="mm">{['X', 'Y', 'Z'].map((a, k) => <NumberField key={a} size="sm" prefix={a} label={`Position ${a}`} value={[84.77, -55, 0][k]} onCommit={() => {}} />)}</AxisFields>
+                <AxisFields label="Position" unit="mm">{['X', 'Y', 'Z'].map((a, k) => <NumberField key={a} prefix={a} label={`Position ${a}`} value={[84.77, -55, 0][k]} onCommit={() => {}} />)}</AxisFields>
                 <Disclosure label="Scale this copy only"><CheckField id={`g-uniform-${w}`} label="Uniform scale" checked onCheckedChange={() => {}} /></Disclosure>
                 <Actions><Button size="sm">Drop to plate</Button></Actions>
               </PanelSection>
               <PanelSection title="Wall thickness">
-                <Field label="Minimum wall" htmlFor={`g-wall-${w}`} hint="A starting point."><NumberField id={`g-wall-${w}`} size="sm" label="Minimum wall" unit="mm" value={0.8} onCommit={() => {}} /></Field>
+                <Field label="Minimum wall" htmlFor={`g-wall-${w}`} hint="A starting point."><NumberField id={`g-wall-${w}`} label="Minimum wall" unit="mm" value={0.8} onCommit={() => {}} /></Field>
                 <Field label="Size" wide>59.5 × 60 × 74.6 mm</Field>
                 <Note>Measuring walls…</Note>
               </PanelSection>
@@ -158,7 +171,7 @@ export function Gallery() {
             <div key={k} className="flex h-64 w-64 flex-col rounded-md border bg-card p-3">
               <ToolPanel status={status} busy={busy} applyDisabled={off} onApply={() => {}} onCancel={() => {}}>
                 <PanelSection title="Cut part" titleHidden>
-                  <Field label="Plane at Z"><NumberField size="sm" label="Plane" unit="mm" value={12.5} onCommit={() => {}} /></Field>
+                  <Field label="Plane at Z"><NumberField label="Plane" unit="mm" value={12.5} onCommit={() => {}} /></Field>
                   <Field label="Bottom" wide>40 × 40 × 12.5 mm</Field>
                   <Field label="Top" wide>40 × 40 × 12.5 mm</Field>
                 </PanelSection>

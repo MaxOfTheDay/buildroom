@@ -117,7 +117,7 @@ function FileUnitsField({ partId, stage }: { partId: string; stage: StageId }) {
   return (
     <Field label="File units" labelId="file-units-label" hint="The file has no units. Choose what it was modelled in: the part is rescaled once, every copy follows, and undo puts it back.">
       <Select value={units} disabled={!editable} onValueChange={(v) => void run('parts.setUnits', { partIds: [partId], units: v as FileUnits })}>
-        <SelectTrigger ref={trigger} size="sm" className="w-full" aria-labelledby="file-units-label"><SelectValue /></SelectTrigger>
+        <SelectTrigger ref={trigger} className="w-full" aria-labelledby="file-units-label"><SelectValue /></SelectTrigger>
         <SelectContent>{FILE_UNITS.map((u) => <SelectItem key={u} value={u}>{FILE_UNIT_LABEL[u]}</SelectItem>)}</SelectContent>
       </Select>
     </Field>

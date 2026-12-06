@@ -36,7 +36,8 @@ export default async function (page: Page) {
   // a part's size shows in inches
   await q(`(() => { const B = window.__buildroom, st = B.scene.getState(); B.select([Object.keys(st.build.instances)[0]]); })()`);
   await page.waitForTimeout(300);
-  out.partSize = await page.locator('.part-card p').first().textContent();
+  out.partSize = await page.locator('.part-card .ui-field').filter({ hasText: 'Size' }).first().textContent();
+  out.partSizeInInches = /in\b/.test(out.partSize as string ?? '');
 
   await page.reload();
   await page.waitForTimeout(1500);

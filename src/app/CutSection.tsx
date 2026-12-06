@@ -70,7 +70,7 @@ export function CutSection() {
           </ToggleGroup>
         </Field>
         <Field label={`Plane at ${axis.toUpperCase()}`} note={`${fmtLength(lo)} to ${fmtLength(hi)}`}>
-          <LengthField size="sm" label={`Cut plane position along ${axis.toUpperCase()}`} value={offset} digits={2} step={1} min={lo} max={hi} onCommit={(v) => show(axis, v, keep)} />
+          <LengthField label={`Cut plane position along ${axis.toUpperCase()}`} value={offset} digits={2} step={1} min={lo} max={hi} onCommit={(v) => show(axis, v, keep)} />
         </Field>
         <Field label="Keep" labelId="cut-keep" wide>
           <ToggleGroup type="single" variant="outline" size="sm" aria-labelledby="cut-keep" value={keep} onValueChange={(v) => { if (v) show(axis, offset, v as CutKeep); }}>

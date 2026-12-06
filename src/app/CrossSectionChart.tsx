@@ -4,6 +4,7 @@ import { fmtArea, fmtLen, fmtLength, metricText } from '../core/units';
 import { useScene } from '../core/model/store';
 import { useStats } from '../core/place/stats';
 import { useBuildMetrics } from './BuildMetrics';
+import { Field, Note, Section } from '../ui/components/panel';
 
 const W = 280, H = 150, PAD_L = 34, PAD_B = 18, PAD_T = 6, PAD_R = 6;
 
@@ -29,7 +30,7 @@ function CrossSectionChart() {
     const fill = `M${x(0)},${y(0)}L${x(areas[0])},${y(0)}${line.replace(/^M/, 'L')}L${x(areas.at(-1)!)},${y(top)}L${x(0)},${y(top)}Z`;
     return { line, fill, top, peak, x, y, step, areas };
   }, [fresh]);
-  if (!geom) return <p className="muted">{cs ? 'Measuring cross-sections…' : 'Cross-sections appear once parts are placed.'}</p>;
+  if (!geom) return <Note>{cs ? 'Measuring cross-sections…' : 'Cross-sections appear once parts are placed.'}</Note>;
   const k = hover;
   return (
     <figure className="xsection" aria-label="Part cross-section per height">
@@ -55,26 +56,22 @@ function CrossSectionChart() {
         </>}
         <rect x={PAD_L} y={PAD_T} width={W - PAD_L - PAD_R} height={H - PAD_B - PAD_T} fill="transparent" />
       </svg>
-      <figcaption className="muted">{k !== undefined
+      <figcaption className="ui-note">{k !== undefined
         ? `At ${fmtLen(k * geom.step, 0)}–${fmtLength((k + 1) * geom.step, 0)}: ${fmtArea(geom.areas[k])} of parts`
         : 'Part area per layer, by height'}</figcaption>
     </figure>
   );
 }
 
-/** Place panel: live build metrics and the cross-section profile. */
 /** Place panel: the detail behind the top bar numbers (which stay up there only). The top bar metrics open it. */
 export function BuildSection() {
   const metrics = useBuildMetrics().filter((m) => m.detail);
   useSettings((s) => s.displayUnits);
   if (!metrics.length) return null;
   return (
-    <section id="build-section" tabIndex={-1} aria-label="Build detail">
-      <h2>Build detail</h2>
-      <dl className="metric-list">
-        {metrics.map((m) => <div key={m.id}><dt>{m.label}</dt><dd>{metricText(m)}</dd></div>)}
-      </dl>
+    <Section title="Build detail" id="build-section" tabIndex={-1}>
+      {metrics.map((m) => <Field key={m.id} label={m.label} wide>{metricText(m)}</Field>)}
       <CrossSectionChart />
-    </section>
+    </Section>
   );
 }
