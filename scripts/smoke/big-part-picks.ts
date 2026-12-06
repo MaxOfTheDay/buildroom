@@ -10,6 +10,9 @@
 import type { Page } from 'playwright-core';
 export default async function (page: Page) {
   const q = <T>(f: string) => page.evaluate(f) as Promise<T>;
+  // every picking BVH gets built (builds used to run side by side, and all but the first failed for good)
+  const bvhFailed: string[] = [];
+  page.on('console', (m) => { if (/picking BVH build failed/.test(m.text())) bvhFailed.push(m.text()); });
   await page.waitForFunction(() => !!(window as unknown as { __buildroom?: { viewport(): unknown } }).__buildroom?.viewport(), null, { timeout: 30000 });
   // the interaction benchmark's bumpy ring, as a binary STL dropped into the window
   await q(`(() => {
@@ -26,6 +29,7 @@ export default async function (page: Page) {
   await q(`(() => { const b = window.__buildroom; b.setStage('place'); b.select(Object.keys(b.scene.getState().build.instances)); })()`);
   await page.locator('.viewport canvas').focus();
   await page.keyboard.press('t');
+  await page.locator('.tool-panel').waitFor({ timeout: 15000 });
   // a point on the ring, in page pixels (found with quick hover picks, which test the coarsest level meanwhile)
   const at = await q<{ x: number; y: number } | undefined>(`(() => { const inter = window.__buildroom.interaction(), r = window.__buildroom.viewport().renderer.domElement.getBoundingClientRect();
     for (let fy = 0.5; fy < 0.9; fy += 0.04) for (let fx = 0.3; fx < 0.7; fx += 0.04) { const x = r.left + fx * r.width, y = r.top + fy * r.height; if (inter.pickFace(x, y, true)) return { x, y }; }
@@ -45,8 +49,10 @@ export default async function (page: Page) {
   if ((early.rayMs ?? 0) > 5) throw new Error(`a surface ray took ${early.rayMs!.toFixed(0)} ms while the BVH builds`);
   // once ready: a move over the part draws the ghost
   await page.waitForFunction((i) => !!(window as unknown as { __buildroom: { interaction(): { surfaceProbe(id: string): unknown } } }).__buildroom.interaction().surfaceProbe(i), id, { timeout: 60000, polling: 250 });
-  await page.mouse.move(at.x - 3, at.y); await page.mouse.move(at.x, at.y);
-  await page.waitForFunction(() => (window as unknown as { __buildroom: { viewport(): { pickMarks: { shown(): { region: number } } } } }).__buildroom.viewport().pickMarks.shown().region > 0, null, { timeout: 10000 });
+  const shown = () => q<number>(`window.__buildroom.viewport().pickMarks.shown().region`);
+  let region = 0;
+  for (let k = 0; k < 20 && !region; k++) { await page.mouse.move(at.x + (k % 5) - 2, at.y + Math.floor(k / 5) - 2); await page.waitForTimeout(250); region = await shown(); }
+  if (!region) throw new Error(`no ghost once the BVH was ready: ${await q<string>(`JSON.stringify({ tool: !!document.querySelector('.tool-panel'), aim: document.querySelector('.viewport')?.hasAttribute('data-label-aim'), face: window.__buildroom.interaction().pickFace(${at.x}, ${at.y}), sel: window.__buildroom.scene.getState().selection })`)}`);
   const late = await q<number>(`(() => { const inter = window.__buildroom.interaction(), probe = inter.surfaceProbe('${id}'); const t = performance.now();
     for (let k = 0; k < 70; k++) probe([0, -90, 26], [0, 1, 0]); return performance.now() - t; })()`);
   if (late > 50) throw new Error(`70 surface rays took ${late.toFixed(0)} ms with the BVH`);
@@ -69,5 +75,6 @@ export default async function (page: Page) {
     return { ms: (performance.now() - t) / 5, hit }; })()`);
   if (!heat.hit) throw new Error('nothing picked on the heatmap');
   if (heat.ms > 20) throw new Error(`a hover pick on the heatmap took ${heat.ms.toFixed(0)} ms`);
+  if (bvhFailed.length) throw new Error(`picking BVH builds failed: ${bvhFailed[0]}`);
   return { slidePickMs: +slide.toFixed(1), slidePressMs: pressMs, heatHoverMs: +heat.ms.toFixed(1), early: { ...early, ms: +early.ms.toFixed(1), rayMs: early.rayMs && +early.rayMs.toFixed(1) }, ghostRays70ms: +late.toFixed(1) };
 }
