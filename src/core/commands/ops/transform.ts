@@ -9,7 +9,7 @@ import { placeOnPlate } from '../../model/arrange';
 import { effectiveVolume } from '../../../machines';
 import { exactWorldBounds } from '../../../geometry/client';
 import { previewHost, setPreviewMessage } from '../preview';
-import { diffBuilds, whatCopies } from '../../model/diff';
+import { diffBuilds, newCopies, whatCopies } from '../../model/diff';
 
 export interface TransformParams { transforms: Record<Id, number[] | Mat4> }
 
@@ -75,7 +75,7 @@ export const duplicateInstances: Command<void> = registerCommand<void>({
   id: 'instances.duplicate',
   label: 'Duplicate',
   shortcut: 'Mod+D',
-  describe: (_p, before, after) => { const d = diffBuilds(before, after).added; return `Duplicate ${whatCopies(after, d)}`; },
+  describe: (_p, before, after) => { const d = diffBuilds(before, after).added; return `Duplicate ${newCopies(after, d)}`; },
   stages: ['import', 'inspect', 'place'],
   isAvailable: (ctx) => ctx.selection.length > 0,
   async apply(ctx) {

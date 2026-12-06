@@ -69,6 +69,8 @@ export const VP_SCENE: Record<VpScheme, SceneColors> = {
 export const VP_STATE = {
   /** Active copy: selection blue this far towards white. Hover: this far towards the background. */
   activeLift: 0.45, hoverFade: 0.5,
+  /** Other copies of the selected part (what a shape tool also changes): the selection blue this far towards the background, fainter than hover. */
+  siblingFade: 0.72,
   /** Selection marks (selection-marks.ts): the part of a bracket hidden behind other geometry, the plate footprint. */
   occludedOpacity: 0.35, footprintOpacity: 0.55,
   /** Other copies of a multi-selection: their brackets this far from the selection colour towards the backdrop. */

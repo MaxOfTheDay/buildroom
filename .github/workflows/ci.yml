@@ -46,6 +46,9 @@ jobs:
             SMOKE_STEPS=$PWD/scripts/smoke/$s.ts npx tsx scripts/smoke.ts /tmp/smoke-$s.png --drop $F
             echo "::endgroup::"
           done
+          echo "::group::copies (part vs copy scope, on the sample build)"
+          SMOKE_STEPS=$PWD/scripts/smoke/copies.ts npx tsx scripts/smoke.ts /tmp/smoke-copies.png
+          echo "::endgroup::"
           echo "::group::steady (layout shift and input-to-paint per action, report only)"
           SMOKE_STEPS=$PWD/scripts/smoke/steady.ts npx tsx scripts/smoke.ts /tmp/smoke-steady.png
           echo "::endgroup::"

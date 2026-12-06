@@ -37,7 +37,10 @@ async function load(): Promise<Occt> {
   const { default: url } = await import('occt-import-js/dist/occt-import-js.wasm?url');
   return factory({ locateFile: () => url });
 }
-export const loadOcct = () => (occt ??= load().catch((e) => { occt = undefined; throw e; }));
+let occtReady = false;
+export const loadOcct = () => (occt ??= load().then((o) => { occtReady = true; return o; }).catch((e) => { occt = undefined; throw e; }));
+/** True once the CAD reader (~7.6 MB of WASM) has been fetched and compiled in this worker. */
+export const cadReaderLoaded = () => occtReady;
 
 export async function readCad(kind: 'step' | 'iges' | 'brep', buf: ArrayBuffer, fileName: string, options: { cadQuality: CadQuality }): Promise<{ units: Units; parts: RawPart[]; warnings: string[] }> {
   const o = await loadOcct();
